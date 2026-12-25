@@ -971,8 +971,8 @@ final class SpaceListView: NSView, NSDraggingSource {
                 let selected = row.selected
                 return .split(SplitRowModel(
                     id: item.id, depth: row.depth, today: !row.pinned,
-                    // Arc offers "2 Tabs" to a split with no name yet.
-                    title: item.title, renameText: item.title ?? L10n.plural("%lld Tabs", cells.count), editing: renaming == item.id,
+                    // What is in it, offered to a split with no name yet (Arc offers "2 Tabs").
+                    title: item.title, renameText: item.title ?? SplitName.offered(cells.map(\.title)) ?? L10n.plural("%lld Tabs", cells.count), editing: renaming == item.id,
                     selected: selected, highlighted: selected && !placeholder, glassOpacity: selected ? glassOpacity : nil,
                     focusRing: focusID.map { f in children.contains { $0.id == f } } ?? false,
                     cells: cells,
@@ -1053,7 +1053,11 @@ final class SpaceListView: NSView, NSDraggingSource {
     static let easelGlyph = NSImage(systemSymbolName: "pencil.and.scribble", accessibilityDescription: L10n.tr("Easel"))
 
     /// A note's, likewise.
-    static let noteGlyph = NSImage(systemSymbolName: Note.symbol, accessibilityDescription: L10n.tr("Note"))
+    static let noteGlyph: NSImage? = {
+        let image = PartIconImage.glyph(.note)
+        image?.accessibilityDescription = L10n.tr("Note")
+        return image
+    }()
 
     /// A chat's, likewise.
     static let chatGlyph = NSImage(systemSymbolName: Chat.symbol, accessibilityDescription: L10n.tr("Chat"))

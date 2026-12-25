@@ -1,4 +1,5 @@
 import AppKit
+import SwiftUI
 
 /// A note's page: its text on dotted paper, drawn from Markdown as it is written (CraCore NoteText), with Text Style,
 /// Checklist and Copy at the top right. Not in Arc; after Dia's notes, with Cra's own parts.
@@ -118,6 +119,12 @@ final class NoteEditorView: NSView, NSTextViewDelegate {
 
     func undoManager(for view: NSTextView) -> UndoManager? { undo }
 
+    /// In a table the caret stands in the cells, never on a bar or the rule (NoteTable).
+    func textView(_ view: NSTextView, willChangeSelectionFromCharacterRange old: NSRange, toCharacterRange new: NSRange) -> NSRange {
+        guard new.length == 0, let table = NoteTable(at: new.location, in: view.string) else { return new }
+        return NSRange(location: table.caret(at: new.location, from: old.location), length: 0)
+    }
+
     func textViewDidChangeSelection(_ notification: Notification) { text.caretMoved() }
 
     func saveNow() {
@@ -167,19 +174,47 @@ final class NoteEditorView: NSView, NSTextViewDelegate {
         MenuItems.add(menu, L10n.tr("Numbered List")) { [weak self] in self?.setKind(.number(1)) }
         MenuItems.add(menu, L10n.tr("Quote")) { [weak self] in self?.setKind(.quote) }
         menu.addItem(.separator())
+        addTableItems(to: menu)
+        menu.addItem(.separator())
         MenuItems.add(menu, L10n.tr("Bold")) { [weak self] in self?.toggle("**") }
         MenuItems.add(menu, L10n.tr("Italic")) { [weak self] in self?.toggle("*") }
         MenuItems.add(menu, L10n.tr("Code")) { [weak self] in self?.toggle("`") }
         menu.popUp(positioning: nil, at: NSPoint(x: 0, y: bar.bounds.maxY + 4), in: bar)
     }
 
-    /// Scenarios: `type:<text>` at the caret as keys do (`\n` is Return), `check`, `click` on the first checkbox; then what the page holds.
+    /// A new table, or in one what changes it.
+    private func addTableItems(to menu: NSMenu) {
+        let at = text.selectedRange().location
+        guard let table = NoteTable(at: at, in: text.string) else {
+            MenuItems.add(menu, L10n.tr("Table")) { [weak self] in self?.insertTable() }
+            return
+        }
+        func add(_ title: String, _ edit: NoteText.Edit?) {
+            guard let edit else { return }
+            MenuItems.add(menu, title) { [weak self] in
+                self?.focus()
+                self?.text.apply(edit)
+            }
+        }
+        add(L10n.tr("Add Column"), table.addColumn(at: at, in: text.string))
+        add(L10n.tr("Delete Column"), table.deleteColumn(at: at, in: text.string))
+        add(L10n.tr("Delete Row"), table.deleteRow(at: at))
+    }
+
+    private func insertTable() {
+        focus()
+        text.apply(NoteTable.insert(in: text.string, selection: text.selectedRange()))
+    }
+
+    /// Scenarios: `type:<text>` at the caret as keys do (`\n` is Return, `\t` Tab), `table`, `check`, `click` on the first checkbox; then what the page holds.
     func debug(_ step: String) -> String {
         if step.hasPrefix("type:") {
             focus()
-            for c in step.dropFirst(5).replacingOccurrences(of: "\\n", with: "\n") {
-                if c == "\n" { text.insertNewline(nil) } else { text.insertText(String(c), replacementRange: text.selectedRange()) }
+            for c in step.dropFirst(5).replacingOccurrences(of: "\\n", with: "\n").replacingOccurrences(of: "\\t", with: "\t") {
+                if c == "\n" { text.insertNewline(nil) } else if c == "\t" { text.insertTab(nil) } else { text.insertText(String(c), replacementRange: text.selectedRange()) }
             }
+        } else if step == "table" {
+            insertTable()
         } else if step == "check" {
             setKind(.check(done: false))
         } else if step == "click" {
@@ -222,23 +257,46 @@ final class NoteTextView: NSTextView {
         didChangeText()
     }
 
+    /// The table the caret is in.
+    private var table: NoteTable? { NoteTable(at: selectedRange().location, in: string) }
+
+    private func perform(_ move: NoteTable.Move) {
+        switch move {
+        case .edit(let edit): apply(edit)
+        case .select(let range): setSelectedRange(range)
+        }
+        scrollRangeToVisible(selectedRange())
+    }
+
+    override func deleteBackward(_ sender: Any?) {
+        // At a cell's start there is only a bar to take away.
+        if selectedRange().length == 0, table?.holdsBackspace(at: selectedRange().location) == true { return }
+        super.deleteBackward(sender)
+    }
+
     override func insertNewline(_ sender: Any?) {
+        if let move = table?.returnKey(at: selectedRange().location) { return perform(move) }
         if let edit = NoteText.returnKey(in: string, selection: selectedRange()) { apply(edit) } else { super.insertNewline(sender) }
     }
 
     override func insertText(_ insert: Any, replacementRange: NSRange) {
         if insert as? String == " ", !hasMarkedText(), let edit = NoteText.space(in: string, selection: selectedRange()) {
             apply(edit)
+        } else if insert as? String == "|", table != nil {
+            // A bar in a cell is text, not the cell's end.
+            super.insertText("\\|", replacementRange: replacementRange)
         } else {
             super.insertText(insert, replacementRange: replacementRange)
         }
     }
 
     override func insertTab(_ sender: Any?) {
+        if let move = table?.tab(from: selectedRange().location, back: false) { return perform(move) }
         if let edit = NoteText.indent(in: string, selection: selectedRange(), out: false) { apply(edit) } else { super.insertTab(sender) }
     }
 
     override func insertBacktab(_ sender: Any?) {
+        if let move = table?.tab(from: selectedRange().location, back: true) { return perform(move) }
         if let edit = NoteText.indent(in: string, selection: selectedRange(), out: true) { apply(edit) }
     }
 
@@ -261,7 +319,9 @@ final class NoteTextView: NSTextView {
 
     override func readSelection(from pboard: NSPasteboard, type: NSPasteboard.PasteboardType) -> Bool {
         guard type == .string, let pasted = pboard.string(forType: .string) else { return super.readSelection(from: pboard, type: type) }
-        super.insertText(NoteText.display(fromMarkdown: pasted), replacementRange: selectedRange())
+        // Into a cell it goes as one line.
+        let cell = table.map { _ in pasted.components(separatedBy: .newlines).joined(separator: " ").replacingOccurrences(of: "|", with: "\\|") }
+        super.insertText(cell ?? NoteText.display(fromMarkdown: pasted), replacementRange: selectedRange())
         return true
     }
 
@@ -313,6 +373,7 @@ final class NoteTextView: NSTextView {
 
     override func draw(_ dirtyRect: NSRect) {
         drawDots(in: dirtyRect)
+        drawTables(in: dirtyRect)
         super.draw(dirtyRect)
         guard let layoutManager, let textContainer else { return }
         if string.isEmpty {
@@ -418,8 +479,116 @@ final class NoteTextView: NSTextView {
         return max(0, NoteLook.box * scale - width) + 2
     }
 
-    private func style(_ range: NSRange) {
-        guard let storage = textStorage, range.length > 0, !hasMarkedText() else { return }
+    /// `range` and the whole of a table it touches: one cell's width moves its column.
+    private func withTables(_ range: NSRange) -> NSRange {
+        [range.location, NSMaxRange(range)].reduce(range) { out, at in
+            guard let table = NoteTable(at: min(at, all.length), in: string) else { return out }
+            return NSUnionRange(out, all.paragraphRange(for: table.range))
+        }
+    }
+
+    /// The tables with a row in `range`.
+    private func tables(in range: NSRange) -> [NoteTable] {
+        var out: [NoteTable] = [], at = range.location
+        while at <= NSMaxRange(range), at < all.length {
+            let line = all.paragraphRange(for: NSRange(location: at, length: 0))
+            if let table = NoteTable(at: at, in: string) {
+                out.append(table)
+                at = max(NSMaxRange(line), NSMaxRange(table.range) + 1)
+            } else {
+                at = max(at + 1, NSMaxRange(line))
+            }
+        }
+        return out
+    }
+
+    /// Bars out of sight and each cell's end moved to its column's: the grid is drawn over them (drawTables).
+    private func style(_ table: NoteTable, in storage: NSTextStorage) {
+        let height = CGFloat(NoteTable.rowHeight) * scale, padding = CGFloat(NoteTable.padding) * scale
+        func paragraph(_ height: CGFloat) -> NSParagraphStyle {
+            let style = NSMutableParagraphStyle()
+            (style.minimumLineHeight, style.maximumLineHeight) = (height, height)
+            style.lineBreakMode = .byClipping
+            return style
+        }
+        for (n, row) in table.rows.enumerated() {
+            let line = all.paragraphRange(for: row.range)
+            if row.isRule {
+                storage.setAttributes([.font: NSFont.systemFont(ofSize: CGFloat.leastNonzeroMagnitude + 0.01), .foregroundColor: NSColor.clear,
+                                       .paragraphStyle: paragraph(0.1)], range: line)
+                continue
+            }
+            let base = font(NoteLook.body, n == 0 ? .semibold : .regular)
+            storage.addAttribute(.paragraphStyle, value: paragraph(height), range: line)
+            storage.addAttribute(.baselineOffset, value: (height - (base.ascender - base.descender)) / 2, range: line)
+            // The first line of a note is its title elsewhere; a heading cell reads as the table's.
+            if n == 0 {
+                storage.addAttribute(.font, value: base, range: line)
+            }
+            for bar in row.bars {
+                storage.addAttributes([.font: font(NoteLook.body), .foregroundColor: NSColor.clear, .kern: padding], range: NSRange(location: bar, length: 1))
+            }
+        }
+        // Between its bars, what a cell takes up.
+        let drawn = table.rows.filter { !$0.isRule }
+        let inner = drawn.map { row in
+            zip(row.bars, row.bars.dropFirst()).map { NSRange(location: $0 + 1, length: $1 - $0 - 1) }
+        }
+        let widths = inner.map { cells in cells.map { Double(storage.attributedSubstring(from: $0).size().width / scale) } }
+        let columns = NoteTable.columnWidths(widths)
+        for (row, cells) in inner.enumerated() {
+            for (n, cell) in cells.enumerated() {
+                // An empty pair of bars has only the left one to widen.
+                let end = NSMaxRange(cell) - 1
+                let kern = CGFloat(columns[n] - widths[row][n]) * scale + (cell.length == 0 ? 2 : 1) * padding
+                storage.addAttribute(.kern, value: kern, range: NSRange(location: end, length: 1))
+            }
+        }
+    }
+
+    private func drawTables(in rect: NSRect) {
+        guard let layoutManager, let textContainer, all.length > 0 else { return }
+        let origin = textContainerOrigin
+        let glyphs = layoutManager.glyphRange(forBoundingRect: rect.offsetBy(dx: -origin.x, dy: -origin.y), in: textContainer)
+        for table in tables(in: layoutManager.characterRange(forGlyphRange: glyphs, actualGlyphRange: nil)) {
+            func fragment(_ index: Int) -> (rect: NSRect, x: CGFloat) {
+                let glyph = layoutManager.glyphIndexForCharacter(at: index)
+                let line = layoutManager.lineFragmentRect(forGlyphAt: glyph, effectiveRange: nil)
+                return (line.offsetBy(dx: origin.x, dy: origin.y), origin.x + line.minX + layoutManager.location(forGlyphAt: glyph).x)
+            }
+            let rows = table.rows.filter { !$0.isRule }
+            guard let head = rows.first, let foot = rows.last, let widest = rows.max(by: { $0.bars.count < $1.bars.count }) else { continue }
+            let top = fragment(head.range.location).rect, bottom = fragment(foot.range.location).rect
+            let bars = widest.bars.map { (fragment($0).x + 1).rounded() + 0.5 }
+            guard let left = bars.first, let right = bars.last, right > left else { continue }
+            let box = NSRect(x: left, y: top.minY.rounded() + 0.5, width: right - left, height: (bottom.maxY - top.minY).rounded())
+            let outline = NSBezierPath(cgPath: RoundedRectangle(cornerRadius: Design.Radius.menuRow).path(in: box).cgPath)
+            NSColor(hex: NoteEditorView.paper).setFill()
+            outline.fill()
+            NSGraphicsContext.saveGraphicsState()
+            outline.addClip()
+            NSColor.quaternaryLabelColor.setFill()
+            NSRect(x: box.minX, y: box.minY, width: box.width, height: top.height).fill()
+            NSGraphicsContext.restoreGraphicsState()
+            let lines = NSBezierPath()
+            for x in bars.dropFirst().dropLast() {
+                lines.move(to: NSPoint(x: x, y: box.minY))
+                lines.line(to: NSPoint(x: x, y: box.maxY))
+            }
+            for row in rows.dropFirst() {
+                let y = fragment(row.range.location).rect.minY.rounded() + 0.5
+                lines.move(to: NSPoint(x: box.minX, y: y))
+                lines.line(to: NSPoint(x: box.maxX, y: y))
+            }
+            NSColor.separatorColor.setStroke()
+            lines.stroke()
+            outline.stroke()
+        }
+    }
+
+    private func style(_ touched: NSRange) {
+        guard let storage = textStorage, touched.length > 0, !hasMarkedText() else { return }
+        let range = withTables(touched)
         storage.beginEditing()
         all.enumerateSubstrings(in: range, options: .byParagraphs) { line, at, enclosing, _ in
             guard let line else { return }
@@ -432,6 +601,7 @@ final class NoteTextView: NSTextView {
                 self.style(span.look, r, marker: marker, shows: shows, in: storage)
             }
         }
+        for table in tables(in: range) { style(table, in: storage) }
         storage.endEditing()
     }
 

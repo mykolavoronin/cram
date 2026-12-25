@@ -31,7 +31,11 @@ public enum Note {
     /// A note is named by its first line with words in it, without its Markdown marks.
     public static func title(of markdown: String) -> String {
         for line in markdown.split(whereSeparator: \.isNewline) {
-            var text = Substring(line).drop { " \t#>".contains($0) }
+            // A table gives its first filled row's words.
+            let isRow = NoteTable.bars(of: String(line)) != nil
+            if isRow, NoteTable.isRule(String(line)) { continue }
+            let words = isRow ? line.split { $0 == "|" || $0 == " " }.joined(separator: " ") : String(line)
+            var text = Substring(words).drop { " \t#>".contains($0) }
             for mark in ["- [ ]", "- [x]", "- [X]", "- ", "* ", "+ "] where text.hasPrefix(mark) {
                 text = text.dropFirst(mark.count)
                 break

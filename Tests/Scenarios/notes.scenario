@@ -15,4 +15,11 @@ cra://action/duplicateTab
 wait 1.5
 cra://debug?note=read&as=twin
 expect-log note twin: title=Trip text=Trip\|- \[x\] Book\|- \[ \] Pack$
+# A table: Tab goes from cell to cell.
+cra://action/newNote
+wait 1.5
+cra://debug?note=table&as=table
+expect-log note table: title=.* text=\|  \|  \|  \|\|\| --- \| --- \| --- \|\|
+cra://debug?note=type:City%5CtDays%5CtCost%5CtLisbon&as=filled
+expect-log note filled: title=City Days Cost text=\| City \| Days \| Cost \|\|\| --- \| --- \| --- \|\|\| Lisbon \|
 reject-log fault:
