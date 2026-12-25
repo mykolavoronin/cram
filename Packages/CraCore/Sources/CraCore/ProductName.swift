@@ -29,7 +29,7 @@ public enum ProductName {
     }
 
     /// Settings ▸ AI ▸ Agents: the one text that names the shell command, "cram" in Cram (MCPCommandLineInstall.commandName).
-    static let commandTitle = "The cra command"
+    static let commandTitle = L10n.key("The cra command")
 
     /// `text` with the word "Cra" as `name`: "Quit Cra" is "Quit Cram", "Cra.app" is "Cram.app", while "Craft", "CraDev"
     /// and "CRA_DATA_DIR" stay. Turkish joins a suffix to the name's last sound, so the letter that parts two vowels

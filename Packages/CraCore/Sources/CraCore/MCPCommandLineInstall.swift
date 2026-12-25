@@ -24,10 +24,12 @@ public enum MCPCommandLineInstall {
 
     /// cra, cra-dev for the development build, cram for Cram: apps side by side never replace each other's.
     public static func commandName(bundleIdentifier: String?) -> String {
-        switch bundleIdentifier?.split(separator: ".").last {
+        let parts = bundleIdentifier?.split(separator: ".") ?? []
+        return switch parts.last {
         case "dev": "cra-dev"
-        case "cram": "cram"
         case "cramtest": "cram-test"
+        // A test copy's ID goes on after Cram's own.
+        case _ where parts.contains("cram"): "cram"
         default: "cra"
         }
     }

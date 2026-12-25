@@ -55,6 +55,8 @@ struct ProductNameTests {
     @Test func theCommandsStandBesideCras() {
         #expect(MCPCommandLineInstall.commandName(bundleIdentifier: "io.github.mykolavoronin.cram") == "cram")
         #expect(MCPCommandLineInstall.commandName(bundleIdentifier: "io.github.mykolavoronin.cramtest") == "cram-test")
+        #expect(MCPCommandLineInstall.commandName(bundleIdentifier: "io.github.mykolavoronin.cram.scenarios") == "cram")
+        #expect(MCPCommandLineInstall.commandName(bundleIdentifier: "dk.kildahl.cra.scenarios") == "cra")
         #expect(MCPCommandLineInstall.named("Usage: cra [--json] schema <tool>", command: "cram", product: "Cram") == "Usage: cram [--json] schema <tool>")
         #expect(MCPCommandLineInstall.named("Run `cra tools`; cra.help() lists Cra's", command: "cram", product: "Cram")
             == "Run `cram tools`; cra.help() lists Cram's")
