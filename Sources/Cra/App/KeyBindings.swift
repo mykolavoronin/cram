@@ -307,6 +307,14 @@ extension KeyBindingRegistry {
             // while that setting is on and the page can be watched (PageWatchCommand).
             KeyAction(id: "notifyMe", name: L10n.key("Notify Me When This Page Changes…"), section: .none, shortcuts: [],
                       triggers: ["notify", "watch", "monitor", "alert", "track page"], symbol: "bell.badge"),
+            // Cram's own (Max ▸ Autopilot, after Dia's). Off or without a tool it opens the setting. The list of schedules and
+            // results has a menu item in Window as well: one nobody can find is one nobody can stop.
+            KeyAction(id: AutopilotCommand.start, name: L10n.key("Autopilot…"), section: .none, shortcuts: [],
+                      triggers: ["agent", "do this for me", "fill form", "ai task"], symbol: AutopilotCommand.symbol),
+            KeyAction(id: AutopilotCommand.schedule, name: L10n.key("New Repeating Task…"), section: .none, shortcuts: [],
+                      triggers: ["schedule", "every day", "every week", "recurring", "morning brief"], symbol: "calendar.badge.plus"),
+            KeyAction(id: AutopilotCommand.tasks, name: L10n.key("Autopilot Tasks"), section: .window, shortcuts: [],
+                      triggers: ["schedule", "scheduled tasks", "saved prompts", "automation"], symbol: "calendar.badge.clock"),
             KeyAction(id: "print", name: L10n.key("Print"), section: .file, shortcuts: [Shortcut("p", cmd)]),
             // Edit
             KeyAction(id: "copyURL", name: L10n.key("Copy URL"), section: .edit, shortcuts: [Shortcut("c", cmdShift)], triggers: ["copy link"]),

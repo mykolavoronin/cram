@@ -1111,6 +1111,9 @@ final class SuggestionEngine {
     /// A command's name score when the typed text starts its name (`nameScore`, ExtensionCommand.score).
     static let startsNameScore: Double = 80
 
+    /// Autopilot's saved prompts, none while it is off (AutopilotLive).
+    static var savedPrompts: () -> [SavedPrompt] = { [] }
+
     private func commandSuggestions(_ q: String, currentTabID: UUID?, spaceShown: UUID?, folderCards: Bool) -> [Suggestion] {
         guard q.count >= 2 else { return [] }
         return actionRows(q, currentTabID: currentTabID, spaceShown: spaceShown, folderCards: folderCards).map { row in
@@ -1138,6 +1141,7 @@ final class SuggestionEngine {
         let pageURL = currentTabID.flatMap { store.item($0)?.tab?.url }
         for a in bindings.actions where (scoped ? ActionSearchScope.lists(actionID: a.id, inCommandBar: a.inCommandBar) : a.inCommandBar)
             && TabGroupEdits.offers(action: a.id, cards: cards) {
+            if a.id == AutopilotCommand.start, incognito { continue }
             if a.id == PageWatchCommand.id, !PageWatchCommand.offered(url: pageURL, incognito: incognito) { continue }
             // On cards New Folder is New Group (TabGroupEdits.commandName). The row shows the name in Cra's language; typing
             // finds it by that name, its English one, Arc's other words for it (#2590), and the search words its
@@ -1174,6 +1178,17 @@ final class SuggestionEngine {
                                        startsName: s >= Self.startsNameScore),
                             store.ranking.commandUsage[id] ?? 0))
             }
+        }
+        // Max ▸ Autopilot's saved prompts, "Run <name>" (Dia's Skills).
+        for prompt in incognito ? [] : Self.savedPrompts() {
+            let title = AutopilotCommand.title(prompt)
+            let s = nameScore(title, triggers: AutopilotCommand.triggers)
+            guard s > 0 else { continue }
+            let id = AutopilotCommand.id(prompt)
+            out.append((Suggestion(id: "cmd:\(id)", kind: .command(id), title: title, subtitle: L10n.tr("Saved Prompt"),
+                                   url: nil, faviconKey: nil, symbol: AutopilotCommand.symbol, trailing: nil, score: s,
+                                   startsName: s >= Self.startsNameScore),
+                        store.ranking.commandUsage[id] ?? 0))
         }
         // Arc's "Replace Pin with Current Page" (#1537): the tab in front, a pin away from its pinned page.
         if let id = currentTabID, let tab = store.item(id)?.tab,

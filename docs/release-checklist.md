@@ -756,6 +756,10 @@ built release app with a test profile. Note anything that fails in the release's
 - **Max ▸ "Runs on" an AI tool (Cram's own):** with Claude Code, Codex and Gemini CLI each signed in, pick it in Settings ▸ Max
   and run Tidy Tabs and one Ask on Page question with a quote. Sign out of the tool in Terminal and ask again: the card and the
   "Runs on" row say it is signed out. The tests use stand-ins for the tools; only this shows the real ones still take Cram's arguments.
+- **Max ▸ Autopilot (Cram's own):** with a signed-in AI tool picked, on a test page with a form (never a real account): ask it to fill
+  the form in and send it. It types by itself, and the question before Send shows what it typed. Take Over stops it. Schedule a
+  task a few minutes ahead, put another app in front, and the result comes as a notification that opens Autopilot Tasks on it.
+  The `autopilot` scenario runs Cram's side with a scripted tool; only this shows a real one follows the rules and finishes.
 - **Max ▸ Notify Me (Cra's own):** on a release build with Apple Intelligence on, watch a real page (a product page, a
   status page) for a sentence, and press Check Now in Settings ▸ Max ▸ Watched Pages once the page says it. The macOS notification shows as a banner with the page's name and the page's own line (or the amounts compared), with Cra behind another
   app, and clicking it brings Cra forward and shows the page (the tab already open, else a new one in the watch's profile).

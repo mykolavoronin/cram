@@ -6,7 +6,7 @@ import Testing
 /// output from Victor's own Arc sidebar matched Arc's file byte for byte when built by these rules.
 struct ArcDataExportTests {
     /// A sidebar with every kind of item: favorites, loose pinned tabs, today tabs, a folder whose subfolder comes
-    /// before its own tabs, a folder three deep, an empty folder, a split, an easel, a blank tab, a second space
+    /// before its own tabs, a folder three deep, an empty folder, a split, an easel, a repeating task, a blank tab, a second space
     /// and a Blank Window's space.
     func sidebar() -> SidebarDocument {
         var items: [SidebarItem] = []
@@ -45,6 +45,7 @@ struct ArcDataExportTests {
         _ = add(.tab("https://example.com/left", parent: split))
         _ = add(.tab("https://example.com/right", parent: split))
         _ = add(.tab("easel://\(UUID().uuidString)", title: "Ideas", parent: projects))
+        _ = add(.tab(RepeatTab.url(UUID()), title: "Fares", parent: projects))
         _ = add(.folder("Empty", parent: work.pinnedContainerID))
         _ = add(.tab("https://docs.example.com/after-folders", parent: work.pinnedContainerID))
         _ = add(moved(.tab("https://news.example.com/", parent: work.todayContainerID), to: "https://news.example.com/story"))

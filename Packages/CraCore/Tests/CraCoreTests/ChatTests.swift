@@ -58,6 +58,49 @@ struct ChatTests {
         #expect(Chat.worked(nil) == nil)
         #expect(Chat.worked(1.4) == nil)
         #expect(Chat.worked(4.4) == "Worked for 4 seconds")
+        #expect(Chat.worked(74)?.hasPrefix("Worked for 1") == true && Chat.worked(74) != "Worked for 74 seconds")
+    }
+
+    // MARK: Autopilot tasks
+
+    private let day = Date(timeIntervalSinceReferenceDate: 800_000_000)
+
+    @Test func aTaskIsAQuestionItsEndAnswersWithTheSteps() throws {
+        var chat = Chat(id: id), run = AutopilotRun(title: "Book", task: "Book it", startedAt: day)
+        run.steps = [.init(text: "Opened a.com"), .init(text: "Clicked Send", approved: true)]
+        chat.give(" Book it\n", run: run.id, at: day)
+        #expect(chat.title == "Book it" && chat.openRun == run.id)
+        let early = chat.report(run), other = chat.report(AutopilotRun(title: "", task: "x", startedAt: day).ended(.done, answer: "No", at: day))
+        #expect(!early && !other, "only its own run, once it is over, answers it")
+        let told = chat.report(run.ended(.done, answer: "Booked.", worked: 14, at: day)), again = chat.report(run.ended(.done, answer: "Twice", at: day))
+        #expect(told && !again && chat.openRun == nil && chat.turns.count == 2)
+        #expect(chat.turns[1].text == "Booked." && chat.turns[1].seconds == 14 && chat.turns[1].steps == run.steps)
+        #expect(try JSONDecoder().decode(Chat.self, from: JSONEncoder().encode(chat)) == chat)
+    }
+
+    @Test func aTaskThatDidNotFinishSaysWhy() {
+        func said(_ outcome: AutopilotOutcome, _ problem: AutopilotProblem? = nil, _ answer: String = "") -> Chat.Turn? {
+            var chat = Chat(id: id)
+            let run = AutopilotRun(title: "", task: "Do it", startedAt: day)
+            chat.give("Do it", run: run.id, at: day)
+            chat.report(run.ended(outcome, problem: problem, answer: answer, at: day))
+            return chat.turns.last
+        }
+        #expect(said(.failed, .gaveUp, "No such page.")?.text == AutopilotWords.problem(.gaveUp) + "\n\nNo such page.")
+        #expect(said(.interrupted)?.text == AutopilotWords.outcome(.interrupted))
+        #expect(said(.done)?.text == AutopilotWords.outcome(.done), "never an empty answer")
+        #expect(said(.stopped)?.stopped == true && said(.stopped)?.text == "")
+    }
+
+    @Test func aTaskGivenAgainTakesThePlaceOfOneThatNeverEnded() {
+        var chat = Chat(id: id)
+        chat.ask("Why?")
+        #expect(chat.openRun == nil, "a question is no task")
+        chat.answer("Because.", seconds: 1)
+        let second = UUID()
+        chat.give("Do it", run: UUID(), at: day)
+        chat.give("Do it", run: second, at: day)
+        #expect(chat.turns.map(\.text) == ["Why?", "Because.", "Do it"] && chat.openRun == second)
     }
 
     @Test func onlyThePagesPickedGoAlong() {

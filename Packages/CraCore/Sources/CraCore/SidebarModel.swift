@@ -1314,6 +1314,9 @@ public struct AppSettings: Codable, Equatable {
     /// Intelligence model whether it changed the way the person described (PageWatch). Off by default, as Max's
     /// other features are.
     public var notifyMe: Bool = false
+    /// Max ▸ Autopilot (Cram's own, after Dia's): an AI command-line tool works in a tab, by hand or on a schedule. Off until
+    /// the person turns it on, also from Turn On All: it acts on pages, and they leave the Mac.
+    public var autopilot: Bool = false
     /// Arc's per-profile Download location (#190), by DownloadLocation.key(profileID:). A profile
     /// that isn't here saves to the Downloads folder without asking.
     public var downloadLocations: [String: DownloadLocation] = [:]
@@ -1794,6 +1797,7 @@ extension AppSettings {
         instantLinks = try c.decodeIfPresent(Bool.self, forKey: .instantLinks) ?? false
         chatGPTInCommandBar = try c.decodeIfPresent(Bool.self, forKey: .chatGPTInCommandBar) ?? false
         notifyMe = try c.decodeIfPresent(Bool.self, forKey: .notifyMe) ?? false
+        autopilot = try c.decodeIfPresent(Bool.self, forKey: .autopilot) ?? false
         downloadLocations = (try? c.decodeIfPresent([String: DownloadLocation].self, forKey: .downloadLocations)) ?? [:]
         newDocumentApps = NewDocumentApp.decodeMap(try? c.decodeIfPresent([String: String].self, forKey: .newDocumentApps))
         profileAutoArchive = (try? c.decodeIfPresent([String: String].self, forKey: .profileAutoArchive)) ?? [:]

@@ -61,6 +61,9 @@ final class MCPServer {
     @ObservationIgnored var pages: [UUID: MCPPage] = [:]
 
     @ObservationIgnored var ownedTabs: [UUID: Set<UUID>] = [:]
+
+    /// Max ▸ Autopilot's runs, each a session of its own here (MCPServer+Autopilot), with what stops it.
+    @ObservationIgnored var autopilotStops: [UUID: () -> Void] = [:]
     /// Sidebar tabs opened via `tab_open windowless=true` when Show what agents do put them in front (#1557).
     @ObservationIgnored private var shownWindowlessTabs: [UUID: UUID] = [:]
 
@@ -479,13 +482,13 @@ extension MCPServer {
     /// Plans the quit of a Cra an agent opened, when no agent is connected (MCPAutoQuit.plan).
     private func considerQuitting() {
         pendingQuit?.cancel(); pendingQuit = nil
-        guard case .quit(let delay) = autoQuit.plan(clients: clients.count + (keeper.isHolding ? 1 : 0)), let app else { return }
+        guard case .quit(let delay) = autoQuit.plan(clients: clients.count + (keeper.isHolding ? 1 : 0) + autopilotStops.count), let app else { return }
         pendingQuit = app.composition.clock.after(delay) { [weak self] in self?.quitIfAgentsDone() }
     }
 
     private func quitIfAgentsDone() {
         pendingQuit = nil
-        guard case .quit = autoQuit.plan(clients: clients.count + (keeper.isHolding ? 1 : 0)), let app else { return }
+        guard case .quit = autoQuit.plan(clients: clients.count + (keeper.isHolding ? 1 : 0) + autopilotStops.count), let app else { return }
         let dialogOpen = !asking.isEmpty || NSApp.modalWindow != nil || NSApp.windows.contains { $0.attachedSheet != nil }
         if let blocker = MCPAutoQuit.blocker(downloadsRunning: DownloadHistory.shared.hasRunningDownloads, dialogOpen: dialogOpen) {
             CraLog.note("mcp: opened by an agent, not quitting yet: \(blocker)")
@@ -1029,7 +1032,7 @@ extension MCPServer {
     /// A session is over: its windowless pages close and its panes are no longer its own. When explicitly
     /// stopped (`explicitStop`), its pill, face, and card go at once; on natural disconnect (`!explicitStop`),
     /// regular sidebar tabs keep lingering until `linger.seconds` expires (#1833).
-    private func endSession(_ owner: UUID, stopWorking explicitStop: Bool,
+    func endSession(_ owner: UUID, stopWorking explicitStop: Bool,
                             evictionScope: MCPAgentTabReclaim.Scope? = nil,
                             preserveEvictedReasons: Bool = false) {
         cancelReplRuns(forOwner: owner, clearState: true, reason: "Session ended.")
@@ -1091,13 +1094,13 @@ extension MCPServer {
 
     /// No agent connected and no session kept: pages stop emulating focus and reporting events.
     private func detachPagesIfIdle() {
-        guard clients.isEmpty, !keeper.isHolding else { return }
+        guard clients.isEmpty, !keeper.isHolding, autopilotStops.isEmpty else { return }
         for page in pages.values { page.detach() }
         pages.removeAll()
     }
 
     /// Whether a session is running or kept for its next command.
-    func isLive(_ session: UUID) -> Bool { connections[session]?.isEmpty == false || keeper.isKept(session) }
+    func isLive(_ session: UUID) -> Bool { connections[session]?.isEmpty == false || keeper.isKept(session) || autopilotStops[session] != nil }
 
     /// Whether a session remains live once `excludingClient` is treated as closed.
     func isLive(_ session: UUID, excludingClient: Int32) -> Bool {
@@ -1533,7 +1536,7 @@ extension MCPServer {
         }
     }
 
-    private func page(for id: UUID, browser: CraBrowser) -> MCPPage {
+    func page(for id: UUID, browser: CraBrowser) -> MCPPage {
         if let existing = pages[id] { return existing }
         let created = MCPPage(browser, tabID: id)
         created.allowsScriptsProvider = { [weak self] in self?.allowsScripts ?? false }
@@ -1639,7 +1642,7 @@ extension MCPServer {
         return browsers
     }
 
-    private func makeCDP(id: UUID, browser: CraBrowser, page: MCPPage? = nil, owner: UUID, app: AppDelegate, canContinue: @escaping () -> Bool) -> MCPCDP {
+    func makeCDP(id: UUID, browser: CraBrowser, page: MCPPage? = nil, owner: UUID, app: AppDelegate, canContinue: @escaping () -> Bool) -> MCPCDP {
         let cdp = MCPCDP(browser, page: page) { [weak self, weak app] in
             let agentValid = self?.agentTabs[id]?.owner == owner && self?.agentTabs[id]?.browser === browser
             let normalValid = app?.store.mcpTab(id) != nil && app?.runtime(for: id)?.browser === browser
@@ -2152,7 +2155,7 @@ extension MCPServer {
         )
     }
 
-    private static func text(_ result: [String: Any]) -> String {
+    static func text(_ result: [String: Any]) -> String {
         ((result["content"] as? [[String: Any]])?.first { $0["type"] as? String == "text" }?["text"] as? String) ?? ""
     }
 
@@ -2364,6 +2367,11 @@ extension MCPServer {
     /// Stop on the pill: the agent it names disconnects and its calls stop. MCP stays on, so other
     /// agents keep working and this one can connect again (only Settings turns MCP off).
     func stopFromPill(session: UUID, tab: UUID? = nil, agentID: String? = nil, fromPillButton: Bool = false) {
+        if let stop = autopilotStops[session] {
+            CraLog.note("Autopilot: stopped from the pill")
+            stop()
+            return
+        }
         cancelReplRuns(forOwner: session, clearState: true, reason: "Stopped by Take Over.")
         revokeHandoffs(for: session)
         closedPills.remove(session)

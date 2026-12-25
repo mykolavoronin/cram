@@ -17,6 +17,8 @@ struct MaxPane: View {
     /// Max's mark in Arc's tile: Apple's, or sparkles before macOS 15.1.
     static var glyph: String { SettingsTab.ai.symbol }
 
+    @State private var asksAutopilot = false
+
     var body: some View {
         @Bindable var store = store
         let available = service.status == .available
@@ -66,6 +68,7 @@ struct MaxPane: View {
                                 store.settings.instantLinks = on
                                 store.settings.chatGPTInCommandBar = on
                                 store.settings.notifyMe = on
+                                if !on { store.settings.autopilot = false }
                             }
                             .buttonStyle(.borderedProminent)
                             .tint(MaxMasterSwitch.isEmphasised(features) ? Color(.sRGB, red: 0.2, green: 0.22, blue: 0.98) : .gray)
@@ -168,6 +171,22 @@ struct MaxPane: View {
                     }
                 }
                 SettingsCardDivider()
+                // Cram's own, after Dia's Autopilot. It needs an AI command-line tool, so Turn On All leaves it alone.
+                SettingsSwitchRow("Autopilot",
+                                  detail: "Clicks through pages and fills in forms for you, now or on a schedule. It asks before it sends, buys, posts or deletes anything.",
+                                  isOn: Binding { store.settings.autopilot } set: { $0 ? (asksAutopilot = true) : (store.settings.autopilot = false) },
+                                  enabled: cli.isOn || store.settings.autopilot) {
+                    AutopilotPicture()
+                } below: {
+                    if !cli.isOn {
+                        Text(L10n.tr("Autopilot needs an AI tool: pick Claude Code, Codex or Gemini CLI under “Runs on”."))
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    } else if store.settings.autopilot {
+                        Button(L10n.tr("Autopilot Tasks")) { AutopilotWindow.shared.show() }.controlSize(.small)
+                    }
+                }
+                SettingsCardDivider()
                 SettingsSwitchRow("5-Second Previews",
                                   detail: "Hover links on Google, X and Hacker News for a summary, or any link with Shift held.",
                                   isOn: $store.settings.fiveSecondPreviews, enabled: available) {
@@ -197,6 +216,9 @@ struct MaxPane: View {
         // Coming back from System Settings brings Cra to the front, which reads the status again;
         // a model still downloading gets there without that.
         // The window is kept when it closes, so the pane is still there then.
+        .sheet(isPresented: $asksAutopilot) {
+            AutopilotConsentSheet(tool: cli.engine.title) { store.settings.autopilot = true }
+        }
         .task(id: nav.isOpen) {
             while nav.isOpen, !Task.isCancelled {
                 cli.refresh()
@@ -395,6 +417,27 @@ private struct NotifyMePicture: View {
             .padding(.horizontal, 5).padding(.vertical, 4)
             .frame(width: 70)
             .background(RoundedRectangle(cornerRadius: 4, style: .continuous).fill(Color.white))
+        }
+    }
+}
+
+/// Autopilot's picture: a form half filled in and the pointer on its button, on mint.
+private struct AutopilotPicture: View {
+    private let ink = Color(red: 0.12, green: 0.45, blue: 0.40)
+    var body: some View {
+        ZStack {
+            Color(red: 0.66, green: 0.88, blue: 0.82)
+            VStack(alignment: .leading, spacing: 3) {
+                Capsule().fill(ink.opacity(0.6)).frame(width: 34, height: 2.5)
+                Capsule().fill(Color(white: 0.86)).frame(width: 52, height: 2.5)
+                Capsule().fill(ink).frame(width: 20, height: 7)
+            }
+            .padding(.horizontal, 5).padding(.vertical, 5)
+            .frame(width: 70, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: Design.Radius.badge, style: .continuous).fill(Color.white))
+            .overlay(alignment: .bottomLeading) {
+                Image(systemName: "cursorarrow").font(.system(size: Design.TypeSize.badge, weight: .semibold)).foregroundStyle(.black).offset(x: 19, y: 2)
+            }
         }
     }
 }

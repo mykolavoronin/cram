@@ -326,6 +326,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         EaselBrowser.register()
         NoteBrowser.register()
         ChatBrowser.register()
+        RepeatBrowser.register()
         CaptureOverlay.easels = { EaselFiles.all().map { CaptureMenuLayout.Destination(id: $0.id, title: $0.title) } }
         CaptureEditors.make = { frame, image in CaptureEditorView(frame: frame, image: image) }
         EaselBrowser.registerServices(self)
@@ -410,6 +411,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         logSidebarProblems()
         // Max ▸ Notify Me: watched pages checked in the background, whether or not Cra is in front.
         startNotifyMe()
+        startAutopilot()
         // What shows nothing at launch starts on the main thread's next turn, so it doesn't hold up the first window.
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
@@ -1471,6 +1473,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         for w in mainWindows { w.saveFrameNow() }
         store.saveAll()
         PageWatchService.shared.flush()
+        AutopilotService.shared.flush()
         // Each page's back and forward list, scroll positions included, as it is now (PageHistory,
         // #273). A page that doesn't answer in time keeps what was saved after its last load.
         let group = DispatchGroup()
@@ -1519,6 +1522,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         store.saveAll()
         PageHistoryStore.shared.flushAll()
         PageWatchService.shared.flush()
+        AutopilotService.shared.flush()
     }
 
     /// Sparkle quits Cra to install an update and starts it again: no quit confirmation.
@@ -1528,6 +1532,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         store.saveAll()
         PageHistoryStore.shared.flushAll()
         PageWatchService.shared.flush()
+        AutopilotService.shared.flush()
     }
 
     /// Why an automatic update restart should wait (Arc: downloads in progress,
@@ -3609,6 +3614,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         case "savePageAs": main.savePageAs()
         case "installApp": main.installPageAsApp()
         case PageWatchCommand.id: main.showNotifyMe()
+        case AutopilotCommand.start: main.showAutopilot()
+        case AutopilotCommand.schedule: main.scheduleAutopilot()
+        case AutopilotCommand.tasks: AutopilotWindow.shared.show()
+        case let id where AutopilotCommand.prompt(in: id) != nil: AutopilotCommand.prompt(in: id).map(main.runSavedPrompt)
         case "captureFullPage": main.captureFullPage()
         case "capturePortrait": main.capturePortrait()
         case "collapsePinned": if !main.isStandalone { store.togglePinnedCollapsed(main.focusedSpaceID) }
@@ -4156,6 +4165,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         window.addItem(std(L10n.tr("Zoom"), #selector(NSWindow.performZoom(_:))))
         window.addItem(.separator())
         window.addItem(item("openLibrary")); window.addItem(item("viewDownloads")); window.addItem(item("viewEasels")); window.addItem(item("viewMedia")); window.addItem(item("viewBoosts"))
+        window.addItem(item(AutopilotCommand.tasks))
         window.addItem(.separator())
         window.addItem(item("littleWindowOpenInMenu")); window.addItem(item("closeLittleWindows"))
         window.addItem(.separator())

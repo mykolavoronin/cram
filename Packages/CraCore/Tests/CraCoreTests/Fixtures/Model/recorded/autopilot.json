@@ -1,0 +1,82 @@
+{
+  "prompts": [
+    {
+      "id": "F0000000-0000-0000-0000-000000000001",
+      "name": "Sum up",
+      "prompt": "Sum up this page in five lines"
+    }
+  ],
+  "runs": [
+    {
+      "answer": "Three stories.",
+      "endedAt": "2026-12-25T06:31:10Z",
+      "id": "F2000000-0000-0000-0000-000000000001",
+      "isUnread": true,
+      "outcome": "done",
+      "scheduleID": "F1000000-0000-0000-0000-000000000001",
+      "startedAt": "2026-12-25T06:30:00Z",
+      "steps": [
+        {
+          "approved": false,
+          "text": "Scrolled news.example.com"
+        },
+        {
+          "approved": true,
+          "text": "Clicked “Next” on news.example.com"
+        }
+      ],
+      "task": "Sum up the front page",
+      "title": "Morning news"
+    },
+    {
+      "answer": "",
+      "endedAt": "2026-12-25T07:01:00Z",
+      "id": "F2000000-0000-0000-0000-000000000002",
+      "isUnread": false,
+      "outcome": "failed",
+      "startedAt": "2026-12-25T07:00:00Z",
+      "steps": [],
+      "task": "a",
+      "title": "Newer"
+    },
+    {
+      "answer": "",
+      "id": "F2000000-0000-0000-0000-000000000003",
+      "isUnread": false,
+      "startedAt": "2026-12-25T07:30:00Z",
+      "steps": [],
+      "task": "a",
+      "title": "Cut off"
+    }
+  ],
+  "schedules": [
+    {
+      "id": "F1000000-0000-0000-0000-000000000001",
+      "isOn": true,
+      "name": "Morning news",
+      "nextAt": "2026-12-28T06:30:00Z",
+      "prompt": "Sum up the front page",
+      "spaceID": "B0000000-0000-0000-0000-000000000002",
+      "startURL": "https://news.example.com/",
+      "timing": {
+        "days": [
+          2,
+          6
+        ],
+        "hour": 8,
+        "kind": "weekly",
+        "minute": 30
+      }
+    },
+    {
+      "id": "F1000000-0000-0000-0000-000000000002",
+      "isOn": false,
+      "name": "Check the price of the kettle",
+      "prompt": "Check the price of the kettle",
+      "timing": {
+        "at": "2026-12-26T09:00:00Z",
+        "kind": "once"
+      }
+    }
+  ]
+}

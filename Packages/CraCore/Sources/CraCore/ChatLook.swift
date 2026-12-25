@@ -21,6 +21,9 @@ public enum ChatLook {
     /// Actions under an answer, and the line over it with the room to the first words.
     public static let actionSide: CGFloat = 24, actionsGap: CGFloat = 12, workedHeight: CGFloat = 37, problemGap: CGFloat = 8
 
+    /// The steps under that line, once it is pressed: how far apart they stand, and the chevron beside the line.
+    public static let stepSpacing: CGFloat = 6, chevron = CGSize(width: 4, height: 8), chevronGap: CGFloat = 8, chevronLine: CGFloat = 1.5
+
     /// The field: one line high until more is typed, then up to `fieldLines`.
     public static let fieldRadius: CGFloat = 24, fieldInset: CGFloat = 8, fieldBottom: CGFloat = 15, fieldLines = 8
     public static let chipHeight: CGFloat = 26, buttonSide: CGFloat = 32, buttonGap: CGFloat = 4, pillHeight: CGFloat = 32, pillGap: CGFloat = 8

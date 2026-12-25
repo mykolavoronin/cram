@@ -2184,6 +2184,8 @@ struct TabRowModel: Equatable {
     var audible: Bool
     var muted: Bool
     var unread: Bool
+    /// An Autopilot task works in the tab, asks something, or left news: in the face's and the dot's place.
+    var taskMark: AutopilotRowNotes.Mark = .none
     var navigatedAway: Bool
     var focusRing: Bool
     /// The page's site is in developer mode: Arc rings the open tab (TabHighlightState.developerTab).
@@ -2303,6 +2305,9 @@ final class TabRowView: SidebarRowView, ArcTooltipTarget, NSTextFieldDelegate {
         if (m.subtitle == nil) != (model?.subtitle == nil) || m.depth != model?.depth || m.navigatedAway != model?.navigatedAway {
             needsLayout = true
         }
+        // A task's line comes, goes and changes in step with its mark.
+        let line = m.taskMark != model?.taskMark && !overIcon ? shownSubtitle ?? "" : nil
+        let titleAt = line == nil ? nil : titleLabel.layer?.position
         model = m
         renameSweep.update(effectToken: m.tidyRename?.token, editing: m.editing)
         if overIcon, !canReset { overIcon = false; stopWatchingFlags(); needsLayout = true }
@@ -2312,7 +2317,9 @@ final class TabRowView: SidebarRowView, ArcTooltipTarget, NSTextFieldDelegate {
         refreshResponsiveTitle()
         titleLabel.textColor = colors.textPrimary.multipliedAlpha(m.fade)
         refreshSubtitle()
+        if let line { changeTaskLine(from: line, titleFrom: titleAt) }
         setAccessibilityLabel(m.title)
+        setAccessibilityHelp(m.taskMark == .none ? nil : m.subtitle)
         // The open tab's row reads as selected, as Arc's does (#1085).
         setAccessibilitySelected(SidebarRowAccessibility.selected(openInWindow: m.selected))
         if m.editing != (renameField != nil) {
@@ -2654,6 +2661,18 @@ final class TabRowView: SidebarRowView, ArcTooltipTarget, NSTextFieldDelegate {
         }
     }
 
+    /// The question slides in under the tab's name as the icon's hover line does; one line fades into another.
+    private func changeTaskLine(from old: String, titleFrom: CGPoint?) {
+        guard window != nil else { return }
+        let shows = shownSubtitle != nil
+        if old.isEmpty == shows { return slideSubtitle(appearing: shows, titleFrom: titleFrom, leavingText: old) }
+        guard shows, shownSubtitle != old else { return }
+        let fade = CATransition()
+        fade.type = .fade
+        fade.duration = Design.Motion.fade
+        subtitleLabel.layer?.add(fade, forKey: "taskLine")
+    }
+
     private func watchFlags() {
         separating = NSEvent.modifierFlags.contains(.command)
         guard flagsMonitor == nil else { return }
@@ -2758,6 +2777,13 @@ final class TabRowView: SidebarRowView, ArcTooltipTarget, NSTextFieldDelegate {
         subtitleLabel.stringValue = shownSubtitle ?? ""
         // Arc draws the subtitle bright while the rename sweeps in.
         subtitleLabel.textColor = renameSweep.isActive ? colors.textPrimary : colors.textTertiary
+        // What a task asks stands in italics, as something said.
+        let asks = model?.taskMark == .question && !overIcon
+        if asks != leansSubtitle {
+            leansSubtitle = asks
+            let font = NSFont.systemFont(ofSize: Design.TypeSize.caption)
+            subtitleLabel.font = asks ? NSFontManager.shared.convert(font, toHaveTrait: .italicFontMask) : font
+        }
         subtitleLabel.isHidden = shownSubtitle == nil || renameField != nil
     }
 
@@ -2815,12 +2841,14 @@ final class TabRowView: SidebarRowView, ArcTooltipTarget, NSTextFieldDelegate {
     /// For cra://debug?rowControls: the row's trailing controls left to right, with their x (#944).
     var debugTrailing: String {
         var names: [(NSView, String)] = [(peekBadge, "peek"), (closeButton, "close"), (unreadDot, "unread"),
-                                         (agentFace, "agent"), (shareInsteadButton, "share")]
+                                         (agentFace, "agent"), (taskMark, "task"), (shareInsteadButton, "share")]
         if let sound = soundControl.view { names.append((sound, "sound")) }
         let shown = names.filter { $0.0.superview != nil && !$0.0.isHidden }.sorted { $0.0.frame.minX < $1.0.frame.minX }
         return shown.isEmpty ? "none" : shown.map { "\($0.1)@\(Int($0.0.frame.minX))" }.joined(separator: " ")
     }
     private lazy var agentFace = AgentFaceView()
+    private lazy var taskMark = TaskMarkView()
+    private var leansSubtitle = false
     /// Mark in the sidebar ▸ Glow around the row (Discussion #1227), or ▸ Tinted row (#1123), there while it shows.
     private var agentGlow: AgentRowGlowLayer?
     private var agentTint: AgentTintLayer?
@@ -2913,7 +2941,11 @@ final class TabRowView: SidebarRowView, ArcTooltipTarget, NSTextFieldDelegate {
         }) {
             needsLayout = true
         }
-        if m.agent && !isHovered && !m.editing {
+        let marksTask = Self.marksTask(m)
+        if marksTask && !isHovered && !m.editing {
+            taskMark.show(m.taskMark, colors: colors)
+            shown.append(taskMark)
+        } else if m.agent && !isHovered && !m.editing {
             agentFace.show(fill: colors.textPrimary)
             shown.append(agentFace)
         }
@@ -2923,7 +2955,7 @@ final class TabRowView: SidebarRowView, ArcTooltipTarget, NSTextFieldDelegate {
             peekBadge.show(peek, flip: false, colors: colors)
             shown.append(peekBadge)
         }
-        if m.unread && !m.selected && !isHovered {
+        if m.unread && !marksTask && !m.selected && !isHovered {
             unreadDot.layer?.backgroundColor = colors.textPrimary.withAlphaComponent(0.55).cgColor
             shown.append(unreadDot)
         }
@@ -2961,9 +2993,13 @@ final class TabRowView: SidebarRowView, ArcTooltipTarget, NSTextFieldDelegate {
             if v.superview == nil { addSubview(v) }
             v.isHidden = false
         }
+        if shown.contains(where: { $0 === taskMark }), !accessories.contains(where: { $0 === taskMark }) { taskMark.appear() }
         accessories = shown
         needsLayout = true
     }
+
+    /// News is told by a dot only on a tab that isn't open, as an unread tab's is.
+    private static func marksTask(_ m: TabRowModel) -> Bool { m.taskMark != .none && !(m.taskMark == .news && m.selected) }
 
     override func layout() {
         super.layout()
@@ -2996,7 +3032,7 @@ final class TabRowView: SidebarRowView, ArcTooltipTarget, NSTextFieldDelegate {
         // is also under a live folder's refresh button (FolderRowView, Arc lines them up too).
         let trailing = TabRowTrailing.layout(rowWidth: bounds.width, textX: x, controls: accessories.map {
             TabRowTrailing.Control(width: $0.frame.width,
-                                   slot: $0 === unreadDot || ($0 === peekBadge && !isHovered) || $0 === agentFace ? Self.closeSize : nil,
+                                   slot: $0 === unreadDot || ($0 === peekBadge && !isHovered) || $0 === agentFace || $0 === taskMark ? Self.closeSize : nil,
                                    gapAfter: $0 === shareInsteadButton ? 0 : TabRowTrailing.controlGap)
         })
         for (v, vx) in zip(accessories, trailing.controlX) {
@@ -3043,9 +3079,10 @@ final class TabRowView: SidebarRowView, ArcTooltipTarget, NSTextFieldDelegate {
     /// it, so the resting set is the one the title is written for (TabRowTrailing.restingControls).
     private var restingTrailingControls: [TabRowTrailing.Control] {
         guard let m = model, !m.editing else { return [] }
-        return TabRowTrailing.restingControls(agentFace: m.agent ? agentFace.frame.width : nil,
+        let marksTask = Self.marksTask(m)
+        return TabRowTrailing.restingControls(agentFace: marksTask ? TaskMarkLook.pill.width : m.agent ? agentFace.frame.width : nil,
                                               peekBadge: m.peekIcon != nil ? peekBadge.frame.width : nil,
-                                              unreadDot: m.unread && !m.selected ? unreadDot.frame.width : nil,
+                                              unreadDot: m.unread && !marksTask && !m.selected ? unreadDot.frame.width : nil,
                                               slot: Self.closeSize)
     }
 
@@ -5685,6 +5722,8 @@ enum GroupIconReadout {
             case .easel: drawn = SpaceListView.easelGlyph
             case .note: drawn = SpaceListView.noteGlyph
             case .chat: drawn = SpaceListView.chatGlyph
+            case .repeats: drawn = SpaceListView.repeatGlyph
+            case .task: drawn = SpaceListView.taskGlyph
             case .tab(_, let key): drawn = list.favicons.image(forKey: key)
             case .folder, .picked, .maker, .empty: drawn = nil
             }

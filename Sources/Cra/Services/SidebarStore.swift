@@ -86,6 +86,7 @@ final class SidebarStore {
             if settings.tidyTabTitles != oldValue.tidyTabTitles { tidyTabTitlesChanged(settings.tidyTabTitles) }
             if settings.tidyGroupNames != oldValue.tidyGroupNames { tidyGroupNamesChanged(settings.tidyGroupNames) }
             if settings.notifyMe != oldValue.notifyMe { notifyMeChanged(settings.notifyMe) }
+            if settings.autopilot != oldValue.autopilot { autopilotChanged(settings.autopilot) }
             if settings.maxEngine != oldValue.maxEngine { maxEngineChanged(settings.maxEngine) }
         }
     }
@@ -154,6 +155,9 @@ final class SidebarStore {
 
     /// Max ▸ Notify Me turned on or off: checks start, or the one under way stops (PageWatchService).
     @ObservationIgnored var notifyMeChanged: (Bool) -> Void = { _ in }
+
+    /// Max ▸ Autopilot turned on or off: off stops every run (AutopilotService).
+    @ObservationIgnored var autopilotChanged: (Bool) -> Void = { _ in }
 
     @ObservationIgnored var maxEngineChanged: (MaxEngine) -> Void = { _ in }
 
@@ -3972,10 +3976,11 @@ extension SidebarStore {
         forgetClosedPinnedTab(id)
         // Empty panes never had a page and incognito pages leave no trace: nothing for the Library. An incognito tab is
         // kept in memory for its window's ⇧⌘T only, as Arc and Chrome do (#1369).
-        if !it.isEmptyTab, isIncognito(space: sid) {
+        let blank = it.isEmptyTab || it.tab.map { [RepeatTab.newRepeat, RepeatTab.newTask].contains($0.url) } == true
+        if !blank, isIncognito(space: sid) {
             closedIncognito.closed(ArchivedItem(archivedAt: clock.now, reason: reason, sourceSpaceID: sid, wasPinned: pinned, item: it,
                                                 sourceFolderID: folder, sourceIndex: index, clearBatchID: clearBatchID))
-        } else if !it.isEmptyTab {
+        } else if !blank {
             archiveInFront(ArchivedItem(archivedAt: clock.now, reason: reason, sourceSpaceID: sid, wasPinned: pinned, item: it,
                                         sourceFolderID: folder, sourceIndex: index, clearBatchID: clearBatchID))
             if !settings.reopenClosedTabKeepsSelection || selectedIn.contains(where: { w, space in focusedSpaceID(window: w) == space }) {

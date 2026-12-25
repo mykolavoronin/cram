@@ -27,7 +27,8 @@ you can send. Code is welcome too, within the few rules below.
   that can run Apple Intelligence and asking to turn it on when it's off.
   Cram adds one more, off until somebody picks it: Settings ▸ Max ▸ "Runs on" gives the Mac's Max features to an
   AI command-line tool the person has installed and signed in to (Claude Code, Codex, Gemini CLI), which sends what the
-  feature works with to its provider (`MaxEngine`, `MaxCLI`).
+  feature works with to its provider (`MaxEngine`, `MaxCLI`). Autopilot runs only on such a tool and has a switch of its own
+  ([docs/autopilot.md](docs/autopilot.md)).
 - **Translations by their own maintainers.** Cra's own text follows the system language once a
   language is 90 % translated, each language kept by a volunteer (see
   [Translating Cra](#translating-cra)). Web pages and Chromium's own dialogs already follow the

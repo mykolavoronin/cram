@@ -150,6 +150,12 @@ final class SettingsNavigation {
         endSearch()
         light("Ad blocker", on: SettingsPlace(.privacy))
     }
+
+    /// Max with Autopilot's row lit.
+    func showAutopilot() {
+        endSearch()
+        light("Autopilot", on: SettingsPlace(.max))
+    }
 }
 
 /// Arc's Settings window (measured on Arc 1.172.2, 11 and 12 Nov 2026, GitHub #372): close button only, the
@@ -181,6 +187,8 @@ final class SettingsWindowController: NSWindowController {
     func editFilters() { nav.editFilters() }
     /// Edit Ad Block Filters…, with uBlock Origin chosen but not installed.
     func showAdBlocker() { nav.showAdBlocker() }
+    /// Autopilot…, while it is off or has no tool to run on.
+    func showAutopilot() { nav.showAutopilot() }
     var blockLists: BlockListsSheetState { nav.blockLists }
     /// Shortcuts with `action` chosen.
     func showShortcut(_ action: String) {

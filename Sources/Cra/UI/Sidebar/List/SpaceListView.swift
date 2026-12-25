@@ -884,6 +884,7 @@ final class SpaceListView: NSView, NSDraggingSource {
             }
         }
 
+        let tasks = AutopilotService.shared.rowNotes
         let glassOpacity = SidebarControlGlass.rowOpacity(in: store.settings)
         if glassOpacity == nil { spareSelectionGlass = nil }
 
@@ -925,7 +926,7 @@ final class SpaceListView: NSView, NSDraggingSource {
                 let navigatedAway = pinned && tab.url != tab.savedURL && !tab.savedURL.isEmpty
                 // An easel's row has an easel glyph, not a favicon (Arc's EaselCellView).
                 let (img, flip) = Self.nativeGlyph(tab).map { ($0, false) } ?? icon(tab.iconKey)
-                if !self.favicons.hasOwnImage(forKey: tab.iconKey) {
+                if RepeatTab.page(fromURL: tab.url) == nil, !self.favicons.hasOwnImage(forKey: tab.iconKey) {
                     // A tab that never loaded here, or shows only its host's icon (#909): its site's icon, the rows on screen before those near it
                     // and those of spaces paged out of view.
                     let visible = self.placed(row).intersects(self.scrollView.contentView.bounds)
@@ -937,7 +938,9 @@ final class SpaceListView: NSView, NSDraggingSource {
                 let developerMode = store.settings.isDeveloperMode(url: tab.url)
                 // Tidy Tab Titles' rename: "Double-click to rename" under the new name for a few seconds.
                 let tidyRename = tidyEffects[item.id]
-                let subtitle = tidyRename != nil ? TidyTitlesService.subtitle : tab.sidebarSubtitle(developerMode: developerMode)
+                // What Autopilot does in this tab, or a repeating task's news.
+                let task = tasks.note(tab: item.id, url: tab.url)
+                let subtitle = tidyRename != nil ? TidyTitlesService.subtitle : task?.line ?? tab.sidebarSubtitle(developerMode: developerMode)
                 let title = Self.shownTitle(item, showsPage: RenamedTabTitle.showsPage(
                     enabled: store.settings.renamedPinnedTabsShowPage, renamed: item.title != nil, pinned: pinned, navigatedAway: navigatedAway))
                 let liveIcon = tab.liveItemURL != nil && tab.customIconKey == nil
@@ -954,6 +957,7 @@ final class SpaceListView: NSView, NSDraggingSource {
                     capturing: capturing.contains(item.id), shared: shared.contains(item.id),
                     canShareInstead: shareInstead.contains(item.id), agent: agents.contains(item.id),
                     agentMark: agents.contains(item.id) ? agentMark : .none, audible: audible.contains(item.id), muted: tab.muted, unread: item.isUnread,
+                    taskMark: task?.mark ?? .none,
                     navigatedAway: navigatedAway,
                     focusRing: focusID == item.id, developerMode: developerMode, peeked: row.peeked,
                     homeIcon: homeImg, homeFlipIcon: homeFlip,
@@ -1081,11 +1085,24 @@ final class SpaceListView: NSView, NSDraggingSource {
         return image
     }()
 
-    /// The glyph of a tab that shows an easel, a note or a chat, unless an icon was picked for it; nil for a page.
+    /// A repeating task's and a new Autopilot task's, likewise.
+    static let repeatGlyph = PartIconImage.glyph(.repeat)
+    static let taskGlyph = PartIconImage.glyph(.task)
+
+    /// The glyph of a tab that shows an easel, a note, a chat or a repeating task, unless an icon was picked for it; nil for a page.
     static func nativeGlyph(_ tab: TabData) -> NSImage? {
         guard tab.customIconKey == nil else { return nil }
         if Easel.id(fromURL: tab.url) != nil { return easelGlyph }
         if Chat.id(fromURL: tab.url) != nil { return chatGlyph }
+        switch RepeatTab.page(fromURL: tab.url) {
+        case .task(let id):
+            // The Morning Brief has a sun.
+            let made = AutopilotService.shared.library.schedule(id)?.template
+            return made.flatMap { NSImage(systemSymbolName: $0.symbol, accessibilityDescription: L10n.tr("Repeating task")) } ?? repeatGlyph
+        case .newRepeat: return repeatGlyph
+        case .newTask: return taskGlyph
+        case nil: break
+        }
         return Note.id(fromURL: tab.url) != nil ? noteGlyph : nil
     }
 
@@ -1117,6 +1134,8 @@ final class SpaceListView: NSView, NSDraggingSource {
         case .easel: return (shown, Self.easelGlyph, false)
         case .note: return (shown, Self.noteGlyph, false)
         case .chat: return (shown, Self.chatGlyph, false)
+        case .repeats: return (shown, Self.repeatGlyph, false)
+        case .task: return (shown, Self.taskGlyph, false)
         case .folder, .empty: return (shown, nil, false)
         }
         guard let image = favicons.image(forKey: key) else { return (shown, nil, false) }

@@ -5,7 +5,7 @@ import CraEngine
 /// Views come and go (a tab put to sleep, a second window); an answer under way goes on without them.
 @MainActor
 final class ChatSession {
-    enum Phase: Equatable { case idle, reading, waiting, thinking, writing }
+    enum Phase: Equatable { case idle, reading, waiting, thinking, writing, working }
 
     private(set) var chat: Chat
     private(set) var phase = Phase.idle
@@ -23,7 +23,18 @@ final class ChatSession {
     private var started = Date()
     private var closed = false
 
-    init(_ chat: Chat) { self.chat = chat }
+    /// The Autopilot task under way in this chat.
+    private(set) var run: UUID?
+
+    init(_ chat: Chat) {
+        self.chat = chat
+        // The chat was closed, or Cra quit, while its task ran.
+        guard let open = chat.openRun, let known = AutopilotService.shared.library.run(open) else { return }
+        if known.outcome == nil {
+            (run, phase) = (open, .working)
+            follow(open)
+        } else if self.chat.report(known) { ChatFiles.save(self.chat) }
+    }
 
     var isAnswering: Bool { phase != .idle }
     var isWatched: Bool { !watchers.allObjects.isEmpty }
@@ -85,6 +96,45 @@ final class ChatSession {
         }
     }
 
+    // MARK: A task
+
+    /// Autopilot does `task` in the page this chat is about: its steps, questions and end show here.
+    func work(on task: String, run: UUID) {
+        guard !isAnswering else { return }
+        chat.give(task, run: run, at: Date())
+        ChatFiles.save(chat)
+        problem = nil
+        incoming = ""
+        (self.run, phase) = (run, .working)
+        follow(run)
+    }
+
+    /// The question the task waits on.
+    var ask: AutopilotAsk? { run.flatMap(AutopilotService.shared.ask(of:)) }
+
+    private struct Sight: Equatable {
+        let run: AutopilotRun?
+        let ask: AutopilotAsk?
+        let progress: AutopilotProgress?
+    }
+
+    /// Shows the run as it is, and again whenever it changes.
+    private func follow(_ id: UUID) {
+        let service = AutopilotService.shared
+        observeChanges(for: self, of: { _ in
+            let run = service.library.run(id)
+            return Sight(run: run, ask: service.ask(of: id), progress: run.map(service.progress(of:)))
+        }) { session, now in
+            guard session.run == id, !session.closed else { return }
+            if let run = now.run, run.outcome == nil { return session.changed() }
+            (session.run, session.phase) = (nil, .idle)
+            if let run = now.run { session.chat.report(run) }
+            ChatFiles.save(session.chat)
+            session.changed()
+            ChatFiles.letGo(session)
+        }
+    }
+
     private func move(to phase: Phase) {
         guard isAnswering, self.phase != phase else { return }
         self.phase = phase
@@ -94,6 +144,7 @@ final class ChatSession {
     /// Stop: the tool ends, and what it wrote stays.
     func stop() {
         guard isAnswering else { return }
+        if let run { return AutopilotService.shared.stop(run) }
         task?.cancel()
         finish(stopped: true)
     }
@@ -123,6 +174,8 @@ final class ChatSession {
     /// Deleted: nothing under way writes it back.
     func discard() {
         closed = true
+        if let run { AutopilotService.shared.stop(run) }
+        run = nil
         task?.cancel()
         task = nil
         phase = .idle
@@ -212,6 +265,9 @@ enum ChatFiles {
         stores[id] = store
         return store
     }
+
+    /// The open chat a task was given in, also once it is over.
+    static func session(of run: UUID) -> ChatSession? { sessions.values.first { $0.chat.turns.contains { $0.run == run } } }
 
     static func session(_ id: UUID) -> ChatSession {
         if let open = sessions[id] { return open }

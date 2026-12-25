@@ -17,7 +17,7 @@ extension PageWatchService {
 }
 
 extension PageWatchNotifier {
-    fileprivate static let system = SystemPageWatchNotificationCenter.make()
+    static let system = SystemPageWatchNotificationCenter.make()
 
     /// `cra://debug?notifications=`: the center Notify Me and Chromium's page banners share (#1310).
     static func debugSystemCenter() async -> String { await system?.debugState() ?? "no center (no app bundle)" }
@@ -35,6 +35,11 @@ extension AppDelegate {
         if let system = PageWatchNotifier.system {
             system.appIsActive = { NSApp.isActive }
             system.opened = { [weak self] info in
+                if let run = info[NotificationCenterRelay.autopilotKey].flatMap(UUID.init(uuidString:)) {
+                    NSApp.activate(ignoringOtherApps: true)
+                    (NSApp.delegate as? AppDelegate)?.showRun(run)
+                    return
+                }
                 guard let target = PageWatchNotifier.target(of: info) else { return }
                 self?.openWatchedPage(target.url, profileID: target.profileID)
             }
