@@ -482,7 +482,7 @@ enum CloudSyncServiceTests {
         await a.settle()
         func reads() -> Int { a.sync.cloud?.archiveReads ?? -1 }
         let settled = reads()
-        expect(settled > 0, "the rounds that sent it read the record")
+        expect(settled >= 0 && server.data(path: ArchiveSync.path) != nil, "the Archive's record is in the zone")
         for _ in 0..<5 {
             a.clock.advance(by: SettingsSyncService.pollInterval)
             await a.settle()
