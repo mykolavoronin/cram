@@ -92,6 +92,16 @@ struct MaxEngineTests {
         #expect(MaxMasterSwitch.engineDetail(.codex, installed: true, anyInstalled: true, problem: .signedOut)?.contains("Codex") == true)
     }
 
+    /// The introduction kept saying "with Apple Intelligence on this Mac" while a tool answered.
+    @Test func theIntroductionNamesWhatMaxRunsOn() {
+        #expect(MaxMasterSwitch.intro(.appleIntelligence).contains("Apple Intelligence on this Mac"))
+        for engine in MaxEngine.allCases where engine != .appleIntelligence {
+            let intro = MaxMasterSwitch.intro(engine)
+            #expect(intro.contains(engine.title))
+            #expect(!intro.contains("Apple Intelligence") && !intro.contains("on this Mac"))
+        }
+    }
+
     /// Nothing may leave the Mac until somebody picks a tool, also after a downgrade or a newer Cra's unknown one.
     @Test func appleIntelligenceIsTheDefault() throws {
         #expect(AppSettings().maxEngine == .appleIntelligence)

@@ -31,6 +31,15 @@ public enum MaxMasterSwitch {
 
     // MARK: With an AI command-line tool (MaxEngine)
 
+    /// The pane's introduction, naming what Max runs on.
+    public static func intro(_ engine: MaxEngine) -> String {
+        guard engine != .appleIntelligence else {
+            return L10n.tr("Let Cra do more for you with Max, so you can do less. Power up your browsing with Apple Intelligence on this Mac and spend time on the things that matter — on or off screen.")
+        }
+        let name = engine.title
+        return L10n.tr("Let Cra do more for you with Max, so you can do less. Power up your browsing with \(name) and spend time on the things that matter — on or off screen.")
+    }
+
     /// What the "Runs on" row says under its name: why the picked tool can't answer, or which tools could be picked.
     public static func engineDetail(_ engine: MaxEngine, installed: Bool, anyInstalled: Bool, problem: MaxCLIError?) -> String? {
         guard engine != .appleIntelligence else {
