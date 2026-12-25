@@ -6,14 +6,28 @@ import Foundation
 public enum AddPaneMenu {
     public enum Item: Equatable, Sendable {
         case page, newNote, newEasel, note(UUID), tab(UUID)
-        /// Autopilot's commands, in the app only once they are registered under these ids.
-        case schedule, autopilot
+        /// The chat's command and Autopilot's two, in the app only once they are registered under these ids.
+        case chat, schedule, autopilot
 
         public var actionID: String? {
             switch self {
+            case .chat: "openChat"
             case .schedule: "autopilotSchedule"
             case .autopilot: "autopilot"
             default: nil
+            }
+        }
+
+        /// A tile's name in `AppSettings.addMenuHidden`; nil for a row.
+        public var tileKey: String? {
+            switch self {
+            case .page: "page"
+            case .chat: "chat"
+            case .newNote: "note"
+            case .schedule: "repeat"
+            case .autopilot: "task"
+            case .newEasel: "easel"
+            case .note, .tab: nil
             }
         }
     }
@@ -35,16 +49,36 @@ public enum AddPaneMenu {
 
     public static let noteLimit = 3, tabLimit = 6
 
+    /// The tiles left out until they are picked behind the "…" (`AppSettings.addMenuHidden`).
+    public static let hiddenAtFirst = ["easel"]
+
+    /// Every tile there can be, in order. No note, easel, chat or task is made in an incognito window, as it would stay
+    /// on the Mac.
+    public static func allTiles(incognito: Bool, hasAction: (String) -> Bool = { _ in false }) -> [Row] {
+        let page = Row(.page, L10n.tr("Page"))
+        guard !incognito else { return [page] }
+        return [page, Row(.chat, L10n.tr("Chat")), Row(.newNote, L10n.tr("Note")), Row(.schedule, L10n.tr("Repeat")),
+                Row(.autopilot, L10n.tr("Task")), Row(.newEasel, L10n.tr("Easel"))]
+            .filter { $0.item.actionID.map(hasAction) ?? true }
+    }
+
+    /// The tiles that show: all but the hidden ones, and never none.
+    public static func tiles(hidden: [String], incognito: Bool, hasAction: (String) -> Bool = { _ in false }) -> [Row] {
+        let all = allTiles(incognito: incognito, hasAction: hasAction)
+        let shown = all.filter { row in !hidden.contains { $0 == row.item.tileKey } }
+        return shown.isEmpty ? Array(all.prefix(1)) : shown
+    }
+
+    /// `hidden` once the tile `key` is picked behind the "…": shown again if it was hidden, else hidden.
+    public static func toggled(_ key: String, hidden: [String]) -> [String] {
+        hidden.contains(key) ? hidden.filter { $0 != key } : hidden + [key]
+    }
+
     /// `tabs`: the space's tabs in sidebar order; `panes`: those showing now. A note open in a tab is listed as that
-    /// tab. No note or easel is made in an incognito window, as it would stay on the Mac.
+    /// tab.
     public static func sections(tabs: [Entry], panes: Set<UUID>, notes: [(id: UUID, title: String)], incognito: Bool,
-                                hasAction: (String) -> Bool = { _ in false }) -> [Section] {
-        var new = [Row(.page, L10n.tr("Web Page"))]
-        if !incognito {
-            new += [Row(.newNote, L10n.tr("Note")), Row(.newEasel, L10n.tr("Easel"))]
-            new += [Row(.schedule, L10n.tr("Schedule")), Row(.autopilot, L10n.tr("Autopilot"))]
-                .filter { $0.item.actionID.map(hasAction) ?? false }
-        }
+                                hidden: [String] = hiddenAtFirst, hasAction: (String) -> Bool = { _ in false }) -> [Section] {
+        let new = tiles(hidden: hidden, incognito: incognito, hasAction: hasAction)
         let open = Set(tabs.compactMap { Note.id(fromURL: $0.url) })
         let recent = incognito ? [] : notes.filter { !open.contains($0.id) }.prefix(noteLimit).map { Row(.note($0.id), $0.title) }
         let others = tabs.filter { !panes.contains($0.id) && !$0.url.isEmpty }.prefix(tabLimit).map { Row(.tab($0.id), $0.title) }
@@ -54,17 +88,19 @@ public enum AddPaneMenu {
 
     // MARK: Layout, in points
 
-    /// What is new stands in tiles, four to a row; notes and open tabs are rows under a heading each. Dia's Add,
+    /// What is new stands in tiles, five to a row with the "…" under them; notes and open tabs are rows under a heading each. Dia's Add,
     /// measured on Elena's recording of 25 Dec 2026: tiles 84 by 76, shade corners 8, the pill 57 by 24.
-    public static let tile = CGSize(width: 78, height: 74), columns = 4
+    public static let tile = CGSize(width: 74, height: 78), columns = 5
     public static let rowHeight: CGFloat = 32, headingHeight: CGFloat = 26, inset: CGFloat = 10
     public static let width: CGFloat = 2 * inset + CGFloat(columns) * tile.width
+    /// The strip under the tiles that holds the "…".
+    public static let moreHeight: CGFloat = 16
     /// Above and below the rule over a heading.
     public static let gap: CGFloat = 6
     /// From the button's bottom edge to the menu.
     public static let drop: CGFloat = 6
-    /// Under the pointer a tile's picture leans and grows this much, in this time.
-    public static let lean: Double = 4, growth: Double = 1.08, leanDuration: Double = 0.12
+    /// Under the pointer a tile's picture leans, grows and rises this much, on `Design.Motion.lively`.
+    public static let lean: Double = 5, growth: Double = 1.12, rise: Double = 2
 
     public struct Layout: Equatable, Sendable {
         /// Each item's frame, the tiles first, y down from the menu's top.
@@ -72,6 +108,8 @@ public enum AddPaneMenu {
         /// Each heading's frame and the rule over it.
         public var headings: [CGRect] = [], rules: [CGFloat] = []
         public var height: CGFloat = 0
+        /// The "…" under the tiles.
+        public var more = CGRect.zero
 
         public init(counts: [Int]) {
             var y = inset
@@ -82,6 +120,8 @@ public enum AddPaneMenu {
                                             width: tile.width, height: tile.height))
                     }
                     y += CGFloat((count + columns - 1) / columns) * tile.height
+                    more = CGRect(x: width / 2 - 16, y: y, width: 32, height: moreHeight)
+                    y += moreHeight
                 } else {
                     y += gap
                     rules.append(y)

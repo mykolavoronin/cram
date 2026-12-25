@@ -440,6 +440,9 @@ final class SidebarActions {
     var toggleReader: (UUID?) -> Void = { _ in }
     /// Split view: close one pane (Arc: "Close this Split Pane").
     var closePane: (UUID) -> Void = { _ in }
+    /// A pane shrunk to its picture beside Add, and brought back (MinimizedPanes).
+    var minimizePane: (UUID) -> Void = { _ in }
+    var restorePane: (UUID) -> Void = { _ in }
     /// Split view: move a pane out into its own tab (Arc: "Separate Tab from Split").
     var separatePane: (UUID) -> Void = { _ in }
     /// Split view: put the panes in a layout from the pane's split menu, that pane the big one (Links ▸ "Stack panes in a split").

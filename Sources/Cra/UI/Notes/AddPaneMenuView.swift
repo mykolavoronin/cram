@@ -124,6 +124,9 @@ final class AddPaneMenuView: NSView, ArcMenuContent {
     private let places: AddPaneMenu.Layout
     private let colors: SidebarCreationMenuColors
     private let onPick: (Int?) -> Void
+    /// The "…" pressed, with its frame here.
+    var onMore: (NSRect) -> Void = { _ in }
+    private let more = NSImageView()
     private var icons: [NSImageView] = []
     /// Behind the picked item.
     private let shade = NSView()
@@ -158,6 +161,15 @@ final class AddPaneMenuView: NSView, ArcMenuContent {
         shade.layer?.cornerCurve = .continuous
         shade.isHidden = true
         addSubview(shade)
+        more.frame = places.more
+        more.image = SidebarSymbols.image("ellipsis", size: Design.TypeSize.body, weight: .semibold)
+        more.imageScaling = .scaleNone
+        more.contentTintColor = colors.shortcut
+        more.toolTip = L10n.tr("Choose What Add Shows")
+        more.setAccessibilityElement(true)
+        more.setAccessibilityRole(.menuButton)
+        more.setAccessibilityLabel(L10n.tr("Choose What Add Shows"))
+        addSubview(more)
         for y in places.rules {
             let rule = NSView(frame: NSRect(x: 0, y: y, width: AddPaneMenu.width, height: 1))
             rule.wantsLayer = true
@@ -179,7 +191,7 @@ final class AddPaneMenuView: NSView, ArcMenuContent {
             button.tag = index
             addSubview(button)
             let icon = NSImageView(frame: index < tiles
-                ? NSRect(x: frame.midX - 18, y: frame.minY + 9, width: 36, height: 36)
+                ? NSRect(x: frame.midX - 21, y: frame.minY + 12, width: 42, height: 34)
                 : NSRect(x: frame.minX + 10, y: frame.midY - 8, width: 16, height: 16))
             icon.image = item.image
             icon.imageScaling = .scaleProportionallyDown
@@ -225,14 +237,13 @@ final class AddPaneMenuView: NSView, ArcMenuContent {
         guard index < tiles, !ReduceMotion.isOn, let layer = icons[index].layer else { return }
         let angle = CGFloat(leans ? AddPaneMenu.lean * .pi / 180 : 0), scale = CGFloat(leans ? AddPaneMenu.growth : 1)
         let x = (0.5 - layer.anchorPoint.x) * layer.bounds.width, y = (0.5 - layer.anchorPoint.y) * layer.bounds.height
+        let up = leans ? -AddPaneMenu.rise : 0
         let turned = CGAffineTransform(translationX: -x, y: -y).concatenating(CGAffineTransform(rotationAngle: angle))
-            .concatenating(CGAffineTransform(scaleX: scale, y: scale)).concatenating(CGAffineTransform(translationX: x, y: y))
+            .concatenating(CGAffineTransform(scaleX: scale, y: scale)).concatenating(CGAffineTransform(translationX: x, y: y + up))
         let target = CATransform3DMakeAffineTransform(turned)
-        let move = CABasicAnimation(keyPath: "transform")
+        let move = CASpringAnimation(keyPath: "transform", spring: Design.Motion.lively)
         move.fromValue = NSValue(caTransform3D: layer.presentation()?.transform ?? layer.transform)
         move.toValue = NSValue(caTransform3D: target)
-        move.duration = AddPaneMenu.leanDuration
-        move.timingFunction = CAMediaTimingFunction(name: .easeOut)
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         layer.transform = target
@@ -254,10 +265,23 @@ final class AddPaneMenuView: NSView, ArcMenuContent {
         return places.items.firstIndex { $0.contains(point) }
     }
 
-    override func mouseMoved(with event: NSEvent) { selected = index(at: event) }
+    private func overMore(_ event: NSEvent) -> Bool {
+        places.more.contains(convert(event.locationInWindow, from: nil))
+    }
+
+    override func mouseMoved(with event: NSEvent) {
+        selected = index(at: event)
+        more.contentTintColor = overMore(event) ? colors.ink : colors.shortcut
+    }
     override func mouseEntered(with event: NSEvent) { mouseMoved(with: event) }
-    override func mouseExited(with event: NSEvent) { selected = nil }
-    override func mouseDown(with event: NSEvent) { pressed = index(at: event) }
+    override func mouseExited(with event: NSEvent) {
+        selected = nil
+        more.contentTintColor = colors.shortcut
+    }
+    override func mouseDown(with event: NSEvent) {
+        if overMore(event) { return onMore(places.more) }
+        pressed = index(at: event)
+    }
     override func mouseUp(with event: NSEvent) {
         if let pressed, index(at: event) == pressed { onPick(pressed) }
         pressed = nil
@@ -295,12 +319,12 @@ extension MainWindowController {
     func showAddMenu(from anchor: NSView) {
         guard let parent = anchor.window, let current = selectedTabID else { return }
         ArcTooltipController.shared.dismiss()
-        let space = focusedSpace
+        let space = focusedSpace, hidden = store.settings.addMenuHidden
         let tabs = store.tabs(under: space.todayContainerID).compactMap { item in
             item.tab.map { (id: item.id, title: item.displayTitle, url: $0.url) }
         }
         let sections = AddPaneMenu.sections(tabs: tabs, panes: Set(store.paneTabIDs(for: current)),
-                                            notes: isIncognito ? [] : NoteFiles.all(), incognito: isIncognito,
+                                            notes: isIncognito ? [] : NoteFiles.all(), incognito: isIncognito, hidden: hidden,
                                             hasAction: { KeyBindingRegistry.shared.action($0) != nil })
         let items = sections.flatMap { $0.rows.map(\.item) }
         let menu = AddPaneMenuView(sections: sections.map { ($0.heading, $0.rows.map(addMenuItem)) },
@@ -313,20 +337,40 @@ extension MainWindowController {
         let screen = parent.screen?.visibleFrame ?? button.insetBy(dx: -1000, dy: -1000)
         let frame = AddPaneMenu.frame(button: button, height: menu.frame.height, screen: screen)
         menu.arrowX = min(max(0, button.midX - frame.minX), frame.width)
+        menu.onMore = { [weak self, weak menu, weak anchor] place in
+            guard let self, let menu, let anchor else { return }
+            let choices = self.addTileChoices { [weak self, weak anchor] key in
+                guard let self, let anchor else { return }
+                self.store.settings.addMenuHidden = AddPaneMenu.toggled(key, hidden: self.store.settings.addMenuHidden)
+                self.backForwardMenu.close()
+                self.showAddMenu(from: anchor)
+            }
+            choices.popUp(positioning: nil, at: NSPoint(x: place.minX, y: place.maxY), in: menu)
+        }
         backForwardMenu.present(menu, frame: frame, from: anchor)
     }
 
+    /// Behind the "…": every tile there can be, ticked when it shows.
+    private func addTileChoices(_ pick: @escaping (String) -> Void) -> NSMenu {
+        let menu = NSMenu(), hidden = store.settings.addMenuHidden
+        for row in AddPaneMenu.allTiles(incognito: isIncognito, hasAction: { KeyBindingRegistry.shared.action($0) != nil }) {
+            guard let key = row.item.tileKey else { continue }
+            let item = BlockMenuItem(title: row.title) { pick(key) }
+            item.state = hidden.contains(key) ? .off : .on
+            menu.addItem(item)
+        }
+        return menu
+    }
+
     private func addMenuItem(_ row: AddPaneMenu.Row) -> AddPaneMenuView.Item {
-        func glyph(_ symbol: String, size: CGFloat = 26) -> AddPaneMenuView.Item {
+        func glyph(_ symbol: String, size: CGFloat) -> AddPaneMenuView.Item {
             .init(title: row.title, image: SidebarSymbols.image(symbol, size: size, weight: .regular))
         }
         switch row.item {
-        case .page: return glyph("globe")
-        case .newNote: return glyph("square.and.pencil")
-        case .newEasel: return glyph("scribble")
+        case .page, .chat, .newNote, .newEasel, .schedule, .autopilot:
+            let art = AddTileArt.picture(row.item)
+            return .init(title: row.title, image: art.image, isGlyph: art.isGlyph)
         case .note: return glyph(Note.symbol, size: Design.TypeSize.body)
-        case .schedule: return glyph("calendar.badge.plus")
-        case .autopilot: return glyph("wand.and.stars")
         case .tab(let id):
             guard let tab = store.item(id)?.tab else { return glyph("globe", size: Design.TypeSize.body) }
             if let native = SpaceListView.nativeGlyph(tab) { return .init(title: row.title, image: native) }
@@ -343,7 +387,7 @@ extension MainWindowController {
         case .newEasel: addPane { EaselFiles.create().url }
         case .note(let id): addPane(url: Note.url(id))
         case .tab(let id): openTabInSplit(id)
-        case .schedule, .autopilot: if let id = item.actionID { sidebarActions.performAction(id) }
+        case .chat, .schedule, .autopilot: if let id = item.actionID { sidebarActions.performAction(id) }
         }
     }
 

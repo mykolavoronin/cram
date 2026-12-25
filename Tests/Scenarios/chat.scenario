@@ -10,23 +10,17 @@ cra://open?url=${ORIGIN}/reader-article.html
 expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
 wait 1
 cra://action/openChat
-wait 1.5
-cra://debug?chat=state&as=opened
-expect-log chat opened: title=.* reads=.+ busy=false typed= turns=$
+until-log cra://debug?chat=state&as=opened chat opened: title=.* reads=.+ busy=false typed= turns=$
 cra://debug?chat=ask:Summarize%20it&as=asked
 expect-log chat asked: .* busy=true typed= turns=Q:Summarize it$
-wait 3
-cra://debug?chat=state&as=answered
-expect-log chat answered: title=Summarize it .*busy=false typed= turns=Q:Summarize it\|A:\*\*Answer 1\*\* to Summarize it\..*Pages: .* \(read\)$
+until-log cra://debug?chat=state&as=answered chat answered: title=Summarize it .*busy=false typed= turns=Q:Summarize it\|A:\*\*Answer 1\*\* to Summarize it\..*Pages: .* \(read\)$
 cra://debug?chat=menu&as=menu
 expect-log chat menu: Read\|This Page\|All Open Tabs\|No Pages\|-
 # No page goes along once the person says so.
 cra://debug?chat=reads:nothing&as=nothing
 expect-log chat nothing: .*reads=- 
 cra://debug?chat=ask:And%20then&as=second
-wait 3
-cra://debug?chat=state&as=again
-expect-log chat again: .*\|Q:And then\|A:\*\*Answer 2\*\* to And then\..*Pages: none$
+until-log cra://debug?chat=state&as=again chat again: .*\|Q:And then\|A:\*\*Answer 2\*\* to And then\..*Pages: none$
 # ⌘T: a question asks on Return, in a tab of its own.
 cra://commandbar
 wait 1
@@ -37,11 +31,7 @@ cra://debug?key=%20,49,0
 cra://debug?key=m,46,0
 cra://debug?key=e,14,0
 cra://debug?key=?,44,0
-wait 1
-cra://debug?commandBarRows=ask
-expect-log Cra command bar rows ask: open=1 mode=newTab selected=0 other:why me\?
+until-log cra://debug?commandBarRows=ask Cra command bar rows ask: open=1 mode=newTab selected=0 other:why me\?
 cra://debug?key=%0D,36,0
-wait 4
-cra://debug?chat=state&as=bar
-expect-log chat bar: title=why me\? .*busy=false typed= turns=Q:why me\?\|A:\*\*Answer 1\*\* to why me\?
+until-log cra://debug?chat=state&as=bar chat bar: title=why me\? .*busy=false typed= turns=Q:why me\?\|A:\*\*Answer 1\*\* to why me\?
 reject-log fault:
