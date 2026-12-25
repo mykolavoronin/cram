@@ -11,7 +11,7 @@ wait 0.5
 cra://debug?toolbarItems=on
 expect-log toolbar items on: (.* )?siteControls add$
 cra://debug?addMenu=open
-expect-log add menu open: Web Page\|Note\|Easel
+expect-log add menu open: Page\|Note
 cra://debug?addMenu=Note
 expect-log add menu Note: picked$
 wait 1.5

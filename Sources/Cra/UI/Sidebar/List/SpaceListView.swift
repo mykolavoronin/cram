@@ -1186,7 +1186,8 @@ final class SpaceListView: NSView, NSDraggingSource {
             configure(view, content(of: row), folderMotion: motion)
             view.setKeyRing(keyRing != nil && Self.keyRingStop(row) == keyRing)
         }
-        // Arc hides the contents of a closing folder before the rows below it move.
+        // Arc hides the contents of a closing folder before the rows below it move. On cards they fold up under its name.
+        let folds = store.settings.folderCards && motion != nil
         let closingFolders = Set(toggledFolders.lazy.filter { !$0.expanded }.map(\.key))
         var closingChildren = Set<RowKey>()
         if !closingFolders.isEmpty {
@@ -1199,7 +1200,7 @@ final class SpaceListView: NSView, NSDraggingSource {
                 }
             }
         }
-        var gone: [SidebarRowView] = []
+        var gone: [SidebarRowView] = [], folding: [SidebarRowView] = []
         for (k, v) in views where !keep.contains(k) {
             if liftedKeys.contains(k) {
                 v.alphaValue = 0
@@ -1207,7 +1208,13 @@ final class SpaceListView: NSView, NSDraggingSource {
             }
             views[k] = nil
             if closingChildren.contains(k) {
-                retire(v)
+                guard folds else {
+                    retire(v)
+                    continue
+                }
+                v.isLeaving = true
+                TabHoverCardController.shared.cancel(v)
+                folding.append(v)
                 continue
             }
             v.isLeaving = true
@@ -1219,13 +1226,14 @@ final class SpaceListView: NSView, NSDraggingSource {
         let moved = rows[near].contains { row in oldRows[row.key].map { $0.frame != row.frame } ?? false }
         let layoutMotion = !fresh.isEmpty || !gone.isEmpty || moved ? motion : nil
         for row in rows[near] { views[row.key]?.applyDecor(row.decor, animated: synced) }
-        placeViews(motion: layoutMotion, fresh: fresh, gone: gone, landed: landed)
+        fold(folding)
+        placeViews(motion: layoutMotion, fresh: fresh, gone: gone, landed: landed, unrolls: folds && folderExpanded == true)
         settleGlowSpill(motion: layoutMotion)
         updateFolderCards(motion: layoutMotion, recolor: recolor, landed: landed)
         materializedAt = scrollView.contentView.bounds.minY
         updateDropChrome()
         synced = true
-        if let h = hovered, h.superview == nil || gone.contains(h) { hovered = nil }
+        if let h = hovered, h.superview == nil || h.isLeaving { hovered = nil }
         refreshHover()
         TabHoverCardController.shared.refresh(in: self)
         scrollToRenaming()
@@ -1503,8 +1511,26 @@ final class SpaceListView: NSView, NSDraggingSource {
 
     private func placed(_ row: Row) -> NSRect { row.frame.offsetBy(dx: 0, dy: row.decor.nudge) }
 
-    /// A row a drag lifted out shows at once when it lands back in the list.
-    private func placeViews(motion: SidebarRowMotion?, fresh: [SidebarRowView], gone: [SidebarRowView], landed: Set<RowKey> = []) {
+    /// The rows of a group closing on cards slide up under its name as they fade (GroupMotion).
+    private func fold(_ leaving: [SidebarRowView]) {
+        guard !leaving.isEmpty else { return }
+        NSAnimationContext.runAnimationGroup { ctx in
+            ctx.duration = GroupMotion.foldFade
+            ctx.timingFunction = CAMediaTimingFunction(name: .easeOut)
+            ctx.allowsImplicitAnimation = true
+            for (index, v) in leaving.sorted(by: { $0.frame.minY < $1.frame.minY }).enumerated() {
+                v.animator().frame = v.frame.offsetBy(dx: 0, dy: -GroupMotion.unroll(index))
+                v.animator().alphaValue = 0
+            }
+        } completionHandler: { [weak self] in
+            for v in leaving { if let self { self.retire(v) } else { v.removeFromSuperview() } }
+        }
+    }
+
+    /// A row a drag lifted out shows at once when it lands back in the list. `unrolls`: a group on cards opened, whose
+    /// rows start further up the lower they are (GroupMotion.unroll).
+    private func placeViews(motion: SidebarRowMotion?, fresh: [SidebarRowView], gone: [SidebarRowView], landed: Set<RowKey> = [],
+                            unrolls: Bool = false) {
         let near = nearRows.clamped(to: rows.indices)
         for row in rows[near] where landed.contains(row.key) {
             guard let v = views[row.key] else { continue }
@@ -1517,10 +1543,12 @@ final class SpaceListView: NSView, NSDraggingSource {
             return
         }
         let freshSet = Set(fresh.filter { !landed.contains($0.key) }.map(ObjectIdentifier.init))
+        var unrolled = 0
         for row in rows[near] {
             guard let v = views[row.key], freshSet.contains(ObjectIdentifier(v)) else { continue }
             // Rows opening inside a folder drop in from just above; others fade in place.
-            v.frame = placed(row).offsetBy(dx: 0, dy: row.depth > 0 ? -6 : 0)
+            v.frame = placed(row).offsetBy(dx: 0, dy: row.depth > 0 ? -GroupMotion.unroll(unrolled) : 0)
+            if unrolls { unrolled += 1 }
             v.alphaValue = 0
         }
         NSAnimationContext.runAnimationGroup { ctx in
@@ -1562,7 +1590,18 @@ final class SpaceListView: NSView, NSDraggingSource {
             cardColors[key] = nil
             // A lifted folder's card goes with it at once: the drag carries the box.
             if let motion, !liftedKeys.contains(key) {
-                layer.opacity = 0
+                if let row = rows.first(where: { $0.key == key }) {
+                    // Closed, the card folds up to its folder's row.
+                    let header = placed(row).insetBy(dx: -SidebarFolderCards.pad, dy: -SidebarFolderCards.pad)
+                    layer.frame = NSRect(x: layer.frame.minX, y: header.minY, width: layer.frame.width, height: header.height)
+                    layer.opacity = 0
+                } else {
+                    // Its folder's row went too, inside a group that closed: gone with the rows on it.
+                    CATransaction.begin()
+                    CATransaction.setAnimationDuration(GroupMotion.foldFade)
+                    layer.opacity = 0
+                    CATransaction.commit()
+                }
                 DispatchQueue.main.asyncAfter(deadline: .now() + motion.duration) { layer.removeFromSuperlayer() }
             } else {
                 layer.removeFromSuperlayer()
@@ -2196,7 +2235,10 @@ final class SpaceListView: NSView, NSDraggingSource {
                 places.append(drop.target.map(debugPlace) ?? "none")
             }
             if keep { return (SidebarReorderTick.count - before, places) }
-            if apply, let drop = ui.listDrop { l.applyDrop(drop, copying: option && l.copies(drop, operations: .copy)) }
+            if apply, let drop = ui.listDrop {
+                l.applyDrop(drop, copying: option && l.copies(drop, operations: .copy))
+                l.groupTook(drop)
+            }
             ui.listDrop = nil
             ui.draggingID = nil
             floating = nil
@@ -3648,6 +3690,15 @@ final class SpaceListView: NSView, NSDraggingSource {
         if drop.target != nil, store.settings.hapticFeedbackOnReorder {
             NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .drawCompleted)
         }
+        groupTook(drop)
+    }
+
+    /// A closed group a drop went into shows it took the tab (GroupMotion).
+    private func groupTook(_ drop: SidebarListDrop) {
+        guard store.settings.folderCards, !ReduceMotion.isOn, case .into(let id)? = drop.target,
+              store.item(id)?.isFolder == true, !store.isExpanded(id, window: ui.windowID) else { return }
+        (views[.item(id)] as? FolderRowView)?.takeIn()
+        CraLog.note("sidebar group: took a drop")
     }
 
     /// A link let go on the list opens there as a new tab, behind the page you're on (Arc 1.172.1, #419).
@@ -3843,15 +3894,13 @@ enum SidebarListMetrics {
     /// (28 % of the way at 25 ms, 91 % at 92 ms, 98 % at 108 ms), which is Core Animation's ease-out over 0.125 s.
     static let gapSlide: TimeInterval = 0.125
     static let gapTiming = CAMediaTimingFunction(name: .easeOut)
-    static let groupDuration: TimeInterval = 0.28
-    static let groupTiming = CAMediaTimingFunction(controlPoints: 0.2, 0.8, 0.2, 1)
 
     /// Arc 1.177 opens folders in 0.2 s with ease-out and closes them with Core Animation's default 0.25 s curve.
     /// The list, glyph and card share the chosen motion. A drag gap uses Dia's slide.
-    /// On cards a group opens and closes in arc.net's 0.28 s, fast out and long to settle (its groups' height, 25 Dec 2026).
+    /// On cards a group opens and closes on the shared settle spring (GroupMotion).
     static func motion(slide: Bool, folderExpanded: Bool?, cards: Bool) -> SidebarRowMotion {
         if slide { return SidebarRowMotion(duration: gapSlide, timing: gapTiming) }
-        if folderExpanded != nil, cards { return SidebarRowMotion(duration: groupDuration, timing: groupTiming) }
+        if folderExpanded != nil, cards { return .group }
         if let folderExpanded {
             return folderExpanded ? SidebarRowMotion(duration: 0.2, timing: gapTiming) : .standard
         }
