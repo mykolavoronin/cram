@@ -79,6 +79,12 @@ public enum EaselExport {
         """
     }
 
+    /// ditto's arguments to zip the folder, without the Mac's own attributes: anywhere but a Mac each would unzip as a
+    /// "._" file beside its picture.
+    public static func zipArguments(folder: URL, to zip: URL) -> [String] {
+        ["-c", "-k", "--norsrc", "--noextattr", "--keepParent", folder.path, zip.path]
+    }
+
     /// A file's name as a relative link: "#", "%" and "?" in a title are part of the name.
     private static func path(_ name: String) -> String {
         "./" + (name.addingPercentEncoding(withAllowedCharacters: .alphanumerics.union(CharacterSet(charactersIn: "-._~"))) ?? name)

@@ -83,7 +83,7 @@ enum EaselExportRun {
         let made = staging.appendingPathComponent("made.zip")
         let ditto = Process()
         ditto.executableURL = URL(fileURLWithPath: "/usr/bin/ditto")
-        ditto.arguments = ["-c", "-k", "--keepParent", folder.path, made.path]
+        ditto.arguments = EaselExport.zipArguments(folder: folder, to: made)
         let ended = ProcessExit(ditto)
         try ditto.run()
         ended.wait()
