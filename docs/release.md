@@ -78,6 +78,8 @@ While Apple notarizes, `release.sh` runs the web features (`scripts/scenario.sh 
 print, dialogs, prompts, choosers) on the release's own build, and stops the release when one fails
 ([web-features.md](web-features.md)). The result goes into the release as `web-features-arm64.txt`;
 `scripts/promote.sh` makes only a release whose file says `result: passed` Stable.
+The few that can't pass on GitHub's Macs, and the snapshots, may have passed on another Mac instead:
+`Tests/release-tested/<version>.txt` names each, and `scripts/release-tested.py` takes it for the tested code only.
 
 Clips come after the tag, not before: the build and Apple's check run while they're recorded. The
 clip hook checks the website push, not the tag (see "Clips in the release notes").
