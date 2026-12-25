@@ -13,6 +13,8 @@ enum SuggestionKind: Equatable {
     case moveToSpace(UUID)
     case revealFolder(UUID)
     case moveToFolder(UUID)
+    /// A file on the Mac, by its path (FileSearch).
+    case file(String)
 }
 
 struct Suggestion: Identifiable, Equatable {
@@ -93,6 +95,11 @@ final class SuggestionEngine {
     var extensionCommands: () -> [ExtensionCommand.Item] = { [] }
     /// Whether the icon of an extension that made a tab group is on hand for that group's row, by the group (GroupIcon).
     var groupMakerIcon: (_ extensionID: String, _ group: UUID) -> Bool = { _, _ in false }
+
+    /// Whether "files" Tab searches the Mac's files: Twofold is on it (FileShower.searchHelper). Set as the bar opens.
+    var findsFiles = false
+    /// Whether Save Page to Twofold is a command (TwofoldSaver.isOffered). Set as the bar opens.
+    var savesToTwofold = false
 
     init(store: SidebarStore, bindings: KeyBindingRegistry) {
         self.store = store
@@ -280,6 +287,7 @@ final class SuggestionEngine {
         result.inlineCompletion = completion?.text
         result.completionRowID = completion?.candidateID
         result.scope = TabSearchScope.isOffered(by: query) ? .tabs
+            : findsFiles && FileSearch.isOffered(by: query) ? .files
             : SiteSearch.match(q, completion: completion?.text, keywords: currentEngines.keywords,
                                sites: ChatGPTCommandBar.sites(enabled: settings.chatGPTInCommandBar, among: currentEngines.sites)).map(CommandBarScope.site)
         if case .site(let site) = result.scope {
@@ -339,6 +347,16 @@ final class SuggestionEngine {
         result.items = ranked.prefix(CommandBarRowWindow.rows(store.settings)).compactMap { byID[$0] }.map { tab in
             Suggestion(id: "tab:\(tab.id)", kind: .switchToTab(tab.id), title: tab.displayTitle, subtitle: Self.humanURL(tab.tab?.url ?? ""),
                        url: tab.tab?.url, faviconKey: tab.tab?.faviconKey, symbol: nil, trailing: L10n.tr("Switch to Tab"), score: 0, spaceID: spaceID)
+        }
+        return result
+    }
+
+    /// The files Twofold found (FileSearch), in its order: Return opens one, ⌘Return shows it in Twofold.
+    func suggestions(files: [FileSearch.File], for rawQuery: String) -> SuggestionResult {
+        var result = SuggestionResult(query: rawQuery.trimmingCharacters(in: .whitespaces))
+        result.items = files.prefix(CommandBarRowWindow.rows(store.settings)).map { file in
+            Suggestion(id: "file:\(file.path)", kind: .file(file.path), title: file.name, subtitle: file.folder(home: NSHomeDirectory()),
+                       url: nil, faviconKey: nil, symbol: "doc", trailing: L10n.tr("Show in Twofold ⌘↩"), score: 0)
         }
         return result
     }
@@ -1179,6 +1197,17 @@ final class SuggestionEngine {
                                    startsName: s >= Self.startsNameScore),
                         store.ranking.commandUsage[c.id] ?? 0))
         }
+        if savesToTwofold, pageURL != nil {
+            let title = L10n.tr("Save Page to Twofold")
+            let s = nameScore(title, triggers: ["save to twofold", "twofold"])
+            if s > 0 {
+                let id = Twofold.savePageAction
+                out.append((Suggestion(id: "cmd:\(id)", kind: .command(id), title: title, subtitle: L10n.tr("Command"),
+                                       url: nil, faviconKey: nil, symbol: "folder", trailing: nil, score: s,
+                                       startsName: s >= Self.startsNameScore),
+                            store.ranking.commandUsage[id] ?? 0))
+            }
+        }
         // Either engine for the page in front (#1203): the Site Control Center's Safari's Engine switch.
         if let title = safariEngineCommand() {
             let s = nameScore(title, triggers: SafariEngineCommand.triggers)
@@ -1444,12 +1473,15 @@ enum CommandBarScope: Equatable {
     case tabs
     /// Arc's typeTravel: Tab on the empty field lists the browser's actions (#195).
     case actions
+    /// "files" Tab: the files on the Mac, which Twofold finds (Elena, 25 Dec 2026).
+    case files
 
     var name: String {
         switch self {
         case .site(let site): return site.name
         case .tabs: return TabSearchScope.name
         case .actions: return ActionSearchScope.name
+        case .files: return FileSearch.name
         }
     }
 

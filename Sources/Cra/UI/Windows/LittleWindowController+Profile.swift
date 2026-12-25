@@ -315,6 +315,7 @@ extension LittleWindowController {
         case "copyURLQuote": PageCommands.copyURLAsQuote(self)
         case "savePageAs": PageCommands.savePageAs(self)
         case "installApp": PageCommands.installApp(self)
+        case Twofold.savePageAction: PageCommands.savePageToTwofold(self)
         case "captureFullPage": PageCommands.captureFullPage(self)
         case "capturePortrait": PageCommands.capturePortrait(self)
         case "jumpToSelection": PageCommands.jumpToSelection(browser)

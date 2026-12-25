@@ -399,6 +399,10 @@ extension AppDelegate {
             }
             return true
         }
+        // twofold=<path of a stand-in helper>|0: a scenario's copy has Twofold, or not (FileShower).
+        // commandBarBackground=1: ⌘Return in the open bar.
+        if let helper = dict["twofold"] { FileShower.debugTwofold(helper); return true }
+        if dict["commandBarBackground"] != nil { main.commandBar.commitInBackground(); return true }
         if let label = dict["commandBarRows"] {
             let icons = dict["icons"] == "1"
             func line(_ name: String, _ bar: CommandBarController) {
@@ -408,6 +412,7 @@ extension AppDelegate {
                     case .switchToTab: kind = "tab"
                     case .archived: kind = "archived"
                     case .history: kind = "history"
+                    case .file: kind = "file"
                     default: kind = "other"
                     }
                     let picture = row.faviconKey.flatMap { favicons.image(forKey: $0) } != nil

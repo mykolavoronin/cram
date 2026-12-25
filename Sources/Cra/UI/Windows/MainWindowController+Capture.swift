@@ -155,6 +155,9 @@ extension MainWindowController {
             showCaptureToast(L10n.tr("Screenshot Copied to Clipboard"), in: peek)
         case .save:
             saveCapture(png, over: overlay.sheetHost, done: overlay.stepAway())
+        case .twofold:
+            let saved = CaptureOverlay.twofold()?(png) ?? false
+            showCaptureToast(saved ? L10n.tr("Saved to Twofold") : L10n.tr("Failed to Save Capture"), in: peek)
         case .message:
             sendCaptureViaMessages(png, in: peek, from: overlay.sheetHost, done: overlay.stepAway())
         case .edit, .retake, .newEasel, .sendToEasel:
