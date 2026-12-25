@@ -59,6 +59,28 @@ import Testing
         #expect(ApplePasswords.leftOut(hasEntitlement: false) == ["com.apple.passwordmanager.json"])
     }
 
+    /// Without the entitlement the extension can't connect, installed or not: the key always opens macOS's panel.
+    @Test(arguments: [true, false], [true, false])
+    func aBuildWithoutTheEntitlementNeverOffersTheExtension(installed: Bool, declined: Bool) {
+        #expect(ApplePasswords.keyRole(hasEntitlement: false, installed: installed, isOn: installed, canOffer: true, declined: declined) == .panel)
+    }
+
+    @Test func anEntitledBuildOffersTheExtensionOnce() {
+        func role(installed: Bool = false, isOn: Bool = false, canOffer: Bool = true, declined: Bool = false) -> ApplePasswords.KeyRole {
+            ApplePasswords.keyRole(hasEntitlement: true, installed: installed, isOn: isOn, canOffer: canOffer, declined: declined)
+        }
+        #expect(role() == .offersExtension)
+        #expect(role(declined: true) == .panel)
+        #expect(role(canOffer: false) == .panel, "a Little Window or incognito")
+        #expect(role(installed: true) == .panel, "turned off by the person")
+        #expect(role(installed: true, isOn: true) == .none, "it has its own list at the field")
+        #expect(role(installed: true, isOn: true, declined: true) == .none)
+    }
+
+    @Test func theExtensionsSetupPage() {
+        #expect(ApplePasswords.extensionSetupPage() == "chrome-extension://pejdijmoenmkgeppbflobdenhhabjlaj/page_popup.html?popupWindow=1")
+    }
+
     // MARK: Two-factor setup
 
     @Test func aSetupCodeNamesItsSite() {
