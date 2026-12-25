@@ -8,10 +8,12 @@ struct PullRequestPreviewTests {
     @Test func settingsAndURLs() throws {
         var settings = try JSONDecoder().decode(AppSettings.self, from: Data("{}".utf8))
         #expect(settings.pullRequestPreviews)
-        for url in ["https://github.com/a/b/pull/3", "https://github.com/a/b/pull/3/files"] {
+        for url in ["https://github.com/a/b/pull/3", "https://github.com/a/b/pull/3/files",
+                    "https://bitbucket.org/a/b/pull-requests/3", "https://bitbucket.org/a/b/pull-requests/3/diff"] {
             #expect(SidebarTabPreview.kind(for: url, settings: settings) == .pullRequest)
         }
-        for url in ["https://github.com/a/b/issues/3", "http://github.com/a/b/pull/3", "https://github.com/a/b/pull/no", "https://other.com/a/b/pull/3"] {
+        for url in ["https://github.com/a/b/issues/3", "http://github.com/a/b/pull/3", "https://github.com/a/b/pull/no", "https://other.com/a/b/pull/3",
+                    "https://bitbucket.org/a/b/pull/3", "https://bitbucket.org/a/b/pull-requests/new", "https://github.com/a/b/pull-requests/3"] {
             #expect(SidebarTabPreview.kind(for: url, settings: settings) == nil)
         }
         #expect(SidebarTabPreview.pullRequest.turnOffTitle == nil)
@@ -43,6 +45,74 @@ struct PullRequestPreviewTests {
             #expect(decoded.details?.draft == nil && decoded.details?.commentCount == nil)
             #expect(decoded.details?.labels == nil && decoded.details?.tasks == nil)
         }
+    }
+
+    @Test func reviewStateOnTheCard() throws {
+        func card(_ review: String) throws -> PullRequestPreview.Card {
+            let source = #"{"id":"pr","url":"https://bitbucket.org/a/b/pull-requests/3","title":"PR","details":{"draft":false,"review":\#(review)}}"#
+            return PullRequestPreview.card(item: try JSONDecoder().decode(LiveFolderPluginItem.self, from: Data(source.utf8)), checks: nil, now: now)
+        }
+        for (state, tone, title) in [("approved", PullRequestPreview.Review.Tone.approved, "Approved"),
+                                     ("changesRequested", .changesRequested, "Changes requested"),
+                                     ("required", .waiting, "Review required"), ("awaitingYou", .waiting, "Awaiting your review")] {
+            let shown = try card("\"\(state)\"")
+            #expect(shown.review?.tone == tone && shown.review?.title == title)
+            #expect(shown.repo == "a/b" && shown.number == "3" && shown.showsStatusRow(reservingChecks: false))
+        }
+        // A state from a newer plug-in, or a wrong type, shows none and keeps the row.
+        for bad in ["\"dismissed\"", "7", "null"] {
+            let shown = try card(bad)
+            #expect(shown.review == nil && shown.title == "PR" && !shown.showsStatusRow(reservingChecks: false))
+        }
+    }
+
+    @Test func reviewIsAskedOncePerChange() {
+        var cache = PullRequestReviewCache()
+        let item = LiveFolderPluginItem(id: "pr", url: "https://github.com/a/b/pull/3", title: "PR", updatedAt: now, revision: "one")
+        #expect({ cache.begin(item) }())
+        #expect({ !cache.begin(item) }())
+        cache.finish(item, review: .required)
+        #expect({ !cache.begin(item) }())
+        #expect(PullRequestPreview.card(item: item, checks: nil, review: cache.review(for: item), now: now).review?.title == "Review required")
+        // Approved since: same commit, later date. The old state shows until the new one is in.
+        var later = item
+        later.updatedAt = now.addingTimeInterval(60)
+        #expect({ cache.begin(later) }())
+        #expect(cache.review(for: later) == .required)
+        cache.finish(later, review: .approved)
+        cache.finish(item, review: .changesRequested)
+        #expect(cache.review(for: later) == .approved)
+        // A state the folder brought wins and asks nothing.
+        later.updatedAt = now.addingTimeInterval(120)
+        later.details = .init(review: .awaitingYou)
+        #expect({ !cache.begin(later) }())
+        #expect(cache.review(for: later) == .awaitingYou)
+        #expect(PullRequestPreview.card(item: later, checks: nil, review: .approved, now: now).review?.title == "Awaiting your review")
+    }
+
+    @Test func hoverAsksAndReadsThePlugin() throws {
+        var item = LiveFolderPluginItem(id: "pr", url: "https://github.com/a/b/pull/3", title: "PR", updatedAt: now, revision: "one")
+        let configuration = LiveFolderPluginConfiguration(id: "cra.github", settings: ["a": "b"], filters: [], sessionOrigins: [])
+        let request = try JSONSerialization.jsonObject(with: JSONEncoder().encode(PullRequestHover.Request(item, configuration))) as? NSDictionary
+        #expect(request == ["url": item.url, "revision": "one", "updatedAt": 10_000, "settings": ["a": "b"], "state": [String: String]()])
+
+        var hover = PullRequestHover()
+        #expect(hover.begin(item) == [.checks, .review])
+        #expect(hover.begin(item) == [])
+        #expect(hover.reservesChecksSlot(for: item) && hover.checks(for: item) == nil && hover.review(for: item) == nil)
+        let checks = Data(#"{"checks":{"passed":2,"failed":0,"pending":0,"skipped":0,"failing":[]}}"#.utf8)
+        #expect({ hover.finish(.checks, item, answer: checks) }())
+        #expect({ hover.finish(.review, item, answer: Data(#"{"review":"approved"}"#.utf8)) }())
+        #expect(hover.checks(for: item) == .init(passed: 2) && hover.review(for: item) == .approved)
+        // A review moves the date, not the commit: only it is asked again.
+        item.updatedAt = now.addingTimeInterval(60)
+        #expect(hover.begin(item) == [.review])
+        // A new commit with a plug-in that has no such method, or an answer nobody can read.
+        item.updatedAt = now.addingTimeInterval(120); item.revision = "two"
+        #expect(hover.begin(item) == [.checks, .review])
+        #expect({ !hover.finish(.checks, item, answer: Data("{}".utf8)) }())
+        #expect({ !hover.finish(.review, item, answer: nil) }())
+        #expect(hover.checks(for: item) == nil && !hover.reservesChecksSlot(for: item) && hover.review(for: item) == nil)
     }
 
     @Test func cacheFetchesOncePerKey() {

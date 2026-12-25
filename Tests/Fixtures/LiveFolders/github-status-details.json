@@ -1,0 +1,110 @@
+{
+  "checkRuns": [
+    {
+      "state": "failure",
+      "description": "Deployment has failed",
+      "targetUrl": "/example/widget/actions/runs/1/job/1",
+      "name": "Vercel – widget",
+      "icon": "x",
+      "avatarUrl": "/apps/example",
+      "avatarDescription": "Made up",
+      "avatarLogo": "",
+      "avatarBackgroundColor": "#ffffff",
+      "additionalContext": "",
+      "pending": false
+    },
+    {
+      "state": "success",
+      "description": "No unresolved feedback",
+      "targetUrl": "/example/widget/actions/runs/1/job/2",
+      "name": "Vercel Preview Comments",
+      "icon": "check",
+      "avatarUrl": "/apps/example",
+      "avatarDescription": "Made up",
+      "avatarLogo": "",
+      "avatarBackgroundColor": "#ffffff",
+      "additionalContext": "",
+      "pending": false
+    },
+    {
+      "state": "success",
+      "description": "",
+      "targetUrl": "/example/widget/actions/runs/1/job/3",
+      "name": "CI / Build (pull_request)",
+      "icon": "check",
+      "avatarUrl": "/apps/example",
+      "avatarDescription": "Made up",
+      "avatarLogo": "",
+      "avatarBackgroundColor": "#ffffff",
+      "additionalContext": "Successful in 8s",
+      "pending": false
+    },
+    {
+      "state": "cancelled",
+      "description": "",
+      "targetUrl": "/example/widget/actions/runs/1/job/4",
+      "name": "CI / Lint (pull_request)",
+      "icon": "stop",
+      "avatarUrl": "/apps/example",
+      "avatarDescription": "Made up",
+      "avatarLogo": "",
+      "avatarBackgroundColor": "#ffffff",
+      "additionalContext": "Cancelled after 4s",
+      "pending": false
+    },
+    {
+      "state": "in_progress",
+      "description": "This check has started...",
+      "targetUrl": "/example/widget/actions/runs/1/job/5",
+      "name": "CI / Test (pull_request)",
+      "icon": "dot-fill",
+      "avatarUrl": "/apps/example",
+      "avatarDescription": "Made up",
+      "avatarLogo": "",
+      "avatarBackgroundColor": "#ffffff",
+      "additionalContext": "In progress",
+      "pending": true
+    },
+    {
+      "state": "waiting",
+      "description": "",
+      "targetUrl": "/example/widget/actions/runs/1/job/6",
+      "name": "CI / Deploy (pull_request)",
+      "icon": "clock",
+      "avatarUrl": "/apps/example",
+      "avatarDescription": "Made up",
+      "avatarLogo": "",
+      "avatarBackgroundColor": "#ffffff",
+      "additionalContext": "Waiting",
+      "pending": true
+    },
+    {
+      "state": "skipped",
+      "description": "",
+      "targetUrl": "/example/widget/actions/runs/1/job/7",
+      "name": "CI / Docs (pull_request)",
+      "icon": "skip",
+      "avatarUrl": "/apps/example",
+      "avatarDescription": "Made up",
+      "avatarLogo": "",
+      "avatarBackgroundColor": "#ffffff",
+      "additionalContext": "Skipped",
+      "pending": false
+    },
+    {
+      "state": "neutral",
+      "description": "",
+      "targetUrl": "/example/widget/actions/runs/1/job/8",
+      "name": "CodeQL",
+      "icon": "square-fill",
+      "avatarUrl": "/apps/example",
+      "avatarDescription": "Made up",
+      "avatarLogo": "",
+      "avatarBackgroundColor": "#ffffff",
+      "additionalContext": "Completed",
+      "pending": false
+    }
+  ],
+  "checksHeaderState": "PENDING",
+  "checksStatusSummary": "2 failing, 2 successful, 1 in progress, 1 waiting, 1 skipped, and 1 neutral checks"
+}
