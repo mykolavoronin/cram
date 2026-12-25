@@ -1,0 +1,55 @@
+import CoreGraphics
+import Foundation
+
+/// How a tab looks in the sidebar, and the page it opens beside it: one soft shadow for whatever is in front, white under
+/// the pointer, a thin light edge on the open one. Elena's choice for Cram (25 Dec 2026: "too much shadow", "more like
+/// Dia and Arc"), measured on Elena's Dia screenshots at 2x, light space. In Dia the open row, the open favorite and the
+/// page card cast the same shadow: a Gaussian of about 2 pt, 1 pt down. Cra's open row had Arc's older, harder one: 13 %
+/// darker right under the row and gone within 2 pt, which drew as a dark line.
+public enum TabLook {
+    /// A black shadow as a Gaussian: how dark it would be under the middle of a large shape, its σ and how far down.
+    public struct Shadow: Equatable, Sendable {
+        public let opacity: Double, sigma: Double, drop: Double
+
+        public enum Edge: Sendable { case above, beside, below }
+
+        /// How much it darkens what lies `d` points outside a straight edge, far from the corners.
+        public func darkness(outside d: Double, edge: Edge) -> Double {
+            let shift: Double = switch edge { case .above: drop; case .beside: 0; case .below: -drop }
+            return opacity * 0.5 * erfc((d + shift) / (sigma * 2.0.squareRoot()))
+        }
+    }
+
+    /// The page card and split panes: Dia's, about 9 % darker right under the card, 6 % beside it, gone within 5 pt. Cra's
+    /// spread nearly twice as far and was about twice as dark.
+    public static let card = Shadow(opacity: 0.135, sigma: 2, drop: 1)
+
+    /// Under the pointer over a dark space, a row lightens as in Arc. Over a light one it lightens too, as in Dia (white at
+    /// 55 %, a faint copy of the open row's), unless the space is so light that nobody would see it: there it darkens, as
+    /// Arc's. `ground` is the space's brightness, 0 to 1.
+    public static func rowHover(dark: Bool, ground: Double) -> SidebarTones.Tone {
+        if dark { return .init(white: true, alpha: 0.07) }
+        return lightens(ground: ground) ? .init(white: true, alpha: hoverWhite) : .init(white: false, alpha: arcHover)
+    }
+
+    /// The same for a favorite and the address pill, which have a fill at rest.
+    public static func tileHover(dark: Bool, ground: Double) -> SidebarTones.Tone {
+        !dark && lightens(ground: ground) ? .init(white: true, alpha: hoverWhite) : SidebarTones.pillHover(dark: dark)
+    }
+
+    static let hoverWhite = 0.55, arcHover = 0.045
+
+    /// Whether white under the pointer shows at least as well as Arc's darkening.
+    static func lightens(ground: Double) -> Bool { hoverWhite * (1 - ground) >= arcHover * ground }
+
+    /// The open row's and the open favorite's fill on a light space: white, as Arc's and Dia's rows. Arc's open favorite had
+    /// white at 38 %, close to the tiles beside it.
+    public static let openWhite = 0.74
+
+    /// The light edge round the open row on a light space, over its white.
+    public static let edgeWhite = 0.9
+    public static let edgeWidth = 0.5
+
+    /// How strongly the icon's own colours, blurred, show in the open favorite's rim over Arc's rim in its main colour.
+    public static let ringOpacity = 0.6
+}

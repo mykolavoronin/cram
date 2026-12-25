@@ -1,8 +1,10 @@
 # promise: #831
-# The open tab's row casts Arc's shadow on a light theme: tight and below the row (black, opacity 0.20, radius 0.8,
-# 1 pt down as Core Animation draws it; CraCore SidebarRowShadow), in the docked sidebar and in the floating one
-# slid out at the window's edge. Cra's was faint (0.06, radius 3), sat 1 pt ABOVE the row (the rows are flipped views) and
-# was cut to the row's bounds, so the white row read as inset and the open tab was hard to see (joodaloop's side-by-side with Arc, GitHub #831).
+# The open tab's row casts the open favorite's soft shadow on a light theme, below the row (black, opacity 0.10,
+# radius 2, 1 pt down as Core Animation draws it; CraCore SidebarRowShadow), in the docked sidebar and in the floating
+# one slid out at the window's edge. Cra's first was faint (0.06, radius 3), sat 1 pt ABOVE the row (the rows are flipped
+# views) and was cut to the row's bounds, so the white row read as inset and the open tab was hard to see (joodaloop's
+# side-by-side with Arc, GitHub #831). Arc's own row shadow took its place (0.20, radius 0.8), a dark line under the row;
+# Elena asked for less (25 Dec 2026).
 # Readout: drop is points below the row on screen, negative above.
 budget rss=900 stalls50=40
 seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true, "showToolbar": false, "autoArchiveEnabled": false}
@@ -14,7 +16,7 @@ wait 1
 cra://debug?clickRow=B0000000-0000-0000-0000-000000000101
 wait 1
 cra://debug?rowShadow=B0000000-0000-0000-0000-000000000101&label=docked-open
-expect-log row shadow docked-open: opacity=0\.20 radius=0\.8 drop=1\.0$
+expect-log row shadow docked-open: opacity=0\.10 radius=2\.0 drop=1\.0$
 cra://debug?rowShadow=B0000000-0000-0000-0000-000000000102&label=docked-other
 expect-log row shadow docked-other: none$
 cra://action/toggleSidebar
@@ -26,13 +28,13 @@ wait 1
 cra://debug?rowLook=B0000000-0000-0000-0000-000000000101&label=floating-open
 expect-log row look floating-open: fill=selected lifted=1 panel=floating$
 cra://debug?rowShadow=B0000000-0000-0000-0000-000000000101&label=floating-open
-expect-log row shadow floating-open: opacity=0\.20 radius=0\.8 drop=1\.0$
+expect-log row shadow floating-open: opacity=0\.10 radius=2\.0 drop=1\.0$
 cra://debug?rowShadow=B0000000-0000-0000-0000-000000000102&label=floating-other
 expect-log row shadow floating-other: none$
 cra://debug?clickRow=B0000000-0000-0000-0000-000000000102
 wait 1
 cra://debug?rowShadow=B0000000-0000-0000-0000-000000000102&label=floating-clicked
-expect-log row shadow floating-clicked: opacity=0\.20 radius=0\.8 drop=1\.0$
+expect-log row shadow floating-clicked: opacity=0\.10 radius=2\.0 drop=1\.0$
 cra://debug?rowShadow=B0000000-0000-0000-0000-000000000101&label=floating-left
 expect-log row shadow floating-left: none$
 # Shown again with ⌘S: back in the window, the open row keeps it.
@@ -41,7 +43,7 @@ wait 1
 cra://action/toggleSidebar
 wait 1
 cra://debug?rowShadow=B0000000-0000-0000-0000-000000000102&label=docked-again
-expect-log row shadow docked-again: opacity=0\.20 radius=0\.8 drop=1\.0$
+expect-log row shadow docked-again: opacity=0\.10 radius=2\.0 drop=1\.0$
 # ⌘W and then ⇧⌘T: the open tab comes back open on a new row, and that row's shadow lies below it too. It sat above the
 # row: the new row was lifted before its layers joined the sidebar, while they still counted as not flipped
 # (tonibiocic on #831).
@@ -52,5 +54,5 @@ expect-log row shadow closed: absent$
 cra://action/reopenClosedTab
 wait 2
 cra://debug?rowShadow=B0000000-0000-0000-0000-000000000102&label=reopened
-expect-log row shadow reopened: opacity=0\.20 radius=0\.8 drop=1\.0$
+expect-log row shadow reopened: opacity=0\.10 radius=2\.0 drop=1\.0$
 reject-log fault:

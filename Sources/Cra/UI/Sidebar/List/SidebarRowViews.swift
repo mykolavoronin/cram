@@ -1318,8 +1318,8 @@ class SidebarRowView: NSView {
     private var badgeView: DropBadgeView?
     private var combineView: CombineDropPreview?
     private var press: (event: NSEvent, point: NSPoint)?
-    /// The hover/selection fill. Arc 1.170 draws it 36 pt tall on the 41 pt row pitch, so two
-    /// filled rows keep a 5 pt gap (GitHub #10: Cra filled all 40 pt and rows touched).
+    /// The hover/selection fill: 38 pt tall on the 41 pt row pitch as in Dia, so two filled rows keep a 3 pt gap
+    /// (Arc 1.170's is 36; GitHub #10: Cra filled all 40 pt and rows touched).
     private let fillLayer = CALayer()
     fileprivate var selectionGlass: SidebarControlGlass?
     private struct ShadowGeometry: Equatable {
@@ -1348,11 +1348,12 @@ class SidebarRowView: NSView {
     private var glowFadeSpans = SelectedTabGlowFade()
     private var glowFadeState: GlowFadeState?
     /// Selected tab glow's hairline round the open row's fill: a vertical gradient, shown through a stroke of the fill's
-    /// outline half a hairline inside its edge. Lazily created when selected with Selected tab glow on.
+    /// outline half a hairline inside its edge. Without the glow, the open row's light edge on a light space (TabLook).
+    /// Lazily created when selected.
     private var hairlineLayer: CAGradientLayer?
     private var hairlineMask: CAShapeLayer?
     private var hairlineGeometry: HairlineGeometry?
-    static let fillInset: CGFloat = 2
+    static let fillInset: CGFloat = TabSize.fillInset
     /// Arc starts a nested row's fill after its indent, so the gutter by a folder's tabs stays
     /// empty (GitHub #139). The fill, shadow, drop badge and focus ring all follow it.
     var fillLeading: CGFloat { 0 }
@@ -1531,6 +1532,7 @@ class SidebarRowView: NSView {
                     shadow.shadowOpacity = 0
                     shadow.isHidden = true
                 }
+                if colors.selectedTab == nil { hairlineLayer?.isHidden = true }
                 shadowMask?.mask = nil
                 list?.hideGlowSpill(for: self)
                 glowFadeSpans = SelectedTabGlowFade()
@@ -1762,7 +1764,11 @@ class SidebarRowView: NSView {
         }
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        hairlineLayer?.isHidden = true
+        // A thin light edge, as on Dia's open row (TabLook): the shadow alone is too soft to draw the row's outline.
+        let (hairline, _) = ensureHairlineLayers()
+        let edge = NSColor.white.withAlphaComponent(TabLook.edgeWhite).cgColor
+        hairline.isHidden = false
+        hairline.colors = [edge, edge]
         let (shadow, mask) = ensureShadowLayers()
         shadow.isHidden = false
         shadow.shadowOpacity = Float(SidebarRowShadow.layerOpacity)
@@ -1785,11 +1791,11 @@ class SidebarRowView: NSView {
         let look = colors.selectedTab
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        if look != nil, let hairline = hairlineLayer, let hMask = hairlineMask, !hairline.isHidden {
+        if let hairline = hairlineLayer, let hMask = hairlineMask, !hairline.isHidden {
             let geometry = HairlineGeometry(bounds: fill.bounds, cornerRadius: fill.cornerRadius)
             if hairlineGeometry != geometry {
                 hairlineGeometry = geometry
-                let w = SelectedTabLook.hairlineWidth
+                let w = look == nil ? TabLook.edgeWidth : SelectedTabLook.hairlineWidth
                 hairline.frame = fill.bounds
                 hMask.frame = fill.bounds
                 hMask.lineWidth = w
@@ -4755,12 +4761,18 @@ final class SidebarSectionNameView: NSView {
     /// The name's ink starts at `x`, where a row's favicon does, its middle at `middle`, and it is cut short at `right`.
     func place(x: CGFloat, middle: CGFloat, right: CGFloat) {
         let s = name.intrinsicContentSize
-        let mark: CGFloat = 14
-        let w = max(0, min(ceil(s.width), right - x - mark)), h = ceil(s.height)
+        let mark: CGFloat = 12
+        // The field's own width came out a hair short on macOS 27, and a label a hair short loses three letters to its
+        // "…": "Rece…" beside an empty sidebar. So the ink's width counts too, with a little to spare.
+        let ink = ceil(name.attributedStringValue.size().width) + 2 * SidebarText.inset
+        let w = max(0, min(max(ceil(s.width), ink) + 2, right - x - mark)), h = ceil(s.height)
         frame = NSRect(x: x - SidebarText.inset, y: (middle - h / 2).rounded(), width: w + mark, height: h)
         name.frame = NSRect(x: 0, y: 0, width: w, height: h)
-        chevron.frame = NSRect(x: w + 2, y: ((h - 12) / 2).rounded(), width: 12, height: 12)
+        chevron.frame = NSRect(x: w, y: ((h - 12) / 2).rounded(), width: 12, height: 12)
     }
+
+    /// cra://debug?sections=: the name shows whole.
+    var debugWhole: Bool { name.cell?.expansionFrame(withFrame: name.bounds, in: name).isEmpty ?? true }
 }
 
 /// "Pinned" over the pinned rows (SidebarSections). A click folds the list under it, as one on the space's name does.
@@ -4849,7 +4861,7 @@ final class DividerRowView: SidebarRowView {
     private var folded = false
     private let name = SidebarSectionNameView(L10n.tr("Recents"))
     /// Scenarios (cra://debug?sections=): what stands over Today's rows.
-    var debugName: String { !hasToday ? "none" : named ? "shown" : "line" }
+    var debugName: String { !hasToday ? "none" : named ? (name.debugWhole ? "shown" : "cut") : "line" }
     /// The middle of what the row draws: the name's line, or the row's.
     private var middle: CGFloat { named ? bounds.height - SidebarSections.nameFromBottom : bounds.height / 2 }
 

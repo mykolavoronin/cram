@@ -713,8 +713,13 @@ final class CardShadowView: NSView {
                  pad: ceil(4 * CGFloat(g.sigma)))
         }
 
-        /// Arc's card shadow.
-        static let card = Look(white: 0, alpha: 0.31, blur: 6.5, drop: 0.8, pad: ceil(3 * 3.6 + 0.8))
+        /// The page card's shadow (CraCore TabLook.card, Dia's), at the strength and blur fitted above. It was a Gaussian
+        /// of 3.6 pt at 26 %, about twice as dark and as wide.
+        static let card: Look = {
+            let s = TabLook.card
+            return Look(white: 0, alpha: CGFloat(s.opacity) * 1.2, blur: CGFloat(s.sigma) * 1.8, drop: CGFloat(s.drop),
+                        pad: ceil(3 * CGFloat(s.sigma) + CGFloat(s.drop)))
+        }()
     }
 
     /// How far the card shadow reaches past the card.
