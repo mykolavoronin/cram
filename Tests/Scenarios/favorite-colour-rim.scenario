@@ -1,0 +1,22 @@
+# The open favorite takes its icon's own colours in its rim and, on a light space, a wash of them inside, as in Dia
+# (CraCore TabLook; Elena, 25 Dec 2026). An icon without colour keeps the plain rim. The rim Arc draws in the icon's main
+# colour stays under it (favorite-rim-icon-colour).
+budget rss=900 stalls50=40
+pace 0.5
+seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true, "showToolbar": false}
+cra://debug?windowSize=1280x800
+
+cra://open?url=${PAGE}?n=plain
+expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
+wait 1.5
+cra://action/favoriteTab
+wait 1
+cra://debug?favoriteClear=plain
+expect-log Cra favorite clear plain: none$
+
+cra://open?url=${PAGE}?icon=1
+wait 1.5
+cra://action/favoriteTab
+wait 1
+cra://debug?favoriteClear=red
+expect-log Cra favorite clear red: tile2 ring=icon wash=[0-9.]+$

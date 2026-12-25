@@ -2724,7 +2724,8 @@ final class FavoriteTileView: NSView, ArcTooltipTarget, NSDraggingSource {
             }
             if usesMonochromeGlass { return NSColor(palette.selectedFill) }
             guard model.selected else { return NSColor(hovering ? palette.pillHoverFill : palette.pillFill) }
-            // Arc's selected fill is white on a light Space and leans to the icon's color on a dark one (#1396).
+            // White on a light space, as strong as the open row's (TabLook); Arc's lean to the icon's color on a dark one (#1396).
+            guard palette.isDark else { return NSColor.white.withAlphaComponent(TabLook.openWhite) }
             let cell = model.cells.first { $0.id == model.openCell } ?? model.cells.first
             let appearance = FavoriteFill.arc(mainColor: cell?.rimColor, dark: palette.isDark)
             return NSColor(hex: appearance.color).withAlphaComponent(CGFloat(appearance.alpha))
@@ -2781,7 +2782,10 @@ final class FavoriteTileView: NSView, ArcTooltipTarget, NSDraggingSource {
         }
         let clear = m.clearGlass && glassStyle != nil
         let openCell = m.cells.first { $0.id == m.openCell } ?? m.cells.first
-        let art = clear && m.selected ? openCell?.icon.map(ClearTileIconArt.of) : nil
+        // Without glass, the open tile's rim takes the icon's own colours, each side its own, over Arc's rim in the main one,
+        // and on a light space a wash of them inside: Dia's.
+        let colourful = m.selected && glassStyle == nil && m.tileColor == nil && !monochrome && !m.logoOutline && !agentRim
+        let art = (clear || colourful) && m.selected ? openCell?.icon.map(ClearTileIconArt.of) : nil
         if clear && !agentRim {
             // Clear glass: the soft white ring on the open tile's edge for an icon that isn't colourful; a colourful
             // one's ring is its blurred icon (updateClearSelection).
@@ -2794,7 +2798,9 @@ final class FavoriteTileView: NSView, ArcTooltipTarget, NSDraggingSource {
         // The glass sits at -0.5. Keep the colored outline beneath it and the agent mark above it.
         rim.zPosition = glassOpacity == nil ? 5 : SidebarControlGlass.outlineZ
         updateInnerRim(glassOpacity: glassOpacity)
-        updateClearSelection(art, on: clear && m.selected, ring: !agentRim, dark: dark)
+        updateClearSelection(art, on: (clear && m.selected) || (colourful && art?.blurred != nil), ring: !agentRim, dark: dark)
+        clearRing?.opacity = clear ? 1 : Float(TabLook.ringOpacity)
+        if colourful && dark { clearWash?.isHidden = true; clearSheen?.isHidden = true } else { clearWash?.isHidden = false; clearSheen?.isHidden = false }
         // Arc's soft shadow under the open tile (#1237), down whichever way the layer is flipped; under clear glass the
         // glass's own tight shadow under every tile.
         let shadow: FavoriteTileShadow? = clear

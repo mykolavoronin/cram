@@ -1220,7 +1220,7 @@ extension AppDelegate {
             NSLog("Cra favorite layers %@: %@", label, tiles.enumerated().map { "tile\($0 + 1) \($1.debugOddFrames)" }.joined(separator: ", "))
             return true
         }
-        // favoriteClear=<label>: under Glass style ▸ Clear, each open favorite tile's ring and wash, "tile1 ring=<icon|soft|none>
+        // favoriteClear=<label>: each open favorite tile's ring and wash, "tile1 ring=<icon|soft|none>
         // wash=<alpha|none>", in grid order (ClearGlass, TileIcon).
         if let label = dict["favoriteClear"] {
             let tiles = visibleFavoriteTiles()

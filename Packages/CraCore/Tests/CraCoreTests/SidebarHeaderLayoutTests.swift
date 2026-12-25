@@ -169,4 +169,19 @@ struct SidebarHeaderLayoutTests {
         #expect(L.titleRowButtons(toolbarShown: true, splitShown: false, developerMode: true) == .developer)
         #expect(L.titleRowButtons(toolbarShown: false, splitShown: false, developerMode: true) == .developer)
     }
+
+    /// The search button (SearchMenu; Elena, 25 Dec 2026): the row's right end, after the toggle beside ← → ↻, or nowhere.
+    @Test func theSearchButtonNeverTouchesTheOthers() {
+        typealias L = SidebarHeaderLayout
+        #expect(L.searchX(width: 240, buttons: .toggleOnly, afterLights: 77, size: 32) == 202)
+        #expect(L.searchX(width: 164, buttons: .toggleOnly, afterLights: 77, size: 28) == 130)
+        #expect(L.searchX(width: 300, buttons: .navigation, afterLights: 77, size: 32) == 111)
+        #expect(L.searchX(width: 240, buttons: .navigation, afterLights: 77, size: 32) == nil)
+        #expect(L.searchX(width: 200, buttons: .navigation, afterLights: 77, size: 28) == nil)
+        for width in stride(from: 212.0, through: 420, by: 1) {
+            guard let x = L.searchX(width: width, buttons: .navigation, afterLights: 77, size: 32) else { continue }
+            #expect(x >= L.toggleX(width: width, afterLights: 77) + 34)
+            #expect(x + 34 <= L.navButtons(width: width)[0].x)
+        }
+    }
 }

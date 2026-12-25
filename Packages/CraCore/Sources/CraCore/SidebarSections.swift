@@ -19,6 +19,10 @@ public enum SidebarSections {
         folded ? rows.filter { $0 == openRow } : rows
     }
 
+    /// Whether New Tab has its row. Folded, Recents is down to the open tab and New goes with the rest, to a + beside Clear
+    /// (Elena's recording of Dia, 25 Dec 2026, 33.9 s); ⌘T's bar still lights the row while it is open.
+    public static func newTabHasRow(folded: Bool, barOpen: Bool) -> Bool { !folded || barOpen }
+
     /// Room for a name: its own line, and more above it when a list ends there.
     public static let height: CGFloat = 28
     public static let heightAfterList: CGFloat = 36

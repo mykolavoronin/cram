@@ -38,6 +38,9 @@ final class SidebarUIState {
 
     var loadedTabIDs: Set<UUID> = []
 
+    /// The menu under the magnifying glass is open (SearchMenuController): its button keeps its fill.
+    var searchMenuOpen = false
+
     /// Tabs with a live page in some window: loaded and not discarded by tab sleeping ("Fade pinned tabs that aren’t
     /// loaded", UnloadedTabFade).
     var awakeTabIDs: Set<UUID> = []
@@ -414,6 +417,8 @@ final class SidebarActions {
     var deleteSpace: (Space) -> Void = { _ in }
     var toggleSidebar: () -> Void = {}
     var toggleLibrary: () -> Void = {}
+    /// The magnifying glass: its menu under the button (its frame on screen), or away again.
+    var toggleSearchMenu: (NSRect) -> Void = { _ in }
     /// The Library in the sidebar: open it on a page, leave it, restore an archived tab from it.
     var showLibrary: (LibraryPage) -> Void = { _ in }
     var closeLibrary: () -> Void = {}

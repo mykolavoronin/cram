@@ -333,6 +333,9 @@ extension KeyBindingRegistry {
             // View
             KeyAction(id: "toggleSidebar", name: L10n.key("Hide Sidebar"), section: .view, shortcuts: [Shortcut("s", cmd)], triggers: ["sidebar", "hide sidebar", "show sidebar"]),
             KeyAction(id: "toggleToolbar", name: L10n.key("Hide Toolbar"), section: .view, shortcuts: [Shortcut("d", cmdShift)], triggers: ["toolbar"]),
+            // The menu under the sidebar's magnifying glass (SearchMenu; Elena, 25 Dec 2026), Dia's and Chrome's keys for it.
+            KeyAction(id: "searchMenu", name: L10n.key("Search Tabs and History"), section: .view, shortcuts: [Shortcut("a", cmdShift)],
+                      triggers: ["search tabs", "recently closed", "open tabs"], symbol: "magnifyingglass"),
             // Arc: View ▸ Appearance ("Websites, Easels, and Notes will use:"), which turns Arc itself too.
             // Names, aliases and symbols are Arc's command bar entries for those items (#362).
             KeyAction(id: "appearanceAutomatic", name: L10n.key("Switch to Automatic Appearance"), section: .none, shortcuts: [],

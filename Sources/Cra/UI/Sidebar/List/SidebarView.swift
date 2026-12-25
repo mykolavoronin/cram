@@ -1086,6 +1086,7 @@ final class SidebarTopBarView: NSView {
         self.ui = ui
         self.actions = actions
         super.init(frame: .zero)
+        Self.all.add(self)
         pill.actions = actions
         pill.onCommit = { [weak actions] in actions?.commitAddress($0) }
         addSubview(pill)
@@ -1209,7 +1210,18 @@ final class SidebarTopBarView: NSView {
             buttons["reload"]?.takesMiddleClick = true
             if let spin = refresh.spin { buttons["reload"]?.spin(spin); debugRefreshSpins.append("\(spin)") }
         }
-        for (k, b) in buttons where !shown.contains(where: { $0 === b }) {
+        // The magnifying glass (SearchMenu), which `rowButtons` leaves out: it stands where the others leave room (layout).
+        let search = Self.keepsNoSearch || narrow ? nil
+            : button(narrowWidth ? "searchS" : "search", symbol: "magnifyingglass", help: L10n.tr("Search Tabs and History (⇧⌘A)"),
+                     size: narrowWidth ? 28 : 32, height: narrowWidth ? 28 : 32, iconSize: 14, weight: toggleWeight, active: active) { [weak self] in
+                guard let self, let frame = self.searchFrameOnScreen else { return }
+                self.actions.toggleSearchMenu(frame)
+            }
+        search?.scalesOnPress = true
+        search?.highlighted = ui.searchMenuOpen
+        search?.hitOutset = CGFloat(SidebarHeaderLayout.hitOutset)
+        searchButton = search
+        for (k, b) in buttons where b !== search && !shown.contains(where: { $0 === b }) {
             b.removeFromSuperview()
             buttons[k] = nil
         }
@@ -1305,6 +1317,40 @@ final class SidebarTopBarView: NSView {
         if wasCompact != compact || wasHeight != preferredHeight { superview?.superview?.needsLayout = true }
     }
 
+    private weak var searchButton: SidebarGlyphButton?
+    /// Scenarios written with Arc's header keep it (scripts/scenario.sh).
+    static let keepsNoSearch = ProcessInfo.processInfo.environment["CRA_TEST_KEEP_LINE"] == "1"
+    private static let all = NSHashTable<SidebarTopBarView>.weakObjects()
+
+    /// The magnifying glass (screen rect), nil while it has no place or the sidebar is away.
+    var searchFrameOnScreen: NSRect? {
+        guard let b = searchButton, !b.isHiddenOrHasHiddenAncestor, let window, window.isVisible else { return nil }
+        let f = window.convertToScreen(b.convert(b.bounds, to: nil))
+        return window.frame.contains(f) ? f : nil
+    }
+
+    /// The one in sight in `ui`'s window: the docked sidebar's or the floating one's.
+    static func searchFrame(ui: SidebarUIState) -> NSRect? {
+        all.allObjects.lazy.filter { $0.ui === ui }.compactMap(\.searchFrameOnScreen).first
+    }
+
+    static func searchWindow(ui: SidebarUIState) -> NSWindow? {
+        all.allObjects.first { $0.ui === ui && $0.searchFrameOnScreen != nil }?.window
+    }
+
+    private func layoutSearch() {
+        guard let b = searchButton else { return }
+        let afterLights = fullscreen ? 13 : SidebarHeaderLayout.toggleAfterLights
+        let size = Double(b.size.width)
+        let row: SidebarHeaderLayout.TitleRowButtons = devNav ? .developer : navRow ? .navigation : .toggleOnly
+        let x = SidebarHeaderLayout.searchX(width: Double(bounds.width), buttons: row, afterLights: afterLights, size: size)
+        b.isHidden = x == nil
+        guard let x else { return }
+        let box = SidebarHeaderLayout.titleRowBox(centre: Double(CraMetrics.titleRowCenter), height: size)
+        b.frame = NSRect(x: x, y: box.y, width: size, height: size)
+        b.glyphDrop = CGFloat(box.glyphDrop)
+    }
+
     var sidebarToggleButton: SidebarGlyphButton? { toggleShown ? rowButtons.first : nil }
 
     func sidebarToggleFrame(_ toggle: SidebarGlyphButton) -> NSRect {
@@ -1334,6 +1380,7 @@ final class SidebarTopBarView: NSView {
         // Every glyph in the row is centred on the lights, as in Arc (#876: Cra drew them 1 pt higher).
         let nav = toggleShown ? Array(rowButtons.dropFirst()) : rowButtons
         if let t = sidebarToggleButton, t.superview === self { t.frame = sidebarToggleFrame(t) }
+        layoutSearch()
         // A narrow sidebar, docked or floating, sets ← → ••• 4 pt from the edge (#1400, #1472).
         if narrow {
             for (b, box) in zip(nav, SidebarHeaderLayout.navButtons(width: Double(w))) {

@@ -882,6 +882,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
     /// The card with Zap's shelf under it.
     weak var zapCard: PaneCardView?
 
+    private(set) lazy var searchMenu = SearchMenuController(store: store, ui: sidebarUI, actions: sidebarActions, favicons: app.favicons)
     lazy var boostTools = makeBoostTools()
 
     // MARK: Wiring
@@ -991,6 +992,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
         sidebarActions.manageSpaces = { [weak self] in self?.showManageSpaces() }
         sidebarActions.deleteSpace = { [weak self] s in self?.app.confirmDeleteSpace(s, in: self?.window) }
         sidebarActions.toggleSidebar = { [weak self] in self?.toggleSidebar() }
+        sidebarActions.toggleSearchMenu = { [weak self] frame in self?.toggleSearchMenu(under: frame) }
         sidebarActions.toggleLibrary = { [weak self] in
             guard let self else { return }
             // The Library button with a download over it opens Downloads, as Arc's indicator does (#1172).
@@ -1976,6 +1978,15 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
     }
 
     // MARK: Sidebar
+
+    /// ⇧⌘A and the magnifying glass. Without one in sight the menu hangs where the sidebar's toggle would be.
+    func toggleSearchMenu(under frame: NSRect? = nil) {
+        guard let window, window.attachedSheet == nil else { return }
+        let button = frame ?? SidebarTopBarView.searchFrame(ui: sidebarUI) ?? (shell.focusedCard?.toolbarHost as? PaneToolbarView)?.buttonFrameOnScreen("search")
+            ?? NSRect(x: window.frame.minX + CGFloat(SidebarHeaderLayout.toggleAfterLights),
+                      y: window.frame.maxY - CraMetrics.titleRowCenter - 16, width: 32, height: 32)
+        searchMenu.toggle(under: button, in: window)
+    }
 
     func toggleSidebar() {
         if let page = sidebarUI.libraryPage {

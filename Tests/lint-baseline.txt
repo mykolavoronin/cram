@@ -272,7 +272,7 @@ design-raw-ink	UI/SplitView/PageSplitDrop.swift	2
 design-raw-ink	UI/SplitView/PageStandInCard.swift	1
 design-raw-ink	UI/SplitView/PaneCardView.swift	2
 design-raw-ink	UI/TabSwitcher/TabSwitcherView.swift	10
-design-raw-ink	UI/Theme.swift	8
+design-raw-ink	UI/Theme.swift	7
 design-raw-ink	UI/TranslatePopover.swift	4
 design-raw-ink	UI/Updates/UpdateBanner.swift	5
 design-raw-ink	UI/Updates/UpdaterWindow.swift	2

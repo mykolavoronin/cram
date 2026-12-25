@@ -106,6 +106,8 @@ on screen, so it needs before and after pictures. Bugs come first.
 12. **Folder preview vs favorite preview card** (dark): row hover 0.078 vs 0.07, title 0.83 vs 0.9.
 13. **Library grid tiles:** a Media tile hovers to 0.13 and scale 1.05 (Arc 1.177); an Easel tile to 0.08 and 1.06
     (Arc 1.173.1). Both are measured, so they stay different.
+    *Tabs, 25 Dec 2026 (Elena):* the open row casts the open favorite's soft shadow (`SidebarRowShadow`), the page card
+    Dia's (`TabLook.card`), and a light space lightens under the pointer (`TabLook.rowHover`) instead of darkening.
 14. **Shadows:** six variants for a popover's elevation; three near-copies for hover cards.
 15. **Destructive red** comes from six sources; `DialogPalette.destructiveFill` should be the one.
 16. **Disabled ink** at ×0.4, ×0.45, ×0.55 and 0.5.

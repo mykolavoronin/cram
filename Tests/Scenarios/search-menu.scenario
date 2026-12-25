@@ -1,0 +1,40 @@
+# The magnifying glass at the end of the sidebar's title row and its menu, as Dia has them (Elena, 25 Dec 2026;
+# SearchMenu): the open tabs, the closed ones, history and bookmarks a row away. Clear's icons fly to it (ClearFlight),
+# and what it closed is under Recently Closed, found by typing and opened again with Return.
+budget rss=900 stalls50=30
+env CRA_TEST_KEEP_LINE=0
+env CRA_TEST_REDUCE=off
+seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true, "showToolbar": true, "autoArchiveEnabled": false}
+seed windows.json {"sidebarWidth": 260}
+wait 2
+# A tab with an icon, closed by Clear below, and the one that stays.
+cra://open?url=${ORIGIN}/blue-mark.html
+wait 2
+cra://open?url=${PAGE}?n=stays
+wait 2
+# At the row's right end: 260 - 6 - 32.
+cra://debug?searchMenu=shut
+expect-log search menu shut: button=222,\d+ rows=none$
+cra://action/searchMenu
+wait 0.4
+cra://debug?searchMenu=open
+expect-log search menu open: button=222,\d+ rows=\[Open Tabs\],\*[^,]+,[^,]+,.*-,.*History>,Bookmarks>$
+cra://debug?searchMenu=beside&key=up,right
+expect-log search menu beside: .*\*Bookmarks> \| \*Add to Favorites
+cra://debug?searchMenu=esc&key=esc
+expect-log search menu esc: button=222,\d+ rows=none$
+cra://debug?clearFlight=clear&clear=1
+expect-log clear flight clear: icons=1 landing=300ms$
+wait 1
+cra://debug?searchMenu=found&toggle=1&type=blue
+expect-log search menu found: .*rows=\[Recently Closed\],\*[^,]+,.*Search the web for “blue”$
+cra://debug?searchMenu=picked&key=return
+expect-log search menu picked: button=222,\d+ rows=none$
+until-log cra://debug?selectedTab=back selected tab back: .*blue-mark\.html
+# With Reduce Motion nothing flies.
+cra://open?url=${PAGE}?n=last
+wait 1
+cra://debug?reduceMotion=on
+cra://debug?clearFlight=still&clear=1
+expect-log clear flight still: none$
+reject-log fault:

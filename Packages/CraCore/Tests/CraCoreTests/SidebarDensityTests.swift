@@ -112,8 +112,8 @@ import Testing
     @Test func cornerAndTilesFollowTheHeight() {
         let at = { (h: Double) in TabSize(height: h) }
         #expect(at(40).rowCorner == 10 && at(32).rowCorner == 8 && at(28).rowCorner == 7)
-        #expect(at(40).tabFillCorner == 12 && at(32).tabFillCorner == 9 && at(28).tabFillCorner == 8,
-                "Arc 1.177's 12 pt on its 36 pt tab fill, a third of the fill at Cra's other heights (PR #1690)")
+        #expect(at(40).tabFillCorner == 10 && at(32).tabFillCorner == 8 && at(28).tabFillCorner == 7,
+                "Dia's 10 pt on its 38 pt tab fill, the row's own at every height")
         #expect(at(40).tileHeight == 47 && at(32).tileHeight == 36 && at(28).tileHeight == 31)
         for h in stride(from: 28.0, through: TabSize.heightRange.upperBound, by: 1) {
             let s = at(h)
