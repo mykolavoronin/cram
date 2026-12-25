@@ -6,17 +6,16 @@
 # old card up for a short rest, as the pointer may be crossing that row on its way to the card, then the new one takes
 # its place. The row keeps Arc's ✕ under the card. A press on the row
 # takes the card away at once. The card's buttons act and close it: Pin moves the open tab to the pinned section, as ⌘D
-# does, and its card then says Unpin Tab; Split View puts another tab beside the open one. With Ask on Page off there is
-# no fourth button. The page's host shows under the name, as in Dia 1.60: under a name of one line in Dia's 108 pt card,
+# does, and its card then says Unpin Tab; Split View puts another tab beside the open one. The fourth button opens
+# Cram's chat beside the tab. The page's host shows under the name, as in Dia 1.60: under a name of one line in Dia's 108 pt card,
 # and under a name of two lines in a card one line taller. The page's icon sits left of the name, as in Dia 1.61: the
 # row's globe for a page with none, and its favicon for a page with one. A tab opened from the keyboard while its card
 # is up turns the card's Split View into Add Split View. A rename from the keyboard, the pointer resting on the row,
-# takes the card away at once. With two windows, Split View and Ask on Page act in the card's own window, also in one
+# takes the card away at once. With two windows, Split View and Chat act in the card's own window, also in one
 # behind the window in use.
 # A background copy's next sync moves the hover back to the real pointer and closes the card, so each card is read
 # straight after its wait. It never shows a tab's name tip either, as Arc's tip controller checks the real pointer: tip=
-# says whether the list asked that controller for the row's name. The test model stands in for Apple Intelligence, so
-# Ask on Page's button shows once the setting is on.
+# says whether the list asked that controller for the row's name. The test model stands in for Apple Intelligence.
 budget rss=1000 stalls50=30
 env CRA_TIDY_FAKE_MODEL=1
 seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true, "askOnPage": false}
@@ -42,13 +41,13 @@ cra://debug?tabHoverCardRow=n=one&label=on-rest
 expect-log tab hover card on-rest: none tip=0$
 wait 0.9
 cra://debug?tabHoverCard=one
-expect-log tab hover card one: 200x108 up=14 site=127\.0\.0\.1 icon=globe buttons=pin:1,favorite:1,split:1 help=Pin Tab\|Add to Favorites\|Open in Split View$
+expect-log tab hover card one: 200x108 up=14 site=127\.0\.0\.1 icon=globe buttons=pin:1,favorite:1,split:1,chat:1 help=Pin Tab\|Add to Favorites\|Open in Split View\|Chat$
 # The next row: the old card is still up through the grace, and the new one waits.
 cra://debug?tabHoverCardRow=n=two&label=early
-expect-log tab hover card early: 200x\d+ up=14 site=127\.0\.0\.1 icon=globe buttons=pin:1,favorite:1,split:1 help=Pin Tab\|Add to Favorites\|Open in Split View tip=0$
+expect-log tab hover card early: 200x\d+ up=14 site=127\.0\.0\.1 icon=globe buttons=pin:1,favorite:1,split:1,chat:1 help=Pin Tab\|Add to Favorites\|Open in Split View\|Chat tip=0$
 wait 0.9
 cra://debug?tabHoverCard=on
-expect-log tab hover card on: 200x\d+ up=14 site=127\.0\.0\.1 icon=globe buttons=pin:1,favorite:1,split:1 help=Pin Tab\|Add to Favorites\|Add Split View$
+expect-log tab hover card on: 200x\d+ up=14 site=127\.0\.0\.1 icon=globe buttons=pin:1,favorite:1,split:1,chat:1 help=Pin Tab\|Add to Favorites\|Add Split View\|Chat$
 cra://debug?rowControls=card&row=n=two&hover=1
 expect-log row controls card: close@\d+$
 # A press on the row, which may start a drag: the card is gone before the release.
@@ -71,7 +70,7 @@ cra://debug?tabHoverCardRow=n=one
 cra://debug?tabHoverCardRow=n=two
 wait 0.9
 cra://debug?tabHoverCard=unpin
-expect-log tab hover card unpin: 200x\d+ up=-?\d+ site=127\.0\.0\.1 icon=globe buttons=pin:1,favorite:1,split:1 help=Unpin Tab\|Add to Favorites\|Add Split View$
+expect-log tab hover card unpin: 200x\d+ up=-?\d+ site=127\.0\.0\.1 icon=globe buttons=pin:1,favorite:1,split:1,chat:1 help=Unpin Tab\|Add to Favorites\|Add Split View\|Chat$
 
 # Split View on another tab's card: it joins the open one.
 cra://debug?tabHoverCardRow=n=one
@@ -108,9 +107,9 @@ cra://debug?selectTab=n=with
 cra://debug?tabHoverCardRow=n=switch
 wait 0.9
 cra://debug?tabHoverCard=not-open
-expect-log tab hover card not-open: 200x\d+ up=-?\d+ site=127\.0\.0\.1 icon=globe buttons=pin:1,favorite:1,split:1 help=Pin Tab\|Add to Favorites\|Open in Split View$
+expect-log tab hover card not-open: 200x\d+ up=-?\d+ site=127\.0\.0\.1 icon=globe buttons=pin:1,favorite:1,split:1,chat:1 help=Pin Tab\|Add to Favorites\|Open in Split View\|Chat$
 cra://debug?tabHoverCardSelect=n=switch&label=opened
-expect-log tab hover card opened: 200x\d+ up=-?\d+ site=127\.0\.0\.1 icon=globe buttons=pin:1,favorite:1,split:1 help=Pin Tab\|Add to Favorites\|Add Split View open=1$
+expect-log tab hover card opened: 200x\d+ up=-?\d+ site=127\.0\.0\.1 icon=globe buttons=pin:1,favorite:1,split:1,chat:1 help=Pin Tab\|Add to Favorites\|Add Split View\|Chat open=1$
 cra://debug?tabHoverCardPress=split
 expect-log tab hover card press split: 1$
 wait 1
@@ -149,7 +148,7 @@ wait 2
 cra://debug?tabHoverCardRow=n=ask&window=0
 wait 0.9
 cra://debug?tabHoverCard=behind
-expect-log tab hover card behind: 200x108 up=-?\d+ site=127\.0\.0\.1 icon=globe buttons=pin:1,favorite:1,split:1 help=Pin Tab\|Add to Favorites\|Add Split View$
+expect-log tab hover card behind: 200x108 up=-?\d+ site=127\.0\.0\.1 icon=globe buttons=pin:1,favorite:1,split:1,chat:1 help=Pin Tab\|Add to Favorites\|Add Split View\|Chat$
 cra://debug?tabHoverCardPress=split
 expect-log tab hover card press split: 1$
 wait 1
@@ -157,9 +156,10 @@ cra://debug?split=behind&window=0
 expect-log split behind: panes=\S*n=ask \| +selected= 
 cra://debug?split=in-use&window=1
 expect-log split in-use: panes=none selected=\S*n=front 
-# Ask on Page on another tab's card in a window behind: that window shows the tab with ⌘F's bar over it, and the window
-# in use gets no bar. The tab showed in the card's window, but the bar went to the app's Find, in the window in use. A
-# third window is the one in use now, as the split's bar may have brought the first one forward.
+# Chat on another tab's card in a window behind: that window shows the tab with the chat beside it, and the window in
+# use keeps its page. The tab showed in the card's window, but the chat opened in the window in use. A third window is
+# the one in use now, as the split's bar may have brought the first one forward. The chat has the button that was Ask
+# on Page's, also while that setting is on.
 cra://debug?askOnPageOn=1
 cra://action/newWindow
 wait 2
@@ -168,13 +168,11 @@ wait 2
 cra://debug?tabHoverCardRow=n=with&window=0
 wait 0.9
 cra://debug?tabHoverCard=ask
-expect-log tab hover card ask: 200x124 up=-?\d+ site=127\.0\.0\.1 icon=globe buttons=pin:1,favorite:1,split:1,ask:1 help=Pin Tab\|Add to Favorites\|Open in Split View\|Ask on Page$
-cra://debug?tabHoverCardPress=ask
-expect-log tab hover card press ask: 1$
+expect-log tab hover card ask: 200x124 up=-?\d+ site=127\.0\.0\.1 icon=globe buttons=pin:1,favorite:1,split:1,chat:1 help=Pin Tab\|Add to Favorites\|Open in Split View\|Chat$
+cra://debug?tabHoverCardPress=chat
+expect-log tab hover card press chat: 1$
 wait 1
 cra://debug?split=asked&window=0
-expect-log split asked: panes=none selected=\S*n=with
-cra://debug?findBar=behind&window=0
-expect-log findBar behind: visible=1 
-cra://debug?findBar=in-use&window=2
-expect-log findBar in-use: visible=0$
+expect-log split asked: panes=\S*n=with\S* \| chat://\S+ selected=chat://
+cra://debug?split=in-use-still&window=2
+expect-log split in-use-still: panes=none selected=\S*n=third 
