@@ -130,6 +130,7 @@ extension SettingsIndex {
         SettingsEntry(tab: .tabs, page: .behavior, section: "", title: "Renamed pinned tabs show the page you’re on", detail: "A renamed pinned tab shows the page’s title once you browse away.", marked: true),
         SettingsEntry(tab: .tabs, page: .behavior, section: "", title: "Links", detail: "", marked: true),
         SettingsEntry(tab: .tabs, page: .behavior, section: "Links", title: "Air Traffic Control…", detail: "", marked: false),
+        SettingsEntry(tab: .tabs, page: .behavior, section: "Links", title: "Suggest rules when you move tabs", detail: "Moving a site’s tab to another space offers to always open it there.", marked: true),
         SettingsEntry(tab: .tabs, page: .behavior, section: "Links", title: "Websites that open links", detail: "Sites like Gmail that open email links instead of an app.", marked: true),
         SettingsEntry(tab: .tabs, page: .behavior, section: "Links", title: "Websites…", detail: "", marked: false),
         SettingsEntry(tab: .tabs, page: .behavior, section: "Links", title: "Sites installed as apps", detail: "Each has its own window and Dock icon. Open or remove them here.", marked: true),

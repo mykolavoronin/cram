@@ -92,6 +92,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     func bootstrapIfNeeded() {
         guard !bootstrapped else { return }
         bootstrapped = true
+        // Groups on cards, once (AppSettings.adoptGroupCards), before a window draws the sidebar. Scenarios written with
+        // the switch off keep it so (scripts/scenario.sh).
+        if ProcessInfo.processInfo.environment["CRA_TEST_KEEP_CARDS"] != "1", !store.settings.groupCardsAdopted {
+            _ = store.settings.adoptGroupCards()
+        }
         // An installed site's app opened on its own starts Cra with no Dock icon (#2334); main.swift set it so already.
         inDock = MenuBarMode.showsInDockAtLaunch(startedByAppLauncher: WebAppLaunch.startedByLauncher(arguments: CommandLine.arguments))
         NSApp.setActivationPolicy(inDock ? .regular : .accessory)
@@ -2752,7 +2757,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         case "closeSplitPane", "separateFromSplit", "flipSplitOrientation", "expandSplitPane":
             return store.selectedTabID.flatMap { store.splitContaining($0) } != nil
         case "addSplitView", "addRightSplit", "addBottomSplit": return store.selectedTabID != nil
-        case "editTheme", "renameSpace", "deleteSpace", "nextSpace", "previousSpace", "manageSpaces", "changeProfile": return !main.isStandalone
+        case "editTheme", "spaceColor", "renameSpace", "deleteSpace", "nextSpace", "previousSpace", "manageSpaces", "changeProfile": return !main.isStandalone
         // A Blank Window has no favorites or pinned section to put a tab in (Arc).
         case "favoriteTab", "newFolder", "resetTab": return !main.isBlank
         case let id? where LiveFolderPluginStore.shared.entry(forCommand: id) != nil: return !main.isStandalone
@@ -3529,6 +3534,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             _ = store.createTab(url: doc.url, select: true, window: main.windowID)
         // From the menu bar or the command bar the theme editor grows from its middle, not from where the click was.
         case "editTheme": if !main.isStandalone { main.showSpaceStyleEditor(space: store.focusedSpace, click: nil) }
+        case "spaceColor": if !main.isStandalone { main.showSpaceColorDial(space: store.focusedSpace) }
         case "renameSpace": if !main.isStandalone { main.showRenameSpaceDialog(space: store.focusedSpace) }
         case "changeProfile": if !main.isStandalone { main.showChangeProfileDialog(forSpace: store.focusedSpace.id) }
         case "deleteSpace": if !main.isStandalone { confirmDeleteSpace(store.focusedSpace) }

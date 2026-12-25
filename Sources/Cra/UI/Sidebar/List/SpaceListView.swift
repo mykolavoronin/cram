@@ -1152,7 +1152,8 @@ final class SpaceListView: NSView, NSDraggingSource {
         let folderExpanded = toggledFolders.first?.expanded
         let motion: SidebarRowMotion? = if wasSynced && window != nil && ui.spaceSwipe == 0
             && (folderExpanded == nil || !ReduceMotion.isOn) {
-            SidebarListMetrics.motion(slide: hadGap || restRows != nil, folderExpanded: folderExpanded)
+            SidebarListMetrics.motion(slide: hadGap || restRows != nil, folderExpanded: folderExpanded,
+                                      cards: store.settings.folderCards)
         } else {
             nil
         }
@@ -3007,7 +3008,8 @@ final class SpaceListView: NSView, NSDraggingSource {
         let item = NSDraggingItem(pasteboardWriter: pb)
         // The row follows the pointer at its own size, as in Arc (#942).
         if let floating {
-            item.setDraggingFrame(floating.frame, unscaled: floating.image)
+            let shown = Self.leaning(floating.image, floating.frame, folder: store.item(id)?.isFolder == true)
+            item.setDraggingFrame(shown.frame, unscaled: shown.image)
         } else if let stacked {
             item.setDraggingFrame(stacked.frame, unscaled: stacked.image)
         } else {
@@ -3052,6 +3054,21 @@ final class SpaceListView: NSView, NSDraggingSource {
             self?.edgePager.stop()
             done()
         }
+    }
+
+    /// The floating row and its frame as they follow the pointer: a folder or group leans (SidebarDragTilt).
+    private static func leaning(_ image: NSImage, _ frame: NSRect, folder: Bool) -> (image: NSImage, frame: NSRect) {
+        guard SidebarDragTilt.leans(folder: folder, cards: true, reduceMotion: ReduceMotion.isOn) else { return (image, frame) }
+        let box = SidebarDragTilt.frame(frame), size = frame.size
+        let leaning = NSImage(size: box.size, flipped: false) { r in
+            guard let ctx = NSGraphicsContext.current?.cgContext else { return false }
+            ctx.translateBy(x: r.midX, y: r.midY)
+            ctx.rotate(by: SidebarDragTilt.degrees * .pi / 180)
+            ctx.scaleBy(x: SidebarDragTilt.scale, y: SidebarDragTilt.scale)
+            image.draw(in: NSRect(x: -size.width / 2, y: -size.height / 2, width: size.width, height: size.height))
+            return true
+        }
+        return (leaning, box)
     }
 
     /// The row as it looks at rest, on a rounded card.
@@ -3351,7 +3368,9 @@ final class SpaceListView: NSView, NSDraggingSource {
         guard let level = floatingLevel(pointerY: pointerY),
               abs(level.frame.minX - f.level.minX) >= 0.5 || abs(level.frame.width - f.level.width) >= 0.5,
               let image = floatingRowImage(f, width: level.frame.width, depth: level.depth) else { return nil }
-        item.setDraggingFrame(Self.floatingFrame(f, row: level.frame), unscaled: image)
+        // A scenario's kept drag, which has an item of its own, stays level, so its frame reads as the row's.
+        let shown = Self.leaning(image, Self.floatingFrame(f, row: level.frame), folder: f.header && Self.floating?.item == nil)
+        item.setDraggingFrame(shown.frame, unscaled: shown.image)
         var moved = f
         moved.level = level.frame
         return moved
@@ -3814,11 +3833,15 @@ enum SidebarListMetrics {
     /// (28 % of the way at 25 ms, 91 % at 92 ms, 98 % at 108 ms), which is Core Animation's ease-out over 0.125 s.
     static let gapSlide: TimeInterval = 0.125
     static let gapTiming = CAMediaTimingFunction(name: .easeOut)
+    static let groupDuration: TimeInterval = 0.28
+    static let groupTiming = CAMediaTimingFunction(controlPoints: 0.2, 0.8, 0.2, 1)
 
     /// Arc 1.177 opens folders in 0.2 s with ease-out and closes them with Core Animation's default 0.25 s curve.
     /// The list, glyph and card share the chosen motion. A drag gap uses Dia's slide.
-    static func motion(slide: Bool, folderExpanded: Bool?) -> SidebarRowMotion {
+    /// On cards a group opens and closes in arc.net's 0.28 s, fast out and long to settle (its groups' height, 25 Dec 2026).
+    static func motion(slide: Bool, folderExpanded: Bool?, cards: Bool) -> SidebarRowMotion {
         if slide { return SidebarRowMotion(duration: gapSlide, timing: gapTiming) }
+        if folderExpanded != nil, cards { return SidebarRowMotion(duration: groupDuration, timing: groupTiming) }
         if let folderExpanded {
             return folderExpanded ? SidebarRowMotion(duration: 0.2, timing: gapTiming) : .standard
         }
