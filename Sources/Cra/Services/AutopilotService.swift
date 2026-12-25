@@ -94,6 +94,12 @@ final class AutopilotService {
     /// The question is answered or gone.
     @ObservationIgnored var settled: @MainActor (AutopilotAsk) -> Void = { _ in }
 
+    /// Whether a repeating task still has its tab. One without a tab would go on where nobody sees it.
+    @ObservationIgnored var isShown: @MainActor (_ schedule: UUID) -> Bool = { _ in true }
+    /// The person removed a repeating task's tab, so it was paused.
+    @ObservationIgnored var paused: @MainActor (AutopilotSchedule) -> Void = { _ in }
+    @ObservationIgnored private var missing: Set<UUID> = []
+
     @ObservationIgnored private var jobs: [UUID: Job] = [:]
     @ObservationIgnored private var waiting: [UUID] = []
     @ObservationIgnored private var replies: [UUID: (CheckedContinuation<AutopilotAnswer, Never>, ScheduledWork)] = [:]
@@ -153,6 +159,11 @@ extension AutopilotService {
         return here.last { active.contains($0.id) } ?? here.last
     }
 
+    /// What the sidebar's rows say.
+    var rowNotes: AutopilotRowNotes {
+        AutopilotRowNotes(library: library, tabs: tabs, questions: Dictionary(asks.map { ($0.run, $0.title) }) { first, _ in first }, working: working)
+    }
+
     /// `run` as the chat and the sidebar's row show it.
     func progress(of run: AutopilotRun) -> AutopilotProgress {
         AutopilotProgress(run: run, question: ask(of: run.id)?.title, isQueued: run.outcome == nil && !working.contains(run.id))
@@ -182,6 +193,7 @@ extension AutopilotService {
     }
 
     func tick() {
+        pauseRemoved()
         let due = library.takeDue(now: clock.now, calendar: calendar(), isOn: isOn)
         guard !due.run.isEmpty || !due.missed.isEmpty else { return }
         for schedule in due.run { queue(schedule) }
@@ -191,6 +203,18 @@ extension AutopilotService {
             CraLog.note("Autopilot: a scheduled task was missed (\(run.problem?.rawValue ?? "-"))")
             ended(run, false)
         }
+    }
+
+    /// Pauses the repeating tasks whose tab is gone. Looked at twice: a tab on its way to another Space or synced again is only
+    /// gone for a moment.
+    private func pauseRemoved() {
+        let gone = library.schedules.filter { $0.isOn && !isShown($0.id) }
+        for schedule in gone where missing.contains(schedule.id) {
+            turn(schedule.id, on: false)
+            CraLog.note("Autopilot: a repeating task was paused, its tab is gone")
+            paused(schedule)
+        }
+        missing = Set(gone.map(\.id)).subtracting(missing)
     }
 
     /// The Mac's time zone or clock changed.

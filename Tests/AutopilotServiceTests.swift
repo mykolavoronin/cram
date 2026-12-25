@@ -35,6 +35,7 @@ enum AutopilotServiceTests {
         await theTabSaysHowItsTaskIsGoing()
         await workingTimeLeavesTheWaitOut()
         await aSentenceBecomesASchedule()
+        aRepeatingTaskWithoutItsTabIsPaused()
         print("Autopilot: \(checks) checks passed")
     }
 
@@ -453,6 +454,28 @@ enum AutopilotServiceTests {
         b.obstacle = .noTool
         let none = try? await b.service.readSchedule("Every day", startURL: nil, space: nil)
         expect(none == nil && b.prompts.count == asked, "nothing is asked without a tool")
+    }
+
+    /// Removing the pinned tab is how a person ends it, so it must not go on unseen. A tab that is only on its way somewhere counts.
+    @MainActor static func aRepeatingTaskWithoutItsTabIsPaused() {
+        let b = Bench([])
+        var shown = true
+        var paused: [String] = []
+        b.service.isShown = { _ in shown }
+        b.service.paused = { paused.append($0.name) }
+        let schedule = daily(b, "A", hour: 23)
+        b.service.tick()
+        shown = false
+        b.service.tick()
+        shown = true
+        b.service.tick()
+        shown = false
+        b.service.tick()
+        expect(b.service.library.schedule(schedule.id)?.isOn == true && paused.isEmpty, "a tab gone for a moment")
+        b.service.tick()
+        expect(b.service.library.schedule(schedule.id)?.isOn == false && paused == ["A"], "gone for good, it is paused and said")
+        b.service.tick()
+        expect(paused == ["A"], "once")
     }
 
     @MainActor static func aRunCutOffByAQuitIsSaidAtLaunch() async {

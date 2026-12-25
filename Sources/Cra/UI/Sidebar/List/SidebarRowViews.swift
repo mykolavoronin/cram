@@ -5641,6 +5641,7 @@ enum GroupIconReadout {
             let drawn: NSImage?
             switch GroupIcon.row(tab.id, t) {
             case .easel: drawn = SpaceListView.easelGlyph
+            case .repeats: drawn = SpaceListView.repeatGlyph
             case .tab(_, let key): drawn = list.favicons.image(forKey: key)
             case .folder, .picked, .maker, .empty: drawn = nil
             }

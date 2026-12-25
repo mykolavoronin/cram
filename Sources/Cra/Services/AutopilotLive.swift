@@ -31,6 +31,11 @@ extension AppDelegate {
     /// At launch, after Notify Me set the notification center up.
     func startAutopilot() {
         let service = AutopilotService.shared
+        service.isShown = { [weak self] id in
+            guard let store = self?.store else { return true }
+            return store.allTabs().contains { $0.tab?.url == RepeatTab.url(id) && !store.isIncognito(item: $0.id) }
+        }
+        service.paused = { [weak self] in self?.main?.showToast(L10n.tr("“\($0.name)” no longer repeats")) }
         service.asked = { [weak self] in self?.show($0) }
         service.settled = { AutopilotQuestion.shared.settled($0) }
         service.ended = { [weak self] in self?.tell($0, interactive: $1) }
@@ -45,6 +50,24 @@ extension AppDelegate {
             MainActor.assumeIsolated { AutopilotService.shared.tick() }
         }
         service.start()
+    }
+
+    /// Keeps the repeating task and pins its tab, unless it has one. Returns the tab. This is the way to add one: a task without
+    /// a tab is paused.
+    @discardableResult
+    func pinRepeat(_ schedule: AutopilotSchedule, select: Bool = false) -> UUID? {
+        guard AutopilotService.shared.keep(schedule) else { return nil }
+        let url = RepeatTab.url(schedule.id)
+        if let tab = store.allTabs().first(where: { $0.tab?.url == url && !store.isIncognito(item: $0.id) }) { return tab.id }
+        let wanted = schedule.spaceID.flatMap { store.space($0) == nil || store.isIncognito(space: $0) ? nil : $0 }
+        return store.createTab(url: url, title: schedule.name, in: wanted ?? store.focusedSpaceID(window: store.lastNormalWindowID),
+                               pinned: true, select: select, window: store.lastNormalWindowID).id
+    }
+
+    /// The task ends for good and its tab goes. What it found stays among the results.
+    func removeRepeat(_ id: UUID) {
+        AutopilotService.shared.removeSchedule(id)
+        for tab in store.allTabs() where tab.tab?.url == RepeatTab.url(id) { store.archiveTab(tab.id, reason: .manual) }
     }
 
     /// Whether the person is in Cram, looking at a browser window.
@@ -74,6 +97,8 @@ extension AppDelegate {
             PageWatchNotifier.postAutopilot(run: run.id, title: run.title, body: said)
         }
         guard isLookedAt else { return }
+        // They saw it end: no dot for it afterwards.
+        if interactive, let tab = AutopilotService.shared.tab(of: run.id), main.selectedTabID == tab { AutopilotService.shared.read(run.id) }
         if run.outcome == .stopped {
             if interactive { main.showToast(L10n.tr("Autopilot stopped")) }
         } else {

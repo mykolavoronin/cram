@@ -62,3 +62,52 @@ struct AutopilotRequestTests {
         #expect(loaded.worked == 14)
     }
 }
+
+/// The line and the dot in the sidebar.
+struct AutopilotRowNotesTests {
+    let calendar = AutopilotRunTests.calendar
+    let locale = Locale(identifier: "en_US")
+    let now = AutopilotRunTests.date("2026-12-25T08:00:00Z")
+
+    func notes(_ library: AutopilotLibrary, tabs: [UUID: UUID] = [:], questions: [UUID: String] = [:], working: Set<UUID> = []) -> AutopilotRowNotes {
+        AutopilotRowNotes(library: library, tabs: tabs, questions: questions, working: working, calendar: calendar, locale: locale)
+    }
+
+    @Test func aRepeatingTasksRowSaysWhenThenWhatIsNew() throws {
+        var library = AutopilotLibrary()
+        let schedule = AutopilotSchedule(name: "Fares", prompt: "Check fares", timing: .weekly(days: [6], hour: 9, minute: 0), now: now, calendar: calendar)
+        library.keep(schedule)
+        let url = RepeatTab.url(schedule.id), tab = UUID()
+        #expect(RepeatTab.id(fromURL: url) == schedule.id && RepeatTab.id(fromURL: "https://\(schedule.id)") == nil)
+        let quiet = try #require(notes(library).note(tab: tab, url: url))
+        #expect(quiet.line.contains("Fri") && !quiet.hasDot)
+        var run = AutopilotRun(scheduleID: schedule.id, title: "Fares", task: "Check fares", startedAt: now)
+        library.record(run)
+        #expect(notes(library).note(tab: tab, url: url)?.line == "Waiting for another task")
+        #expect(notes(library, working: [run.id]).note(tab: tab, url: url)?.line == "Reading the page")
+        run = run.ended(.done, answer: "From 59 euros", at: now)
+        library.record(run)
+        #expect(notes(library).note(tab: tab, url: url) == .some(notes(library).note(tab: UUID(), url: url)!), "whichever tab shows it")
+        #expect(notes(library).note(tab: tab, url: url)?.line == "From 59 euros" && notes(library).note(tab: tab, url: url)?.hasDot == true)
+        library.readAll(of: schedule.id)
+        #expect(notes(library).note(tab: tab, url: url) == quiet)
+        library.record(AutopilotRun(scheduleID: schedule.id, title: "Fares", task: "Check fares", startedAt: now).ended(.missed, problem: .notRunning, at: now))
+        #expect(notes(library).note(tab: tab, url: url)?.line == "Missed")
+        library.keep(schedule.turned(on: false, now: now, calendar: calendar))
+        library.readAll(of: schedule.id)
+        #expect(notes(library).note(tab: tab, url: url)?.line == "Paused")
+    }
+
+    @Test func aTasksTabSaysItsQuestionAndLetsGoOnceRead() {
+        var library = AutopilotLibrary()
+        let run = AutopilotRun(title: "Book", task: "Book a table", startedAt: now), tab = UUID(), url = "https://a.example/"
+        library.record(run)
+        let asks = notes(library, tabs: [run.id: tab], questions: [run.id: "Send this booking?"], working: [run.id]).note(tab: tab, url: url)
+        #expect(asks?.line == "Send this booking?" && asks?.hasDot == true)
+        #expect(notes(library, tabs: [run.id: tab]).note(tab: UUID(), url: url) == nil, "no other tab says it")
+        library.record(run.ended(.done, answer: "Booked", at: now))
+        #expect(notes(library, tabs: [run.id: tab]).note(tab: tab, url: url)?.line == "Done")
+        library.read(run.id)
+        #expect(notes(library, tabs: [run.id: tab]).note(tab: tab, url: url) == nil)
+    }
+}

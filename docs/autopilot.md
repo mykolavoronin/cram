@@ -7,6 +7,9 @@ leaves it alone.
 - **Autopilot…** in the command bar opens a panel under the site controls' button. It works in the tab in front, or in a new one.
 - **Schedule…** in that panel, or **New Scheduled Task…** in the command bar, has a task done once, daily or weekly. Schedules run while Cram is open and the Mac awake.
   One due less than three hours ago still runs when Cram opens or the Mac wakes; an older one is listed as missed, with Run Now.
+- A repeating task has a **pinned tab** (`repeat://<id>`, `RepeatBrowser`) with its latest result, the earlier ones, Run Now, Edit,
+  Pause and Stop Repeating. The line under its name says when it runs, what it does now, or the news, with a dot until it is opened.
+  Removing the tab pauses the task, so none goes on unseen. Tabs sync between Macs and tasks don't: the other Mac's tab says so.
 - **Saved prompts** run by name from the command bar ("Run Morning news").
 - **Window ▸ Autopilot Tasks** lists the questions that wait, what runs now with Stop, the schedules, the saved prompts and every
   result, step by step, the failed and missed ones too. A scheduled run's end is also a notification.

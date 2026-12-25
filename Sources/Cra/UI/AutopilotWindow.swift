@@ -369,8 +369,12 @@ private struct AutopilotScheduleRow: View {
             Spacer(minLength: 8)
             Button(L10n.tr("Run Now")) { service.runNow(schedule.id) }
             Button(L10n.tr("Edit")) { state.schedule = AutopilotScheduleDraft(schedule) }
-            Button(L10n.tr("Remove")) { service.removeSchedule(schedule.id) }
-            Toggle(schedule.name, isOn: Binding(get: { schedule.isOn }, set: { service.turn(schedule.id, on: $0) }))
+            Button(L10n.tr("Remove")) { (NSApp.delegate as? AppDelegate)?.removeRepeat(schedule.id) }
+            Toggle(schedule.name, isOn: Binding(get: { schedule.isOn }, set: { on in
+                service.turn(schedule.id, on: on)
+                // Its tab may be gone, which is what paused it.
+                if on, let kept = service.library.schedule(schedule.id) { (NSApp.delegate as? AppDelegate)?.pinRepeat(kept) }
+            }))
                 .labelsHidden().toggleStyle(.switch)
         }
         .controlSize(.small)
@@ -378,7 +382,7 @@ private struct AutopilotScheduleRow: View {
     }
 
     private var when: String {
-        let timing = AutopilotWords.timing(schedule.timing)
+        let timing = AutopilotWords.when(schedule)
         guard schedule.isOn, let next = schedule.nextAt else { return timing }
         if case .once = schedule.timing { return timing }
         return "\(timing) · \(L10n.tr("Next: \(AutopilotWords.date(next))"))"
@@ -451,7 +455,8 @@ private struct AutopilotScheduleEditor: View {
             return
         }
         let service = AutopilotService.shared
-        service.keep(service.makeSchedule(id: draft.id, name: draft.name, prompt: draft.prompt, startURL: draft.address, space: draft.space, timing: draft.timing))
+        (NSApp.delegate as? AppDelegate)?.pinRepeat(service.makeSchedule(id: draft.id, name: draft.name, prompt: draft.prompt, startURL: draft.address,
+                                                                         space: draft.space, timing: draft.timing))
         PageWatchNotifier.shared.requestPermissionIfNeeded()
         state.schedule = nil
     }
