@@ -262,7 +262,7 @@ enum StoreTests {
             { numberedSidebarItems() },
             { collapsedShortcutTabs() },
             { clearTodayKeepsSelectedAndPlaying() },
-            { clearTodayCanClearLastTabAndUndoEachPass() },
+            { clearTodayNeverTakesTheOpenTab() },
             { tabsMenuCountsStopEarly() },
             { allFoldersExpanded() },
             { dropIntoFolderGoesOnTop() },
@@ -11947,29 +11947,29 @@ enum StoreTests {
     }
 
     @MainActor
-    private static func clearTodayCanClearLastTabAndUndoEachPass() {
+    private static func clearTodayNeverTakesTheOpenTab() {
         let store = AppComposition(clock: ManualScheduler()).store
-        let sid = store.createSpace(title: "Clear in two passes", emoji: "🧹").id
+        let sid = store.createSpace(title: "Clear twice", emoji: "🧹").id
         let today = store.space(sid)!.todayContainerID
         let a = store.createTab(url: "https://a.example/", in: sid, select: false, parent: today, index: 0)
         let b = store.createTab(url: "https://b.example/", in: sid, parent: today, index: 1)
         let c = store.createTab(url: "https://c.example/", in: sid, select: false, parent: today, index: 2)
         func rows() -> [UUID] { store.children(of: today).map(\.id) }
         store.clearToday(sid, playing: [])
-        expect(rows() == [b.id] && store.selectedTabID == b.id, "first Clear keeps the selected tab")
-        expect(!store.todayHasClearable(sid, playing: [b.id]), "a playing last tab is still protected")
+        expect(rows() == [b.id] && store.selectedTabID == b.id, "Clear keeps the selected tab")
+        expect(!store.todayHasClearable(sid, playing: []), "with only the open tab left there is nothing to clear")
+        store.clearToday(sid, playing: [])
+        expect(rows() == [b.id] && store.selectedTabID == b.id, "a second Clear keeps it too")
         let first = store.window().id
         let other = store.addWindow(spaceID: sid, frame: nil).id
         store.selectTab(b.id, window: other)
-        expect(!store.todayHasClearable(sid, playing: [], windowID: first), "protect a selected tab shown in another window")
-        store.selectTab(nil, window: other)
-        expect(store.todayHasClearable(sid, playing: [], windowID: first), "second Clear is offered for the last selected tab")
+        store.selectTab(nil, window: first)
         store.clearToday(sid, playing: [], windowID: first)
-        expect(rows().isEmpty, "second Clear takes the last tab")
+        expect(rows() == [b.id], "and one open in another window")
+        store.selectTab(b.id, window: first)
+        store.selectTab(nil, window: other)
         store.reopenLastClosed(in: first, undo: true)
-        expect(rows() == [b.id] && store.selectedTabID(window: first) == b.id, "first undo restores just the last tab")
-        store.reopenLastClosed(in: first, undo: true)
-        expect(rows() == [a.id, b.id, c.id] && store.selectedTabID(window: first) == b.id, "next undo restores the prior batch and order")
+        expect(rows() == [a.id, b.id, c.id] && store.selectedTabID(window: first) == b.id, "one undo restores the batch and its order")
         store.clearToday(sid, playing: [], windowID: first)
         store.reopenLastClosed(in: first)
         expect(rows().count == 2, "Reopen Closed Tab still restores one tab")

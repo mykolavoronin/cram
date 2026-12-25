@@ -293,10 +293,9 @@ after 0.2 s; typing finds in all of them, and Return on nothing found searches t
 Clear shows where its tabs went: each one's icon flies there in an arc in 0.42 s (`ClearFlight`, followed frame by frame on
 Elena's recording of Dia); with Reduce Motion the rows only close up.
 
-Cra's own, beyond Arc's "Clear unselected Today tabs" (PR #1612, Victor 13 Dec 2026): once Clear has taken every other Today
-tab, the next Clear (↓ Clear or ⇧⌘K) takes the selected tab too, after its page's "Leave site?" if it asks; never one playing sound,
-shown in another window or sharing a split or group (`TodayClear.remainingSelected`). Each Clear is one ⌘Z: the background tabs
-come back together in their order without switching away from the page Clear kept, the last tab as a closed tab does
+Clear (↓ Clear or ⇧⌘K) never closes the open tab, however often it is pressed (Elena, 25 Dec 2026), as in Arc ("Clear unselected
+Today tabs"); the original's second press took it (PR #1612). Each Clear is one ⌘Z: the tabs come back together in their order
+without switching away from the page Clear kept
 (`ArchivedItem.clearBatchID`, `IncognitoClosedTabs.remainingClearBatch`, StoreTests, scenarios clear-today-two-passes-undo,
 clear-today-floating-undo and clear-today-undo-with-open-page). ⇧⌘T still brings Clear's tabs back one at a time.
 

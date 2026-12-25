@@ -29,16 +29,3 @@ cra://debug?todayOrder=afterUndo
 expect-log today order afterUndo: \S+/canvas-undo\.html\?undos=1 \| \S+n=clear-background$
 cra://debug?selectedTab=afterUndo
 expect-log selected tab afterUndo: \S+/canvas-undo\.html\?undos=1$
-
-# Clearing the last Today tab can reveal a previously opened pinned page.
-# The same key still restores the tab just closed without the pinned canvas taking it.
-cra://action/pinTab
-cra://debug?selectTab=n=clear-background
-wait 1
-cra://debug?floatingSidebar=hold
-cra://debug?clickTodayClear=last
-expect-log today clear click last: posted
-until-log cra://debug?selectedTab=fallback selected tab fallback: \S+/canvas-undo\.html\?undos=1$
-cra://debug?key=z,6,1048576&target=key&source=keyboard
-cra://debug?selectedTab=lastBack
-expect-log selected tab lastBack: \S+n=clear-background$

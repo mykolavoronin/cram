@@ -4756,42 +4756,34 @@ extension SidebarStore {
         guard let space = spaces[sid ?? focusedSpaceID(window: w)] else { return }
         let tabs = todayClearing(space.id, playing: playing, windowID: w)
         guard !tabs.isEmpty else { return }
-        // A background Clear restores without changing the open page, even if it
-        // archived just one tab. The last selected tab returns as a normal close.
-        let clearsSelected = tabs.count == 1 && tabs.first == selectedTabID(in: space.id, window: w)
-        archiveTodayTabs(tabs, today: space.todayContainerID, reason: .clear,
-                         clearBatchID: clearsSelected ? nil : UUID())
+        // Undone, it comes back without changing the open page, even if it was just one tab.
+        archiveTodayTabs(tabs, today: space.todayContainerID, reason: .clear, clearBatchID: UUID())
     }
 
     /// The Tabs menu can stop at the first ordinarily clearable row.
     func todayHasClearable(_ sid: UUID? = nil, playing: Set<UUID>, windowID: UUID? = nil) -> Bool {
         let w = window(windowID).id
         guard let space = spaces[sid ?? focusedSpaceID(window: w)] else { return false }
-        let selections = clearSelections(space.id, window: w)
         let rows = (items[space.todayContainerID]?.children ?? []).lazy.compactMap { self.items[$0] }.map { self.clearRow($0) }
-        return TodayClear.archivesAny(rows, selected: selections.all, playing: playing)
-            || TodayClear.remainingSelected(rows, active: selections.active, otherSelections: selections.others, playing: playing) != nil
+        return TodayClear.archivesAny(rows, selected: clearSelections(space.id, window: w), playing: playing)
     }
 
     /// The tabs Clear on Today would archive now.
     func todayClearing(_ sid: UUID? = nil, playing: Set<UUID>, windowID: UUID? = nil) -> [UUID] {
         let w = window(windowID).id
         guard let space = spaces[sid ?? focusedSpaceID(window: w)] else { return [] }
-        let selections = clearSelections(space.id, window: w)
         let rows = children(of: space.todayContainerID).map(clearRow)
-        let archived = TodayClear.archived(rows, selected: selections.all, playing: playing)
-        if !archived.isEmpty { return archived }
-        return TodayClear.remainingSelected(rows, active: selections.active, otherSelections: selections.others, playing: playing).map { [$0] } ?? []
+        return TodayClear.archived(rows, selected: clearSelections(space.id, window: w), playing: playing)
     }
 
     private func clearRow(_ item: SidebarItem) -> TodayClear.Row {
         TodayClear.Row(id: item.id, tabs: item.isTab ? [item.id] : tabs(under: item.id).map(\.id))
     }
 
-    private func clearSelections(_ sid: UUID, window: UUID) -> (active: UUID?, all: Set<UUID>, others: Set<UUID>) {
+    /// The space's open tab in every window.
+    private func clearSelections(_ sid: UUID, window: UUID) -> Set<UUID> {
         let others = Set(prefs.windows.filter { $0.id != window }.compactMap { $0.selectedTabPerSpace[sid] })
-        let active = selectedTabID(in: sid, window: window)
-        return (active, active.map { others.union([$0]) } ?? others, others)
+        return selectedTabID(in: sid, window: window).map { others.union([$0]) } ?? others
     }
 
     /// Today tabs idle longer than their space's profile's timer are archived (Arc:

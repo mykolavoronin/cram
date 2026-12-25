@@ -309,16 +309,6 @@ extension MainWindowController {
         let sid = spaceID ?? focusedSpaceID
         let tabs = store.todayClearing(sid, playing: sidebarUI.audibleTabIDs, windowID: windowID)
         guard !tabs.isEmpty else { return }
-        // The last press can now close the page on screen. Give it the same "Leave site?"
-        // protection as the tab's own close button, without changing bulk Clear.
-        // On a Spaces card that space's own tab, the one it shows, though another space is in front (#1612).
-        if tabs.count == 1, let last = tabs.first, last == store.selectedTabID(in: sid, window: windowID),
-           askPagesBeforeClosing([last], then: { window in
-               guard window.store.todayClearing(sid, playing: window.sidebarUI.audibleTabIDs, windowID: window.windowID) == [last] else { return }
-               window.store.clearToday(sid, playing: window.sidebarUI.audibleTabIDs, windowID: window.windowID)
-               AppSounds.play(.tabClosed)
-               if fromSidebar { window.focusChromeAfterSidebarClear() }
-           }) { return }
         let takeOff = ClearFlights.prepare(tabs, ui: sidebarUI)
         store.clearToday(sid, playing: sidebarUI.audibleTabIDs, windowID: windowID)
         takeOff()
@@ -330,8 +320,8 @@ extension MainWindowController {
     /// Clear left it visible. A normal click back in the page gives it its keys again.
     private func focusChromeAfterSidebarClear() {
         guard let window else { return }
-        // Clear can reveal a different page (such as the last-used pinned tab). Lay
-        // that page out now without giving it focus, before the store observer does it.
+        // A tab picked just before may not be on screen yet: lay it out now without
+        // giving it focus, before the store observer does it.
         if selectedTabID != browsers.visibleTabID { refresh(focusPageOnSelectionChange: false) }
         embedFocusTab = nil
         // The floating sidebar need not take key, and the renderer can be in a child window.

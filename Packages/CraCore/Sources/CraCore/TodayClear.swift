@@ -3,7 +3,8 @@ import Foundation
 /// Arc's Clear on Today (the button on the Today divider and ⇧⌘K, "Clear unselected Today
 /// tabs" in Arc's strings): every Today row is archived except one holding a tab that a window
 /// has on screen or that is playing sound. A split or tab group stays whole when one of its tabs
-/// stays (GitHub #406).
+/// stays (GitHub #406). The tab on screen stays however often Clear is pressed (Elena, 25 Dec 2026: "the current tab
+/// should not clear"); the original's second press took it (PR #1612).
 public enum TodayClear {
     /// A Today row and its tabs: the tab itself, or every pane of a split or tab group.
     public struct Row: Equatable, Sendable {
@@ -27,19 +28,6 @@ public enum TodayClear {
     public static func archivesAny<Rows: Sequence>(_ rows: Rows, selected: Set<UUID>, playing: Set<UUID>) -> Bool where Rows.Element == Row {
         let kept = selected.union(playing)
         return rows.contains { !$0.tabs.isEmpty && $0.tabs.allSatisfy { !kept.contains($0) } }
-    }
-
-    /// If there is nothing else left to clear, a second press can take the remaining
-    /// selected tab. Never take a playing tab, a row with other tabs, or another window's tab.
-    public static func remainingSelected<Rows: Sequence>(_ rows: Rows, active: UUID?, otherSelections: Set<UUID>,
-                                                         playing: Set<UUID>) -> UUID? where Rows.Element == Row {
-        guard let active, !otherSelections.contains(active), !playing.contains(active) else { return nil }
-        var found = false
-        for row in rows where !row.tabs.isEmpty {
-            guard !found, row.id == active, row.tabs == [active] else { return nil }
-            found = true
-        }
-        return found ? active : nil
     }
 
     /// Whether the line above Today shows ↓ Clear (and Tidy before it, when offered). Arc 1.176 shows it while the
