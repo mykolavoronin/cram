@@ -6,6 +6,10 @@ public enum Twofold {
     public static let bundleID = "com.personal.twofold"
     /// Its row in the Services menu, asked by name: it selects the files in a window that shows their folder already.
     public static let showService = "Show in Twofold"
+    /// Copies files into the folder in front in Twofold, or onto its shelf when none fits. In the versions after 1.4.
+    public static let saveService = "Save to Twofold"
+    /// The command bar's and the File menu's Save Page to Twofold, there only while Twofold has the service.
+    public static let savePageAction = "savePageToTwofold"
     /// The program inside the app that answers `FileSearch`.
     public static let searchHelper = "Contents/MacOS/twofold-mcp"
 
@@ -21,6 +25,41 @@ public enum Twofold {
         let link = "twofold://show?" + paths.map { "path=" + encoded($0) }.joined(separator: "&")
         guard link.utf8.count <= mostLinkBytes else { return nil }
         return URL(string: link)
+    }
+
+    /// Whether an app's Info.plist lists a service by that name: an older Twofold doesn't have every one.
+    public static func offers(_ service: String, info: [String: Any]) -> Bool {
+        (info["NSServices"] as? [[String: Any]] ?? []).contains { ($0["NSMenuItem"] as? [String: Any])?["default"] as? String == service }
+    }
+
+    /// A page's title as a file's name: no character a path can't hold, not hidden, and short enough for the disk with
+    /// Twofold's number after it.
+    public static func fileName(_ title: String, extension ext: String) -> String {
+        let plain = String(String.UnicodeScalarView(title.unicodeScalars.map {
+            $0 == "/" || $0 == ":" ? "-" : CharacterSet.controlCharacters.contains($0) || CharacterSet.newlines.contains($0) ? " " : $0
+        }))
+        var name = String(plain.trimmingCharacters(in: .whitespaces).drop { $0 == "." }).trimmingCharacters(in: .whitespaces)
+        while name.utf8.count > 200 { name.removeLast() }
+        return (name.isEmpty ? L10n.tr("Page") : name) + "." + ext
+    }
+
+    /// A PDF's own file name from its address, else its title.
+    public static func documentName(address: String, title: String) -> String {
+        let last = URL(string: address)?.lastPathComponent ?? ""
+        return fileName((last as NSString).pathExtension.lowercased() == "pdf" ? (last as NSString).deletingPathExtension : title, extension: "pdf")
+    }
+
+    /// The DevTools request that reads a PDF from its own address, as a data: address.
+    public static let readDocument = (method: "Runtime.evaluate",
+                                      params: #"{"expression":"(async()=>{const b=await (await fetch(location.href)).blob();return await new Promise((y,n)=>{const r=new FileReader();r.onload=()=>y(r.result);r.onerror=n;r.readAsDataURL(b)})})()","awaitPromise":true,"returnByValue":true}"#)
+
+    /// `readDocument`'s reply as the PDF. Nil for anything else, such as a sign-in page the address answers with now.
+    public static func document(fromReply reply: String?) -> Data? {
+        guard let reply, let o = try? JSONSerialization.jsonObject(with: Data(reply.utf8)) as? [String: Any],
+              let value = (o["result"] as? [String: Any])?["value"] as? String, let comma = value.firstIndex(of: ","),
+              value[..<comma].hasSuffix(";base64"), let data = Data(base64Encoded: String(value[value.index(after: comma)...])),
+              data.starts(with: Data("%PDF".utf8)) else { return nil }
+        return data
     }
 
     private static func takes(_ path: String) -> Bool {

@@ -29,6 +29,47 @@ struct TwofoldTests {
         #expect(Twofold.showLink(Array(repeating: "/" + String(repeating: "a", count: 1000), count: 100)) == nil)
     }
 
+    /// Twofold up to 1.4 has no Save to Twofold: nothing offers it then.
+    @Test func aServiceIsOfferedOnlyWhenTheAppListsIt() {
+        let info: [String: Any] = ["NSServices": [["NSMenuItem": ["default": "Show in Twofold"]], ["NSMessage": "x"]]]
+        #expect(Twofold.offers(Twofold.showService, info: info))
+        #expect(!Twofold.offers(Twofold.saveService, info: info))
+        #expect(!Twofold.offers(Twofold.showService, info: [:]))
+    }
+
+    @Test(arguments: [("Inbox: 3/4", "Inbox- 3-4.mhtml"), ("  ..hidden", "hidden.mhtml"), ("a\nb", "a b.mhtml"), ("", "Page.mhtml"), ("...", "Page.mhtml")])
+    func aTitleBecomesAFileName(title: String, name: String) {
+        #expect(Twofold.fileName(title, extension: "mhtml") == name)
+    }
+
+    @Test func aLongTitleFitsTheDisk() {
+        #expect(Twofold.fileName(String(repeating: "\u{1F469}\u{200D}\u{1F680}é", count: 300), extension: "mhtml").utf8.count <= 206)
+    }
+
+    @Test func aPDFKeepsItsOwnName() {
+        #expect(Twofold.documentName(address: "https://a.dk/x/Annual%20Report.PDF?v=2", title: "t") == "Annual Report.pdf")
+        #expect(Twofold.documentName(address: "https://a.dk/download?id=3", title: "Invoice 3") == "Invoice 3.pdf")
+    }
+
+    @Test func onlyAPDFIsReadAsOne() throws {
+        func reply(_ value: String) throws -> String {
+            String(decoding: try JSONSerialization.data(withJSONObject: ["result": ["value": value]]), as: UTF8.self)
+        }
+        let pdf = Data("%PDF-1.7 x".utf8)
+        #expect(Twofold.document(fromReply: try reply("data:application/pdf;base64," + pdf.base64EncodedString())) == pdf)
+        #expect(Twofold.document(fromReply: try reply("data:text/html;base64," + Data("<html>".utf8).base64EncodedString())) == nil)
+        #expect(Twofold.document(fromReply: try reply("nothing")) == nil)
+        #expect(Twofold.document(fromReply: nil) == nil)
+        #expect((try JSONSerialization.jsonObject(with: Data(Twofold.readDocument.params.utf8)) as? [String: Any])?["awaitPromise"] as? Bool == true)
+    }
+
+    /// The capture menu, which a picture's Capture Image… opens too: after Save…, and the capture stays up.
+    @Test func capturesCanGoToTwofold() {
+        #expect(CaptureMenuLayout.sections(easels: [], twofold: true)[0].map(\.item) == [.library, .copy, .save, .twofold, .message])
+        #expect(!CaptureMenuLayout.sections(easels: []).joined().contains { $0.item == .twofold })
+        #expect(CaptureMenuLayout.keepsCaptureOpen(.twofold))
+    }
+
     @Test func menusNameTheAppThatShowsTheFile() {
         #expect(FileViewer.finder.showTitle == "Show in Finder")
         #expect(FileViewer.twofold.showTitle == "Show in Twofold")

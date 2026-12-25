@@ -38,9 +38,7 @@ enum FileShower {
             return
         }
         if let app = twofold {
-            let board = NSPasteboard(name: NSPasteboard.Name("cra-show-in-twofold"))
-            board.clearContents()
-            if board.writeObjects(urls as [NSURL]), NSPerformService(Twofold.showService, board) { return }
+            if perform(Twofold.showService, urls) { return }
             if let link = Twofold.showLink(urls.map(\.path)) {
                 NSWorkspace.shared.open([link], withApplicationAt: app, configuration: NSWorkspace.OpenConfiguration()) { _, error in
                     guard let error else { return }
@@ -51,6 +49,25 @@ enum FileShower {
             }
         }
         NSWorkspace.shared.activateFileViewerSelecting(urls)
+    }
+
+    /// Whether the Twofold on this Mac has the service. Read from the file each time: Twofold may have been updated since.
+    static func offers(_ service: String) -> Bool {
+        if testing { return testHelper != nil }
+        guard let plist = twofold?.appendingPathComponent("Contents/Info.plist"), let data = try? Data(contentsOf: plist),
+              let info = (try? PropertyListSerialization.propertyList(from: data, format: nil)) as? [String: Any] else { return false }
+        return Twofold.offers(service, info: info)
+    }
+
+    /// Runs one of Twofold's services on files. False when macOS couldn't.
+    static func perform(_ service: String, _ urls: [URL]) -> Bool {
+        if testing {
+            for url in urls { CraLog.note("\(service): \(url.lastPathComponent) \((try? Data(contentsOf: url))?.isEmpty == false ? "written" : "empty")") }
+            return true
+        }
+        let board = NSPasteboard(name: NSPasteboard.Name("cra-twofold"))
+        board.clearContents()
+        return board.writeObjects(urls as [NSURL]) && NSPerformService(service, board)
     }
 
     /// The file in the app that opens it, as a double-click does.

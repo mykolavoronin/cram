@@ -98,6 +98,8 @@ final class SuggestionEngine {
 
     /// Whether "files" Tab searches the Mac's files: Twofold is on it (FileShower.searchHelper). Set as the bar opens.
     var findsFiles = false
+    /// Whether Save Page to Twofold is a command (TwofoldSaver.isOffered). Set as the bar opens.
+    var savesToTwofold = false
 
     init(store: SidebarStore, bindings: KeyBindingRegistry) {
         self.store = store
@@ -1167,6 +1169,17 @@ final class SuggestionEngine {
                 let id = NewDocumentApp.commandID
                 out.append((Suggestion(id: "cmd:\(id)", kind: .command(id), title: doc.commandName, subtitle: L10n.tr("Command"),
                                        url: nil, faviconKey: nil, symbol: "doc.badge.plus", trailing: nil, score: s,
+                                       startsName: s >= Self.startsNameScore),
+                            store.ranking.commandUsage[id] ?? 0))
+            }
+        }
+        if savesToTwofold, pageURL != nil {
+            let title = L10n.tr("Save Page to Twofold")
+            let s = nameScore(title, triggers: ["save to twofold", "twofold"])
+            if s > 0 {
+                let id = Twofold.savePageAction
+                out.append((Suggestion(id: "cmd:\(id)", kind: .command(id), title: title, subtitle: L10n.tr("Command"),
+                                       url: nil, faviconKey: nil, symbol: "folder", trailing: nil, score: s,
                                        startsName: s >= Self.startsNameScore),
                             store.ranking.commandUsage[id] ?? 0))
             }

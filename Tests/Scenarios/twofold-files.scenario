@@ -50,5 +50,12 @@ cra://commandbar?query=invoice
 until-log cra://debug?commandBarRows=last Cra command bar rows last: open=1 .*file:invoice april\.txt
 cra://debug?commandBarBackground=1
 expect-log file shown in twofold: Invoice March\.pdf$
+
+# Save Page to Twofold: the page as one file, handed over whole.
+cra://open?url=${PAGE}?n=twofold
+expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
+cra://action/savePageToTwofold
+expect-log Save to Twofold: Fixture page\.mhtml written$
+until-log cra://debug?toastShown=twofold toast shown twofold: yes 'Saved to Twofold'
 reject-log file:late\.pdf
 reject-log fault:

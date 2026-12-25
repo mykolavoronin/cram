@@ -368,6 +368,14 @@ enum CommandBarIndexTests {
         let found = engine.suggestions(files: [FileSearch.File(path: "/tmp/a.pdf", name: "a.pdf")], for: "a").items
         check(found.map(\.kind) == [.file("/tmp/a.pdf")] && found[0].url == nil && !found[0].isPage, "a found file is a row, not a page")
         engine.findsFiles = false
+        // Save Page to Twofold is a command only while Twofold can take a page, and only with a page in front.
+        func saves(_ tab: UUID?) -> Bool {
+            engine.suggestions(forActionsMatching: "save page to", currentTabID: tab).items.contains { $0.kind == .command(Twofold.savePageAction) }
+        }
+        let tab = store.createTab(url: "https://example.com/")
+        check(!saves(tab.id), "no Save Page to Twofold without it")
+        engine.savesToTwofold = true
+        check(saves(tab.id) && !saves(nil), "Save Page to Twofold with a page in front")
     }
 
     /// Cra's own engines that the profile's Chromium list lacks (Kagi; Default's list here holds YouTube and DuckDuckGo)

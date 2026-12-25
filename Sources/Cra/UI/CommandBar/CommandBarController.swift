@@ -166,6 +166,7 @@ extension CommandBarController {
         let hasPrefill = !(prefill?.trimmingCharacters(in: .whitespaces).isEmpty ?? true)
         fileFinder.cancel()
         engine.findsFiles = FileShower.searchHelper != nil
+        engine.savesToTwofold = TwofoldSaver.isOffered
         engine.beginSession(spaceShown: spaceShown, prepareAsync: !hasPrefill) { [weak self] in
             guard let self, self.isOpen else { return }
             self.relist()

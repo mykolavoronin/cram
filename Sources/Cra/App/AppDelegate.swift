@@ -314,6 +314,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         // Before any page is made: an easel's tab opens its canvas.
         EaselBrowser.register()
         CaptureOverlay.easels = { EaselFiles.all().map { CaptureMenuLayout.Destination(id: $0.id, title: $0.title) } }
+        CaptureOverlay.twofold = {
+            guard TwofoldSaver.isOffered else { return nil }
+            return { TwofoldSaver.save($0, name: LibraryCaptures.fileName(), from: nil) }
+        }
+        TwofoldSaver.removeOld()
         CaptureEditors.make = { frame, image in CaptureEditorView(frame: frame, image: image) }
         EaselBrowser.registerServices(self)
         // Arc's Boosts: each page on a boosted site gets its boosts; an edit shows at once.
@@ -2735,6 +2740,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             if let title = state.title, item.title != title { item.title = title }
             return state.enabled
         }
+        if item.representedObject as? String == Twofold.savePageAction { item.isHidden = !TwofoldSaver.isOffered }
         switch item.representedObject as? String {
         // Not while the space's header is hidden: the pinned tabs show then (#1715).
         case "collapsePinned": return !main.isStandalone && store.canCollapsePinned(main.focusedSpaceID)
@@ -2752,7 +2758,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
                 && (store.settings.darkenWebsites || (dark && DarkWebsitesSetting.engineSupportsAdaptiveDark))
             item.state = eligible && url.map { store.settings.darkensSite(url: $0) } == true ? .on : .off
             return eligible
-        case "copyURLQuote", "savePageAs", "captureFullPage", "capturePortrait", "share", "installApp":
+        case "copyURLQuote", "savePageAs", "captureFullPage", "capturePortrait", "share", "installApp", Twofold.savePageAction:
             if let little = keyLittleWindow { return little.hasPage }
             return store.selectedTabID != nil
         case "revealTab": return store.selectedTabID != nil
@@ -3624,6 +3630,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             pasteAndGo(clipboard: Self.pasteboard.string(forType: .string), in: main)
         case "savePageAs": main.savePageAs()
         case "installApp": main.installPageAsApp()
+        case Twofold.savePageAction: PageCommands.savePageToTwofold(main)
         case PageWatchCommand.id: main.showNotifyMe()
         case "captureFullPage": main.captureFullPage()
         case "capturePortrait": main.capturePortrait()
@@ -4023,6 +4030,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         return m
     }
 
+    /// File ▸ Save Page to Twofold, after Save Page As (Elena, 25 Dec 2026). validateMenuItem shows it with Twofold on the Mac.
+    private var savePageToTwofoldItem: NSMenuItem {
+        let m = NSMenuItem(title: L10n.tr("Save Page to Twofold"), action: #selector(menuAction(_:)), keyEquivalent: "")
+        m.representedObject = Twofold.savePageAction
+        m.target = self
+        m.isHidden = !TwofoldSaver.isOffered
+        return m
+    }
+
     private func std(_ title: String, _ sel: Selector, _ key: String = "", _ mods: NSEvent.ModifierFlags = .command,
                      beforePage: Bool = false) -> NSMenuItem {
         let m = NSMenuItem(title: title, action: sel, keyEquivalent: key)
@@ -4070,7 +4086,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         let file = NSMenu(title: L10n.tr("File"))
         for (i, section) in FileMenu.sections.enumerated() {
             if i > 0 { file.addItem(.separator()) }
-            for id in section { file.addItem(item(id)) }
+            for id in section {
+                file.addItem(item(id))
+                if id == "savePageAs" { file.addItem(savePageToTwofoldItem) }
+            }
         }
         menubar.addItem(submenu: file, title: L10n.tr("File"))
 

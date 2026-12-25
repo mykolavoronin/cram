@@ -719,6 +719,9 @@ built release app with a test profile. Note anything that fails in the release's
   Shortcuts ▸ Services. ⌘T, "files", Tab, part of a file's name: its files show with their icons; Return opens one and
   ⌘Return shows it. Note whether macOS asks for access to a folder. Drag a file from Twofold onto a page's upload field and
   onto the chat, and a download into a Twofold folder: each is copied, and the original stays.
+- **Save to Twofold** (a Twofold after 1.4): with a folder open there, File ▸ Save Page to Twofold on a web page and on a PDF,
+  then right-click a picture ▸ Capture Image… ▸ Save to Twofold. All three are in that folder and open. With no Twofold
+  window open the file isn't lost.
 - **#745, Handoff to the iPhone:** with the release app in front on a web page, swipe up to the app
   switcher on an iPhone signed in to the same Apple Account. A Handoff suggestion at the bottom opens
   that page in the iPhone's default browser. Another tab's page replaces it; an incognito window or a
