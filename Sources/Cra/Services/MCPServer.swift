@@ -1876,7 +1876,7 @@ extension MCPServer {
                   MCPProtocol.navigable(anchorURL), let anchorSpace = app.store.spaceID(ofItem: splitWithID, window: window.windowID) else {
                 completion(MCPError.content("splitWith must be an open web tab from tabs_list.", code: .invalidArgument)); return
             }
-            guard app.store.paneTabIDs(for: splitWithID).count < app.store.splitPaneLimit else {
+            guard app.store.takesPane(splitWithID) else {
                 completion(MCPError.content("Cannot Add New Pane: the split has reached its pane limit.", code: .failed)); return
             }
             let visible = app.mainWindows.contains { candidate in

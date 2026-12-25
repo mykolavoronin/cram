@@ -1702,7 +1702,7 @@ extension MainWindowController {
 
     /// Add To Split from a Peek: the peeked page, a new tab, joins `source` as a pane (Arc's
     /// openInSplit), or a toast when the split is full.
-    func canAddPane(to source: UUID) -> Bool { store.paneTabIDs(for: source).count < store.splitPaneLimit }
+    func canAddPane(to source: UUID) -> Bool { store.takesPane(source) }
 
     func joinSplit(_ tabID: UUID, with source: UUID) {
         let split = store.splitContaining(source).map { sp in store.addToSplit(sp.id, tabID: tabID, at: nil); return store.item(sp.id) }
