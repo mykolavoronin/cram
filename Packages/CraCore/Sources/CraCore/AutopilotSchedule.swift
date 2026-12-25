@@ -110,10 +110,13 @@ public struct AutopilotSchedule: Codable, Equatable, Identifiable, Sendable {
     public var isOn: Bool
     /// The time it is next owed, nil once a one-off has run.
     public var nextAt: Date?
+    /// The ready-made task it was made from, nil for the person's own.
+    public var template: AutopilotTemplate?
 
     public init(id: UUID = UUID(), name: String, prompt: String, startURL: String? = nil, spaceID: UUID? = nil, timing: AutopilotTiming,
-                now: Date, calendar: Calendar) {
+                template: AutopilotTemplate? = nil, now: Date, calendar: Calendar) {
         self.id = id
+        self.template = template
         self.prompt = SavedPrompt.cleanPrompt(prompt)
         self.name = SavedPrompt.cleanName(name, prompt: prompt)
         self.startURL = startURL
@@ -123,7 +126,7 @@ public struct AutopilotSchedule: Codable, Equatable, Identifiable, Sendable {
         nextAt = timing.next(after: now, calendar: calendar)
     }
 
-    private enum CodingKeys: String, CodingKey { case id, name, prompt, startURL, spaceID, timing, isOn, nextAt }
+    private enum CodingKeys: String, CodingKey { case id, name, prompt, startURL, spaceID, timing, isOn, nextAt, template }
 
     /// Without its timing or prompt there is nothing to run, so the entry is dropped by the list.
     public init(from decoder: Decoder) throws {
@@ -136,6 +139,7 @@ public struct AutopilotSchedule: Codable, Equatable, Identifiable, Sendable {
         spaceID = try? c.decodeIfPresent(UUID.self, forKey: .spaceID)
         isOn = (try? c.decodeIfPresent(Bool.self, forKey: .isOn)) ?? true
         nextAt = try? c.decodeIfPresent(Date.self, forKey: .nextAt)
+        template = try? c.decodeIfPresent(AutopilotTemplate.self, forKey: .template)
     }
 
     /// What the clock owes this schedule at `now`.

@@ -28,6 +28,14 @@ public enum AutopilotScript {
         }
     }
 
+    /// The time of a repeating task, likewise: "daily 08:30 <task>", anything else has none.
+    public static func request(_ prompt: String) -> AutopilotRequest {
+        let sentence = prompt.components(separatedBy: "The sentence:\n").last ?? ""
+        let words = sentence.split(separator: " ", maxSplits: 2).map(String.init)
+        guard words.count == 3, words[0] == "daily" else { return AutopilotRequest(name: "", task: sentence, repeats: .unclear) }
+        return AutopilotRequest(name: "Fixture schedule", task: words[2], repeats: .daily, time: words[1])
+    }
+
     private static func part(_ text: String, _ from: String, _ to: String) -> String? {
         guard let start = text.range(of: from), let end = text.range(of: to, range: start.upperBound..<text.endIndex) else { return nil }
         return String(text[start.upperBound..<end.lowerBound])

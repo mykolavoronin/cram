@@ -947,7 +947,8 @@ final class SpaceListView: NSView, NSDraggingSource {
                     glassOpacity: selected ? glassOpacity : nil,
                     capturing: capturing.contains(item.id), shared: shared.contains(item.id),
                     canShareInstead: shareInstead.contains(item.id), agent: agents.contains(item.id),
-                    agentMark: agents.contains(item.id) ? agentMark : .none, audible: audible.contains(item.id), muted: tab.muted, unread: item.isUnread || task?.hasDot == true,
+                    agentMark: agents.contains(item.id) ? agentMark : .none, audible: audible.contains(item.id), muted: tab.muted, unread: item.isUnread,
+                    taskMark: task?.mark ?? .none,
                     navigatedAway: navigatedAway,
                     focusRing: focusID == item.id, developerMode: developerMode, peeked: row.peeked,
                     homeIcon: homeImg, homeFlipIcon: homeFlip,
@@ -1071,7 +1072,15 @@ final class SpaceListView: NSView, NSDraggingSource {
         guard tab.customIconKey == nil else { return nil }
         if Easel.id(fromURL: tab.url) != nil { return easelGlyph }
         if Chat.id(fromURL: tab.url) != nil { return chatGlyph }
-        if let page = RepeatTab.page(fromURL: tab.url) { return page == .newTask ? taskGlyph : repeatGlyph }
+        switch RepeatTab.page(fromURL: tab.url) {
+        case .task(let id):
+            // The Morning Brief has a sun.
+            let made = AutopilotService.shared.library.schedule(id)?.template
+            return made.flatMap { NSImage(systemSymbolName: $0.symbol, accessibilityDescription: L10n.tr("Repeating task")) } ?? repeatGlyph
+        case .newRepeat: return repeatGlyph
+        case .newTask: return taskGlyph
+        case nil: break
+        }
         return Note.id(fromURL: tab.url) != nil ? noteGlyph : nil
     }
 

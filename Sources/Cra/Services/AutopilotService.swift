@@ -253,8 +253,14 @@ extension AutopilotService {
         return library.keep(schedule)
     }
 
-    func makeSchedule(id: UUID = UUID(), name: String, prompt: String, startURL: String?, space: UUID?, timing: AutopilotTiming) -> AutopilotSchedule {
-        AutopilotSchedule(id: id, name: name, prompt: prompt, startURL: startURL, spaceID: space, timing: timing, now: clock.now, calendar: calendar())
+    func makeSchedule(id: UUID = UUID(), name: String, prompt: String, startURL: String?, space: UUID?, timing: AutopilotTiming,
+                      template: AutopilotTemplate? = nil) -> AutopilotSchedule {
+        AutopilotSchedule(id: id, name: name, prompt: prompt, startURL: startURL, spaceID: space, timing: timing, template: template, now: clock.now, calendar: calendar())
+    }
+
+    /// The Morning Brief over these Favorites, to show the person first. Nil when none is a site it can read.
+    func morningBrief(favorites: [String], space: UUID?) -> AutopilotSchedule? {
+        MorningBrief.schedule(favorites: favorites, space: space, now: clock.now, calendar: calendar())
     }
 
     /// "Every Friday at 9, check fares" as a schedule to show the person first: it isn't kept. Nil when the sentence doesn't say

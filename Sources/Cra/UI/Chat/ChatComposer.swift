@@ -10,6 +10,8 @@ final class ChatComposer: NSView, NSTextViewDelegate {
     var onHeight: () -> Void = {}
     var makeMenu: () -> NSMenu = { NSMenu() }
     var onDropPages: () -> Void = {}
+    /// What the + holds; an Autopilot page says its own.
+    var menuHelp = L10n.tr("Pages, Model and Thinking") { didSet { applyColors() } }
 
     let field: ChatField
     private let scroll = NSScrollView()
@@ -126,7 +128,7 @@ final class ChatComposer: NSView, NSTextViewDelegate {
         layer?.backgroundColor = NSColor(hex: NoteEditorView.paper).cgColor
         layer?.borderColor = NSColor(white: line.white, alpha: line.alpha).cgColor
         layer?.setCardShadow()
-        plus.configure(symbol: "plus", image: nil, help: L10n.tr("Pages, Model and Thinking"), enabled: true, width: ChatLook.buttonSide,
+        plus.configure(symbol: "plus", image: nil, help: menuHelp, enabled: true, width: ChatLook.buttonSide,
                        iconSize: Design.TypeSize.rowTitle, tint: .secondaryLabelColor, hover: NSColor(white: hover.white, alpha: hover.alpha))
         plus.cornerRadius = ChatLook.buttonSide / 2
     }

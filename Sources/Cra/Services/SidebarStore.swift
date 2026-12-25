@@ -3902,10 +3902,11 @@ extension SidebarStore {
         forgetClosedPinnedTab(id)
         // Empty panes never had a page and incognito pages leave no trace: nothing for the Library. An incognito tab is
         // kept in memory for its window's ⇧⌘T only, as Arc and Chrome do (#1369).
-        if !it.isEmptyTab, isIncognito(space: sid) {
+        let blank = it.isEmptyTab || it.tab.map { [RepeatTab.newRepeat, RepeatTab.newTask].contains($0.url) } == true
+        if !blank, isIncognito(space: sid) {
             closedIncognito.closed(ArchivedItem(archivedAt: clock.now, reason: reason, sourceSpaceID: sid, wasPinned: pinned, item: it,
                                                 sourceFolderID: folder, sourceIndex: index, clearBatchID: clearBatchID))
-        } else if !it.isEmptyTab {
+        } else if !blank {
             archiveInFront(ArchivedItem(archivedAt: clock.now, reason: reason, sourceSpaceID: sid, wasPinned: pinned, item: it,
                                         sourceFolderID: folder, sourceIndex: index, clearBatchID: clearBatchID))
             if !settings.reopenClosedTabKeepsSelection || selectedIn.contains(where: { w, space in focusedSpaceID(window: w) == space }) {

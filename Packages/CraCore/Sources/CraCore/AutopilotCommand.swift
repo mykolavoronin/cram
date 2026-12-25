@@ -1,6 +1,6 @@
 import Foundation
 
-/// Autopilot's commands: the panel that starts a task, a new schedule, the window with the schedules and results, and one for each saved prompt
+/// Autopilot's commands: a new task, a new repeating one, the window with the schedules and results, and one for each saved prompt
 /// in the command bar, "Run <name>".
 public enum AutopilotCommand {
     public static let start = "autopilot"

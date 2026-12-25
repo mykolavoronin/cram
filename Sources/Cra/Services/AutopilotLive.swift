@@ -14,7 +14,8 @@ extension AutopilotService {
                                                    schema: AutopilotAction.schema, depth: .thorough)
             },
             reader: { instructions, prompt in
-                try await MaxCLI.shared.ask(AutopilotRequest.self, instructions: instructions, prompt: prompt, schema: AutopilotRequest.schema)
+                if TidyTabsService.fakeModel { return AutopilotScript.request(prompt) }
+                return try await MaxCLI.shared.ask(AutopilotRequest.self, instructions: instructions, prompt: prompt, schema: AutopilotRequest.schema)
             },
             enabled: { (NSApp.delegate as? AppDelegate)?.store.settings.autopilot == true },
             obstacle: { TidyTabsService.fakeModel || MaxCLI.shared.isOn && MaxCLI.shared.isReady ? nil : .noTool },
@@ -170,49 +171,98 @@ extension MainWindowController {
         return (id, url)
     }
 
-    /// Autopilot…: the panel to write a task in. Off, or without a tool, Settings ▸ Max shows what is missing.
+    /// Autopilot…: the page to write a task on, beside the page it is about. Off, or without a tool, Settings ▸ Max shows what is missing.
     func showAutopilot() {
         guard !isIncognito else { return NSSound.beep() }
-        guard AutopilotService.shared.isReady else { return app.showAutopilotSettings() }
-        DispatchQueue.main.async { [weak self] in self?.presentAutopilot() }
+        openStartPage(RepeatTab.newTask, title: RepeatTab.newTaskTitle)
     }
 
-    /// New Scheduled Task…: an empty schedule to fill in. It takes nothing from the page in front.
+    /// New Repeating Task…: the page to write one on.
     func scheduleAutopilot() {
-        guard AutopilotService.shared.isReady else { return app.showAutopilotSettings() }
-        AutopilotWindow.shared.edit(AutopilotScheduleDraft(space: isIncognito ? nil : focusedSpaceID))
+        // An incognito window takes no such tab: a schedule is written in the list's window there.
+        guard !isIncognito else {
+            guard AutopilotService.shared.isReady else { return app.showAutopilotSettings() }
+            return AutopilotWindow.shared.edit(AutopilotScheduleDraft())
+        }
+        openStartPage(RepeatTab.newRepeat, title: RepeatTab.newRepeatTitle)
     }
 
-    private func presentAutopilot() {
-        guard let window, let content = window.contentView else { return }
-        let start = autopilotStart
-        let button = (shell.focusedCard?.toolbarHost as? PaneToolbarView)?.siteControlsButtonFrameOnScreen()
-            ?? (shell.sidebarHost as? SidebarView)?.siteControlsButtonFrameOnScreen
-        let midX = button.map(\.midX) ?? ((toolbarBottomOnScreen()?.cardMaxX ?? window.frame.maxX) - 40)
-        let y = urlBarBottomOnScreen() ?? window.frame.maxY - 60
-        let rect = content.convert(window.convertFromScreen(NSRect(x: midX - 16, y: y + 4, width: 32, height: 28)), from: nil)
-        autopilotPopover.show(relativeTo: rect, of: content, host: start.url.map(AutopilotPolicy.host)) { [weak self] step in
-            guard let self else { return }
-            switch step {
-            case .start(let task): run(autopilotTask: task, title: "")
-            case .schedule(let task): AutopilotWindow.shared.edit(.init(prompt: task, startURL: start.url ?? "", space: focusedSpaceID))
-            case .tasks: AutopilotWindow.shared.show()
-            }
+    /// Beside the page in front, as a chat opens (openChat); in its place on an empty tab; else in a tab of its own.
+    private func openStartPage(_ url: String, title: String) {
+        guard AutopilotService.shared.isReady else { return app.showAutopilotSettings() }
+        guard let current = selectedTabID, let item = store.item(current) else {
+            _ = store.createTab(url: url, title: title, select: true, window: windowID)
+            return refresh()
         }
+        if item.isEmptyTab { return loadInSelectedTab(url) }
+        let panes = store.paneTabIDs(for: current)
+        if let open = panes.first(where: { store.item($0)?.tab?.url == url }) {
+            if open != current { store.selectTab(open, window: windowID) }
+            refresh()
+            (browsers.runtime(for: open)?.browser as? RepeatBrowser)?.startView?.focus()
+            return
+        }
+        if panes.count < store.splitPaneLimit,
+           store.addEmptyPane(nextTo: current, placement: .end, url: url, title: title, window: windowID) != nil {
+            if panes.count == 1, let split = store.splitContaining(current), split.children.count == 2 {
+                store.setSplitWidthFactors(split.id, [split.children[0]: 1 - ChatLook.paneShare, split.children[1]: ChatLook.paneShare])
+            }
+        } else {
+            _ = store.createTab(url: url, title: title, select: true, window: windowID)
+        }
+        refresh()
+    }
+
+    /// The new task's or new repeating task's page on screen, the focused one first.
+    var startPage: AutopilotStartView? {
+        guard let current = selectedTabID else { return nil }
+        return ([current] + store.paneTabIDs(for: current)).lazy
+            .compactMap { (self.browsers.runtime(for: $0)?.browser as? RepeatBrowser)?.startView }.first
+    }
+
+    private func tab(showing view: AutopilotStartView) -> UUID? {
+        guard let current = selectedTabID else { return nil }
+        return store.paneTabIDs(for: current).first { (browsers.runtime(for: $0)?.browser as? RepeatBrowser)?.startView === view }
+    }
+
+    /// The web page in a pane beside `view`: where its task starts.
+    func pageBeside(_ view: AutopilotStartView) -> (tab: UUID, url: String)? {
+        guard let own = tab(showing: view) else { return nil }
+        for id in store.paneTabIDs(for: own) where id != own {
+            if let url = store.item(id)?.tab?.url, AutopilotPolicy.canStart(on: url) { return (id, url) }
+        }
+        return nil
+    }
+
+    /// The new task's page did its job: the task runs in the page beside it, or in a tab of its own, and the page goes.
+    func startTask(_ task: String, from view: AutopilotStartView) {
+        let page = pageBeside(view), own = tab(showing: view)
+        guard run(autopilotTask: task, title: "", start: (page?.tab, page?.url)) else { return }
+        if let own { store.archiveTab(own, reason: .manual) }
+        if let page { store.selectTab(page.tab, window: windowID) }
+        refresh()
+    }
+
+    func startRepeating(_ schedule: AutopilotSchedule, from view: AutopilotStartView) {
+        let own = tab(showing: view)
+        guard app.pinRepeat(schedule, select: true) != nil else { return }
+        PageWatchNotifier.shared.requestPermissionIfNeeded()
+        if let own { store.archiveTab(own, reason: .manual) }
+        refresh()
     }
 
     /// A saved prompt from the command bar, on the page in front.
     func runSavedPrompt(_ id: UUID) {
         guard !isIncognito, let prompt = AutopilotService.shared.library.prompts.first(where: { $0.id == id }) else { return NSSound.beep() }
         guard AutopilotService.shared.isReady else { return app.showAutopilotSettings() }
-        run(autopilotTask: prompt.prompt, title: prompt.name)
+        run(autopilotTask: prompt.prompt, title: prompt.name, start: autopilotStart)
     }
 
-    private func run(autopilotTask task: String, title: String) {
-        let start = autopilotStart
+    @discardableResult
+    private func run(autopilotTask task: String, title: String, start: (tab: UUID?, url: String?)) -> Bool {
         PageWatchNotifier.shared.requestPermissionIfNeeded()
-        if AutopilotService.shared.start(task: task, title: title, tab: start.tab, url: start.url, space: focusedSpaceID) == nil {
-            showToast(L10n.tr("Autopilot is still working on another task")) { AutopilotWindow.shared.show() }
-        }
+        guard AutopilotService.shared.start(task: task, title: title, tab: start.tab, url: start.url, space: focusedSpaceID) == nil else { return true }
+        showToast(L10n.tr("Autopilot is still working on another task")) { AutopilotWindow.shared.show() }
+        return false
     }
 }
