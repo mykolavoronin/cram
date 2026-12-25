@@ -1,7 +1,7 @@
 import CoreGraphics
 import Foundation
 
-/// Space Color…: a space's color from eight swatches and how much of it, from a light wash at 0 up to 11 on a knob.
+/// Space Color…: a space's color from nine swatches and how much of it, from a light wash at 0 up to 11 on a knob.
 /// After the theme control on arc.net (25 Dec 2026). It sets the same theme the full editor (Edit Theme Color…) does:
 /// the swatch is the pad's one color, the knob the intensity. Grain, texture and Auto, Light or Dark stay as they are.
 public enum SpaceColorDial {
@@ -11,28 +11,14 @@ public enum SpaceColorDial {
     /// The knob turns from here to the same angle on the other side, 0° at twelve o'clock.
     public static let sweep = 135.0
 
-    /// The swatches, the groups' eight colors (GroupColor), in their order.
-    public static let colors = GroupColor.dias
-
-    /// A swatch's color as a theme keeps it.
-    public static func hex(_ color: GroupColor) -> String {
-        switch color {
-        case .neutral: "#8E8E93"
-        case .green: "#3EB489"
-        case .blue: "#3A88C4"
-        case .purple: "#5F5B9E"
-        case .amber: "#E3AC38"
-        case .rose: "#D37B8B"
-        case .red: "#C1575C"
-        case .orange: "#D87249"
-        case .custom: color.rawValue
-        }
-    }
+    /// The swatches: the theme editor's first page, Arc's nine bright colors, so a space's color is one palette wherever
+    /// it is picked.
+    public static let colors = SpaceColorPresets.brand
 
     /// The swatch that is the theme's one color; nil for any other color, a gradient or none.
-    public static func color(of theme: SpaceTheme) -> GroupColor? {
+    public static func color(of theme: SpaceTheme) -> String? {
         guard let key = theme.key, key.count == 1 else { return nil }
-        return colors.first { hex($0) == key[0].uppercased() }
+        return colors.first { $0 == key[0].uppercased() }
     }
 
     /// Arc's colorless theme: its tint is fixed (SpaceThemeVariants.colourless), so there is nothing to turn up yet.
@@ -45,10 +31,10 @@ public enum SpaceColorDial {
     static func intensity(_ step: Int) -> Double { Double(min(max(step, 0), last)) / Double(last) }
 
     /// The theme with the knob at `step`: its colors as they are, both halves of an Auto theme alike. A colorless one
-    /// takes the neutral swatch, so the knob always does something.
+    /// takes the first swatch, so the knob always does something.
     public static func turned(_ theme: SpaceTheme, to step: Int) -> SpaceTheme {
         guard step != Self.step(of: theme) else { return theme }
-        if isColorless(theme) { return colored(theme, .neutral, step: step) }
+        if isColorless(theme) { return colored(theme, colors[0], step: step) }
         var out = theme
         out.intensity = intensity(step)
         out.dark?.intensity = intensity(step)
@@ -56,13 +42,13 @@ public enum SpaceColorDial {
     }
 
     /// The theme in a swatch's color with the knob where it is; from none or 0, where nothing would show, at `start`.
-    public static func picked(_ theme: SpaceTheme, _ color: GroupColor) -> SpaceTheme {
+    public static func picked(_ theme: SpaceTheme, _ color: String) -> SpaceTheme {
         let step = step(of: theme)
         return colored(theme, color, step: step == 0 ? start : step)
     }
 
-    private static func colored(_ theme: SpaceTheme, _ color: GroupColor, step: Int) -> SpaceTheme {
-        var out = SpaceThemeVariants.theme(key: [hex(color)], intensity: intensity(step), noise: theme.noise, appearance: theme.appearance)
+    private static func colored(_ theme: SpaceTheme, _ color: String, step: Int) -> SpaceTheme {
+        var out = SpaceThemeVariants.theme(key: [color], intensity: intensity(step), noise: theme.noise, appearance: theme.appearance)
         out.texture = theme.texture
         return out
     }
@@ -87,8 +73,8 @@ public enum SpaceColorDial {
     public static let card = CGSize(width: 236, height: 268)
     public static let cardCorner: CGFloat = 22
     public static let inset: CGFloat = 12
-    public static let swatch: CGFloat = 18
-    public static let ringGap: CGFloat = 2.5
+    public static let swatch: CGFloat = 17
+    public static let ringGap: CGFloat = 2
     /// The knob's part of the card, under the strip of swatches.
     public static var faceHeight: CGFloat { card.height - 3 * inset - (swatch + inset) }
     public static let knob: CGFloat = 96

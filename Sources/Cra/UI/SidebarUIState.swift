@@ -398,6 +398,8 @@ final class SidebarActions {
     var changeSpaceIcon: (Space, NSView) -> Void = { _, _ in }
     var renameSpace: (Space) -> Void = { _ in }
     var editSpaceTheme: (Space) -> Void = { _ in }
+    /// Space Color…: the swatches and the knob (SpaceColorDial).
+    var spaceColor: (Space) -> Void = { _ in }
     /// The theme editor beside a Spaces page card (the second view), opened by its brush (the third).
     var editSpaceThemeBeside: (Space, NSView, NSView) -> Void = { _, _, _ in }
     var pageEngine: (UUID) -> (current: PageEngine, choose: (PageEngine) -> Void)? = { _ in nil }

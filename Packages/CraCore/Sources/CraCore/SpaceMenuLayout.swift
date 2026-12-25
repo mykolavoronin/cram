@@ -7,7 +7,7 @@ import Foundation
 /// Cra's (#306).
 public enum SpaceMenuLayout {
     public enum Item: Equatable, Sendable {
-        case changeIcon, rename, editTheme, setProfile, defaultContainer, searchEngine
+        case changeIcon, rename, editTheme, spaceColor, setProfile, defaultContainer, searchEngine
         case newFolder, liveFolders
         case export
         case manageSpaces, hideSpaceHeader, showSpaceHeader
@@ -34,10 +34,13 @@ public enum SpaceMenuLayout {
     /// row needs, as Arc 1.176.0's does (30 Nov 2026).
     /// Default Container ▸ (Discussion #1749, not in Arc) follows Set Profile in a space that offers containers (`containers`:
     /// on Default, with at least one container).
+    /// Space Color… (`spaceColor`, SpaceColorDial, not in Arc) follows Edit Theme Color…. Cra's menus always ask for it.
     public static func sections(spaceCount: Int, incognito: Bool = false, headerHidden: Bool = false,
-                                from origin: Origin = .header, containers: Bool = false) -> [[Item]] {
-        if incognito { return [[.changeIcon, .rename, .editTheme, .searchEngine], [.newFolder]] }
-        let look: [Item] = [.changeIcon, .rename, .editTheme, .setProfile] + (containers ? [.defaultContainer] : []) + [.searchEngine]
+                                from origin: Origin = .header, containers: Bool = false,
+                                spaceColor: Bool = false) -> [[Item]] {
+        let theme: [Item] = spaceColor ? [.editTheme, .spaceColor] : [.editTheme]
+        if incognito { return [[.changeIcon, .rename] + theme + [.searchEngine], [.newFolder]] }
+        let look: [Item] = [.changeIcon, .rename] + theme + [.setProfile] + (containers ? [.defaultContainer] : []) + [.searchEngine]
         var spaces: [Item] = origin == .library ? [] : [.manageSpaces]
         if headerHidden { spaces.append(.showSpaceHeader) } else if spaceCount == 1 { spaces.append(.hideSpaceHeader) }
         return [
@@ -57,7 +60,7 @@ public enum SpaceMenuLayout {
     public static func opensSpaceFirst(_ item: Item, from origin: Origin, spaceIsOpen: Bool) -> Bool {
         guard origin == .dock, !spaceIsOpen else { return false }
         switch item {
-        case .rename, .editTheme, .newFolder: return true
+        case .rename, .editTheme, .spaceColor, .newFolder: return true
         default: return false
         }
     }

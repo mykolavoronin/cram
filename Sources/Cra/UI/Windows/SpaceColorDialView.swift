@@ -17,7 +17,7 @@ final class SpaceColorDialModel {
     }
 
     var step: Int { SpaceColorDial.step(of: theme) }
-    var color: GroupColor? { SpaceColorDial.color(of: theme) }
+    var color: String? { SpaceColorDial.color(of: theme) }
 
     func turn(to step: Int) {
         guard step != self.step else { return }
@@ -25,7 +25,7 @@ final class SpaceColorDialModel {
         SpaceStyleTick.play()
     }
 
-    func pick(_ color: GroupColor) {
+    func pick(_ color: String) {
         guard color != self.color else { return }
         set(SpaceColorDial.picked(theme, color))
     }
@@ -36,7 +36,7 @@ final class SpaceColorDialModel {
     }
 }
 
-/// Space Color…: a strip of eight swatches, a ring on the space's, over a knob that turns from 0 to 11 with the number
+/// Space Color…: a strip of nine swatches, a ring on the space's, over a knob that turns from 0 to 11 with the number
 /// under it (SpaceColorDial). The space behind it follows at once. Drawn from Cra's own parts after the theme control on
 /// arc.net; Edit Theme Color… stays the full editor.
 struct SpaceColorDialView: View {
@@ -60,9 +60,9 @@ struct SpaceColorDialView: View {
 
     private var swatches: some View {
         HStack(spacing: 0) {
-            ForEach(SpaceColorDial.colors, id: \.self) { color in
+            ForEach(Array(SpaceColorDial.colors.enumerated()), id: \.element) { index, color in
                 Button { withAnimation(turning) { model.pick(color) } } label: {
-                    Circle().fill(Color(hex: SpaceColorDial.hex(color)))
+                    Circle().fill(Color(hex: color))
                         .overlay(Circle().strokeBorder(.black.opacity(SpaceColorPresets.rim.opacity), lineWidth: SpaceColorPresets.rim.width))
                         .frame(width: SpaceColorDial.swatch, height: SpaceColorDial.swatch)
                         .padding(SpaceColorDial.ringGap)
@@ -74,7 +74,7 @@ struct SpaceColorDialView: View {
                         .contentShape(Circle())
                 }
                 .buttonStyle(ColorPillButtonStyle())
-                .accessibilityLabel(color.title)
+                .accessibilityLabel(L10n.tr("Space color \(index + 1)"))
                 .accessibilityAddTraits(model.color == color ? .isSelected : [])
                 .frame(maxWidth: .infinity)
             }
@@ -140,8 +140,8 @@ struct SpaceColorDialView: View {
 
 extension MainWindowController {
     /// Space Color…: the dial beside the sidebar, in the theme editor's panel: it comes in and goes the same way, a click
-    /// elsewhere or Esc closes it, and what it showed is written then.
-    func showSpaceColorDial(space: Space) {
+    /// elsewhere or Esc closes it, and what it showed is written then. `click`: the menu row that opened it, whose height it takes.
+    func showSpaceColorDial(space: Space, click: NSPoint? = nil) {
         guard let window else { return }
         window.childWindows?.compactMap { $0 as? StyleEditorPanel }.forEach { $0.closeImmediately() }
         let store = self.store, id = space.id
@@ -150,7 +150,9 @@ extension MainWindowController {
         let size = NSSize(width: card.width + 2 * side, height: card.height + 2 * side)
         let sidebar = floatingSidebar?.isShown == true ? floatingSidebar?.panelWindow?.frame.maxX : nil
         let x = sidebar ?? window.frame.minX + (shell.sidebarVisible ? shell.sidebarWidth : 0)
-        let frame = NSRect(x: x.rounded(), y: window.frame.maxY - size.height, width: size.width, height: size.height)
+        let top = ThemeEditorPlacement.cardTop(click: click.map { window.frame.maxY - $0.y }, cardHeight: card.height,
+                                               windowHeight: window.frame.height, margin: side)
+        let frame = NSRect(x: x.rounded(), y: window.frame.maxY - size.height - (top - side), width: size.width, height: size.height)
         let panel = StyleEditorPanel(contentRect: frame) { store.endThemePreview(forSpace: id, keep: true) }
         panel.spaceID = id
         panel.openedFromSpaceID = focusedSpaceID
@@ -175,22 +177,22 @@ extension MainWindowController {
         window.addChildWindow(panel, ordered: .above)
         panel.makeKeyAndOrderFront(nil)
         if !ReduceMotion.isOn {
-            content.reveal(from: ThemeEditorReveal.anchor(click: nil, cardTop: side, cardBottom: size.height - side), fromSpaceBrush: false)
+            content.reveal(from: ThemeEditorReveal.anchor(click: click.map { CGPoint(x: 0, y: frame.maxY - $0.y) }, cardTop: side, cardBottom: size.height - side), fromSpaceBrush: false)
         }
-        CraLog.note("space color dial opens: step=\(model.step) color=\(model.color?.rawValue ?? "own")")
+        CraLog.note("space color dial opens: step=\(model.step) color=\(model.color ?? "own")")
     }
 
-    /// cra://debug?spaceDial=step:<n>|color:<name>|read:<label>: the knob turned or a swatch pressed as a person does,
+    /// cra://debug?spaceDial=step:<n>|color:<n, from 1>|read:<label>: the knob turned or a swatch pressed as a person does,
     /// and what the open dial and the space it colors show.
     func debugSpaceDial(_ step: String) {
         let parts = step.split(separator: ":").map(String.init)
         guard let model = SpaceColorDialModel.open, parts.count == 2 else { CraLog.note("space color dial: closed"); return }
         switch parts[0] {
         case "step": if let n = Int(parts[1]) { model.turn(to: n) }
-        case "color": if let color = SpaceColorDial.colors.first(where: { $0.rawValue == parts[1] }) { model.pick(color) }
+        case "color": if let n = Int(parts[1]), SpaceColorDial.colors.indices.contains(n - 1) { model.pick(SpaceColorDial.colors[n - 1]) }
         default:
             let shown = focusedSpace.theme
-            CraLog.note("space color dial \(parts[1]): step=\(model.step) color=\(model.color?.rawValue ?? "own") "
+            CraLog.note("space color dial \(parts[1]): step=\(model.step) color=\(model.color ?? "own") "
                         + "space=\(shown.key?.joined(separator: ",") ?? "none") at \(SpaceColorDial.step(of: shown))")
         }
     }

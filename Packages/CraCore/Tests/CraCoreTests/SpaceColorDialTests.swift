@@ -10,10 +10,10 @@ struct SpaceColorDialTests {
         for color in SpaceColorDial.colors {
             let theme = SpaceColorDial.picked(blue, color)
             #expect(SpaceColorDial.color(of: theme) == color)
-            #expect(theme.key == [SpaceColorDial.hex(color)] && theme.dark != nil)
+            #expect(theme.key == [color] && theme.dark != nil)
             #expect(theme.noise == 0.3 && SpaceColorDial.step(of: theme) == SpaceColorDial.step(of: blue))
         }
-        #expect(Set(SpaceColorDial.colors.map(SpaceColorDial.hex)).count == 8)
+        #expect(SpaceColorDial.colors == SpaceColorPresets.pages[0].colors)
         #expect(SpaceColorDial.color(of: SpaceThemeVariants.theme(key: ["#112233"], intensity: 1, noise: 0, appearance: "auto")) == nil)
     }
 
@@ -27,14 +27,14 @@ struct SpaceColorDialTests {
         #expect(SpaceColorDial.turned(blue, to: SpaceColorDial.step(of: blue)) == blue, "opening it and letting go changes nothing")
     }
 
-    @Test func aColorlessSpaceTurnsUpInNeutral() {
+    @Test func aColorlessSpaceTurnsUpInTheFirstColor() {
         let none = SpaceThemeVariants.theme(key: [], intensity: 0.5, noise: 0, appearance: "auto")
         #expect(SpaceColorDial.step(of: none) == 0 && SpaceColorDial.color(of: none) == nil)
         #expect(SpaceColorDial.turned(none, to: 0) == none)
         let up = SpaceColorDial.turned(none, to: 3)
-        #expect(SpaceColorDial.color(of: up) == .neutral && SpaceColorDial.step(of: up) == 3)
-        #expect(SpaceColorDial.step(of: SpaceColorDial.picked(none, .rose)) == SpaceColorDial.start)
-        #expect(SpaceColorDial.step(of: SpaceColorDial.picked(SpaceColorDial.turned(blue, to: 0), .rose)) == SpaceColorDial.start)
+        #expect(SpaceColorDial.color(of: up) == SpaceColorDial.colors[0] && SpaceColorDial.step(of: up) == 3)
+        #expect(SpaceColorDial.step(of: SpaceColorDial.picked(none, SpaceColorDial.colors[1])) == SpaceColorDial.start)
+        #expect(SpaceColorDial.step(of: SpaceColorDial.picked(SpaceColorDial.turned(blue, to: 0), SpaceColorDial.colors[1])) == SpaceColorDial.start)
     }
 
     @Test func thePointerFindsTheStepItsKnobShows() {
