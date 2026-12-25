@@ -56,6 +56,8 @@ final class SidebarStore {
 
     @ObservationIgnored private(set) var archiveVersion = 0
     @ObservationIgnored private(set) var historyVersion = 0
+    /// A person deleted pages from the history here (SyncLibrary).
+    @ObservationIgnored var historyDeleted: ((HistoryDeletion) -> Void)?
     @ObservationIgnored private var typedHostsKept: (version: Int, profile: UUID?, hosts: Set<String>)?
     /// archive.json is by far the largest file; it is written only when the archive changed.
     @ObservationIgnored private var archiveChanged = false
@@ -3950,7 +3952,7 @@ extension SidebarStore {
         }
     }
 
-    /// The Archive with another Mac's merged in, through CloudKit (ArchiveSync, #2166).
+    /// The Archive with another Mac's merged in (ArchiveSync, #2166).
     func takeSyncedArchive(_ merged: [ArchivedItem]) {
         secondaryLoad?.archiveReplaced = true
         if merged != archive { archive = merged }
@@ -5111,6 +5113,33 @@ extension SidebarStore {
         historyFile.saveNow(Array(history.values))
     }
 
+    /// What sync hears of deletions here, so they reach the other Macs (SyncLibrary, HistorySync.Deleted): the pages deleted
+    /// with the history before and after, or the range of browsing data cleared.
+    enum HistoryDeletion {
+        case pages(Set<String>, before: [String: HistoryEntry], after: [String: HistoryEntry])
+        case range(BrowsingDataClear.Range)
+    }
+
+    /// The other Macs' pages, in place of what is there, and without the ones they deleted (HistorySync.merge). A page gone
+    /// whole leaves the command bar's picks too.
+    func takeSyncedHistory(_ merged: HistorySync.Merged) {
+        waitForSecondaryLoad()
+        var h = history
+        let changed = Set(merged.changed.map(\.url))
+        let gone = Set(merged.removed.map(\.url)).subtracting(changed)
+        for url in gone { h[url] = nil }
+        for e in merged.changed { h[e.url] = e }
+        history = h
+        trimHistory()
+        guard !gone.isEmpty else { return scheduleHistorySave() }
+        historyFile.save(Array(history.values), delay: 0)
+        if ranking.queriesToSelected.values.contains(where: gone.contains) {
+            ranking.queriesToSelected = ranking.queriesToSelected.filter { !gone.contains($0.value) }
+            rankingFile.save(ranking, delay: 0)
+        }
+        touch()
+    }
+
     /// The page set a title history takes (HistoryTitle): its visit's entry gets it, if it has one.
     func retitleVisit(url: String, title: String) {
         guard let e = HistoryTitle.retitled(history[url], title: title) else { return }
@@ -5207,6 +5236,7 @@ extension SidebarStore {
     /// Chrome's Delete browsing data deleted history: the command bar forgets it too, and the
     /// archive (Cra's History) drops the tabs closed in that time.
     func clearHistory(_ range: BrowsingDataClear.Range) {
+        historyDeleted?(.range(range))
         (history, ranking) = BrowsingDataClear.clearing(range, history: history, ranking: ranking)
         archive = BrowsingDataClear.keptArchive(archive, clearing: range)
         archiveChanged = false
@@ -5231,7 +5261,9 @@ extension SidebarStore {
     /// Both files are written at once but off the main thread: waiting for them held the bar ~30 ms with a 1.5 MB
     /// history.json (#2223), and the page still leaves the disk within a moment.
     func deleteHistoryPage(_ url: String, profile: UUID?) {
+        let before = history
         (history, ranking) = SuggestionDeletion.deleting(url, profile: profile, history: history, ranking: ranking)
+        historyDeleted?(.pages([url], before: before, after: history))
         if let pending = secondaryLoad {
             pending.historyDeleted.append((url, profile))
             pending.historyNeedsSave = true
@@ -5269,6 +5301,7 @@ extension SidebarStore {
                 }
                 DispatchQueue.main.async { [left] in
                     let now = DeletedHistoryPages.forgetting(known, left: left, profile: profile, history: self.history, ranking: self.ranking)
+                    self.historyDeleted?(.pages(known, before: self.history, after: now.history))
                     (self.history, self.ranking) = (now.history, now.ranking)
                     self.historyFile.save(Array(self.history.values), delay: 0)
                     self.rankingFile.save(self.ranking, delay: 0)

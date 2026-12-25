@@ -96,6 +96,22 @@ final class BoostStore {
     /// The Boost New Boost made, which the editor's closing drops if it is left untouched (#1857).
     func isFresh(_ id: UUID) -> Bool { fresh?.id == id }
 
+    /// The Boost New Boost made, while its editor is open: sync waits for what becomes of it (BoostSync).
+    var unfinished: UUID? { fresh?.id }
+
+    /// The Boosts with the other Macs' merged in (BoostSync). An open editor keeps its Boost, if it wasn't deleted.
+    func takeSynced(_ synced: [Boost]) {
+        guard synced != boosts else { return }
+        let before = boosts
+        boosts = synced
+        file.save(BuiltInBoosts.saved(boosts))
+        offFile.save(BuiltInBoosts.off(in: boosts))
+        let old = Dictionary(before.map { ($0.id, $0) }) { a, _ in a }, new = Dictionary(boosts.map { ($0.id, $0) }) { a, _ in a }
+        let hosts = Set(old.keys).union(new.keys).filter { old[$0] != new[$0] }.flatMap { [old[$0]?.host, new[$0]?.host].compactMap { $0 } }
+        for host in Set(hosts) { BoostStore.changed?(host, true) }
+        CraLog.note("sync: Boosts taken from another Mac, \(BuiltInBoosts.saved(boosts).count) here")
+    }
+
     func update(_ boost: Boost) {
         guard let i = boosts.firstIndex(where: { $0.id == boost.id }) else { return }
         boosts[i] = boost

@@ -48,7 +48,7 @@ struct SyncSection: View {
                 // macOS doesn't tell apps which Apple Account is signed in; System Settings shows it.
                 Button(L10n.tr("iCloud Settings…")) { NSWorkspace.shared.open(Self.appleAccountSettings) }
             }
-            // Per Mac, off by default until CloudKit is the only way (#1670, CloudKitSwitch). Takes effect at once.
+            // Per Mac, on by default until CloudKit is the only way (#1670, CloudKitSwitch). Takes effect at once.
             SettingsCardDivider()
             SettingsPlainRow("Sync through CloudKit",
                              detail: "Syncs even with iCloud Drive off.",
@@ -96,6 +96,8 @@ struct SyncSection: View {
                 }
             }
             SettingsCardDivider()
+            SyncCodeRow()
+            SettingsCardDivider()
             SettingsCardRow {
                 Text(L10n.tr("Settings file")).font(.system(size: 13))
             } trailing: {
@@ -105,7 +107,7 @@ struct SyncSection: View {
                     .disabled(sync.transferring)
             }
         }
-        SettingsFootnote(notice ?? L10n.tr("Spaces, tabs, settings and shortcuts sync. Logins and history stay on each Mac."))
+        SettingsFootnote(notice ?? L10n.tr("Spaces, tabs, settings, shortcuts, Boosts and the Archive sync. You sign in to websites on each Mac."))
     }
 
     static let appleAccountSettings = URL(string: "x-apple.systempreferences:com.apple.systempreferences.AppleIDSettings")!
