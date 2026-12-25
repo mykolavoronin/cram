@@ -203,7 +203,7 @@ public struct UsageStats: Codable, Equatable, Sendable {
     public static let unreportedSettings: Set<String> = [
         "language", "developerHosts", "disabledDefaultDeveloperHosts", "ignoreCacheHosts", "autoPictureInPictureSites", "keepActiveSites", "linkRoutes", "mediaFolders", "mediaHidden",
         "downloadLocations", "newDocumentApps", "newTabPageAddress", "profileAutoArchive", "askToCleanUpTabs", "oldTabsCardAnswers", "hasSeenImportPrompt", "introPlayed", "toolbarDefaultMigrated", "newTabButtonDefaultMigrated", "commandBarScopeMigrated", "splitStacksDefaultMigrated", "backgroundTabsBelowCurrentDefaultMigrated",
-        "littleWindowOnOptionCommandClickDefaultMigrated", "warnBeforeQuittingDefaultMigrated", "siteSearchHistoryDefaultMigrated",
+        "littleWindowOnOptionCommandClickDefaultMigrated", "warnBeforeQuittingDefaultMigrated", "siteSearchHistoryDefaultMigrated", "spaceEmojiMigrated",
         "autoArchiveDays", "sendAnonymousData", "shareUsageStats", "askedToShare", "askedToStar", "customBlocklists", "disabledCustomBlocklists", "strictListsVersion",
         "recentGroupColors", "homeHiddenSites", "homePage", "memberName", "customSearchEngines", "siteSearchAddresses",
         "adaptiveDarkSites", "favoriteBadgeOffHosts", "lightWebsites", "pausedFilterHosts", "personalBlockFilters",

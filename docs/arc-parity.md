@@ -300,7 +300,7 @@ height's tile; pinned extensions take cells at least 18 pt wide, 3 pt apart, wit
 between rows of favorites and the pinned extensions' gaps open to Arc's 8 pt a point at a time, where Arc's tiles and cells
 fit in the same rows, so the list sits as high as with the setting off. Off, all three are Arc's as measured.
 
-Cra's own, not in Arc, pending Victor: Settings ▸ Tabs ▸ "Click beside the Library closes it", off by default. With the
+Cra's own, not in Arc, pending Victor: Settings ▸ Tabs ▸ Views ▸ "Click beside the Library closes it", off by default. With the
 Library open, a left click on the page beside it leaves the Library the way its back arrow does, and goes no further:
 the page gets the keys, and a link under the pointer doesn't open. A right click or ⌃-click, a click in the Library, a
 click that closes a sheet, a popover or the command bar, and the click that brings Cra forward from behind another app

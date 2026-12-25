@@ -87,7 +87,7 @@ extension SpaceIcon {
         "newspaper.fill", "hammer.fill", "stethoscope", "cross.case.fill",
         "pill.fill", "flask.fill", "atom", "cat.fill",
         "dog.fill", "fish.fill", "bird.fill", "tortoise.fill",
-        "globe", "safari.fill", "cube.fill", "gearshape.fill",
+        "globe", "location.north.circle.fill", "cube.fill", "gearshape.fill",
         "eyeglasses", "film", "wineglass.fill", "mug.fill",
         "tshirt.fill", "soccerball", "cloud.rain.fill", "shield.fill",
         "megaphone.fill", "banknote.fill", "ladybug.fill", "camera.macro",
