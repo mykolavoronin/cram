@@ -627,6 +627,10 @@ built release app with a test profile. Note anything that fails in the release's
 - **#111:** reset Cra's camera access (`tccutil reset Camera <bundle id>`), open Meet, click "Use
   microphone and camera" and Allow. One Cra prompt shows, then macOS's own dialog, and nothing
   crashes.
+- **The welcome window:** on a new data folder, with sound on: the opening runs smoothly to the greeting, Get Started draws
+  the picture aside without a jump in the waves, the mark goes to the corner, and the sounds end where the movements do.
+  Then with the keyboard alone to the last page and through the tour, in light and in dark, and once with Reduce Motion on
+  (no movement, no sound). A test copy (CRA_DATA_DIR) is silent, so sound needs a real one.
 - **#36:** on a new data folder, finish onboarding with an Arc import that brings extensions and
   passwords, so Cra relaunches. The quitting process leaves no crash report.
 - **#5:** with Cra running, `ps -axo args | grep 'Cra Helper'`: the renderer, GPU, network,

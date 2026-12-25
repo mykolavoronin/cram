@@ -270,7 +270,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
 
         let store = app.store
         SidebarGlassSetting.shared.isOn = store.settings.translucentSidebar
-        SidebarDensitySetting.current = store.settings.tabSize
+        SidebarDensitySetting.current = SidebarDensitySetting.size(store.settings)
         let palette = focusedSpace.theme.palette
         let statusBubble = StatusBubbleView(overlay: overlay)
         self.statusBubble = statusBubble
@@ -2285,14 +2285,14 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
     }
 
     /// Dia-style import window (UI/Onboarding): browser, spaces, extensions, progress.
-    /// `firstRun` makes it the onboarding: shown instead of this window, not closable.
-    func showImport(firstRun: Bool = false) {
+    /// `purpose` makes it the onboarding, shown instead of this window and not closable, or the opening and the tour again.
+    func showImport(_ purpose: WelcomeWindow.Purpose = .importOnly) {
         if let existing = importWindow { existing.window?.makeKeyAndOrderFront(nil); return }
-        let controller = ImportWindowController(store: store, favicons: app.favicons, firstRun: firstRun,
-                                                onFinish: { [weak self] outcome in self?.app.importFinished(outcome, firstRun: firstRun) },
+        let controller = ImportWindowController(store: store, favicons: app.favicons, purpose: purpose,
+                                                onFinish: { [weak self] outcome in self?.app.importFinished(outcome, firstRun: purpose == .firstRun) },
                                                 onClosed: { [weak self] in self?.importWindow = nil })
         importWindow = controller
-        controller.show(over: firstRun ? nil : window)
+        controller.show(over: purpose == .firstRun ? nil : window)
     }
 
     /// Brings the import window forward if one is open (Dock clicks during onboarding).
@@ -2309,6 +2309,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
     func debugImportPreview(_ action: String) -> String { importWindow?.debugPreview(action) ?? "no import window" }
     func debugImportPrivacy() -> String { importWindow?.debugShowPrivacy() ?? "no import window" }
     func debugImportDefaultBrowserStep(_ action: String) -> String { importWindow?.debugDefaultBrowserStep(action) ?? "no import window" }
+
+    func debugWelcome(_ press: String?) -> String { importWindow?.debugWelcome(press) ?? "no welcome window" }
 
     /// The first launch's intro over the onboarding cover, while it plays (#1877).
     var importIntro: FirstLaunchIntroPlayer? { importWindow?.intro }

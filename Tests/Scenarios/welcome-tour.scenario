@@ -1,0 +1,45 @@
+# The opening and the tour, once, for a Mac whose first launch had the earlier intro (WelcomeWindow.showsAtLaunch): the
+# window comes up over the browser, Show me around goes through the three chapters, each can be tried by hand or shown,
+# and the next launch opens as always. Help ▸ Welcome to Cra brings it back.
+home
+seed settings.json {"hasSeenImportPrompt": true, "introPlayed": true, "toolbarDefaultMigrated": true, "showToolbar": false}
+budget rss=600 stalls50=10
+wait 2
+expect-log launch: the welcome window, once$
+expect-log first launch intro: on screen$
+wait 7
+expect-log first launch intro: ended$
+cra://debug?welcome=cover
+expect-log welcome cover: purpose=welcome step=cover page=whole chapter=none tried=false
+cra://debug?windowPicture=${DATA}/welcome-cover.png&target=import
+expect-log window picture: [0-9]+x[0-9]+$
+cra://debug?welcome=around&press=around
+expect-log welcome around: purpose=welcome step=tour page=tour chapter=clear tried=false
+wait 1
+cra://debug?welcome=show&press=show
+wait 4
+cra://debug?welcome=shown
+expect-log welcome shown: purpose=welcome step=tour page=tour chapter=clear tried=true
+cra://debug?welcome=second&press=enter
+expect-log welcome second: purpose=welcome step=tour page=tour chapter=together tried=false
+wait 1
+cra://debug?welcome=show2&press=show
+wait 5
+expect-log welcome tour: together tried$
+cra://debug?welcome=third&press=enter
+expect-log welcome third: purpose=welcome step=tour page=tour chapter=chat tried=false
+wait 1
+cra://debug?welcome=show3&press=show
+wait 4
+expect-log welcome tour: chat tried$
+cra://debug?windowPicture=${DATA}/welcome-chat.png&target=import
+wait 1
+cra://debug?welcome=out&press=enter
+wait 1
+cra://debug?welcome=gone
+expect-log welcome gone: no welcome window$
+relaunch
+wait 3
+cra://debug?welcome=again
+expect-log welcome again: no welcome window$
+reject-log fault:

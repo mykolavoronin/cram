@@ -202,7 +202,7 @@ public struct UsageStats: Codable, Equatable, Sendable {
     /// its use shows and an unused one can be cleaned up.
     public static let unreportedSettings: Set<String> = [
         "language", "developerHosts", "disabledDefaultDeveloperHosts", "ignoreCacheHosts", "autoPictureInPictureSites", "keepActiveSites", "linkRoutes", "mediaFolders", "mediaHidden",
-        "downloadLocations", "newDocumentApps", "newTabPageAddress", "profileAutoArchive", "askToCleanUpTabs", "oldTabsCardAnswers", "hasSeenImportPrompt", "introPlayed", "toolbarDefaultMigrated", "newTabButtonDefaultMigrated", "commandBarScopeMigrated", "splitStacksDefaultMigrated", "groupCardsAdopted", "tabHoverCardAdopted", "backgroundTabsBelowCurrentDefaultMigrated",
+        "downloadLocations", "newDocumentApps", "newTabPageAddress", "profileAutoArchive", "askToCleanUpTabs", "oldTabsCardAnswers", "hasSeenImportPrompt", "introPlayed", "welcomeSeen", "toolbarDefaultMigrated", "newTabButtonDefaultMigrated", "commandBarScopeMigrated", "splitStacksDefaultMigrated", "groupCardsAdopted", "tabHoverCardAdopted", "diaMarginAdopted", "backgroundTabsBelowCurrentDefaultMigrated",
         "littleWindowOnOptionCommandClickDefaultMigrated", "warnBeforeQuittingDefaultMigrated", "siteSearchHistoryDefaultMigrated", "spaceEmojiMigrated",
         "autoArchiveDays", "sendAnonymousData", "shareUsageStats", "askedToShare", "askedToStar", "customBlocklists", "disabledCustomBlocklists", "strictListsVersion",
         "recentGroupColors", "addMenuHidden", "homeHiddenSites", "homePage", "memberName", "customSearchEngines", "siteSearchAddresses",

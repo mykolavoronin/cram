@@ -6,8 +6,8 @@ in the toolbar, the find bar and a popover. Corners nested in other corners stay
 Nothing that moves ignores Reduce Motion.
 
 The values are not a scale Cra picked. Arc is the spec ([reviewing.md](reviewing.md) §2), and Arc's
-values are a family measured from Arc: a page card's 6 pt corner, a menu's 12, a menu row's 7, a
-row hover's 4.5 % black. So each token is one role's value, written down once. Most are measured; some
+values are a family measured from Arc: a tab ✕'s 0.1 s fade, a row hover's 4.5 % black. Cram's corners,
+spacing and shadows are Dia's since 25 Dec 2026 (below). So each token is one role's value, written down once. Most are measured; some
 (the shadows, the text inks, the toolbar's glyph button corner) have no measurement recorded, and both
 the code and the gallery say so. Measure Arc before moving other views onto one of those.
 
@@ -22,6 +22,32 @@ Type `cra://design` in the command bar (or `open cra://design`). The gallery ope
 It draws from the tokens and components themselves (`UI/Design/DesignGalleryWindow.swift`, the lists in CraCore's
 `DesignGallery`), so it can't drift from the app. `design-gallery.scenario` checks that it opens and shows every
 section.
+
+## Cram's shared values (25 Dec 2026)
+
+Elena: "ensure that everything looks good and consistent and really polished", with Dia and Arc as the references. One
+family for every surface, new or old. Shapes, spacing and shadows are Dia's, measured on Elena's screenshots at 2x; inks,
+hover and press timings are Arc's. Read the token; don't copy the number.
+
+| Role | Value | Token |
+|---|---|---|
+| The window | 16 pt corner | `Design.Radius.window` |
+| Menu, popover, dialog | 14 | `.menu`, `.popover`, `.dialog` |
+| Card with a tail (the tab card) | 18 | `.tailCard` |
+| Page card, pane | 13, 5 pt in from the window | `.pageCard`, `SidebarLook.dia.pageMargin` |
+| Tab row, group row, favorite, menu row | 10 | `.tile`, `.menuRow`, `CraMetrics.tabFillCorner` |
+| Dialog button | 8 | `.dialogButton` |
+| Sidebar | fills 6 in, icon 9 further, title 8 after it; tiles 41 tall, 7 apart; a row every 41 | `SidebarLook.dia` |
+| Shadow of what is open, and of the page card | black 13.5 %, σ 2, 1 pt down | `TabLook.card` |
+| Shadow of a menu, popover, dialog | black 14 %, σ 6, 2 pt down, and a 0.5 pt line of black 24 % on a light ground | `Design.Shadow.popover`, `.popoverLine` |
+| Shadow of a hover card | black 18 %, σ 8, 3 pt down | `Design.Shadow.hoverCard` |
+| The window's shadow, light | macOS' and a tighter one under it | `DrawnShadowLook.dia` |
+| Text | 14 a row, 13 body and menus, 12 tooltips, 11 captions, 17.5 a dialog's title | `Design.TypeSize` |
+| Motion, many times a day | hover 0.15 s, rows 0.15 s, no bounce | `Design.Motion.hover`, `.quick` |
+| Motion, now and then | up to 0.5 s | `Design.Motion.settle` |
+| Motion, rare | the original animation | `Design.Motion.lively` |
+
+Nothing gets a border and a strong shadow both, one accent colour is enough, and Reduce Motion leaves only fades.
 
 ## Where it lives
 
@@ -58,8 +84,8 @@ file that loses one prompts `scripts/lint.py --update-baseline`. The baseline on
 2. **Is it measured from Arc and specific to one surface?** Put it in that surface's CraCore enum,
    with the measurement (Arc version, scale, how), and read it from there.
 3. **Is it a new shared role?** Add it to `Design`, with its source, and a line in `DesignTests`.
-4. **Nested shape?** `Design.Radius.concentric(outer:inset:)`, unless Arc measured otherwise (Arc's
-   menu rows are 7 in a 12 menu at an 8 inset); then write the measurement down.
+4. **Nested shape?** `Design.Radius.concentric(outer:inset:)`, unless Arc measured otherwise (Dia's
+   menu rows are 10 in a 14 menu at a 6 inset); then write the measurement down.
 5. **Something that moves?** `Design.Motion.moving(_:reduceMotion: ReduceMotion.isOn)`. A fade of
    colour or opacity alone may keep its duration. Without a timing measured on Arc, it takes one of the shared
    springs: `quick` for hover and press, `settle` for what takes its place (the sidebar, a dropped row), `lively` for

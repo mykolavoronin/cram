@@ -1,0 +1,21 @@
+# The first launch by keyboard alone: Return goes on, the arrows move a ring between the choices, Space picks, and no step
+# is left without choices the arrows can reach.
+fresh
+budget rss=600 stalls50=10
+wait 9
+expect-log first launch intro: ended$
+cra://debug?welcome=start&press=enter
+expect-log welcome start: purpose=firstRun step=(defaultBrowser|privacy) page=step
+cra://debug?importDefaultBrowser=show
+wait 1
+cra://debug?importDefaultBrowser=continue
+wait 1
+cra://debug?welcome=privacy
+expect-log welcome privacy: purpose=firstRun step=privacy page=step chapter=none tried=false choices=[1-9][0-9]* ring=false$
+cra://debug?welcome=down&press=down
+expect-log welcome down: .* ring=true$
+cra://debug?welcome=space&press=space
+wait 1
+cra://debug?windowPicture=${DATA}/welcome-privacy.png&target=import
+expect-log window picture: [0-9]+x[0-9]+$
+reject-log fault:

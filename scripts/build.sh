@@ -152,6 +152,7 @@ python3 -I scripts/stamp-identity.py strings "$APP/Contents/Resources"
 cp -R resources/sounds "$APP/Contents/Resources/sounds"
 cp -R resources/whats-new "$APP/Contents/Resources/whats-new"
 cp CHANGELOG.md "$APP/Contents/Resources/CHANGELOG.md"
+cp -R resources/music "$APP/Contents/Resources/music"
 [ -d resources/fonts ] && cp -R resources/fonts "$APP/Contents/Resources/fonts"
 cp -R resources/live-folder-plugins "$APP/Contents/Resources/live-folder-plugins"
 

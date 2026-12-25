@@ -704,6 +704,9 @@ public struct AppSettings: Codable, Equatable {
     /// The first launch's intro (FirstLaunchIntro, GitHub #1877) has played on this Mac: it plays once, even when
     /// that launch quit before onboarding was done.
     public var introPlayed: Bool = false
+    /// The opening with sound and its tour (WelcomeWindow) was shown on this Mac: someone who was here before them sees
+    /// them once, after the update that brought them.
+    public var welcomeSeen: Bool = false
     /// Arc's per-site Developer Mode (⌃D): the toolbar shows the full URL in
     /// monospace with the developer icons, and the nav buttons move to the sidebar.
     public var developerHosts: Set<String> = []
@@ -799,6 +802,8 @@ public struct AppSettings: Codable, Equatable {
     public var groupCardsAdopted: Bool = false
     /// The same mark for `tabHoverCard` (`adoptTabHoverCard`).
     public var tabHoverCardAdopted: Bool = false
+    /// The same mark for `pageMargin` going from Arc's to Dia's (`adoptDiaMargin`).
+    public var diaMarginAdopted: Bool = false
     /// Cra's own, not in Arc (after Dia's Link Rules), on by default: moving a site's tabs to another space offers an Air
     /// Traffic Control route that opens the site's links there from then on (`LinkRuleSuggestion`).
     public var suggestLinkRules: Bool = true
@@ -1609,6 +1614,7 @@ extension AppSettings {
         peekClosesOnBack = try c.decodeIfPresent(Bool.self, forKey: .peekClosesOnBack) ?? false
         hasSeenImportPrompt = try c.decodeIfPresent(Bool.self, forKey: .hasSeenImportPrompt) ?? false
         introPlayed = try c.decodeIfPresent(Bool.self, forKey: .introPlayed) ?? false
+        welcomeSeen = try c.decodeIfPresent(Bool.self, forKey: .welcomeSeen) ?? false
         developerHosts = try c.decodeIfPresent(Set<String>.self, forKey: .developerHosts) ?? []
         disabledDefaultDeveloperHosts = try c.decodeIfPresent(Set<String>.self, forKey: .disabledDefaultDeveloperHosts) ?? []
         ignoreCacheHosts = try c.decodeIfPresent(Set<String>.self, forKey: .ignoreCacheHosts) ?? []
@@ -1668,6 +1674,7 @@ extension AppSettings {
         folderCards = try c.decodeIfPresent(Bool.self, forKey: .folderCards) ?? false
         groupCardsAdopted = try c.decodeIfPresent(Bool.self, forKey: .groupCardsAdopted) ?? false
         tabHoverCardAdopted = try c.decodeIfPresent(Bool.self, forKey: .tabHoverCardAdopted) ?? false
+        diaMarginAdopted = try c.decodeIfPresent(Bool.self, forKey: .diaMarginAdopted) ?? false
         suggestLinkRules = try c.decodeIfPresent(Bool.self, forKey: .suggestLinkRules) ?? true
         tabColors = try c.decodeIfPresent(Bool.self, forKey: .tabColors) ?? false
         manualTabHeaders = try c.decodeIfPresent(Bool.self, forKey: .manualTabHeaders) ?? false

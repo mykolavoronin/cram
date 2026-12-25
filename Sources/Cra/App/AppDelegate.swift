@@ -108,6 +108,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         if ProcessInfo.processInfo.environment["CRA_TEST_KEEP_CARDS"] != "1", !store.settings.tabHoverCardAdopted {
             _ = store.settings.adoptTabHoverCard()
         }
+        // Dia's room round the page card, once, over Arc's (AppSettings.adoptDiaMargin).
+        if ProcessInfo.processInfo.environment["CRA_TEST_KEEP_LINE"] != "1", !store.settings.diaMarginAdopted {
+            _ = store.settings.adoptDiaMargin()
+        }
         // The Add button takes Add Split View's place on the bar, which scenarios written before it read.
         if ProcessInfo.processInfo.environment["CRA_TEST_KEEP_CARDS"] == "1" { store.settings.showAddButton = false }
         // An installed site's app opened on its own starts Cra with no Dock icon (#2334); main.swift set it so already.
@@ -373,7 +377,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         // the browser window appears once they are done (Dia does the same).
         if needsOnboarding {
             isOnboarding = true
-            main.showImport(firstRun: true)
+            main.showImport(.firstRun)
         } else if windowsHeldBack {
             // Hidden, as the launcher starts Cra (NSWorkspace's hides) and as `open -j` would: a window that a page
             // orders in on the way (its Chrome window attached to the browser window) stays off screen too.
@@ -381,8 +385,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             CraLog.note("launch: a web app's launcher started Cra, browser windows wait until Cra is opened")
         } else {
             presentLaunchWindows()
-            // As ⌘T: the command bar makes the new tab, Esc leaves the window empty.
-            if startOnNewTab { DispatchQueue.main.async { [weak self] in self?.main.openCommandBar(.newTab) } }
+            if WelcomeWindow.showsAtLaunch(launch, onboarded: true, introPlayed: store.settings.introPlayed, seen: store.settings.welcomeSeen) {
+                // Once, for someone who was here before the opening and the tour.
+                CraLog.note("launch: the welcome window, once")
+                DispatchQueue.main.async { [weak self] in self?.showWelcome() }
+            } else if startOnNewTab {
+                // As ⌘T: the command bar makes the new tab, Esc leaves the window empty.
+                DispatchQueue.main.async { [weak self] in self?.main.openCommandBar(.newTab) }
+            }
         }
         installKeyFallbackMonitor()
         installSideButtonKeyMonitor()
@@ -688,12 +698,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         !store.settings.hasSeenImportPrompt && store.allTabs().count <= 2
     }
 
+    /// Help ▸ Welcome to Cra: the opening and the tour, on a normal window.
+    func showWelcome() {
+        store.settings.welcomeSeen = true
+        let normal = useNormalWindow()
+        normal.showWindow(nil)
+        normal.showImport(.welcome)
+    }
+
     /// End of the import flow. Onboarding counts as done only here, so quitting halfway
     /// shows it again on the next launch.
     func importFinished(_ outcome: ImportOutcome, firstRun: Bool) {
         if firstRun {
             isOnboarding = false
             store.settings.hasSeenImportPrompt = true
+            store.settings.welcomeSeen = true
         }
         if let id = outcome.focusSpaceID { store.focusSpace(id) }
         // Chromium reads --load-extension only at start-up, and imported passwords
@@ -3890,6 +3909,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             normal.showWindow(nil)
             normal.showShareCra()
         case "importData": main.showImport()
+        case "welcome": showWelcome()
         case "connectAgent": showSettingsWindow(on: SettingsPlace(.agents))
         case "rebuildArcProfiles": ArcProfileRebuilder.run(store: store) { [weak self] in self?.relaunch() }
         case "setDefaultBrowser": Task { await SystemIntegration.shared.makeDefaultBrowser() }
@@ -4273,6 +4293,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         let help = NSMenu(title: L10n.tr("Help"))
         help.addItem(withTitle: EngineVersion.label(chromium: CraEngineRuntime.chromiumVersion()), action: nil, keyEquivalent: "")
         help.addItem(.separator())
+        help.addItem(item("welcome"))
         help.addItem(item("essentialShortcuts"))
         for entry in HelpMenuLinks.all {
             // Release Notes is a command, so the ⌘T bar finds it too (#1025).

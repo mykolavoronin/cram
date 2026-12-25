@@ -37,15 +37,18 @@ public enum DesignGallery {
         .init("Badge", Design.Radius.badge, arc: "Arc 1.172.2", source: "PermissionPopover"),
         .init("Settings card", Design.Radius.settingsCard, arc: "Arc 1.172.2", source: "SettingsMetrics"),
         .init("Dialog field", Design.Radius.dialogField, arc: "Arc 1.171", source: "EditPinnedURLDialog"),
-        .init("Page card", Design.Radius.pageCard, arc: "Arc 1.170", source: "CraMetrics"),
         .init("Glyph button", Design.Radius.glyphButton, arc: nil, source: "PaneToolbarView"),
-        .init("Menu row", Design.Radius.menuRow, arc: "Arc 1.172", source: "BackForwardMenu"),
         .init("Dialog button", Design.Radius.dialogButton, arc: nil, source: "DialogButton"),
-        .init("Popover", Design.Radius.popover, arc: "Arc 1.172.2", source: "PermissionPopover"),
-        .init("Menu", Design.Radius.menu, arc: "Arc 1.172", source: "BackForwardMenu"),
+        .init("Tile", Design.Radius.tile, arc: nil, source: "CraMetrics.tileCorner"),
+        .init("Menu row", Design.Radius.menuRow, arc: nil, source: "BackForwardMenu"),
         .init("Hover card", Design.Radius.hoverCard, arc: "Arc 1.171", source: "LinkSummaryCardLayout"),
         .init("Toast", Design.Radius.toast, arc: "Arc 1.177", source: "ShinyToast"),
-        .init("Tile", Design.Radius.tile, arc: "Arc 1.177", source: "CraMetrics.tileCorner"),
+        .init("Page card", Design.Radius.pageCard, arc: nil, source: "CraMetrics"),
+        .init("Popover", Design.Radius.popover, arc: nil, source: "PermissionPopover"),
+        .init("Menu", Design.Radius.menu, arc: nil, source: "BackForwardMenu"),
+        .init("Dialog", Design.Radius.dialog, arc: nil, source: "AppDialog"),
+        .init("Window", Design.Radius.window, arc: nil, source: "DrawnWindowShadow"),
+        .init("Card with a tail", Design.Radius.tailCard, arc: nil, source: "TabCardView"),
     ]
 
     /// Every duration role.

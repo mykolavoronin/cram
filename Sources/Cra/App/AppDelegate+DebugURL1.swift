@@ -1077,6 +1077,8 @@ extension AppDelegate {
             if v == "skip" { intro.skip() }
             return true
         }
+        // welcome=<label>[&press=enter|around|show|left|right|up|down|space]: what the welcome window shows (ImportWindowController).
+        if let label = dict["welcome"] { CraLog.note("welcome \(label): \(main.debugWelcome(dict["press"]))"); return true }
         // reduceMotion=on|off|system: stands in for System Settings ▸ Accessibility ▸ Display ▸ Reduce motion.
         if let v = dict["reduceMotion"] { ReduceMotion.force(v == "system" ? nil : v == "on"); return true }
         // nowPlayingTint=arc|theme: Settings ▸ Tabs ▸ "Player in the space's colour" switched (Ideas #366).

@@ -18,6 +18,8 @@ enum DrawnWindowShadowTests {
         let window = ShadowWindow(contentRect: NSRect(x: 0, y: 0, width: 900, height: 600),
                                   styleMask: .borderless, backing: .buffered, defer: false)
         let shadow = DrawnWindowShadow(owner: window)
+        // macOS' own shadow first, which the numbers below were measured on.
+        DrawnWindowShadow.wearsDia = false
         for scale in [1, 2] {
             window.scale = CGFloat(scale)
             for active in [true, false] {
@@ -65,6 +67,25 @@ enum DrawnWindowShadowTests {
                 }
             }
         }
-        print("Drawn window shadow: Light and Dark, key and non-key, 1× and 2× passed")
+        // Dia's on a light window: as dark under its bottom edge as DrawnShadowLook.dia says, and lighter 20 pt down.
+        DrawnWindowShadow.wearsDia = true
+        window.appearance = NSAppearance(named: .aqua)
+        window.scale = 2
+        shadow.show(active: true)
+        guard let look = shadow.look, look.contact != nil,
+              let contents = NSApp.windows.first(where: { $0 is DrawnShadowPanel })?.contentView?.layer?.sublayers?.first?.contents
+        else { fatalError("No shadow like Dia's") }
+        let tile = NSBitmapImageRep(cgImage: contents as! CGImage)
+        let edge = tile.pixelsHigh - Int(look.bottom) * 2
+        for points in [2, 5, 10, 20, 30] {
+            let drawn = Double(tile.colorAt(x: tile.pixelsWide / 2, y: edge + 2 * points)!.alphaComponent)
+            let wanted = look.darkness(outside: Double(points) + 0.25, below: true)
+            precondition(abs(drawn - wanted) < 0.05, "\(points) pt under the window: \(drawn), wanted \(wanted)")
+        }
+        // In Dark it stays macOS'.
+        window.appearance = NSAppearance(named: .darkAqua)
+        shadow.show(active: true)
+        precondition(shadow.look?.contact == nil, "Dark wears Dia's shadow")
+        print("Drawn window shadow: Light and Dark, key and non-key, 1× and 2×, and Dia's passed")
     }
 }

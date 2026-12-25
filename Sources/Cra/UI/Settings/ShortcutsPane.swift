@@ -546,6 +546,7 @@ enum ShortcutDescriptions {
         "shareCra": L10n.key("Copy or share a link that helps a friend move from Arc to Cra."),
         "setDefaultBrowser": L10n.key("Make Cra the default browser."),
         "importData": L10n.key("Bring tabs, spaces and extensions over from Arc or Dia."),
+        "welcome": L10n.key("Play the opening again and take the short tour."),
         "connectAgent": L10n.key("Let Claude, Codex, Cursor or another AI agent on this Mac use Cra."),
         "rebuildArcProfiles": L10n.key("Put spaces imported from Arc back on their Arc profiles, with their sign-ins and extensions."),
         "clearBrowsingData": L10n.key("Delete history, cookies and cached files with Chrome’s dialog."),

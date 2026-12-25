@@ -18,13 +18,13 @@ struct DesignTests {
         #expect(Design.Shadow.card.radius == CardShadow.radius)
     }
 
-    /// The values themselves, as Arc draws them. A change here changes every screen that uses the role: it needs a
-    /// new measurement of Arc and before/after pictures, not a test update alone.
-    @Test func theVocabularyIsArcs() {
-        #expect(Design.Radius.pageCard == 6)  // Arc 1.170
-        #expect(Design.Radius.menu == 12 && Design.Radius.menuRow == 7)  // Arc 1.171
-        #expect(Design.Radius.popover == 10)
-        #expect(Design.Radius.tile == 12)  // Arc 1.177
+    /// The values themselves: one family of corners, Dia's (Elena, 25 Dec 2026), and Arc's inks and timings. A change here
+    /// changes every screen that uses the role: it needs a new measurement and before/after pictures, not a test update alone.
+    @Test func theVocabularyIsDiasAndArcs() {
+        #expect(Design.Radius.window == 16 && Design.Radius.pageCard == 13)
+        #expect(Design.Radius.menu == 14 && Design.Radius.popover == 14 && Design.Radius.dialog == 14)
+        #expect(Design.Radius.menuRow == 10 && Design.Radius.tile == 10)
+        #expect(Design.Radius.tailCard == 18)
         #expect(Design.Radius.glyphButton == 7)
         #expect(Design.Radius.settingsCard == 5.5 && Design.Radius.dialogField == 5.5)
         #expect(Design.Ink.rowHover(light: true) == .init(white: 0, alpha: 0.045))  // Arc 1.170: a hovered row darkens 4.5 %
