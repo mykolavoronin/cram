@@ -17,6 +17,9 @@ public enum ChromePageAddress {
         return craPrefix + rest
     }
 
+    /// `url` as text to read, not to edit or copy: `display`, with the letters of its path unescaped (`ReadableAddress`).
+    public static func readable(_ url: String) -> String { ReadableAddress.decoded(display(url)) }
+
     public static let arcPrefix = "arc://"
 
     /// Typed `cra://<page>` is the Chromium page's address, and so is Arc's `arc://<page>` (#1768): an address from Arc's

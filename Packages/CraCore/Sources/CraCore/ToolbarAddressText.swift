@@ -15,11 +15,11 @@ public struct ToolbarAddressText: Equatable, Sendable {
 
     /// `host` is the site as people read it (Unicode, not Punycode, #1148), or the command bar's short form of the
     /// address where the page has no site (a `cra://` page). The full address is `url` as Cra shows it
-    /// (`ChromePageAddress.display`), not the command bar's short form, which drops the scheme and `www.` and stops at
+    /// (`ChromePageAddress.readable`), not the command bar's short form, which drops the scheme and `www.` and stops at
     /// 70 characters. The host is looked for after the scheme; an address it isn't in reads whole and bright.
     public static func make(url: String, host: String, showsFullURL: Bool) -> ToolbarAddressText {
         guard showsFullURL else { return ToolbarAddressText(host: host) }
-        let full = ChromePageAddress.display(url)
+        let full = ChromePageAddress.readable(url)
         let after = full.range(of: "://")?.upperBound ?? full.startIndex
         guard !host.isEmpty, let site = full.range(of: host, range: after..<full.endIndex) else {
             return ToolbarAddressText(host: full)

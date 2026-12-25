@@ -233,7 +233,7 @@ public enum CalendarPreview {
         if timed.contains(where: { $0.start.isAtOrBefore(now) && $0.meetingURL != nil }) { return L10n.tr("Now") }
         guard let next = timed.filter({ $0.start > now }).min(by: { $0.start < $1.start }) else { return nil }
         let minutes = Int(ceil(next.start.timeIntervalSince(now) / 60))
-        return minutes <= 60 ? "\(minutes)m" : nil
+        return minutes <= 60 ? L10n.shortTime(minutes: minutes) : nil
     }
 
     /// Identifies an event for dismissal (title and start).

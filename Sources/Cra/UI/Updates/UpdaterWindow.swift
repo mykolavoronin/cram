@@ -160,7 +160,7 @@ struct UpdaterWindowView: View {
     }
 
     private static func bytes(_ n: UInt64) -> String {
-        ByteCountFormatter.string(fromByteCount: Int64(n), countStyle: .file)
+        DownloadRow.bytes(Int64(clamping: n))
     }
 }
 

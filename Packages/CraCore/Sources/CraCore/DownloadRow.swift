@@ -40,14 +40,13 @@ public enum DownloadRow {
     }
 
     /// Arc's progress while a download runs: both sizes in the total's unit, one decimal ("4.7/24.0 MB",
-    /// measured on Arc 1.174.3 with a 24 MB file at 2 MB/s; Cra keeps English decimals).
+    /// measured on Arc 1.174.3 with a 24 MB file at 2 MB/s), with the decimals and units of Cra's language.
     public static func progress(_ received: Int64, of total: Int64) -> String {
         guard total >= 1000 else { return L10n.tr("\(received)/\(total) bytes") }
-        let units = ["KB", "MB", "GB", "TB"]
         var scale = 1000.0, i = 0
-        while Double(total) / scale >= 999.95, i < units.count - 1 { scale *= 1000; i += 1 }
-        func one(_ n: Int64) -> String { String(format: "%.1f", locale: Locale(identifier: "en_US_POSIX"), Double(n) / scale) }
-        return one(min(received, total)) + "/" + one(total) + " " + units[i]
+        while Double(total) / scale >= 999.95, i < 3 { scale *= 1000; i += 1 }
+        func one(_ n: Int64) -> String { L10n.oneDecimal(Double(n) / scale) }
+        return L10n.size(one(min(received, total)) + "/" + one(total), unit: i)
     }
 
     /// The time left, as Arc writes it after the sizes ("12s", and past a minute "1m 5s"), rounded up so
@@ -55,10 +54,8 @@ public enum DownloadRow {
     public static func remaining(_ seconds: Double) -> String {
         // Int(_:) traps on an infinite, NaN or too-large time; a stalled download's estimate was all three (0.1.60).
         let s = seconds < longestTimeLeft ? max(1, Int(max(0, seconds).rounded(.up))) : Int(longestTimeLeft)
-        if s < 60 { return "\(s)s" }
-        if s < 3600 { return s % 60 == 0 ? "\(s / 60)m" : "\(s / 60)m \(s % 60)s" }
-        let m = (s % 3600) / 60
-        return m == 0 ? "\(s / 3600)h" : "\(s / 3600)h \(m)m"
+        if s < 3600 { return L10n.shortTime(minutes: s / 60, seconds: s % 60) }
+        return L10n.shortTime(hours: s / 3600, minutes: (s % 3600) / 60)
     }
 
     /// The longest time left a running download's line shows: a year.
@@ -101,7 +98,7 @@ public enum DownloadRow {
     /// speed in seconds (e.g. 3 MB/s)"), nil until it has one. Cra showed nothing there (#1172).
     public static func speedText(_ bytesPerSecond: Double?) -> String? {
         guard let s = bytesPerSecond, s.isFinite, s >= 1 else { return nil }
-        return bytes(Int64(min(s, 1e15))) + "/s"
+        return L10n.tr("\(bytes(Int64(min(s, 1e15))))/s")
     }
 
     /// Bytes per second from two progress reports; nil until there is a span to measure.
@@ -111,16 +108,14 @@ public enum DownloadRow {
         return Double(b - a) / dt
     }
 
-    /// Finder's sizes (1000-based: "980 bytes", "12 KB", "3 MB", "1.5 GB"), always in English like the
-    /// rest of Cra; ByteCountFormatter follows the system's locale.
+    /// Finder's sizes (1000-based: "980 bytes", "12 KB", "3 MB", "1.5 GB"), in Cra's language;
+    /// ByteCountFormatter follows the system's.
     public static func bytes(_ n: Int64) -> String {
         if n < 1000 { return L10n.tr("\(n) bytes") }
-        let units = ["KB", "MB", "GB", "TB"]
         var v = Double(n) / 1000, i = 0
-        while v >= 999.95, i < units.count - 1 { v /= 1000; i += 1 }
-        if i == 0 { return L10n.tr("\(Int(v.rounded())) KB") }
-        let r = (v * 10).rounded() / 10
-        return (r == r.rounded() ? "\(Int(r))" : String(format: "%.1f", locale: Locale(identifier: "en_US_POSIX"), r)) + " " + units[i]
+        while v >= 999.95, i < 3 { v /= 1000; i += 1 }
+        let r = i == 0 ? v.rounded() : (v * 10).rounded() / 10
+        return L10n.size(r == r.rounded() ? "\(Int(r))" : L10n.oneDecimal(r), unit: i)
     }
 
     /// "3 minutes ago", in Cra's language.

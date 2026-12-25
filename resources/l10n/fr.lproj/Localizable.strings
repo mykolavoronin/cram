@@ -2108,6 +2108,8 @@
 "%@ from %@" = "%@ · depuis %@";  // Packages/CraCore/Sources/CraCore/DownloadRow.swift:84
 "%@ bytes" = "%@ o";  // Packages/CraCore/Sources/CraCore/DownloadRow.swift:117
 "%@ KB" = "%@ ko";  // Packages/CraCore/Sources/CraCore/DownloadRow.swift:121
+"%@ TB" = "%@ To";
+"%@/s" = "%@/s";
 "Chill" = "Douce";  // Packages/CraCore/Sources/CraCore/EaselObjects.swift:19
 "Vibrant" = "Vive";  // Packages/CraCore/Sources/CraCore/EaselObjects.swift:20
 "Theme" = "Couleurs du thème";  // Packages/CraCore/Sources/CraCore/EaselObjects.swift:21

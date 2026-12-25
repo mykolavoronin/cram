@@ -70,7 +70,7 @@ private struct YourDataSection: View {
         let names = ImportSource.allCases.filter { !$0.kind.takesExportedFile && $0.isAvailable }.map(\.name)
         return names.isEmpty
             ? L10n.tr("Bring bookmarks, tabs and passwords from Safari.")
-            : L10n.tr("Bring tabs and passwords from \(names.prefix(2).joined(separator: ", ")) and more.")
+            : L10n.tr("Bring tabs and passwords from \(L10n.list(names.prefix(2))) and more.")
     }
 }
 

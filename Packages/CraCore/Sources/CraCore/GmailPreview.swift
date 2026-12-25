@@ -58,10 +58,10 @@ public enum GmailPreview {
     public static func age(of date: Date, now: Date) -> String {
         let s = max(0, Int(now.timeIntervalSince(date)))
         switch s {
-        case ..<60: return "\(s)s"
-        case ..<3600: return "\(s / 60)m"
-        case ..<86400: return "\(s / 3600)h"
-        default: return "\(s / 86400)d"
+        case ..<60: return L10n.shortTime(seconds: s)
+        case ..<3600: return L10n.shortTime(minutes: s / 60)
+        case ..<86400: return L10n.shortTime(hours: s / 3600)
+        default: return L10n.shortTime(days: s / 86400)
         }
     }
 

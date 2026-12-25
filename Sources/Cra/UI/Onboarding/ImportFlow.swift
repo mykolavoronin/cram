@@ -675,7 +675,7 @@ extension ImportFlowModel {
         if importedExtensionCount > 0 { store.settings.chromeEngine = true }
         categories[i].detail = L10n.plural("%lld extensions", importedExtensionCount)
         categories[i].state = failed.isEmpty ? .done : .failed
-        if !failed.isEmpty { failures.append(L10n.tr("Extensions import failed for \(failed.joined(separator: ", "))")) }
+        if !failed.isEmpty { failures.append(L10n.tr("Extensions import failed for \(L10n.list(failed))")) }
     }
 
     /// Restarting is needed for extensions and for staged passwords and cookies.

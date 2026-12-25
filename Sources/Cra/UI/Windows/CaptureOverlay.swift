@@ -588,7 +588,7 @@ final class CaptureView: NSView {
         // With a capture taken, ⌘C and ⌘S copy and save it.
         if case .captured = mode, let menu = actionsMenu,
            event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command {
-            switch event.charactersIgnoringModifiers {
+            switch Shortcut.latinKey(event) {
             case "c": menu.run(.copy); return true
             case "s": menu.run(.save); return true
             default: break
@@ -596,7 +596,7 @@ final class CaptureView: NSView {
         }
         // The "Send To…" field holding the keyboard keeps ⌘A ⌘V ⌘X ⌘Z for its text (the Edit menu's).
         if actionsMenu?.hasKeyboard == true, event.modifierFlags.intersection([.command, .control, .option]) == .command,
-           CaptureMenuLayout.fieldKeeps(commandKey: event.charactersIgnoringModifiers ?? "") {
+           CaptureMenuLayout.fieldKeeps(commandKey: Shortcut.latinKey(event)) {
             return false
         }
         if event.modifierFlags.contains(.command), KeyBindingRegistry.shared.action(for: event)?.id != "capturePage" {

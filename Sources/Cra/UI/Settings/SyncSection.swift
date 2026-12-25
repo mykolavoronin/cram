@@ -87,7 +87,7 @@ struct SyncSection: View {
                     Text(status).font(.system(size: 13)).foregroundStyle(sync.error == nil ? .secondary : Color.red)
                 } trailing: {
                     if !sync.otherDevices.isEmpty {
-                        Text(L10n.tr("Also on \(sync.otherDevices.joined(separator: ", "))")).font(.system(size: 13)).foregroundStyle(.secondary)
+                        Text(L10n.tr("Also on \(L10n.list(sync.otherDevices))")).font(.system(size: 13)).foregroundStyle(.secondary)
                     }
                     // CloudKit: what the rounds did, Copy Report and Fetch Everything Again (#1670).
                     if sync.cloud != nil, sync.location == .iCloud {

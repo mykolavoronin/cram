@@ -306,7 +306,7 @@ public enum SidebarDragGap {
     /// its own title.
     public static func stackTitle(_ titles: [String]) -> String? {
         guard titles.count > 1 else { return nil }
-        guard folds(titles.count) else { return titles.joined(separator: ", ") }
+        guard folds(titles.count) else { return L10n.list(titles) }
         return L10n.tr("\(titles[0]) and \(titles.count - 1) more")
     }
 

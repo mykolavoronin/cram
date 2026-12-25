@@ -16,7 +16,7 @@ struct PluginsPane: View {
                         Text(L10n.tr("No plugins installed.")).font(.system(size: 13)).foregroundStyle(.secondary)
                     } trailing: { EmptyView() }
                 }
-                ForEach(Array(registry.packages.sorted { $0.manifest.name < $1.manifest.name }.enumerated()), id: \.element.manifest.id) { index, package in
+                ForEach(Array(registry.packages.sorted { $0.manifest.name.localizedStandardCompare($1.manifest.name) == .orderedAscending }.enumerated()), id: \.element.manifest.id) { index, package in
                     if index > 0 { SettingsCardDivider() }
                     SettingsCardRow {
                         VStack(alignment: .leading, spacing: 2) {

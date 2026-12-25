@@ -21,6 +21,12 @@ extension Shortcut {
                               modifiers: event.modifierFlags.intersection(.deviceIndependentFlagsMask).rawValue)
     }
 
+    /// The Latin letter a key-down means, on a layout that types none (Ukrainian ⌘Ц is ⌘W): KeyChord.latinKey.
+    @MainActor static func latinKey(_ event: NSEvent) -> String {
+        guard let press = Self.press(event) else { return "" }
+        return latinKey(characters: press.characters, keyCode: press.keyCode, typable: KeyboardLayoutCharacters.types)
+    }
+
     @MainActor func matches(_ event: NSEvent) -> Bool {
         guard let press = Self.press(event) else { return false }
         return match(press, typable: KeyboardLayoutCharacters.types) != nil

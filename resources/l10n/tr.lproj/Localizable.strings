@@ -412,6 +412,8 @@
 "%@/%@ bytes" = "%@/%@ bayt";
 "%@ bytes" = "%@ bayt";
 "%@ KB" = "%@ KB";
+"%@ TB" = "%@ TB";
+"%@/s" = "%@/sn";
 "Media" = "Medya";
 "Easels" = "Tuvaller";
 "Search Media…" = "Medyada Ara…";
