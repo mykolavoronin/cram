@@ -379,7 +379,6 @@ mouse-moved-monitor	UI/ShellView.swift	2
 mouse-moved-monitor	UI/Windows/FloatingSidebar.swift	2
 raw-observation-tracking	UI/Overlays.swift	2
 raw-observation-tracking	UI/Sidebar/DownloadsTray.swift	1
-raw-observation-tracking	UI/Sidebar/LibraryView.swift	1
 raw-observation-tracking	UI/Sidebar/List/SidebarView.swift	2
 raw-observation-tracking	UI/Sidebar/List/SpacePagerView.swift	1
 raw-observation-tracking	UI/Sidebar/SpacesManagerView.swift	2

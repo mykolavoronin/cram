@@ -33,6 +33,7 @@ enum CloudSyncServiceTests {
         await oldTabsBroughtBackByCommandZAfterManyBundlesSurviveTheOtherMacsMerge(data)
         await theArchiveReachesTheOtherMacThroughCloudKit(data)
         await whatEachMacHasOfItsOwnTravelsThroughTheZone(data)
+        await aSettledRoundDoesNotReadTheArchive(data)
         await thePollerLooksLessOftenInTheBackground(data)
         thePollerLooksLessOftenInTheBackgroundOnAFolder(data)
         thePollerRestsWhileNobodyIsAtTheMac(data)
@@ -607,6 +608,64 @@ enum CloudSyncServiceTests {
         a.store.deleteHistoryPage("https://private.example/page", profile: nil)
         await turns(a, b)
         expect(server.data(path: boosts) == sent, "with sync off nothing more is sent")
+        b.sync.disable()
+    }
+
+    /// Every round read the Archive's record from disk, merged it and wrote it out again, up to 30 days of closed tabs on the
+    /// main thread every 30 seconds. One with nothing new on either side reads nothing (ArchiveSync.Rest); a tab archived
+    /// here, and a record from another Mac, are still taken at the next round.
+    private static func aSettledRoundDoesNotReadTheArchive(_ data: URL) async {
+        let server = InMemoryCloudSyncTransport.Server()
+        let start = Date(timeIntervalSince1970: 1_800_900_000)
+        func fresh() {
+            for name in ["sidebar.json", "archive.json", "archive-recent.json", "sync.json", "sync-history.json"] {
+                try? FileManager.default.removeItem(at: AppPaths.file(name))
+            }
+        }
+        fresh()
+        let a = Mac("RestAir", server: server, data: data, drive: false, push: false, clock: ManualScheduler(now: start))
+        let tabs = (0..<3).map { a.store.createTab(url: "https://example.com/rest-\($0)", title: "Rest \($0)", select: false).id }
+        await a.sync.refreshCloudAccount()
+        _ = a.sync.enableICloud()
+        await a.settle()
+        a.store.archiveTabs([tabs[0]], reason: .manual)
+        a.clock.advance(by: SettingsSync.writeSoonDelay + 1)
+        await a.settle()
+        a.clock.advance(by: SettingsSyncService.pollInterval)
+        await a.settle()
+        func reads() -> Int { a.sync.cloud?.archiveReads ?? -1 }
+        let settled = reads()
+        expect(settled >= 0 && server.data(path: ArchiveSync.path) != nil, "the Archive's record is in the zone")
+        for _ in 0..<5 {
+            a.clock.advance(by: SettingsSyncService.pollInterval)
+            await a.settle()
+        }
+        expect(reads() == settled, "five settled rounds read it no more (\(reads() - settled))")
+
+        a.store.archiveTabs([tabs[1]], reason: .manual)
+        a.clock.advance(by: SettingsSync.writeSoonDelay + 1)
+        await a.settle()
+        expect(reads() > settled, "a tab archived here ends the rest")
+        expect(server.data(path: ArchiveSync.path).map { String(decoding: $0, as: UTF8.self).contains("rest-1") } == true, "and goes up")
+
+        // Another Mac on the zone archives the third.
+        a.store.flushSaves()
+        fresh()
+        let b = Mac("RestMini", server: server, data: data, drive: false, push: false, clock: ManualScheduler(now: start))
+        await b.sync.refreshCloudAccount()
+        _ = b.sync.enableICloud()
+        await b.settle()
+        b.sync.useRemote()
+        await b.settle()
+        b.store.archiveTabs([tabs[2]], reason: .manual)
+        b.clock.advance(by: SettingsSync.writeSoonDelay + 1)
+        await b.settle()
+        for _ in 0..<2 {
+            a.clock.advance(by: SettingsSyncService.pollInterval)
+            await a.settle()
+        }
+        expect(a.store.archive.contains { $0.id == tabs[2] }, "the other Mac's archived tab still comes")
+        a.sync.disable()
         b.sync.disable()
     }
 
