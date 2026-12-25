@@ -196,6 +196,16 @@ final class ChatTextView: NSTextView {
         return ceil(layoutManager.usedRect(for: textContainer).height)
     }
 
+    /// From the top of its first line to the foot of its last, without the space that follows a line: what a bubble centres.
+    func wordsHeight(width: CGFloat) -> CGFloat {
+        let whole = height(width: width)
+        guard let layoutManager, let textStorage, textStorage.length > 0, layoutManager.numberOfGlyphs > 0 else { return whole }
+        let last = layoutManager.numberOfGlyphs - 1
+        let line = layoutManager.lineFragmentRect(forGlyphAt: last, effectiveRange: nil)
+        let font = textStorage.attribute(.font, at: textStorage.length - 1, effectiveRange: nil) as? NSFont
+        return min(whole, ceil(line.minY + layoutManager.location(forGlyphAt: last).y - (font?.descender ?? 0)))
+    }
+
     /// The width its longest line takes, for a bubble.
     func naturalWidth(limit: CGFloat) -> CGFloat {
         ceil(rendered.boundingRect(with: NSSize(width: limit, height: .greatestFiniteMagnitude), options: [.usesLineFragmentOrigin, .usesFontLeading]).width) + 1

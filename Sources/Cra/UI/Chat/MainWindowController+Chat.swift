@@ -67,7 +67,8 @@ extension MainWindowController {
         loadInSelectedTab(Chat.url(session.chat.id))
     }
 
-    /// The pages `chat` reads now, by what is beside it in this window (CraCore ChatPages).
+    /// The pages `chat` reads now: what its tab holds and lets it read (SidebarStore.chatContents), then by its + menu
+    /// (CraCore ChatPages). What the tab's card keeps from it stays out of All Open Tabs too.
     func chatPages(for chat: Chat) -> [ChatPages.Tab] {
         guard !isIncognito, let current = selectedTabID else { return [] }
         func tab(_ id: UUID) -> ChatPages.Tab? {
@@ -76,9 +77,30 @@ extension MainWindowController {
         }
         let panes = store.paneTabIDs(for: current), url = Chat.url(chat.id)
         let shown = panes.contains { store.item($0)?.tab?.url == url }
-        let space = focusedSpace
-        return ChatPages.read(chat.reads, beside: shown ? panes.compactMap(tab) : [], home: chat.tab.flatMap(tab),
-                              open: (store.tabs(under: space.todayContainerID)).compactMap { tab($0.id) })
+        let here = Set(shown ? panes : []), space = focusedSpace
+        return ChatPages.read(chat.reads, beside: shown ? store.chatContents(of: current).compactMap { tab($0.id) } : [],
+                              home: chat.tab.flatMap { here.contains($0) ? nil : tab($0) },
+                              open: store.tabs(under: space.todayContainerID).filter { !here.contains($0.id) }.compactMap { tab($0.id) })
+    }
+
+    /// Find Related Pages in a tab's card: open tabs of its space and pages visited in its profile, compared here on the Mac
+    /// (CraCore RelatedPages). They are only offered.
+    static func relatedPages(_ id: UUID) async -> [TabContents.Addition] {
+        guard let app = NSApp.delegate as? AppDelegate, let main = app.mainWindows.first(where: { $0.selectedTabID == id }),
+              !main.isIncognito, !app.store.isIncognito(item: id) else { return [] }
+        let store = app.store, space = main.focusedSpace
+        let inside = store.tabContents(of: id).map { RelatedPages.Page(title: $0.title, url: $0.address, tab: $0.id) }
+        let open = store.tabs(under: space.todayContainerID).compactMap { item in
+            item.tab.map { RelatedPages.Page(title: item.displayTitle, url: $0.url, tab: item.id) }
+        }
+        let profile = store.profileID(space: space.id)
+        let visited = store.history.values.filter { CommandBarProfileScope.suggests($0, on: profile) }
+        let found = await Task.detached {
+            RelatedPages.suggest(for: inside, among: open + visited.map { .init(title: $0.title, url: $0.url, visited: $0.lastVisit) }, now: Date())
+        }.value
+        return found.map {
+            .init(title: $0.title, address: $0.url, tab: $0.tab, reason: $0.tab == nil ? L10n.tr("Visited before") : L10n.tr("Open in another tab"))
+        }
     }
 
     /// Keep as Note: the answer becomes a note in a tab behind this one.

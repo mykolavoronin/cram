@@ -22,9 +22,12 @@ public struct Chat: Codable, Equatable, Identifiable, Sendable {
         public var stopped: Bool
         /// The pages that went along with a question, by name.
         public var pages: [String]
+        /// When a question was asked.
+        public var date: Date?
 
-        public init(id: UUID = UUID(), _ role: MaxChat.Message.Role, _ text: String, seconds: Double? = nil, stopped: Bool = false, pages: [String] = []) {
-            (self.id, self.role, self.text, self.seconds, self.stopped, self.pages) = (id, role, text, seconds, stopped, pages)
+        public init(id: UUID = UUID(), _ role: MaxChat.Message.Role, _ text: String, seconds: Double? = nil, stopped: Bool = false,
+                    pages: [String] = [], date: Date? = nil) {
+            (self.id, self.role, self.text, self.seconds, self.stopped, self.pages, self.date) = (id, role, text, seconds, stopped, pages, date)
         }
 
         public init(from decoder: Decoder) throws {
@@ -35,6 +38,7 @@ public struct Chat: Codable, Equatable, Identifiable, Sendable {
             seconds = try c.decodeIfPresent(Double.self, forKey: .seconds)
             stopped = try c.decodeIfPresent(Bool.self, forKey: .stopped) ?? false
             pages = try c.decodeIfPresent([String].self, forKey: .pages) ?? []
+            date = try c.decodeIfPresent(Date.self, forKey: .date)
         }
     }
 
@@ -92,10 +96,10 @@ public struct Chat: Codable, Equatable, Identifiable, Sendable {
 
     /// A new question. Blank ones are none.
     @discardableResult
-    public mutating func ask(_ text: String, pages: [String] = []) -> Bool {
+    public mutating func ask(_ text: String, pages: [String] = [], at date: Date? = nil) -> Bool {
         let question = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !question.isEmpty else { return false }
-        turns.append(Turn(.person, question, pages: pages))
+        turns.append(Turn(.person, question, pages: pages, date: date))
         return true
     }
 
@@ -131,18 +135,20 @@ public enum ChatPages {
     /// The most tabs Read All Open Tabs takes, nearest first.
     public static let limit = 12
 
-    /// `beside`: the panes next to the chat; `home`: the tab it was opened beside, when that is not on screen with it;
-    /// `open`: the space's tabs in sidebar order. Only web pages can be read.
+    /// `beside`: what is in the chat's tab, folded panes too; `home`: the tab it was opened beside, when that is not in it;
+    /// `open`: the space's tabs in sidebar order. Web pages and notes can be read. The chat reads the whole of its tab.
     public static func read(_ reads: Chat.Reads, beside: [Tab], home: Tab?, open: [Tab]) -> [Tab] {
-        let near = (beside + [home].compactMap { $0 }).filter { AskOnPageContent.supportsURL($0.url) }
+        let near = (beside + [home].compactMap { $0 }).filter(canRead)
         switch reads {
         case .nothing: return []
-        case .page: return Array(near.prefix(1))
+        case .page: return Array(near.prefix(limit))
         case .allTabs:
             var seen = Set<UUID>()
-            return Array((near + open.filter { AskOnPageContent.supportsURL($0.url) }).filter { seen.insert($0.id).inserted }.prefix(limit))
+            return Array((near + open.filter(canRead)).filter { seen.insert($0.id).inserted }.prefix(limit))
         }
     }
+
+    private static func canRead(_ tab: Tab) -> Bool { AskOnPageContent.supportsURL(tab.url) || Note.id(fromURL: tab.url) != nil }
 
     /// The chip over the field: the page's name, or how many tabs go along.
     public static func label(_ pages: [Tab]) -> String? {

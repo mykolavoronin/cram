@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// The field at a chat's foot: a + with everything that can be set, the page that goes along, the question, and Send, which is
+/// The field at a chat's foot: the page that goes along, the question, a + with everything that can be set, and Send, which is
 /// Stop while an answer is written.
 @MainActor
 final class ChatComposer: NSView, NSTextViewDelegate {
@@ -12,6 +12,8 @@ final class ChatComposer: NSView, NSTextViewDelegate {
     var onDropPages: () -> Void = {}
     /// What the + holds; an Autopilot page says its own.
     var menuHelp = L10n.tr("Pages, Model and Thinking") { didSet { applyColors() } }
+    /// The chip pressed: what the tab holds, in its card.
+    var onOpenPages: (NSView) -> Void = { _ in }
 
     let field: ChatField
     private let scroll = NSScrollView()
@@ -27,7 +29,6 @@ final class ChatComposer: NSView, NSTextViewDelegate {
         wantsLayer = true
         layer?.cornerRadius = ChatLook.fieldRadius
         layer?.cornerCurve = .continuous
-        layer?.borderWidth = 1
         field.delegate = self
         field.onReturn = { [weak self] in self?.submit() }
         scroll.drawsBackground = false
@@ -40,6 +41,7 @@ final class ChatComposer: NSView, NSTextViewDelegate {
             if answering { onStop() } else { submit() }
         }
         chip.onRemove = { [weak self] in self?.onDropPages() }
+        chip.onOpen = { [weak self] in self.map { $0.onOpenPages($0.chip) } }
         [scroll, plus, send, chip].forEach(addSubview)
         applyColors()
         update()
@@ -51,13 +53,13 @@ final class ChatComposer: NSView, NSTextViewDelegate {
 
     // MARK: What it shows
 
-    func show(pages: String?, answering: Bool, placeholder: String, accent: NSColor) {
+    func show(pages: String?, icons: [NSImage] = [], answering: Bool, placeholder: String, accent: NSColor) {
         field.placeholder = placeholder
         send.accent = accent
         let resized = (pages == nil) != (self.pages == nil)
         (self.pages, self.answering) = (pages, answering)
         chip.isHidden = pages == nil
-        if let pages { chip.title = pages }
+        if let pages { chip.show(pages, icons: icons) }
         update()
         needsLayout = true
         if resized { onHeight() }
@@ -98,7 +100,7 @@ final class ChatComposer: NSView, NSTextViewDelegate {
 
     private var chipSpace: CGFloat { pages == nil ? 0 : ChatLook.chipHeight + 4 }
 
-    private func fieldWidth(_ width: CGFloat) -> CGFloat { max(40, width - 2 * (ChatLook.fieldInset + ChatLook.buttonSide + 6)) }
+    private func fieldWidth(_ width: CGFloat) -> CGFloat { max(40, width - ChatLook.textInset - 2 * ChatLook.buttonSide - 2 * ChatLook.buttonGap - ChatLook.fieldInset) }
 
     func height(width: CGFloat) -> CGFloat {
         let line = field.lineHeight, text = min(field.height(width: fieldWidth(width)), line * CGFloat(ChatLook.fieldLines))
@@ -110,11 +112,11 @@ final class ChatComposer: NSView, NSTextViewDelegate {
         let inset = ChatLook.fieldInset, side = ChatLook.buttonSide
         let foot = bounds.height - inset - side
         chip.frame = NSRect(x: inset, y: inset, width: min(chip.width, bounds.width - 2 * inset), height: ChatLook.chipHeight)
-        plus.frame = NSRect(x: inset, y: foot, width: side, height: side)
         send.frame = NSRect(x: bounds.width - inset - side, y: foot, width: side, height: side)
+        plus.frame = NSRect(x: send.frame.minX - ChatLook.buttonGap - side, y: foot, width: side, height: side)
         let pad = (Self.rowHeight - field.lineHeight) / 2
         let width = fieldWidth(bounds.width)
-        scroll.frame = NSRect(x: plus.frame.maxX + 6, y: chipSpace + pad, width: width, height: max(0, bounds.height - chipSpace - 2 * pad))
+        scroll.frame = NSRect(x: ChatLook.textInset, y: chipSpace + pad, width: width, height: max(0, bounds.height - chipSpace - 2 * pad))
         field.setFrameSize(NSSize(width: width, height: max(scroll.frame.height, field.height(width: width))))
     }
 
@@ -124,9 +126,8 @@ final class ChatComposer: NSView, NSTextViewDelegate {
     }
 
     private func applyColors() {
-        let light = !NoteEditorView.dark, line = Design.Ink.separator(light: light), hover = Design.Ink.glyphHover(light: light)
-        layer?.backgroundColor = NSColor(hex: NoteEditorView.paper).cgColor
-        layer?.borderColor = NSColor(white: line.white, alpha: line.alpha).cgColor
+        let light = !NoteEditorView.dark, hover = Design.Ink.glyphHover(light: light)
+        layer?.backgroundColor = ChatInk.raised.cgColor
         layer?.setCardShadow()
         plus.configure(symbol: "plus", image: nil, help: menuHelp, enabled: true, width: ChatLook.buttonSide,
                        iconSize: Design.TypeSize.rowTitle, tint: .secondaryLabelColor, hover: NSColor(white: hover.white, alpha: hover.alpha))
@@ -275,19 +276,38 @@ final class ChatSendButton: NSView {
     }
 }
 
-/// The page, or the number of tabs, that goes along with the question, with a ✕ to leave it out.
+/// The page, or the number of tabs, that goes along with the question: the icons on their cards as in the tab's pill, the name,
+/// and a ✕ to leave it out. A click shows all that the tab holds.
 @MainActor
-final class ChatPageChip: NSView {
+final class ChatPageChip: NSView, PointerHovering {
     var onRemove: () -> Void = {}
-    var title = "" { didSet { label.stringValue = title; needsLayout = true } }
+    var onOpen: () -> Void = {}
+    private var icons: [NSImage] = []
     private let icon = NSImageView(), label = NSTextField(labelWithString: ""), remove = ToolbarGlyphButton()
+    private var hovering = false { didSet { if hovering != oldValue { fill(animated: true) } } }
+
+    func show(_ title: String, icons: [NSImage]) {
+        label.stringValue = title
+        if icons != self.icons || icon.image == nil {
+            self.icons = icons
+            icon.image = icons.isEmpty ? SidebarSymbols.image("doc.text", size: Design.TypeSize.caption) : Self.stack(icons)
+        }
+        needsLayout = true
+    }
+
+    private static func stack(_ icons: [NSImage]) -> NSImage {
+        let side = TabPill.card, step = TabPill.step
+        return NSImage(size: NSSize(width: side + step * CGFloat(icons.count - 1), height: side), flipped: false) { _ in
+            for (n, icon) in icons.enumerated().reversed() { TabIcons.drawCard(icon, in: NSRect(x: CGFloat(n) * step, y: 0, width: side, height: side)) }
+            return true
+        }
+    }
 
     init() {
         super.init(frame: .zero)
         wantsLayer = true
         layer?.cornerRadius = ChatLook.chipHeight / 2
         layer?.cornerCurve = .continuous
-        icon.image = SidebarSymbols.image("doc.text", size: Design.TypeSize.caption)
         icon.contentTintColor = .secondaryLabelColor
         icon.imageScaling = .scaleNone
         label.font = .systemFont(ofSize: ChatLook.small)
@@ -301,11 +321,17 @@ final class ChatPageChip: NSView {
 
     required init?(coder: NSCoder) { fatalError() }
 
-    var width: CGFloat { min(260, ceil(label.intrinsicContentSize.width) + 2 * ChatLook.chipHeight + 4) }
+    private var iconWidth: CGFloat { max(ChatLook.chipHeight, (icon.image?.size.width ?? 0) + 8) }
+    var width: CGFloat { min(260, ceil(label.intrinsicContentSize.width) + iconWidth + ChatLook.chipHeight + 4) }
+
+    private func fill(animated: Bool) {
+        let light = !NoteEditorView.dark, ink = hovering ? Design.Ink.glyphHover(light: light) : Design.Ink.rowHover(light: light)
+        SidebarHoverFade.fill(NSColor(white: ink.white, alpha: ink.alpha).cgColor, on: layer, fade: animated ? .field : nil)
+    }
 
     private func applyColors() {
-        let light = !NoteEditorView.dark, fill = Design.Ink.rowHover(light: light), hover = Design.Ink.glyphHover(light: light)
-        layer?.backgroundColor = NSColor(white: fill.white, alpha: fill.alpha).cgColor
+        fill(animated: false)
+        let hover = Design.Ink.glyphHover(light: !NoteEditorView.dark)
         remove.configure(symbol: "xmark", image: nil, help: L10n.tr("Don’t Read the Page"), enabled: true, width: ChatLook.chipHeight,
                          iconSize: Design.TypeSize.badge, tint: .tertiaryLabelColor, hover: NSColor(white: hover.white, alpha: hover.alpha))
     }
@@ -318,8 +344,34 @@ final class ChatPageChip: NSView {
     override func layout() {
         super.layout()
         let side = ChatLook.chipHeight, height = label.intrinsicContentSize.height
-        icon.frame = NSRect(x: 2, y: 0, width: side, height: side)
+        icon.frame = NSRect(x: 0, y: 0, width: iconWidth, height: side)
         remove.frame = NSRect(x: bounds.width - side, y: 0, width: side, height: side)
-        label.frame = NSRect(x: side + 2, y: (side - height) / 2, width: max(0, bounds.width - 2 * side - 2), height: height)
+        label.frame = NSRect(x: iconWidth + 2, y: (side - height) / 2, width: max(0, bounds.width - iconWidth - side - 2), height: height)
+    }
+
+    // MARK: Pressed
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        trackPointer()
+    }
+    var pointerHovered: Bool { hovering }
+    func pointerHoverChecked(_ inside: Bool) { hovering = inside }
+    override func mouseEntered(with event: NSEvent) { pointerHoverChecked(true) }
+    override func mouseExited(with event: NSEvent) { pointerHoverChecked(false) }
+    /// The words and icons are part of the chip; the ✕ takes its own clicks.
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        guard !isHidden, let hit = super.hitTest(point) else { return nil }
+        return hit === remove || hit.isDescendant(of: remove) ? hit : self
+    }
+    override func mouseDown(with event: NSEvent) {}
+    override func mouseUp(with event: NSEvent) { if bounds.contains(convert(event.locationInWindow, from: nil)) { onOpen() } }
+
+    override func isAccessibilityElement() -> Bool { true }
+    override func accessibilityRole() -> NSAccessibility.Role? { .button }
+    override func accessibilityLabel() -> String? { label.stringValue }
+    override func accessibilityPerformPress() -> Bool {
+        onOpen()
+        return true
     }
 }

@@ -1094,7 +1094,11 @@ final class SpaceListView: NSView, NSDraggingSource {
     }()
 
     /// A chat's, likewise.
-    static let chatGlyph = NSImage(systemSymbolName: Chat.symbol, accessibilityDescription: L10n.tr("Chat"))
+    static let chatGlyph: NSImage? = {
+        let image = PartIconImage.glyph(.chat)
+        image?.accessibilityDescription = L10n.tr("Chat")
+        return image
+    }()
 
     /// A repeating task's and a new Autopilot task's, likewise.
     static let repeatGlyph = PartIconImage.glyph(.repeat)
