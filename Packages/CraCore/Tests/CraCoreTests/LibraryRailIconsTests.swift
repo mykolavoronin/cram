@@ -119,6 +119,34 @@ import Testing
         #expect(T.tooltipDelay == 0.45)
     }
 
+    /// A name wider than its tile goes on two lines, broken between words, where it ended in "…" ("Скачанные ф…").
+    /// The measure here is 7 pt a letter at 11 pt.
+    @Test func aLongPageNameTakesTwoLines() {
+        typealias T = LibraryRailTile
+        let measure: (String, CGFloat) -> CGFloat = { CGFloat($0.count) * 7 * $1 / 11 }
+        #expect(T.label("Media", width: measure) == T.Label(text: "Media", size: 11, lines: 1))
+        #expect(T.label("Archived Tabs", width: measure) == T.Label(text: "Archived Tabs", size: 11, lines: 1))
+        #expect(T.label("Скачанные файлы", width: measure) == T.Label(text: "Скачанные файлы", size: 11, lines: 2))
+        // The short word goes down with the one after it: "Вкладки / в архиве".
+        #expect(T.label("Вкладки в архиве", width: measure) == T.Label(text: "Вкладки в\u{A0}архиве", size: 11, lines: 2))
+        // Unless the two are too wide together.
+        #expect(T.label("Вкладки в архивированных", width: measure).text == "Вкладки в архивированных")
+        // One long word can't break, so it gets smaller, and never under 9 pt.
+        #expect(T.label("Téléchargements", width: measure) == T.Label(text: "Téléchargements", size: 9.5, lines: 1))
+        #expect(T.label(String(repeating: "a", count: 40), width: measure).size == 9)
+    }
+
+    /// The icon and both lines stay centred together, inside even the lowest tile that keeps its label.
+    @Test func twoLinesStayInsideTheTile() {
+        typealias T = LibraryRailTile
+        #expect(T.iconTop(lines: 2) + T.iconBox / 2 == 25)
+        #expect(T.labelTop(lines: 2) == 43)
+        let lowest = T.column(count: 6, height: 507)
+        #expect(lowest.showsLabel)
+        #expect(T.labelTop(tileHeight: lowest.tileHeight, lines: 2) + 2 * T.labelLine <= lowest.tileHeight)
+        #expect(T.iconTop(tileHeight: lowest.tileHeight, lines: 2) + (T.iconBox - T.arcIconSize) / 2 >= 0)
+    }
+
     /// Arc 1.170's foot (AX frames): the back arrow 32 x 32 pt at x 8, 8 pt above the bottom, and the gift button at
     /// x 73 on its row, 8 pt in from the 113 pt rail's right edge.
     @Test func theGiftButtonSitsRightOfTheBackArrowAsArcs() {

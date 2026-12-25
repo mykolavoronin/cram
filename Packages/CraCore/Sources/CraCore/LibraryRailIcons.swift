@@ -595,13 +595,48 @@ public enum LibraryRailTile {
     public static let labelLine: CGFloat = 13
     /// How far the icon's box is under the top of a tile this tall: over its label, the pair centred, or
     /// centred alone when the label is dropped.
-    public static func iconTop(tileHeight: CGFloat = size.height, showsLabel: Bool = true) -> CGFloat {
-        let stack = showsLabel ? arcIconSize + iconLabelGap + labelLine : arcIconSize
+    public static func iconTop(tileHeight: CGFloat = size.height, showsLabel: Bool = true, lines: Int = 1) -> CGFloat {
+        let stack = showsLabel ? arcIconSize + iconLabelGap + labelLine * CGFloat(lines) : arcIconSize
         return (tileHeight - stack) / 2 - (iconBox - arcIconSize) / 2
     }
-    /// How far the label's line is under the tile's top.
-    public static func labelTop(tileHeight: CGFloat = size.height) -> CGFloat {
-        (tileHeight - arcIconSize - iconLabelGap - labelLine) / 2 + arcIconSize + iconLabelGap
+    /// How far the label's first line is under the tile's top.
+    public static func labelTop(tileHeight: CGFloat = size.height, lines: Int = 1) -> CGFloat {
+        (tileHeight - arcIconSize - iconLabelGap - labelLine * CGFloat(lines)) / 2 + arcIconSize + iconLabelGap
+    }
+
+    /// A page's name as its tile sets it. Arc's English names take one line; a longer one ("Скачанные файлы") takes two
+    /// instead of ending in "…".
+    public struct Label: Equatable, Sendable {
+        public var text: String
+        public var size: CGFloat
+        public var lines: Int
+
+        public init(text: String, size: CGFloat, lines: Int) {
+            self.text = text
+            self.size = size
+            self.lines = lines
+        }
+    }
+
+    /// The tile's width, less the 2 pt a text field keeps on each side of its text.
+    public static let labelRoom: CGFloat = size.width - 4
+    public static let smallestLabelSize: CGFloat = 9
+
+    /// How `title` goes on a tile, `width` measuring a text at a size. It breaks between words, and one or two letters
+    /// ("в", "de") stay with the word after them. A word wider than the tile has no place to break, so the type gets
+    /// smaller until it fits.
+    public static func label(_ title: String, width: (String, CGFloat) -> CGFloat) -> Label {
+        guard width(title, labelSize) > labelRoom else { return Label(text: title, size: labelSize, lines: 1) }
+        let words = title.split(separator: " ").map(String.init)
+        var bound = words.first ?? title
+        for (word, next) in zip(words, words.dropFirst()) { bound += (word.count <= 2 ? "\u{A0}" : " ") + next }
+        func fits(_ text: String, _ size: CGFloat) -> Bool {
+            text.split(separator: " ").allSatisfy { width(String($0), size) <= labelRoom }
+        }
+        let text = fits(bound, labelSize) ? bound : title
+        var size = labelSize
+        while size > smallestLabelSize, !fits(text, size) { size -= 0.5 }
+        return Label(text: text, size: size, lines: width(text, size) <= labelRoom ? 1 : 2)
     }
 
     /// Arc 1.177, measured at 2×: the six labels disappear at 506 pt and return at 507.

@@ -119,7 +119,7 @@ extension PrivacyStep {
     private func view(of row: Row) -> some View {
         SelectableRow(c: c, checked: model[keyPath: row.isOn], toggle: { model[keyPath: row.isOn].toggle() }) {
             RowSymbol(name: row.symbol, c: c)
-            RowTitle(title: row.title, caption: row.caption, c: c, captionLines: 2)
+            RowTitle(title: row.title, caption: row.caption, c: c)
         }
     }
 
