@@ -315,6 +315,7 @@ extension LittleWindowController {
         case "copyURLQuote": PageCommands.copyURLAsQuote(self)
         case "savePageAs": PageCommands.savePageAs(self)
         case "installApp": PageCommands.installApp(self)
+        case Twofold.savePageAction: PageCommands.savePageToTwofold(self)
         case "captureFullPage": PageCommands.captureFullPage(self)
         case "capturePortrait": PageCommands.capturePortrait(self)
         case "jumpToSelection": PageCommands.jumpToSelection(browser)
@@ -341,10 +342,10 @@ extension LittleWindowController {
         case "notifyMe": break
         // No sidebar or split in little windows; keep them off the main window.
         case "pinTab", "favoriteTab", "renameTab",
-             "duplicateTab", OpenTabInLittleWindow.action, "resetTab", "muteTab", "unloadTab", "clearToday", "nextTab", "previousTab", "recentTab", "recentTabBackward",
+             "duplicateTab", OpenTabInLittleWindow.action, "resetTab", "muteTab", "unloadTab", "snoozeTab", "clearToday", "nextTab", "previousTab", "recentTab", "recentTabBackward",
              "recentTabAllSpaces", "recentTabAllSpacesBackward",
              "revealTab", "collapsePinned", "collapseAllFolders", "expandAllFolders", "resetSpaceTabs",
-             "addSplitView", "addRightSplit", "addBottomSplit", "closeSplitPane", "separateFromSplit", "expandSplitPane", "flipSplitOrientation", "nextSplitPane", "previousSplitPane",
+             "addSplitView", "addRightSplit", "addBottomSplit", "addLeftSplit", "addTopSplit", "closeSplitPane", "separateFromSplit", "expandSplitPane", "flipSplitOrientation", "nextSplitPane", "previousSplitPane",
              "focusPaneLeft", "focusPaneRight", "focusPaneUp", "focusPaneDown":
             break
         case let id where id.hasPrefix("splitPane"): break

@@ -3,7 +3,8 @@
 <plist version="1.0">
 <dict>
 	<!-- The Mac app's iCloud Documents container (docs/release.md, "iCloud sync"): the phone reads
-	     the sidebar the Mac syncs there (SyncedSidebar). Same App ID, so the same container. -->
+	     the sidebar the Mac syncs there (SyncedSidebar). Same App ID, so the same container. CloudKit: the
+	     records a Mac syncs through, which need no iCloud Drive (CloudZone, docs/sync-cloudkit.md). -->
 	<key>com.apple.developer.icloud-container-identifiers</key>
 	<array>
 		<string>iCloud.dk.kildahl.cra</string>
@@ -11,6 +12,7 @@
 	<key>com.apple.developer.icloud-services</key>
 	<array>
 		<string>CloudDocuments</string>
+		<string>CloudKit</string>
 	</array>
 	<key>com.apple.developer.ubiquity-container-identifiers</key>
 	<array>

@@ -26,4 +26,20 @@ struct HandoffPageTests {
             #expect(HandoffPage.url(for: address, offTheRecord: false) == nil, "\(address)")
         }
     }
+
+    @Test func aPageFromAnotherDeviceOpensHere() {
+        let page = URL(string: "https://example.org/a%20b?q=1#part")!
+        #expect(HandoffPage.received(activityType: NSUserActivityTypeBrowsingWeb, webpage: page) == page)
+        #expect(HandoffPage.received(activityType: "com.example.other", webpage: page) == nil)
+        #expect(HandoffPage.received(activityType: NSUserActivityTypeBrowsingWeb, webpage: nil) == nil)
+        for address in ["file:///etc/hosts", "cra://voice", "https:/missing-host", "javascript:alert(1)"] {
+            #expect(HandoffPage.received(activityType: NSUserActivityTypeBrowsingWeb, webpage: URL(string: address)) == nil, "\(address)")
+        }
+    }
+
+    @Test func theActivityCarriesTheTabsTitle() {
+        let page = URL(string: "https://example.org/news")!
+        #expect(HandoffPage.title(" Today's news\n", of: page) == "Today's news")
+        #expect(HandoffPage.title("  ", of: page) == "example.org")
+    }
 }

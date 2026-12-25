@@ -51,11 +51,19 @@ final class SidebarStore {
             // An entry that leaves the archive (overflow, Remove, Clear, browsing data, auto-archive passes) takes its
             // "closed while unselected" mark with it (#1133).
             if !closedWhileUnselected.isEmpty { closedWhileUnselected.formIntersection(archive.lazy.map(\.id)) }
+            // A snoozed tab brought back early (⌘Z, the Library) or removed from the Archive isn't snoozed any more. Not
+            // while archive.json still loads: the Archive isn't whole yet.
+            if !snoozed.isEmpty, secondaryLoad == nil, !isLoadingInitialState { keepSnoozed(archived: Set(archive.lazy.map(\.id))) }
         }
     }
 
+    /// The snoozed tabs, away in the Archive until their time (SnoozedTabs, not in Arc).
+    private(set) var snoozed = SnoozedTabs()
+
     @ObservationIgnored private(set) var archiveVersion = 0
     @ObservationIgnored private(set) var historyVersion = 0
+    /// A person deleted pages from the history here (SyncLibrary).
+    @ObservationIgnored var historyDeleted: ((HistoryDeletion) -> Void)?
     @ObservationIgnored private var typedHostsKept: (version: Int, profile: UUID?, hosts: Set<String>)?
     /// archive.json is by far the largest file; it is written only when the archive changed.
     @ObservationIgnored private var archiveChanged = false
@@ -405,6 +413,7 @@ extension SidebarStore {
         profileFavorites = doc.profileFavorites ?? []
         spaceOrder = BlankWindow.spaceOrder(saved: doc.spaceOrder, spaces: doc.spaces)
         for it in doc.items { items[it.id] = it }
+        snoozed = Self.snoozedFile.load(or: { SnoozedTabs() })
         let loadedPrefs = prefsStore.load(or: { WindowPrefs() })
         prefs = loadedPrefs
         let rawSettings = settingsStore.load(or: { AppSettings() })
@@ -1271,7 +1280,8 @@ extension SidebarStore {
 
     /// Keyboard navigation follows the rows this window draws. Cycling visits each pane of a
     /// visible split; a numbered shortcut counts its row once and opens the focused pane.
-    func shortcutTabs(in spaceID: UUID, window: UUID? = nil, onePerSplit: Bool = false, upTo limit: Int = .max) -> [UUID] {
+    func shortcutTabs(in spaceID: UUID, window: UUID? = nil, onePerSplit: Bool = false, favorites: Bool = true,
+                      upTo limit: Int = .max) -> [UUID] {
         guard let space = spaces[spaceID], limit > 0 else { return [] }
         var tabs: [UUID] = []
         func walk(_ ids: [UUID]) {
@@ -1294,7 +1304,7 @@ extension SidebarStore {
                 }
             }
         }
-        walk(items[space.favoritesContainerID]?.children ?? [])
+        if favorites { walk(items[space.favoritesContainerID]?.children ?? []) }
         if tabs.count < limit {
             if isPinnedCollapsed(spaceID) { walk(listedPinnedItems(in: space, window: window).map(\.id)) }
             else { walk(items[space.pinnedContainerID]?.children ?? []) }
@@ -1311,8 +1321,9 @@ extension SidebarStore {
         return targets.count + 1
     }
 
+    /// What ⌘1…⌘9 open, in order (Settings ▸ Tabs & Links ▸ Behavior ▸ "Leave Favorites out of ⌘1 to ⌘9").
     func numberedTabs(in spaceID: UUID, window: UUID? = nil) -> [UUID] {
-        shortcutTabs(in: spaceID, window: window, onePerSplit: true)
+        shortcutTabs(in: spaceID, window: window, onePerSplit: true, favorites: !settings.numbersSkipFavorites)
     }
 
     /// The pane a split opens on: the one focused last, else its first.
@@ -3950,7 +3961,7 @@ extension SidebarStore {
         }
     }
 
-    /// The Archive with another Mac's merged in, through CloudKit (ArchiveSync, #2166).
+    /// The Archive with another Mac's merged in (ArchiveSync, #2166).
     func takeSyncedArchive(_ merged: [ArchivedItem]) {
         secondaryLoad?.archiveReplaced = true
         if merged != archive { archive = merged }
@@ -4319,12 +4330,15 @@ extension SidebarStore {
         touch()
     }
 
+    /// Clear Archive keeps the snoozed tabs: they are on their way back, not archived for good.
     func clearArchive() {
+        if !snoozed.isEmpty { waitForSecondaryLoad() }
         if let pending = secondaryLoad {
             pending.archiveCleared = true
             pending.archiveRemovedIDs.removeAll()
         }
-        archive.removeAll()
+        let away = snoozed.ids
+        archive.removeAll { !away.contains($0.id) }
         touch()
     }
 
@@ -5111,6 +5125,33 @@ extension SidebarStore {
         historyFile.saveNow(Array(history.values))
     }
 
+    /// What sync hears of deletions here, so they reach the other Macs (SyncLibrary, HistorySync.Deleted): the pages deleted
+    /// with the history before and after, or the range of browsing data cleared.
+    enum HistoryDeletion {
+        case pages(Set<String>, before: [String: HistoryEntry], after: [String: HistoryEntry])
+        case range(BrowsingDataClear.Range)
+    }
+
+    /// The other Macs' pages, in place of what is there, and without the ones they deleted (HistorySync.merge). A page gone
+    /// whole leaves the command bar's picks too.
+    func takeSyncedHistory(_ merged: HistorySync.Merged) {
+        waitForSecondaryLoad()
+        var h = history
+        let changed = Set(merged.changed.map(\.url))
+        let gone = Set(merged.removed.map(\.url)).subtracting(changed)
+        for url in gone { h[url] = nil }
+        for e in merged.changed { h[e.url] = e }
+        history = h
+        trimHistory()
+        guard !gone.isEmpty else { return scheduleHistorySave() }
+        historyFile.save(Array(history.values), delay: 0)
+        if ranking.queriesToSelected.values.contains(where: gone.contains) {
+            ranking.queriesToSelected = ranking.queriesToSelected.filter { !gone.contains($0.value) }
+            rankingFile.save(ranking, delay: 0)
+        }
+        touch()
+    }
+
     /// The page set a title history takes (HistoryTitle): its visit's entry gets it, if it has one.
     func retitleVisit(url: String, title: String) {
         guard let e = HistoryTitle.retitled(history[url], title: title) else { return }
@@ -5207,6 +5248,7 @@ extension SidebarStore {
     /// Chrome's Delete browsing data deleted history: the command bar forgets it too, and the
     /// archive (Cra's History) drops the tabs closed in that time.
     func clearHistory(_ range: BrowsingDataClear.Range) {
+        historyDeleted?(.range(range))
         (history, ranking) = BrowsingDataClear.clearing(range, history: history, ranking: ranking)
         archive = BrowsingDataClear.keptArchive(archive, clearing: range)
         archiveChanged = false
@@ -5231,7 +5273,9 @@ extension SidebarStore {
     /// Both files are written at once but off the main thread: waiting for them held the bar ~30 ms with a 1.5 MB
     /// history.json (#2223), and the page still leaves the disk within a moment.
     func deleteHistoryPage(_ url: String, profile: UUID?) {
+        let before = history
         (history, ranking) = SuggestionDeletion.deleting(url, profile: profile, history: history, ranking: ranking)
+        historyDeleted?(.pages([url], before: before, after: history))
         if let pending = secondaryLoad {
             pending.historyDeleted.append((url, profile))
             pending.historyNeedsSave = true
@@ -5269,6 +5313,7 @@ extension SidebarStore {
                 }
                 DispatchQueue.main.async { [left] in
                     let now = DeletedHistoryPages.forgetting(known, left: left, profile: profile, history: self.history, ranking: self.ranking)
+                    self.historyDeleted?(.pages(known, before: self.history, after: now.history))
                     (self.history, self.ranking) = (now.history, now.ranking)
                     self.historyFile.save(Array(self.history.values), delay: 0)
                     self.rankingFile.save(self.ranking, delay: 0)
@@ -5501,6 +5546,61 @@ extension SidebarStore {
         tabContainersChanged = true
         ProfileCleanup.schedule(c.directoryName)
         touch()
+    }
+}
+
+/// Snooze (TabSnooze in CraCore, not in Arc).
+extension SidebarStore {
+    /// This Mac's own, not synced: two Macs would both bring a tab back.
+    static var snoozedFile: JSONStore<SnoozedTabs> { JSONStore("snoozed-tabs.json") }
+
+    func canSnooze(_ id: UUID) -> Bool {
+        guard let it = items[id], let tab = it.tab else { return false }
+        return SnoozedTabs.canSnooze(pinned: isPinned(id), empty: it.isEmptyTab, incognito: isIncognito(item: id), liveItem: tab.liveItemURL != nil)
+    }
+
+    /// Sends a Today tab to the Archive until `date`. False when it can't be snoozed.
+    @discardableResult
+    func snoozeTab(_ id: UUID, until date: Date) -> Bool {
+        guard canSnooze(id) else { return false }
+        archiveTab(id, reason: .manual)
+        var next = snoozed
+        next.snooze(id, until: date)
+        setSnoozed(next)
+        return true
+    }
+
+    /// The tabs whose time has come, back at the top of their space's Today, unread and not selected. A space deleted
+    /// meanwhile gives them the one in front, as any restore. Returns them, the last one due last.
+    @discardableResult
+    func wakeSnoozedTabs() -> [SidebarItem] {
+        let due = snoozed.due(now: clock.now)
+        guard !due.isEmpty else { return [] }
+        waitForSecondaryLoad()
+        var back: [SidebarItem] = []
+        asOneChange {
+            for id in due where restoreArchived(id, select: false) != nil {
+                markUnread(id)
+                if let item = items[id] { back.append(item) }
+            }
+        }
+        // One that isn't in the Archive any more has nothing to bring back.
+        var next = snoozed
+        due.forEach { next.remove($0) }
+        setSnoozed(next)
+        return back
+    }
+
+    fileprivate func keepSnoozed(archived: Set<UUID>) {
+        var next = snoozed
+        next.keep(archived: archived)
+        setSnoozed(next)
+    }
+
+    private func setSnoozed(_ next: SnoozedTabs) {
+        guard next != snoozed else { return }
+        snoozed = next
+        _ = Self.snoozedFile.saveNow(next)
     }
 }
 

@@ -370,7 +370,7 @@ struct SpacesView: View {
     }
 
     private var empty: some View {
-        SyncIntroView(iCloud: { if case .unavailable = model.state { return false } else { return true } }())
+        SyncIntroView(iCloud: { if case .unavailable = model.state { return false } else { return true } }(), folderPicked: { model.load() })
     }
 
     /// The colours of one Space's sheet.
@@ -640,7 +640,10 @@ extension UIColor {
 /// Arc's blue and two buttons; each leads to a page with a drawn smile and "Go back".
 struct SyncIntroView: View {
     let iCloud: Bool
+    /// The folder the Mac syncs into was chosen: read it.
+    let folderPicked: () -> Void
     @State private var page: MobileSyncIntro.Page = .intro
+    @State private var picksFolder = false
 
     private let blue = Color(red: 0.208, green: 0.31, blue: 1)
 
@@ -650,7 +653,7 @@ struct SyncIntroView: View {
             Group {
                 switch page {
                 case .intro: intro
-                case .haveMac: detail(MobileSyncIntro.haveMacTitle, MobileSyncIntro.haveMacBody(iCloud: iCloud))
+                case .haveMac: detail(MobileSyncIntro.haveMacTitle, MobileSyncIntro.haveMacBody(iCloud: iCloud), offersFolder: true)
                 case .noMac: detail(MobileSyncIntro.noMacTitle, MobileSyncIntro.noMacBody)
                 }
             }
@@ -658,6 +661,7 @@ struct SyncIntroView: View {
         }
         .animation(.easeInOut(duration: 0.3), value: page)
         .environment(\.colorScheme, .light)
+        .syncFolderPicker(isPresented: $picksFolder, picked: folderPicked)
         // A container, so the identifier isn't copied onto every text inside.
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("spaces-empty")
@@ -678,7 +682,7 @@ struct SyncIntroView: View {
         .padding(.horizontal, 22)
     }
 
-    private func detail(_ title: String, _ body: String) -> some View {
+    private func detail(_ title: String, _ body: String, offersFolder: Bool = false) -> some View {
         VStack(spacing: 18) {
             Spacer()
             Smile().stroke(blue, style: StrokeStyle(lineWidth: 6, lineCap: .round)).frame(width: 64, height: 56).accessibilityHidden(true)
@@ -686,8 +690,13 @@ struct SyncIntroView: View {
                 .accessibilityIdentifier("sync-detail-title")
             Text(body).font(.system(size: 16)).foregroundStyle(Color(white: 0.3)).multilineTextAlignment(.center)
                 .accessibilityIdentifier("sync-detail-body")
+            if offersFolder {
+                Text(MobileSyncIntro.folderHint).font(.system(size: 14)).foregroundStyle(Color(white: 0.4)).multilineTextAlignment(.center)
+                    .accessibilityIdentifier("sync-folder-hint")
+            }
             Spacer()
             Spacer()
+            if offersFolder { button(MobileSyncIntro.folderButton, id: "sync-choose-folder") { picksFolder = true } }
             Button { page = .intro } label: {
                 Label(MobileSyncIntro.goBack, systemImage: "arrow.left").font(.system(size: 16, weight: .medium)).foregroundStyle(.black)
             }

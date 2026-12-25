@@ -708,6 +708,23 @@ built release app with a test profile. Note anything that fails in the release's
 - **#753, dialog corners on macOS 15:** on a Mac with macOS 15, press ⌘Q (with Ask before quitting on) and open
   New Profile. No white shows in the dialog's corners: the dark card rounds with the sheet. On macOS 26 they
   keep Arc's rounder corners. `DialogCornerTests` pins the radius; only macOS 15's own sheet shows the fit.
+- **Apple features:** with the release app opened once, search Spotlight for a tab's title and for a space's name: each
+  shows under Cra and opens there; a closed tab is gone a few seconds later. Select text in Notes, right-click ▸ Services:
+  Search with Cra and, on a web address, Open in Cra. Right-click an easel's canvas with an iPhone near: Take Photo and Scan
+  Documents show under Import from iPhone or iPad, and the picture lands there. On an iPhone with Cra as its default
+  browser, a page open in Cra on the Mac shows in the app switcher and opens in Cra; Control Center's gallery has Cra's
+  Search and Voice Search.
+- **Continue from your other devices:** with the Mac and an iPhone syncing through one folder in iCloud Drive, open a page
+  in Cra on the Mac, then Cra on the iPhone: its card offers the page. Then the other way round. Note how long the file
+  takes to arrive; past 30 seconds after Cra opens, nothing is asked.
+- **Files in Twofold:** with Twofold on the Mac, right-click a download ▸ Show in Twofold: it is selected there, in the
+  window that shows its folder already. Again with Show in Twofold switched off in System Settings ▸ Keyboard ▸ Keyboard
+  Shortcuts ▸ Services. ⌘T, "files", Tab, part of a file's name: its files show with their icons; Return opens one and
+  ⌘Return shows it. Note whether macOS asks for access to a folder. Drag a file from Twofold onto a page's upload field and
+  onto the chat, and a download into a Twofold folder: each is copied, and the original stays.
+- **Save to Twofold** (a Twofold after 1.4): with a folder open there, File ▸ Save Page to Twofold on a web page and on a PDF,
+  then right-click a picture ▸ Capture Image… ▸ Save to Twofold. All three are in that folder and open. With no Twofold
+  window open the file isn't lost.
 - **#745, Handoff to the iPhone:** with the release app in front on a web page, swipe up to the app
   switcher on an iPhone signed in to the same Apple Account. A Handoff suggestion at the bottom opens
   that page in the iPhone's default browser. Another tab's page replaces it; an incognito window or a
@@ -760,6 +777,10 @@ built release app with a test profile. Note anything that fails in the release's
   status page) for a sentence, and press Check Now in Settings ▸ Max ▸ Watched Pages once the page says it. The macOS notification shows as a banner with the page's name and the page's own line (or the amounts compared), with Cra behind another
   app, and clicking it brings Cra forward and shows the page (the tab already open, else a new one in the watch's profile).
   The `page-watch` scenario checks the unread dot and what was delivered with a fake model; it can't see a banner or a click.
+- **Live folder pull request cards:** signed in to GitHub, hover a pull request with an approval and a Vercel (or other
+  status-only) deployment: the card says **Approved** and counts as many checks as GitHub does. Signed in to Bitbucket
+  Cloud, **New Bitbucket Live Folder** fills with your pull requests and the ones waiting for your review, and a hover
+  shows builds and review state. `LiveFolderProviderTests` covers the parsing, with made-up answers.
 - **First watch:** the first Notify Me made on a Mac that never answered asks for permission to send notifications, once;
   allowing it posts banners, and refusing (or System Settings ▸ Notifications turning Cra off) leaves the popover and
   Settings saying matches show in Cra only, while the dot and the toast still work. A test copy never shows the prompt.
@@ -789,6 +810,14 @@ built release app with a test profile. Note anything that fails in the release's
   is in Library ▸ Archive on the other within a round or two; restoring it there takes it out of the first Mac's Archive
   and puts it back in both sidebars. A Mac on the Documents container (CloudKit off) and the iPhone don't change. Needs
   real CloudKit: the harness (`theArchiveReachesTheOtherMacThroughCloudKit`) only stands in for the zone.
+- **Boosts, history and passwords between Macs:** with two Macs on one sync folder (or iCloud): a Boost made on one shows on
+  the other within a minute; Settings ▸ Sync ▸ Sync passwords and history shows a code on the first, and the second asks for
+  it; then a page visited on one is in ⌘T and ⌘Y on the other within about ten minutes, a password saved on one fills on the
+  other after Cra is opened again, and one deleted is gone there after that too. Search the sync folder for a password and a
+  visited address: neither is in it. Needs a real Chromium password store: the harness makes one with its table only.
+- **The iPhone through CloudKit:** with a signed Mac build and a TestFlight build on one Apple ID, and iCloud Drive off on
+  both: the Mac's Spaces show on the phone, a page pinned to a Space there shows pinned on the Mac within a minute, and the
+  phone's Spaces sheet shows a tab opened on the Mac since. Needs real CloudKit: the tests only stand in for the zone.
 - **#1368:** with the signed release installed over one that showed a "Cra" folder in iCloud Drive, and Sync with iCloud
   on: Finder's iCloud Drive no longer lists "Cra" (after Cra has launched once), System Settings ▸ Apple Account ▸
   iCloud ▸ Manage lists Cra, and a tab opened on this Mac still shows on a Mac running the previous release and in the

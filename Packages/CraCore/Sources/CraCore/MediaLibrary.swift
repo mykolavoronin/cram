@@ -62,12 +62,12 @@ public enum MediaLibrary {
     public enum Action: CaseIterable, Sendable {
         case copy, sendMessage, airDrop, showInFinder, hide
 
-        public func title(isVideo: Bool) -> String {
+        public func title(isVideo: Bool, viewer: FileViewer = .finder) -> String {
             switch self {
             case .copy: return isVideo ? L10n.tr("Copy Video") : L10n.tr("Copy Image")
             case .sendMessage: return L10n.tr("Send via iMessage")
             case .airDrop: return "AirDrop"
-            case .showInFinder: return L10n.tr("Show in Finder")
+            case .showInFinder: return viewer.showTitle
             case .hide: return L10n.tr("Hide from Cra")
             }
         }

@@ -459,13 +459,13 @@ enum MediaMenu {
         m.autoenablesItems = false
         for action in MediaLibrary.Action.allCases {
             if action.startsGroup { m.addItem(.separator()) }
-            MenuItems.add(m, action.title(isVideo: video)) {
+            MenuItems.add(m, action.title(isVideo: video, viewer: FileShower.viewer)) {
                 switch action {
                 case .copy:
                     FileCopy.put(url, on: AppDelegate.pasteboard)
                 case .sendMessage: NSSharingService(named: .composeMessage)?.perform(withItems: [url])
                 case .airDrop: NSSharingService(named: .sendViaAirDrop)?.perform(withItems: [url])
-                case .showInFinder: NSWorkspace.shared.activateFileViewerSelecting([url])
+                case .showInFinder: FileShower.show([url])
                 case .hide:
                     if let hide { hide(file) } else if !store.settings.mediaHidden.contains(file.path) { store.settings.mediaHidden.append(file.path) }
                 }

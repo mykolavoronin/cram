@@ -22,7 +22,7 @@ struct PreviewsPage: View {
                     Toggle(L10n.tr("Outlook Mail"), isOn: $store.settings.outlookMailPreviews)
                     Toggle(L10n.tr("Recent pages on Linear, Notion, and Figma"), isOn: $store.settings.recentPagesPreviews)
                     Toggle(L10n.tr("Notion Calendar"), isOn: $store.settings.notionCalendarPreviews)
-                    Toggle(L10n.tr("GitHub Pull Requests"), isOn: $store.settings.pullRequestPreviews)
+                    Toggle(L10n.tr("Pull Requests"), isOn: $store.settings.pullRequestPreviews)
                 }
                 .toggleStyle(.checkbox)
                 .font(.system(size: 13))
@@ -58,6 +58,11 @@ struct BehaviorPage: View {
                 SettingsToggleRow("Share Favorites across Spaces",
                                   detail: "Spaces on the same profile share their Favorites.",
                                   isOn: Binding(get: { store.settings.sharedFavorites }, set: { store.setFavoritesShared($0) }))
+                SettingsCardDivider()
+                // Arc's "Include Favorites in Ordering" (2022), the other way round: on is the exception.
+                SettingsToggleRow("Leave Favorites out of ⌘1 to ⌘9",
+                                  detail: "⌘1 opens the first pinned tab, or Today’s first with none pinned.",
+                                  isOn: $store.settings.numbersSkipFavorites)
                 SettingsCardDivider()
                 // GitHub #2589, not in Arc: its Blank Window has no Favorites.
                 SettingsToggleRow("Show Favorites in dragged-out windows",

@@ -27,13 +27,17 @@ enum CloudSyncServiceTests {
         await anInvalidTestZoneSyncsNothing(data)
         await theCloudKitSwitchMovesSyncAndBackWithICloudDriveOn(data)
         await theCloudKitSwitchOffWithICloudDriveOffTurnsSyncOff(data)
+        await aMacOnTheDocumentsContainerMovesToCloudKitByItself(data)
+        await theIPhonesPinsReachAMacThroughTheZone(data)
         await tabsRestoredAfterManyBundlesSurviveTheOtherMacsMerge(data)
         await oldTabsBroughtBackByCommandZAfterManyBundlesSurviveTheOtherMacsMerge(data)
         await theArchiveReachesTheOtherMacThroughCloudKit(data)
+        await whatEachMacHasOfItsOwnTravelsThroughTheZone(data)
         await aSettledRoundDoesNotReadTheArchive(data)
         await thePollerLooksLessOftenInTheBackground(data)
         thePollerLooksLessOftenInTheBackgroundOnAFolder(data)
         thePollerRestsWhileNobodyIsAtTheMac(data)
+        await aPageLeftOnOneMacIsAskedAboutOnTheOther(data)
         print("CloudKit sync service: \(checks) checks passed")
     }
 
@@ -91,6 +95,87 @@ enum CloudSyncServiceTests {
                 n += 1
             }
         }
+    }
+
+    /// One device's "Continue with this page?" on a sync folder, with what it asked about.
+    @MainActor
+    private final class Continuing {
+        var page: TabContinuity.Page?
+        var isOn = true
+        var canAsk = true
+        var asked: [LastTab] = []
+        private(set) var tabs: TabContinuity!
+
+        init(_ id: String, folder: URL, clock: ManualScheduler) {
+            tabs = TabContinuity(clock: clock, deviceID: id, folder: { folder }, isOn: { [unowned self] in isOn }, page: { [unowned self] in page },
+                                 canAsk: { [unowned self] in canAsk }, ask: { [unowned self] in asked.append($0) })
+        }
+    }
+
+    /// The page in front goes into the device's own file in the folder, never an incognito one; the other device asks about
+    /// it once someone comes to it, also when the file arrives a little late, and not when they only switched apps there.
+    private static func aPageLeftOnOneMacIsAskedAboutOnTheOther(_ data: URL) async {
+        let folder = data.appendingPathComponent("continue", isDirectory: true)
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let clock = ManualScheduler(now: Date(timeIntervalSince1970: 1_800_000_000))
+        let a = Continuing("a1", folder: folder, clock: clock), b = Continuing("b2", folder: folder, clock: clock)
+        func file() -> String { (try? String(contentsOf: folder.appendingPathComponent("last-tab-a1.json"), encoding: .utf8)) ?? "" }
+
+        a.page = .init(address: "https://secret.example/", title: "Secret", offTheRecord: true)
+        a.tabs.start(active: true)
+        a.tabs.pageChanged()
+        clock.advance(by: 3)
+        await a.tabs.settle()
+        expect(file().isEmpty, "an incognito page is never written")
+
+        a.page = .init(address: "https://example.com/story", title: "A Story", offTheRecord: false)
+        a.tabs.pageChanged()
+        clock.advance(by: 1)
+        await a.tabs.settle()
+        expect(file().isEmpty, "a page only passed through isn't written")
+        clock.advance(by: 2)
+        await a.tabs.settle()
+        expect(LastTab(file: Data(file().utf8))?.title == "A Story", "the page in front is written once it has stayed")
+
+        // Over to the other device, which can't ask at first (a sheet is up) and does at a later look.
+        clock.advance(by: 20)
+        a.tabs.appBecame(active: false)
+        await a.tabs.settle()
+        b.canAsk = false
+        b.tabs.start(active: true)
+        clock.advance(by: 0)
+        await b.tabs.settle()
+        expect(b.asked.isEmpty, "nothing is asked over a sheet")
+        b.canAsk = true
+        clock.advance(by: 3)
+        await b.tabs.settle()
+        expect(b.asked.map(\.url) == ["https://example.com/story"], "the page is asked about")
+        clock.advance(by: 30)
+        await b.tabs.settle()
+        expect(b.asked.count == 1, "once")
+
+        // The first device, left with Cra in front: a key after a while there is someone coming back.
+        b.page = .init(address: "https://example.com/other", title: "Other", offTheRecord: false)
+        a.tabs.appBecame(active: true)
+        clock.advance(by: 60)
+        await a.tabs.settle()
+        expect(a.asked.isEmpty, "nothing was left on the other device yet")
+        b.tabs.pageChanged()
+        clock.advance(by: 3)
+        await b.tabs.settle()
+        b.tabs.appBecame(active: false)
+        await b.tabs.settle()
+        a.tabs.input()
+        clock.advance(by: 0)
+        await a.tabs.settle()
+        expect(a.asked.map(\.url) == ["https://example.com/other"], "asked as someone comes back to the Mac")
+
+        a.isOn = false
+        a.tabs.turned(on: false)
+        await a.tabs.settle()
+        expect(!file().isEmpty && !file().contains("example.com"), "turned off, the file holds no page")
+        expect(Set((try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []) == ["last-tab-a1.json", "last-tab-b2.json"],
+               "each device writes only its own file")
     }
 
     // promise: #1670
@@ -455,6 +540,74 @@ enum CloudSyncServiceTests {
         expect(server.paths.values.contains(ArchiveSync.path), "bundle uploads leave the Archive's record in the zone")
 
         a.sync.disable()
+        b.sync.disable()
+    }
+
+    /// Boosts and, with a sync code, history (SyncLibrary) reach the other Mac as records of each Mac's own beside the bundle;
+    /// turned off, a Mac's encrypted records leave the zone.
+    private static func whatEachMacHasOfItsOwnTravelsThroughTheZone(_ data: URL) async {
+        let server = InMemoryCloudSyncTransport.Server()
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        final class Boosts { var all: [Boost] = [] }
+        func mac(_ name: String, _ boosts: Boosts) -> Mac {
+            for file in ["sidebar.json", "archive.json", "history.json", "sync.json", "sync-history.json"] { try? FileManager.default.removeItem(at: AppPaths.file(file)) }
+            let mac = Mac(name, server: server, data: data, drive: false, push: false, clock: ManualScheduler(now: start))
+            let home = data.appendingPathComponent(name, isDirectory: true), key = ChromiumCrypto.key(fromSecret: name)
+            let library = SyncLibrary(store: mac.store, clock: mac.clock, device: mac.sync.deviceID, home: home.appendingPathComponent("MacSync"),
+                                      chromium: home.appendingPathComponent("Chromium"), pending: SyncLocalFile(url: home.appendingPathComponent("waiting.box")),
+                                      localKeys: { [key] })
+            library.boosts = { (boosts.all, nil) }
+            library.takeBoosts = { boosts.all = $0 }
+            mac.sync.library = library
+            return mac
+        }
+        func turns(_ macs: Mac...) async {
+            for _ in 0..<3 {
+                for mac in macs {
+                    mac.clock.advance(by: SettingsSyncService.pollInterval)
+                    await mac.settle()
+                }
+            }
+        }
+        let onA = Boosts(), onB = Boosts()
+        onA.all = [Boost(host: "a.example", name: "One")]
+        let a = mac("OwnAir", onA)
+        await a.sync.refreshCloudAccount()
+        _ = a.sync.enableICloud()
+        await turns(a)
+        let boosts = SyncMacFile.boosts.name(device: "ownair")
+        expect(server.paths.values.contains(boosts), "a Mac's Boosts are a record of its own")
+        expect(!server.paths.values.contains(SyncMacFile.archive.name(device: "ownair")), "the Archive keeps the record it has")
+        a.store.flushSaves()
+        let b = mac("OwnMini", onB)
+        await b.sync.refreshCloudAccount()
+        _ = b.sync.enableICloud()
+        await b.settle()
+        expect(onB.all.isEmpty && !server.paths.values.contains(SyncMacFile.boosts.name(device: "ownmini")), "nothing is exchanged before the question about the other Mac's sidebar is answered")
+        b.sync.useRemote()
+        await turns(b, a)
+        expect(onB.all.map(\.name) == ["One"], "the Boost reaches the other Mac")
+        let manifest = server.data(path: SettingsSync.manifestName).map { String(decoding: $0, as: UTF8.self) } ?? ""
+        expect(!manifest.isEmpty && !manifest.contains("mac-"), "the bundle's manifest lists no Mac's own file")
+
+        a.store.recordVisit(url: "https://private.example/page", title: "Private", profile: nil)
+        a.sync.library?.turnOn()
+        await turns(a, b)
+        let history = SyncMacFile.history.name(device: "ownair")
+        expect(server.data(path: history).map { $0.range(of: Data("private.example".utf8)) == nil } == true, "history is in the zone, encrypted")
+        expect(b.sync.library?.codeState == .asks && b.store.history["https://private.example/page"] == nil, "the other Mac asks for the code")
+        b.sync.library?.enter(a.sync.library?.code ?? "") { expect($0 == .taken, "and takes it") }
+        await turns(b, a)
+        expect(b.store.history["https://private.example/page"]?.title == "Private", "then it has the history")
+        a.sync.library?.turnOff()
+        await turns(a, b)
+        expect(!server.paths.values.contains(history) && server.paths.values.contains(boosts), "turned off, the encrypted records leave the zone")
+        a.sync.disable()
+        let sent = server.data(path: boosts)
+        onA.all = []
+        a.store.deleteHistoryPage("https://private.example/page", profile: nil)
+        await turns(a, b)
+        expect(server.data(path: boosts) == sent, "with sync off nothing more is sent")
         b.sync.disable()
     }
 
@@ -1158,7 +1311,7 @@ enum CloudSyncServiceTests {
     }
 
     // promise: #1670
-    /// GitHub #1670: CloudKit sync ships behind Settings ▸ Sync ▸ Sync through CloudKit, per Mac and off by default, and
+    /// GitHub #1670: CloudKit sync is behind Settings ▸ Sync ▸ Sync through CloudKit, per Mac, on unless turned off, and
     /// flipping it while "Sync with iCloud" runs takes effect at once. On: the Mac moves from the Documents container to
     /// the zone as turning sync on through CloudKit does, a round first and the question about another Mac's bundle
     /// there. Off, with iCloud Drive on: back to the Documents container, where it kept its copy, with no question, and
@@ -1187,9 +1340,11 @@ enum CloudSyncServiceTests {
         let held = HeldFetchTransport(server: server)
         let a = Mac("Switch Desk", server: server, data: data, drive: true, push: false, clock: ManualScheduler(now: start), transport: held, offered: true)
         _ = a.store.createSpace(title: "Desk Space", emoji: "🗄️")
+        expect(a.sync.cloudKitSwitch.usesCloudKit, "on by default in a build signed for it")
+        a.sync.setThroughCloudKit(false)
         a.sync.start()
         expect(!a.sync.cloudKitSwitch.usesCloudKit && a.sync.cloudKitSwitch.canChange && a.sync.cloud == nil && a.mirrorsMade == 0,
-               "off by default: no CloudKit, nothing made for it")
+               "turned off: no CloudKit, nothing made for it")
         expect(a.sync.readout().contains(" cloudKitSwitch=off signedForCloudKit=true throughCloudKit=false"), "the readout says so")
         expect(a.sync.enableICloud() == .synced && sidebarHolds("Desk Space", in: documents), "Sync with iCloud runs on the Documents container")
         let zoneSaves = server.saves
@@ -1228,7 +1383,7 @@ enum CloudSyncServiceTests {
                "Sync with iCloud stays on, through the Documents container, and nothing is asked: the copy there is this Mac's")
         expect(a.sync.folder?.standardizedFileURL == documents.standardizedFileURL, "its folder is the Documents container's again")
         a.sync.flushSaves()
-        expect(savedSyncState()?.cloudKit == nil, "off is saved as no key")
+        expect(savedSyncState()?.cloudKit == false, "off is saved, so the default doesn't turn it on again")
         let saves = server.saves
         held.release()
         await running.value
@@ -1263,6 +1418,7 @@ enum CloudSyncServiceTests {
 
         let a = Mac("Switch Managed", server: server, data: data, drive: false, push: false, clock: ManualScheduler(now: start), offered: true)
         _ = a.store.createSpace(title: "Managed Space", emoji: "🏛️")
+        a.sync.setThroughCloudKit(false)
         a.sync.start()
         expect(!a.sync.iCloudAvailable && a.sync.cloud == nil, "iCloud Drive off, the switch off: Sync with iCloud can't turn on")
         expect(a.sync.cloudKitSwitch.unavailableLine(hasIdentity: false).contains("Sync through CloudKit"), "and its line points at the switch")
@@ -1320,7 +1476,115 @@ enum CloudSyncServiceTests {
         await a.settle()
         expect(server.saves == saves && a.rounds.isEmpty, "nothing more goes to the zone")
         a.sync.flushSaves()
-        expect(savedSyncState().map { $0.cloudKit == nil && $0.location == nil } == true, "sync.json: off, and the switch off")
+        expect(savedSyncState().map { $0.cloudKit == false && $0.location == nil } == true, "sync.json: off, and the switch off")
+        try? FileManager.default.removeItem(at: AppPaths.file("sync.json"))
+    }
+
+    /// CloudKit is the default: a Mac whose Sync with iCloud ran on the Documents container goes on through the zone at its
+    /// next launch, with nothing asked and nothing lost. Another Mac's tabs already in the zone are put together with its
+    /// own, a bundle left in the mirror by an earlier try of CloudKit never comes back, and the Documents copy keeps step.
+    /// A Mac that turned CloudKit off stays off.
+    private static func aMacOnTheDocumentsContainerMovesToCloudKitByItself(_ data: URL) async {
+        let server = InMemoryCloudSyncTransport.Server()
+        let start = Date(timeIntervalSince1970: 1_800_800_000)
+        let container = data.appendingPathComponent("container-default", isDirectory: true)
+        let documents = container.appendingPathComponent("Documents/Cra", isDirectory: true)
+        try? FileManager.default.removeItem(at: AppPaths.file("sidebar.json"))
+        try? FileManager.default.removeItem(at: AppPaths.file("sync.json"))
+
+        // Another Mac, already in the zone.
+        let other = Mac("Default Other", server: server, data: data, drive: false, push: false, clock: ManualScheduler(now: start))
+        _ = other.store.createSpace(title: "Other Space", emoji: "🅾️")
+        await other.sync.refreshCloudAccount()
+        _ = other.sync.enableICloud()
+        await other.settle()
+        other.store.flushSaves()
+        try? FileManager.default.removeItem(at: AppPaths.file("sidebar.json"))
+        try? FileManager.default.removeItem(at: AppPaths.file("sync.json"))
+
+        // This Mac as an older Cra left it: on the Documents container, sync.json without the switch's key, and an old
+        // bundle still in the mirror.
+        setenv("CRA_SYNC_ICLOUD_DIR", container.path, 1)
+        defer { unsetenv("CRA_SYNC_ICLOUD_DIR") }
+        let before = Mac("Default Desk", server: server, data: data, drive: true, push: false, clock: ManualScheduler(now: start),
+                         offered: true, signed: false)
+        _ = before.store.createSpace(title: "Kept Space", emoji: "🧷")
+        before.sync.start()
+        expect(before.sync.enableICloud() == .synced && sidebarHolds("Kept Space", in: documents), "synced on the Documents container")
+        before.sync.flushSaves()
+        before.store.flushSaves()
+        expect(savedSyncState().map { $0.cloudKit == nil && $0.location == .iCloud } == true, "sync.json as an older Cra saved it")
+        let mirror = data.appendingPathComponent("Default Desk/\(CloudSync.mirrorFolderName)", isDirectory: true)
+        let stale = mirror.appendingPathComponent("\(SettingsSync.folderName)/\(SettingsSync.manifestName)")
+        try? FileManager.default.createDirectory(at: stale.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? Data("an earlier try".utf8).write(to: stale)
+
+        // The next launch.
+        let clock = ManualScheduler(now: start.addingTimeInterval(3600))
+        let after = Mac("Default Desk", server: server, data: data, drive: true, push: false, clock: clock, offered: true)
+        after.sync.start()
+        expect(after.mirrorsMade == 1 && !FileManager.default.fileExists(atPath: stale.path), "on CloudKit from the start, the old mirror gone")
+        await after.sync.refreshCloudAccount()
+        await after.settle()
+        clock.advance(by: SettingsSyncService.pollInterval)
+        await after.settle()
+        expect(after.sync.pendingChoice == nil && after.sync.isEnabled && after.sync.error == nil, "nothing is asked, and sync goes on")
+        let titles = after.store.orderedSpaces.map(\.title)
+        expect(titles.contains("Kept Space") && titles.contains("Other Space"), "its own spaces and the other Mac's: \(titles)")
+        expect(zoneHolds("Kept Space", server) && zoneHolds("Other Space", server), "both are in the zone")
+        expect(sidebarHolds("Kept Space", in: documents) && sidebarHolds("Other Space", in: documents), "and in the Documents copy")
+        after.sync.flushSaves()
+        expect(savedSyncState()?.cloudKit == true, "moved once: sync.json says so")
+
+        after.sync.setThroughCloudKit(false)
+        after.sync.flushSaves()
+        let off = Mac("Default Desk", server: server, data: data, drive: true, push: false, clock: clock, offered: true)
+        off.sync.start()
+        expect(off.mirrorsMade == 0 && off.sync.cloud == nil, "turned off, it stays off at the next launch")
+
+        other.sync.disable()
+        after.sync.disable()
+        off.sync.disable()
+        try? FileManager.default.removeItem(at: AppPaths.file("sync.json"))
+    }
+
+    /// The iPhone saves its requests as a record of its own in the zone (MobileCloudZone), so they reach a Mac whose iCloud
+    /// Drive is off. The Mac carries each out once, and lists it as handled in the manifest the phone reads from the zone;
+    /// its own upload leaves the phone's record alone.
+    private static func theIPhonesPinsReachAMacThroughTheZone(_ data: URL) async {
+        let server = InMemoryCloudSyncTransport.Server()
+        let start = Date(timeIntervalSince1970: 1_800_900_000)
+        try? FileManager.default.removeItem(at: AppPaths.file("sidebar.json"))
+        try? FileManager.default.removeItem(at: AppPaths.file("sync.json"))
+        let a = Mac("Zone Desk", server: server, data: data, drive: false, push: true, clock: ManualScheduler(now: start))
+        _ = a.store.createSpace(title: "Zone Space", emoji: "🛰️")
+        await a.sync.refreshCloudAccount()
+        _ = a.sync.enableICloud()
+        await a.settle()
+        guard let space = a.store.orderedSpaces.first(where: { $0.title == "Zone Space" }) else { return expect(false, "the Mac has its Space") }
+
+        let request = PhonePins.Request.pin(url: "https://phone.example/zone", title: "From the zone", spaceID: space.id, at: start)
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        let bytes = (try? encoder.encode(PhonePins(requests: [request]))) ?? Data()
+        let path = PhonePins.fileName(device: "phone-zone")
+        let record = CloudSyncRecord(kind: .file, path: path, hash: CloudSyncMirror.hash(bytes), hashing: CloudSyncMirror.hash)
+        _ = try? await InMemoryCloudSyncTransport(server: server).save([CloudSyncPayload(record: record, data: bytes)], tags: [:], delete: [],
+                                                                       atomically: true)
+        a.sync.remoteNotification()
+        await a.settle()
+        let pinned = a.store.document.items.filter { $0.id == request.id }
+        expect(pinned.count == 1 && pinned.first?.parentID == space.pinnedContainerID, "the pin is carried out, with iCloud Drive off")
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        let manifest = server.data(path: SettingsSync.manifestName).flatMap { try? decoder.decode(SyncManifest.self, from: $0) }
+        expect(manifest?.phonePinsHandled[request.id] != nil, "the zone's manifest lists it as handled")
+        expect(server.data(path: path) == bytes, "the phone's record stays: an upload deletes only bundle files")
+        let saves = server.saves
+        a.clock.advance(by: SettingsSyncService.pollInterval)
+        await a.settle()
+        expect(a.store.document.items.filter { $0.id == request.id }.count == 1 && server.saves == saves, "looked at again: nothing more")
+        a.sync.disable()
         try? FileManager.default.removeItem(at: AppPaths.file("sync.json"))
     }
 }

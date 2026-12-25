@@ -107,6 +107,7 @@ enum StoreTests {
             { autoArchive() },
             { restoredWithoutSelectingOutlivesTheNextArchivePass() },
             { autoArchiveCounts() },
+            { snoozedTabsComeBackByThemselves() },
             { longAutoArchive() },
             { profileAutoArchive() },
             { oldTabsCard() },
@@ -173,6 +174,7 @@ enum StoreTests {
             { undoneSpaceForgetsARemovedContainer() },
             { profileTabsSpaceBySpace() },
             { newDocumentApps() },
+            { numbersWithoutFavorites() },
             { themePreview() },
             { pageThemeAndCookieCSS() },
             { try arcSpacesWithoutAThemeShareOneDefault() },
@@ -2740,6 +2742,64 @@ enum StoreTests {
         clock.advance(by: 12 * 3600 + AppComposition.autoArchiveInterval + 1)
         expect(passes.last == 1, "a later pass counts its own: \(passes)")
         expect(passes.dropFirst().dropLast().allSatisfy { $0 == 0 }, "passes that archive nothing say 0: \(passes)")
+    }
+
+    /// Snooze (TabSnooze in CraCore, not in Arc): the tab is away in the Archive, comes back by itself in the first minute
+    /// after its time at the top of Today, unread and not opened, and also when Cra was quit meanwhile. Clear Archive keeps
+    /// it; a restore or Remove ends it.
+    @MainActor
+    private static func snoozedTabsComeBackByThemselves() {
+        let clock = ManualScheduler()
+        let composition = AppComposition(clock: clock)
+        let store = composition.store
+        store.clearArchive()
+        let archives = store.settings.autoArchiveEnabled
+        defer { store.settings.autoArchiveEnabled = archives }
+        store.settings.autoArchiveEnabled = false
+        let sid = store.createSpace(title: "Snooze", emoji: "⏰", focus: true).id
+        guard let space = store.space(sid) else { return expect(false, "the space is made") }
+        func today() -> [UUID] { store.children(of: space.todayContainerID).map(\.id) }
+        let open = store.createTab(url: "https://example.com/snooze-open", in: sid).id
+        let away = store.createTab(url: "https://example.com/snooze-away", in: sid, select: false).id
+        let closed = store.createTab(url: "https://example.com/snooze-closed", in: sid, select: false).id
+        let pinned = store.createTab(url: "https://example.com/snooze-pinned", in: sid, pinned: true, select: false).id
+        let empty = store.createTab(url: "", in: sid, select: false).id
+        expect(store.canSnooze(away) && !store.canSnooze(pinned) && !store.canSnooze(empty), "a page in Today can be snoozed, not a pinned or an empty tab")
+        expect(!store.snoozeTab(pinned, until: clock.now) && store.item(pinned) != nil, "a pinned tab stays")
+        var back: [[UUID]] = []
+        composition.startPeriodicWork(woke: { back.append($0.map(\.id)) }) {}
+
+        expect(store.snoozeTab(away, until: clock.now.addingTimeInterval(3600)), "the tab is snoozed")
+        store.archiveTab(closed, reason: .manual)
+        expect(store.item(away) == nil && store.snoozed.ids == [away], "it leaves the sidebar")
+        store.clearArchive()
+        expect(store.archive.map(\.id) == [away], "Clear Archive takes the closed tab and keeps the snoozed one")
+        clock.advance(by: 3590)
+        expect(store.item(away) == nil && back.isEmpty, "not before its time")
+        clock.advance(by: 70)
+        expect(back == [[away]], "a minute's pass brings it back once: \(back)")
+        expect(store.item(away)?.isUnread == true && store.selectedTabID == open, "unread, with the open tab still open")
+        expect(today().first == away, "at the top of Today")
+        expect(store.snoozed.isEmpty && store.archive.isEmpty, "and its snooze is over")
+
+        // Early, from the Archive, or removed there: the snooze ends with it.
+        store.snoozeTab(away, until: clock.now.addingTimeInterval(3600))
+        store.restoreArchived(away, select: false)
+        expect(store.snoozed.isEmpty, "a restore ends the snooze")
+        store.snoozeTab(away, until: clock.now.addingTimeInterval(3600))
+        store.removeFromArchive(away)
+        expect(store.snoozed.isEmpty, "and so does Remove")
+
+        // Quit while a tab is away: the next launch knows it, and brings it back when it is due.
+        let later = store.createTab(url: "https://example.com/snooze-relaunch", in: sid, select: false).id
+        store.snoozeTab(later, until: clock.now.addingTimeInterval(3600))
+        store.flushSaves()
+        let nextClock = ManualScheduler(now: clock.now.addingTimeInterval(7200))
+        let next = AppComposition(clock: nextClock)
+        var nextBack: [UUID] = []
+        next.startPeriodicWork(woke: { nextBack += $0.map(\.id) }) {}
+        expect(nextBack == [later] && next.store.item(later)?.isUnread == true, "the next launch brings back the tab that came due")
+        expect(store.integrityProblems().isEmpty && next.store.integrityProblems().isEmpty, "and the sidebar stays sound")
     }
 
     // promise: #278
@@ -11688,6 +11748,23 @@ enum StoreTests {
         expect(store.numberedTabs(in: sid) == [x.id, fb.id, yt.id, a.id, c.id], "a split takes one number, opening its first pane")
         store.selectTab(tg.id)
         expect(store.numberedTabs(in: sid) == [x.id, tg.id, yt.id, a.id, c.id], "and then the pane focused last")
+    }
+
+    /// Arc's "Include Favorites in Ordering" (2022): with Favorites left out, ⌘1 is the first pinned tab. Next Tab still
+    /// goes through the Favorites.
+    @MainActor
+    private static func numbersWithoutFavorites() {
+        let store = AppComposition(clock: ManualScheduler()).store
+        defer { store.settings.numbersSkipFavorites = false }
+        let space = store.createSpace(title: "No favorites", emoji: "🔢")
+        let favorite = store.createTab(url: "https://favorite.example/", in: space.id, pinned: true, select: false, parent: space.favoritesContainerID, index: 0)
+        let pinned = store.createTab(url: "https://pinned.example/", in: space.id, pinned: true, select: false, parent: space.pinnedContainerID, index: 0)
+        let today = store.createTab(url: "https://today.example/", in: space.id, select: false, parent: space.todayContainerID, index: 0)
+        store.settings.numbersSkipFavorites = false
+        expect(store.numberedTabs(in: space.id) == [favorite.id, pinned.id, today.id], "Favorites take the first numbers, as in Arc")
+        store.settings.numbersSkipFavorites = true
+        expect(store.numberedTabs(in: space.id) == [pinned.id, today.id], "left out, ⌘1 is the first pinned tab")
+        expect(store.shortcutTabs(in: space.id) == [favorite.id, pinned.id, today.id], "Next Tab goes through the Favorites all the same")
     }
 
     @MainActor
