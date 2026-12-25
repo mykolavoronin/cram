@@ -63,6 +63,17 @@ back and forward list in `PageHistory/`, cached favicons, the logs
 and a Chromium profile folder. Delete it to
 start over.
 
+What Macs exchange besides that bundle is `SyncLibrary`'s: a file of each Mac's own beside it, `mac-<kind>-<device>.json`
+(`SyncMacFile`), that every other Mac reads and merges, so no two Macs write the same file. `boosts` (`BoostSync`) and
+`archive` (`ArchiveSync`; with CloudKit the Archive keeps its own record) go as they are. `history` (`HistorySync`: 90 days,
+at most 4,000 pages) and `passwords` (`LoginSync`) go only with Settings ▸ Sync ▸ Sync passwords and history on, and
+encrypted: `SyncVault` seals them with AES-256-GCM under keys that HKDF makes from the sync code, 128 random bits the first
+Mac shows and a person types on the second. The code is in `MacSync/code.box`, sealed with the key the profile's passwords
+have (`SafeStorage`), and never in the sync folder. A build without the Keychain item keeps it, like its passwords, with
+Chromium's public mock key. Chromium holds its password store while it runs, so passwords from another Mac wait, sealed, in
+`synced-passwords.box` and go in at the next launch (`SyncedLogins`, called from `main.swift`). A deletion travels only when
+it is certain: a store that can't be read, or that lost everything at once, deletes nothing elsewhere. Cookies never sync.
+
 Settings ▸ General ▸ Sync keeps `sidebar.json`, `settings.json` (minus each Mac's own fields,
 `AppSettings.forSync`), `keybindings.json` and the easels the same on the user's Macs, through iCloud
 (`Documents/Cra` in the app's iCloud Documents container; docs/release.md says how the signed

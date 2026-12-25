@@ -248,6 +248,7 @@ final class CloudSyncMirror {
             for p in changes.changed where p.record.kind == .file && PhonePins.isFileName(p.record.path) && Self.hash(p.data) == p.record.hash {
                 try write(p.data, to: bundleURL(p.record.path))
             }
+            try takeMacFiles(changes)
             var kept: [CloudSyncRecord] = []
             for p in changes.changed where Self.hash(p.data) == p.record.hash
                 && (p.record.kind == .manifest || CloudSync.isBundlePath(p.record.path)) {
@@ -260,6 +261,65 @@ final class CloudSyncMirror {
             more = changes.moreComing
         }
         try saveState()
+    }
+
+    // MARK: The Macs' own files (SyncMacFile)
+
+    /// This Mac, as its files are named; set by the service.
+    var device: String?
+    /// Another Mac's file came, changed or went since the service last asked.
+    private var receivedMacFiles = false
+
+    func takeReceivedMacFiles() -> Bool {
+        defer { receivedMacFiles = false }
+        return receivedMacFiles
+    }
+
+    private func isOwn(_ path: String) -> Bool { device != nil && SyncMacFile.deviceOfOwnFile(path) == device }
+
+    /// No bundle files either: they go beside the bundle too, where SyncLibrary reads them. This Mac's own come back from
+    /// the zone as well and are only noted, for `sendMacFiles`: the ones in the mirror may be newer.
+    private func takeMacFiles(_ changes: CloudSyncChanges) throws {
+        for p in changes.changed where p.record.kind == .file && SyncMacFile.deviceOfOwnFile(p.record.path) != nil && Self.hash(p.data) == p.record.hash {
+            if !isOwn(p.record.path) {
+                try write(p.data, to: bundleURL(p.record.path))
+                receivedMacFiles = true
+            }
+            state.macFiles[p.record.name] = .init(path: p.record.path, hash: p.record.hash, tag: changes.tags[p.record.name])
+        }
+        for name in changes.deleted {
+            guard let gone = state.macFiles.removeValue(forKey: name), !isOwn(gone.path) else { continue }
+            try? FileManager.default.removeItem(at: bundleURL(gone.path))
+            receivedMacFiles = true
+        }
+    }
+
+    /// Sends this Mac's files whose bytes the zone doesn't hold, and deletes the ones that went from the mirror. Only this
+    /// Mac writes them, so a refusal means a fetch that was missed: the next round knows better.
+    func sendMacFiles() async throws {
+        guard let device else { return }
+        for path in SyncMacFile.ownFiles(of: device) {
+            let name = CloudSync.recordName(path: path, hash: Self.hash)
+            do {
+                if let data = try? Data(contentsOf: bundleURL(path)) {
+                    let hash = Self.hash(data)
+                    guard state.macFiles[name]?.hash != hash else { continue }
+                    let record = CloudSyncRecord(kind: .file, path: path, hash: hash, hashing: Self.hash)
+                    let saved = try await transport.save([CloudSyncPayload(record: record, data: data)], tags: state.macFiles[name]?.tag.map { [name: $0] } ?? [:],
+                                                         delete: [], atomically: true)
+                    state.macFiles[name] = .init(path: path, hash: hash, tag: saved[name])
+                } else if state.macFiles[name] != nil {
+                    _ = try await transport.save([], tags: [:], delete: [name], atomically: true)
+                    state.macFiles[name] = nil
+                } else {
+                    continue
+                }
+            } catch CloudSyncTransportError.changedOnServer {
+                continue
+            }
+            lastSent += 1
+            try saveState()
+        }
     }
 
     // MARK: Archive

@@ -3,17 +3,21 @@ import Foundation
 /// The line under the name in Create a new Profile (#1453, reported on Discord). Arc's says profiles are not synced
 /// between computers, and with Sync off that holds for Cra too. With Sync on (SettingsSync), sidebar.json takes the
 /// profile and the spaces on it to the other Macs, while what the profile keeps in Chromium (logins, history,
-/// passwords, extensions) never leaves this Mac, so the line says that instead.
+/// passwords, extensions) stays on this Mac, so the line says that instead. With "Sync passwords and history" on too
+/// (SyncLibrary), only the sites' sign-ins and the extensions stay.
 public enum ProfileSyncNote {
     /// The line as one translated sentence with `L10nSlots.at(0)` where `bold` sits, as Arc sets "not synced".
-    public static func text(syncOn: Bool) -> (sentence: String, bold: String) {
-        syncOn ? (L10n.tr("Profiles \(L10nSlots.at(0)) to your other Macs, not their logins or history."), L10n.tr("sync"))
+    public static func text(syncOn: Bool, withHistory: Bool = false) -> (sentence: String, bold: String) {
+        if syncOn, withHistory {
+            return (L10n.tr("Profiles \(L10nSlots.at(0)) to your other Macs, but you sign in to websites on each one."), L10n.tr("sync"))
+        }
+        return syncOn ? (L10n.tr("Profiles \(L10nSlots.at(0)) to your other Macs, not their logins or history."), L10n.tr("sync"))
                : (L10n.tr("Profiles are \(L10nSlots.at(0)) between computers."), L10n.tr("not synced"))
     }
 
     /// Plain text with `*bold*` markers, for logging and scenarios (#1453).
-    public static func plain(syncOn: Bool) -> String {
-        let note = text(syncOn: syncOn)
+    public static func plain(syncOn: Bool, withHistory: Bool = false) -> String {
+        let note = text(syncOn: syncOn, withHistory: withHistory)
         return L10nSlots.parts(note.sentence).map {
             switch $0 {
             case .text(let words): words
