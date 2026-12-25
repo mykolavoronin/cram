@@ -1653,6 +1653,7 @@ final class FavoritesGridView: NSView {
 
     override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
         guard let d = drop ?? dropSlot(sender), let space = store.space(spaceID) else { drop = nil; return false }
+        let picture = DropLanding.picture(sender, in: self)
         let container = space.favoritesContainerID
         let children = store.item(container)?.children ?? []
         let resting = order.filter { $0 != d.id }
@@ -1670,6 +1671,9 @@ final class FavoritesGridView: NSView {
         // The new order lands with the slot closing, so nothing jumps.
         sync()
         drop = nil
+        // Its tile comes into the slot from under the pointer.
+        layoutSubtreeIfNeeded()
+        if let picture, let tile = tiles[d.id] { DropLanding.land(tile, from: picture) }
         return true
     }
 
@@ -3297,7 +3301,8 @@ final class FavoriteTileView: NSView, ArcTooltipTarget, NSDraggingSource {
 
     /// Outside every Cra window a favorite doesn't slide back to its tile: let go, it opens there (#1005).
     func draggingSession(_ session: NSDraggingSession, movedTo screenPoint: NSPoint) {
-        let back = SpaceListView.isOverAppWindow(screenPoint)
+        // With Reduce Motion on it doesn't slide back either.
+        let back = SpaceListView.isOverAppWindow(screenPoint) && !ReduceMotion.isOn
         if session.animatesToStartingPositionsOnCancelOrFail != back { session.animatesToStartingPositionsOnCancelOrFail = back }
     }
 

@@ -1221,6 +1221,15 @@ extension AppDelegate {
             CraLog.note("drag drop \(label): \(SpaceListView.debugDropKept(ui: main.sidebarUI))")
             return true
         }
+        // dropLanding=<label>&drag=<id>&off=<x>,<y>: "drop landing <label>: travel <x>,<y>|grow|none", how the row comes into
+        // its place let go that far off it (SidebarDropLanding).
+        if let label = dict["dropLanding"] {
+            let off = (dict["off"] ?? "").split(separator: ",").compactMap { Double($0) }
+            guard let id = dict["drag"].flatMap({ UUID(uuidString: $0) }), off.count == 2 else { return true }
+            let read = SpaceListView.debugDropLanding(id, off: CGPoint(x: off[0], y: off[1]), ui: main.sidebarUI)
+            CraLog.note("drop landing \(label): \(read ?? "no row")")
+            return true
+        }
         // dragRest=<label>: "drag rest <label>: nudged=<row><dy>,…|none hover=<row>|none", the rows drawn off their place
         // beside Arc's line and the hovered row under a kept drag (SidebarDragStill, #1760).
         if let label = dict["dragRest"] {

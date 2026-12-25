@@ -559,6 +559,12 @@ a Previews card keeps that card, and the row keeps Arc's close button and shows 
   Not Arc's since 21 Dec 2026 (#2191, Victor's choice after trying it): 0.26 s on (0.32, 0.72, 0, 1), so no frame moves
   more than about a quarter of the way at 60 Hz. The page still resizes with the slide, as Arc's does (#613); holding it
   at its size until the end was tried in the same PR and left out, because the page jumped when the slide ended.
+  Since 25 Dec 2026 in Cram (Elena's choice), the shared Settle spring instead (SidebarTravel): there in about 0.34 s,
+  no overshoot at the edge, and pressed again on the way it turns around from the speed it has. Slides with a time of
+  their own (the Library's) and the frozen slide keep the curve.
+- Letting go of a dragged row or favorite, 25 Dec 2026 (Elena's choice, not measured on Arc): it comes into its place
+  from under the pointer on Settle, or grows into it when it changes shape (SidebarDropLanding,
+  `sidebar-drop-landing.scenario`). Rows make room on Settle's curve, 0.38 s, where it was 0.22 s.
 
 - Previews cards, 8 Nov 2026: see "Previews, measured".
 

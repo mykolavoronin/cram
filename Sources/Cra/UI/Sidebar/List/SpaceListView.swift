@@ -1209,6 +1209,10 @@ final class SpaceListView: NSView, NSDraggingSource {
         let layoutMotion = !fresh.isEmpty || !gone.isEmpty || moved ? motion : nil
         for row in rows[near] { views[row.key]?.applyDecor(row.decor, animated: synced) }
         placeViews(motion: layoutMotion, fresh: fresh, gone: gone, landed: landed)
+        // A tab just opened grows into its place.
+        let new = fresh.filter { oldRows[$0.key] == nil && !landed.contains($0.key) }
+        if let row = new.first, SidebarListMotion.grows(newRows: new.count, depth: rows.first { $0.key == row.key }?.depth ?? 0,
+                                                        moves: layoutMotion != nil) { DropLanding.grow(row) }
         settleGlowSpill(motion: layoutMotion)
         updateFolderCards(motion: layoutMotion, recolor: recolor, landed: landed)
         materializedAt = scrollView.contentView.bounds.minY
@@ -3363,7 +3367,8 @@ final class SpaceListView: NSView, NSDraggingSource {
 
     /// Outside every Cra window a tab doesn't slide back to its row: let go, it opens there (#219).
     func draggingSession(_ session: NSDraggingSession, movedTo screenPoint: NSPoint) {
-        let back = Self.isOverAppWindow(screenPoint)
+        // With Reduce Motion on it doesn't slide back either.
+        let back = Self.isOverAppWindow(screenPoint) && !ReduceMotion.isOn
         if session.animatesToStartingPositionsOnCancelOrFail != back { session.animatesToStartingPositionsOnCancelOrFail = back }
     }
 
@@ -3579,8 +3584,12 @@ final class SpaceListView: NSView, NSDraggingSource {
         springDropped(drop)
         // ⌥ held: a copy goes there and the dragged tab stays, in its own window too (#1067).
         let copying = copies(drop, operations: info.draggingSourceOperationMask)
+        // Read now: the picture goes as the drag ends. A drop that asks first (ProfileMoveDialog) lands without it.
+        landingPicture = DropLanding.picture(info, in: document)
+        defer { landingPicture = nil }
         letGo(drop, copying: copying) { [weak self] group, selectedBefore in
             self?.settleDrop(drop, group: group, copying: copying, selectedBefore: selectedBefore, at: point)
+            if !copying { self?.landDropped(group) }
         }
         ui.draggingID = nil
         return true
@@ -3597,6 +3606,36 @@ final class SpaceListView: NSView, NSDraggingSource {
             applyDrop(drop, copying: copying)
             settle(group, selectedBefore)
         }
+    }
+
+    /// Where the picture under the pointer was as a drop is applied, in the list.
+    private var landingPicture: CGRect?
+
+    /// The rows just let go come into their places from under the pointer (SidebarDropLanding). An open folder or group is
+    /// there at once, with its rows and its card.
+    private func landDropped(_ group: [UUID]) {
+        guard let picture = landingPicture, !ReduceMotion.isOn, window != nil else { return }
+        sync()
+        for id in group {
+            guard let row = rows.first(where: { $0.itemID == id }), !row.expanded, let v = views[row.key] else { continue }
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            v.frame = placed(row)
+            v.alphaValue = 1
+            CATransaction.commit()
+            DropLanding.land(v, from: picture)
+        }
+    }
+
+    /// Scenarios (cra://debug?dropLanding=<label>&drag=<id>&off=<x>,<y>): the row `id` comes into its place from that far off,
+    /// as a dropped one does, and what its layer was given (DropLanding.readout).
+    static func debugDropLanding(_ id: UUID, off: CGPoint, ui: SidebarUIState) -> String? {
+        guard let l = shownList(ui: ui), let row = l.rows.first(where: { $0.itemID == id }), let v = l.views[row.key] else { return nil }
+        v.layer?.removeAnimation(forKey: DropLanding.key)
+        l.landingPicture = l.placed(row).offsetBy(dx: off.x, dy: off.y)
+        l.landDropped([id])
+        l.landingPicture = nil
+        return DropLanding.readout(v)
     }
 
     private func settleDrop(_ drop: SidebarListDrop, group: [UUID], copying: Bool, selectedBefore: UUID?, at point: NSPoint) {
@@ -3807,9 +3846,12 @@ enum SidebarListMetrics {
     /// The ring starts this far before a row's favicon; the line stops this far inside the row.
     static let dropLead: CGFloat = 2
     static let dropTrail: CGFloat = 3
-    /// SwiftUI's .snappy(duration: 0.22, extraBounce: 0), which the list's changes used.
-    static let duration: TimeInterval = 0.22
-    static let timing = CAMediaTimingFunction(controlPoints: 0.2, 0.9, 0.25, 1)
+    /// The list's changes settle on the shared spring's curve (SidebarListMotion).
+    static let duration: TimeInterval = SidebarListMotion.duration
+    static let timing: CAMediaTimingFunction = {
+        let c = SidebarListMotion.curve
+        return CAMediaTimingFunction(controlPoints: Float(c.0), Float(c.1), Float(c.2), Float(c.3))
+    }()
     /// Dia 1.60.1's rows sliding for its drag gap (SidebarDragGap): 41 pt in 0.125 s, easing out, measured frame by frame
     /// (28 % of the way at 25 ms, 91 % at 92 ms, 98 % at 108 ms), which is Core Animation's ease-out over 0.125 s.
     static let gapSlide: TimeInterval = 0.125
