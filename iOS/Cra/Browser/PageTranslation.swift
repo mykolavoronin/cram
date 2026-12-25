@@ -53,10 +53,10 @@ extension BrowserViewController {
 
     /// `address`: the page the words are from. One left while they were being translated keeps its own.
     private func finishTranslation(_ page: WebPage, _ translations: [String], at address: URL?) {
-        guard page.webView.url == address else { return }
+        guard MobileTranslate.belongs(collectedAt: address, nowAt: page.webView.url) else { return }
         page.webView.evaluateJavaScript(MobileTranslate.applyScript(translations)) { [weak self] written, _ in
             // 0: loaded again meanwhile, so nothing was collected on this one.
-            guard (written as? Int ?? 0) > 0 else { return }
+            guard MobileTranslate.wrote(written) else { return }
             page.isTranslated = true
             self?.refreshMenu()
         }

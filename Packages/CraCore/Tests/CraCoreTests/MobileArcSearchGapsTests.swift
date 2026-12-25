@@ -263,4 +263,21 @@ struct MobileCalendarFileTests {
         #expect(MobileDownloads.fileName(suggested: "event.ics", mimeType: "text/calendar") == "event.ics")
         #expect(MobileDownloads.fileName(suggested: "event.php", mimeType: "Text/Calendar") == "event.php.ics")
     }
+
+    // MARK: Translated words and the page they are from
+
+    @Test func translatedWordsStayOffAPageOpenedMeanwhile() {
+        let first = URL(string: "https://example.fr/un"), second = URL(string: "https://example.fr/deux")
+        #expect(MobileTranslate.belongs(collectedAt: first, nowAt: first))
+        #expect(!MobileTranslate.belongs(collectedAt: first, nowAt: second))
+        #expect(!MobileTranslate.belongs(collectedAt: first, nowAt: nil))
+        #expect(!MobileTranslate.belongs(collectedAt: nil, nowAt: nil))
+    }
+
+    /// Loaded again at the same address: nothing was written, so it isn't called translated.
+    @Test func aPageLoadedAgainIsNotCalledTranslated() {
+        #expect(MobileTranslate.wrote(3))
+        #expect(!MobileTranslate.wrote(0))
+        #expect(!MobileTranslate.wrote(nil))
+    }
 }

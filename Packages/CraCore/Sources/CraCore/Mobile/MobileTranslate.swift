@@ -90,6 +90,13 @@ public enum MobileTranslate {
     })()
     """
 
+    /// Whether words collected at `start` still belong to the page when they come back translated. One left meanwhile
+    /// keeps its own words.
+    public static func belongs(collectedAt start: URL?, nowAt address: URL?) -> Bool { start != nil && start == address }
+
+    /// Whether `applyScript`'s answer says anything was written: 0 when the page loaded again and nothing is collected on it.
+    public static func wrote(_ answer: Any?) -> Bool { (answer as? Int ?? 0) > 0 }
+
     /// The texts' indices in batches of at most `maxCharacters` (a longer text is a batch of its own).
     public static func batches(_ texts: [String], maxCharacters: Int = batchCharacters) -> [[Int]] {
         var result: [[Int]] = []
