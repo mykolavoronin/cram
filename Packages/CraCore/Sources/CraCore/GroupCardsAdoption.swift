@@ -10,4 +10,12 @@ extension AppSettings {
         folderCards = true
         return true
     }
+
+    /// Turns Tab card on hover on, once per data folder, as `adoptGroupCards` does (Elena's recording of Dia, 25 Dec 2026).
+    public mutating func adoptTabHoverCard() -> Bool {
+        guard !tabHoverCardAdopted else { return false }
+        tabHoverCardAdopted = true
+        tabHoverCard = true
+        return true
+    }
 }

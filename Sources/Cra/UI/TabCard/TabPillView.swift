@@ -131,7 +131,7 @@ final class TabPillView: NSView, PointerHovering {
                 let shown = card.presentation() ?? card
                 for (key, from, end) in [("position", NSValue(point: shown.position), NSValue(point: to)),
                                          ("transform", NSValue(caTransform3D: shown.transform), NSValue(caTransform3D: turn))] {
-                    let move = CASpringAnimation(keyPath: key, spring: Design.Motion.lively)
+                    let move = CASpringAnimation(keyPath: key, spring: Design.Motion.quick)
                     move.fromValue = from
                     move.toValue = end
                     card.add(move, forKey: key)

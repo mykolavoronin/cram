@@ -2432,6 +2432,7 @@ final class FavoriteTileView: NSView, ArcTooltipTarget, NSDraggingSource {
         hovering = true
         // Its Previews card comes as for the pointer (#376).
         if let url = previewURL, let store = grid?.store { FavoritePreviewCard.shared.hover(self, target: previewTarget(url, store: store)) }
+        if let grid { TabHoverCardController.shared.hover(cardOpens ? self : nil, list: grid) }
     }
     /// Scenarios (cra://debug?pointerOn=…&tile=1): whether the tile has the pointer (#527).
     var debugHovering: Bool { hovering }
@@ -3157,6 +3158,8 @@ final class FavoriteTileView: NSView, ArcTooltipTarget, NSDraggingSource {
 
     private func trackPointer(_ event: NSEvent) {
         hoveredCell = cellIndex(at: convert(event.locationInWindow, from: nil))
+        // The card has the name.
+        if TabHoverCardController.shared.row === self { return }
         ArcTooltipController.shared.mouseMoved(in: self)
     }
 
@@ -3172,6 +3175,7 @@ final class FavoriteTileView: NSView, ArcTooltipTarget, NSDraggingSource {
         }
         let entering = !hovering
         hovering = true
+        if entering, let grid { TabHoverCardController.shared.hover(cardOpens ? self : nil, list: grid) }
         trackPointer(event)
         if entering, let url = previewURL, let store = grid?.store {
             FavoritePreviewCard.shared.hover(self, target: previewTarget(url, store: store))
@@ -3183,6 +3187,7 @@ final class FavoriteTileView: NSView, ArcTooltipTarget, NSDraggingSource {
         hoveredCell = nil
         ArcTooltipController.shared.mouseExited(self)
         FavoritePreviewCard.shared.leave(self)
+        if let grid { TabHoverCardController.shared.hover(nil, list: grid) }
     }
 
     /// A favorite with one of Arc's Previews on (CraCore SidebarTabPreview: Gmail, Live Calendar's
@@ -3228,7 +3233,7 @@ final class FavoriteTileView: NSView, ArcTooltipTarget, NSDraggingSource {
     /// The Join card follows this tile between the docked sidebar and the floating one, each its own window (#1983).
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
-        guard window != nil else { return }
+        guard window != nil else { return TabHoverCardController.shared.cancel(self) }
         MeetingReminder.shared.tileMoved(self) { DispatchQueue.main.async { [weak self] in self?.calendarChanged() } }
     }
 
@@ -3254,6 +3259,7 @@ final class FavoriteTileView: NSView, ArcTooltipTarget, NSDraggingSource {
 
     override func mouseDown(with event: NSEvent) {
         FavoritePreviewCard.shared.cancel(self)
+        TabHoverCardController.shared.cancel(self)
         press = event
         if SidebarRowPress.pushesIn(.favorite, clickCount: event.clickCount) { push(in: true) }
     }
@@ -3369,7 +3375,10 @@ final class FavoriteTileView: NSView, ArcTooltipTarget, NSDraggingSource {
 
     // MARK: Menu
 
-    override func menu(for event: NSEvent) -> NSMenu? { contextMenu() }
+    override func menu(for event: NSEvent) -> NSMenu? {
+        TabHoverCardController.shared.cancel(self)
+        return contextMenu()
+    }
 
     /// The tile's right-click menu, also read by `cra://debug?favoriteMenu=` (#387).
     func contextMenu() -> NSMenu? {
@@ -3557,5 +3566,33 @@ extension FavoriteTileView: PointerHovering {
         hoveredCell = nil
         ArcTooltipController.shared.mouseExited(self)
         FavoritePreviewCard.shared.leave(self)
+        if let grid { TabHoverCardController.shared.hover(nil, list: grid) }
+    }
+}
+
+/// A favorite gets the tab's card too, but for one with a Previews card, a split's tile and one being dragged.
+extension FavoriteTileView: TabHoverCardHost {
+    var cardIsTile: Bool { true }
+    var cardPointed: Bool { hovering }
+    var cardList: NSView? { grid }
+    var cardOpens: Bool {
+        guard let grid, model?.cells.count == 1, grid.ui.libraryPage == nil, grid.ui.libraryReveal == nil, previewURL == nil else { return false }
+        return TabHoverCard.opens(setting: grid.store.settings.tabHoverCard, row: TabHoverCard.Row(
+            dragging: grid.ui.draggingID != nil, buttonDown: !SpaceListView.hasDebugPointer && NSEvent.pressedMouseButtons != 0))
+    }
+    var cardContent: TabHoverCardContent? {
+        guard let grid, let m = model, let cell = m.cells.first, let page = grid.store.item(itemID)?.tab else { return nil }
+        let store = grid.store, window = grid.ui.windowID, space = store.spaceID(ofItem: itemID)
+        let tab = TabHoverCard.Tab(
+            open: store.isSelected(itemID, window: window), canSplit: store.selectedTabID(window: window) != nil,
+            blank: store.isBlank(space: space), chat: KeyBindingRegistry.shared.action("openChat") != nil, favorite: true)
+        return TabHoverCardContent(id: itemID, title: m.title, url: page.url, icon: cell.icon,
+                                   flipIcon: cell.icon != nil && cell.glyphDark == SystemAppearance.shared.isDark, tab: tab,
+                                   store: store, actions: grid.actions, ui: grid.ui)
+    }
+    func readCardApp() -> Bool {
+        guard let grid, AppCardReader.applies(itemID, store: grid.store, ui: grid.ui) else { return false }
+        AppCardReader.read(itemID, store: grid.store, ui: grid.ui)
+        return true
     }
 }

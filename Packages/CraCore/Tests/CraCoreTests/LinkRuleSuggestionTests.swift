@@ -85,4 +85,17 @@ struct GroupCardsAdoptionTests {
         #expect(!AppSettings().applyingSynced(here).groupCardsAdopted)
         #expect(UsageStats.unreportedSettings.contains("groupCardsAdopted"))
     }
+
+    /// Tab card on hover comes on the same way.
+    @Test func theTabCardComesOnOnceToo() throws {
+        var s = try JSONDecoder().decode(AppSettings.self, from: Data("{}".utf8))
+        let turned = s.adoptTabHoverCard()
+        #expect(turned && s.tabHoverCard)
+        s.tabHoverCard = false
+        var again = try JSONDecoder().decode(AppSettings.self, from: JSONEncoder().encode(s))
+        let twice = again.adoptTabHoverCard()
+        #expect(!twice && !again.tabHoverCard, "turned off by the person, it stays off")
+        #expect(!s.forSync().tabHoverCardAdopted && s.applyingSynced(AppSettings()).tabHoverCardAdopted)
+        #expect(UsageStats.unreportedSettings.contains("tabHoverCardAdopted"))
+    }
 }

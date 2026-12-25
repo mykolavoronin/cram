@@ -305,7 +305,7 @@ private struct TabCardRow: View {
         .contentShape(Rectangle())
         .onTapGesture(perform: open)
         .onHover { hovered = $0 }
-        .animation(.shared(ReduceMotion.isOn ? Design.Motion.quick : Design.Motion.lively), value: hovered)
+        .animation(.shared(Design.Motion.quick), value: hovered)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(thing.title)
         .accessibilityAddTraits(.isButton)

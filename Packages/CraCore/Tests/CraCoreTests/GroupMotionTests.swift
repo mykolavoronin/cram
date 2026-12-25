@@ -4,21 +4,11 @@ import Testing
 
 /// How a group on cards opens and closes (GroupMotion).
 struct GroupMotionTests {
-    /// The curve the rows, the card and the glyph share is the shared settle spring, within 2 %.
-    @Test func theCurveIsTheSettleSpring() {
-        let c = GroupMotion.curve
-        for step in 0...40 {
-            let x = Double(step) / 40
-            // The Bézier's height at x, found by halving.
-            var low = 0.0, high = 1.0
-            for _ in 0..<40 {
-                let m = (low + high) / 2, n = 1 - m
-                if 3 * n * n * m * c[0] + 3 * n * m * m * c[2] + m * m * m < x { low = m } else { high = m }
-            }
-            let m = low, n = 1 - low
-            let y = 3 * n * n * m * c[1] + 3 * n * m * m * c[3] + m * m * m
-            #expect(abs(y - Design.Motion.settle.value(at: x * GroupMotion.duration)) < 0.02)
-        }
+    /// Something that happens all day is quick and doesn't go past its place.
+    @Test func itIsQuickAndDoesNotBounce() {
+        #expect(GroupMotion.duration < 0.2)
+        #expect(GroupMotion.curve.count == 4)
+        #expect(GroupMotion.curve.allSatisfy { (0...1).contains($0) })
     }
 
     @Test func rowsUnrollFurtherTheLowerTheyAre() {

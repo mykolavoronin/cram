@@ -1490,6 +1490,12 @@ extension AppDelegate {
         // tabHoverCardPress=pin|favorite|split|ask: that button on the shown card clicked; logs "tab hover card press <kind>: 1|0".
         if dict.keys.contains(where: { $0.hasPrefix("tabHoverCard") }) { SpaceListView.endCardRest() }
         if let v = dict["tabHoverCardOn"] { store.settings.tabHoverCard = v == "1"; return true }
+        // telegramHost=<host>: that host's pages read as Telegram's (AppCardReader). tabHoverCardChat=<n>: the shown card's
+        // nth chat, from 0, clicked; logs "tab hover card chat <n>: 1|0".
+        if let host = dict["telegramHost"] { AppCardReader.hostsForScenarios = [host]; return true }
+        if let n = dict["tabHoverCardChat"].flatMap(Int.init) {
+            CraLog.note("tab hover card chat \(n): \(TabHoverCardController.shared.debugOpenChat(n) ? 1 : 0)"); return true
+        }
         if let kind = dict["tabHoverCardPress"] {
             CraLog.note("tab hover card press \(kind): \(TabHoverCardController.shared.debugPress(kind) ? 1 : 0)"); return true
         }
