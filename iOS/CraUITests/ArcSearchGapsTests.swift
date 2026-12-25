@@ -113,6 +113,8 @@ final class ArcSearchGapsTests: BrowserTestCase {
     }
 
     func testACalendarFileWithSeveralEventsAsksOnce() {
+        // Asked anew: answered by an earlier run, the note comes and goes while the prompt is looked for.
+        app.resetAuthorizationStatus(for: .calendar)
         openCalendarFile("QkVHSU46VkNBTEVOREFSDQpWRVJTSU9OOjIuMA0KQkVHSU46VkVWRU5UDQpTVU1NQVJZOk1hdGNoIG9uZQ0KRFRTVEFSVDoyMDI3MDExMlQwOTAwMDBaDQpEVVJBVElPTjpQVDFIDQpFTkQ6VkVWRU5UDQpCRUdJTjpWRVZFTlQNClNVTU1BUlk6TWF0Y2ggdHdvDQpEVFNUQVJUOjIwMjcwMTE5VDA5MDAwMFoNCkRVUkFUSU9OOlBUMUgNCkVORDpWRVZFTlQNCkVORDpWQ0FMRU5EQVINCg0K")
         let alert = app.alerts["Add 2 events to your calendar?"]
         XCTAssertTrue(alert.waitForExistence(timeout: 10))
