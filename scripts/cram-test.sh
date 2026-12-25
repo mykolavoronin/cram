@@ -3,8 +3,8 @@
 # folder of its own, so it runs next to an installed Cra or Cram and never meets its data.
 #   scripts/cram-test.sh            build/cram-test/Cram Test.app
 #   scripts/cram-test.sh --check    also opens it on a made-up home folder and checks where it writes
-# It has no update feed (scripts/build.sh leaves it out of anything but a release), doesn't offer to open web or cra://
-# links, and is signed ad hoc, so its profile never uses the Cra Safe Storage Keychain item (SafeStorage).
+# It has no update feed (scripts/build.sh leaves it out of anything but a release), leaves cra:// links to Cra (web links it
+# claims, as macOS may offer its Passwords panel only to a browser), and is signed ad hoc, so its profile never uses the Cra Safe Storage Keychain item (SafeStorage).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 NAME="Cram Test"
@@ -26,7 +26,7 @@ PLIST="$APP/Contents/Info.plist"
 mv "$APP/Contents/MacOS/Cra" "$APP/Contents/MacOS/$EXE"
 $PB -c "Set :CFBundleExecutable $EXE" -c "Set :CFBundleIdentifier $ID" -c "Set :CFBundleName $NAME" \
     -c "Set :CFBundleDisplayName $NAME" -c "Add :CraDataFolder string $FOLDER" \
-    -c "Delete :CFBundleURLTypes" -c "Delete :CFBundleDocumentTypes" -c "Delete :UTExportedTypeDeclarations" \
+    -c "Delete :CFBundleURLTypes:4" -c "Delete :CFBundleURLTypes:3" -c "Delete :CFBundleURLTypes:2" -c "Delete :CFBundleURLTypes:1" -c "Delete :CFBundleDocumentTypes" -c "Delete :UTExportedTypeDeclarations" \
     -c "Set :NSServices:0:NSMenuItem:default Search with $NAME" -c "Set :NSServices:0:NSPortName $NAME" \
     -c "Set :NSServices:1:NSMenuItem:default Open in $NAME" -c "Set :NSServices:1:NSPortName $NAME" "$PLIST"
 $PB -c "Set :CFBundleIdentifier $ID.docktile" "$APP/Contents/PlugIns/CraDockTile.docktileplugin/Contents/Info.plist"

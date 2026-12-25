@@ -89,14 +89,7 @@ final class SidebarStore {
             }
             scheduleSettingsSave()
             changedHere()
-            if settings.tidyDownloads != oldValue.tidyDownloads { tidyDownloadsChanged(settings.tidyDownloads) }
-            if settings.tidyTabs != oldValue.tidyTabs { tidyTabsChanged(settings.tidyTabs) }
-            if settings.fiveSecondPreviews != oldValue.fiveSecondPreviews { fiveSecondPreviewsChanged(settings.fiveSecondPreviews) }
-            if settings.tidyTabTitles != oldValue.tidyTabTitles { tidyTabTitlesChanged(settings.tidyTabTitles) }
-            if settings.tidyGroupNames != oldValue.tidyGroupNames { tidyGroupNamesChanged(settings.tidyGroupNames) }
-            if settings.notifyMe != oldValue.notifyMe { notifyMeChanged(settings.notifyMe) }
-            if settings.autopilot != oldValue.autopilot { autopilotChanged(settings.autopilot) }
-            if settings.maxEngine != oldValue.maxEngine { maxEngineChanged(settings.maxEngine) }
+            tellSettingChanges(since: oldValue)
         }
     }
 
@@ -347,6 +340,18 @@ private final class SecondaryLoad: @unchecked Sendable {
 }
 
 extension SidebarStore {
+    /// Tells the services whose switch or choice in Settings changed.
+    private func tellSettingChanges(since oldValue: AppSettings) {
+        if settings.tidyDownloads != oldValue.tidyDownloads { tidyDownloadsChanged(settings.tidyDownloads) }
+        if settings.tidyTabs != oldValue.tidyTabs { tidyTabsChanged(settings.tidyTabs) }
+        if settings.fiveSecondPreviews != oldValue.fiveSecondPreviews { fiveSecondPreviewsChanged(settings.fiveSecondPreviews) }
+        if settings.tidyTabTitles != oldValue.tidyTabTitles { tidyTabTitlesChanged(settings.tidyTabTitles) }
+        if settings.tidyGroupNames != oldValue.tidyGroupNames { tidyGroupNamesChanged(settings.tidyGroupNames) }
+        if settings.notifyMe != oldValue.notifyMe { notifyMeChanged(settings.notifyMe) }
+        if settings.autopilot != oldValue.autopilot { autopilotChanged(settings.autopilot) }
+        if settings.maxEngine != oldValue.maxEngine { maxEngineChanged(settings.maxEngine) }
+    }
+
     var isSecondaryLoaded: Bool { secondaryLoad == nil }
 
     func whenSecondaryLoaded(_ body: @escaping @MainActor () -> Void) {

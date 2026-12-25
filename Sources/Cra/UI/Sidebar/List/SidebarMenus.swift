@@ -165,6 +165,9 @@ enum SidebarMenus {
             add(menu, L10n.tr("Copy as Markdown")) { copy(NoteFiles.current(note)) }
             add(menu, L10n.tr("Delete Note")) { NoteFiles.delete(note, in: store) { actions.closeTab($0) } }
         }
+        if let chat = Chat.id(fromURL: tab.url) {
+            add(menu, L10n.tr("Delete Chat")) { ChatFiles.delete(chat, in: store) { actions.closeTab($0) } }
+        }
         menu.addItem(.separator())
         changeIconItems(menu, id, custom: tab.customIconKey, list: list)
         if store.settings.tabColors {
