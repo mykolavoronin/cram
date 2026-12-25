@@ -405,6 +405,8 @@ extension KeyBindingRegistry {
             // Arc's Spaces menu (Arc 1.171 over AX): Edit Theme… and Rename Space, where Cra had one Edit Space… sheet. Edit
             // Theme… keeps that sheet's words, so "emoji" and "edit space" still find the way in.
             KeyAction(id: "editTheme", name: L10n.key("Edit Theme…"), section: .spaces, shortcuts: [], triggers: ["theme", "color", "emoji", "edit space"]),
+            // Not in Arc, after arc.net's theme control: nine colors and a knob for how much (SpaceColorDial).
+            KeyAction(id: "spaceColor", name: L10n.key("Space Color…"), section: .spaces, shortcuts: [], triggers: ["space color", "tint", "intensity"]),
             KeyAction(id: "renameSpace", name: L10n.key("Rename Space"), section: .spaces, shortcuts: [], triggers: ["rename space", "space name", "edit space"]),
             KeyAction(id: "changeProfile", name: L10n.key("Change Profile"), section: .spaces, shortcuts: [], triggers: ["profile", "change profile", "set profile"]),
             KeyAction(id: "deleteSpace", name: L10n.key("Delete Space…"), section: .spaces, shortcuts: [], triggers: ["delete space", "remove space"]),

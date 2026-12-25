@@ -1101,5 +1101,15 @@ main window was on the left display, and Little Arc opened on the main one.
 |---|---|
 | Arc's main window rose over the other app's window 0.5 s after the click and stayed in front; Little Arc came up on the other display 1.2 s later | *Deviation, Victor 20 Nov 2026 (GitHub #607):* the browser windows stay behind the app the link came from. macOS raises Cra's main window as Cra comes forward for the link; it goes back in the same turn, before it shows, as macOS marks an activation that brings a link (`LittleWindowRaise.comesForwardForLink`, `BrowserWindowsBehind`; scenarios little-window-leaves-browser, little-window-no-browser-flash). Until 22 Dec 2026 it went back only as the link arrived, and showed in front for 50 to 80 ms. Before the fix it stayed in front, as in Arc |
 
+## Not Arc's: taken from Dia (Elena, 25 Dec 2026)
+
+Behaviour and timing only, read from arc.net and Dia's release notes and drawn with Cra's own parts.
+
+| Dia, arc.net | Cra | Off switch |
+|---|---|---|
+| Groups on colored cards, inside each other | *Deviation:* Open folders on cards is on from the start, once per data folder (`AppSettings.adoptGroupCards`). On cards a folder opens and closes in 0.28 s on (0.2, 0.8, 0.2, 1), and a dragged one leans 1.5° at 1.02 of its size (`SidebarDragTilt`; level with Reduce Motion) | Settings ▸ Design ▸ Sidebar ▸ Open folders on cards |
+| Link Rules suggested as tabs move | Moving a site's tabs to another space offers to always open it there (`LinkRuleSuggestion`), an Air Traffic Control route with Undo. Once per site and space since launch; never where a route matches already | Settings ▸ Tabs ▸ Suggest rules when you move tabs |
+| Eight colors and a knob from a light wash to 11 | *Deviation:* Space Color… under Edit Theme Color… in the space menu, and in the command bar (`SpaceColorDial`), with the theme editor's nine bright colors. The Spaces menu keeps Arc's rows (#471). It sets the theme Edit Theme Color… does | |
+
 ## Left for later, and why
 

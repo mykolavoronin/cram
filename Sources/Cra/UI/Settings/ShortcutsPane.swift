@@ -499,6 +499,7 @@ enum ShortcutDescriptions {
         "nextSpace": L10n.key("Switch to the next space, or out of the Library to the first one."),
         "previousSpace": L10n.key("Switch to the previous space. On the first space, go to the last one."),
         "editTheme": L10n.key("Open the space’s theme editor: its colours, grain and light or dark."),
+        "spaceColor": L10n.key("Pick the space’s color and how much of it shows."),
         "renameSpace": L10n.key("Give the current space a new name."),
         "changeProfile": L10n.key("Pick the profile the space’s sign-ins, cookies and extensions come from."),
         "deleteSpace": L10n.key("Delete the current space."),

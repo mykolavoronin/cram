@@ -781,6 +781,12 @@ public struct AppSettings: Codable, Equatable {
     /// Cra's own, not in Arc (GitHub #971, after Dia), off by default: an open folder and its rows sit on a rounded
     /// card, Dia's tab group card (`SidebarFolderCards`).
     public var folderCards: Bool = false
+    /// Whether `folderCards` was turned on once for this data folder (Elena, 25 Dec 2026: Dia's nested groups from the
+    /// start). `adoptGroupCards` sets it, so a person who turns the cards off again keeps them off.
+    public var groupCardsAdopted: Bool = false
+    /// Cra's own, not in Arc (after Dia's Link Rules), on by default: moving a site's tabs to another space offers an Air
+    /// Traffic Control route that opens the site's links there from then on (`LinkRuleSuggestion`).
+    public var suggestLinkRules: Bool = true
     /// Turning off row colors hides the palette and tints without discarding saved choices.
     public var tabColors: Bool = false
     /// GitHub #2180: manually name Today headers without Tidy Tabs or Apple Intelligence, off by default.
@@ -1616,6 +1622,8 @@ extension AppSettings {
         linksStayInPinnedFolders = try c.decodeIfPresent(Bool.self, forKey: .linksStayInPinnedFolders) ?? false
         openPinnedTabsInToday = try c.decodeIfPresent(Bool.self, forKey: .openPinnedTabsInToday) ?? false
         folderCards = try c.decodeIfPresent(Bool.self, forKey: .folderCards) ?? false
+        groupCardsAdopted = try c.decodeIfPresent(Bool.self, forKey: .groupCardsAdopted) ?? false
+        suggestLinkRules = try c.decodeIfPresent(Bool.self, forKey: .suggestLinkRules) ?? true
         tabColors = try c.decodeIfPresent(Bool.self, forKey: .tabColors) ?? false
         manualTabHeaders = try c.decodeIfPresent(Bool.self, forKey: .manualTabHeaders) ?? false
         moreFolderIcons = try c.decodeIfPresent(Bool.self, forKey: .moreFolderIcons) ?? false
