@@ -11,9 +11,19 @@ protocol GroupEmojiModel {
 }
 
 /// The Mac's own Apple Intelligence model, as Tidy Tab Titles asks it: one fresh session, greedy, and the answer's first
-/// emoji (`GroupEmoji.emoji(in:)`). Nothing leaves the Mac.
+/// emoji (`GroupEmoji.emoji(in:)`). Nothing leaves the Mac, unless Settings ▸ Max runs on an AI tool (`MaxCLI`).
 struct AppleIntelligenceGroupEmoji: GroupEmojiModel {
     func emoji(titles: [String]) async -> String? {
+        if MaxCLI.shared.isOn {
+            do {
+                let answer = try await MaxCLI.shared.ask(MaxCLIAnswer.GroupEmoji.self, instructions: GroupEmoji.instructions,
+                                                         prompt: GroupEmoji.prompt(titles: titles), schema: MaxCLIAnswer.GroupEmoji.schema)
+                return GroupEmoji.emoji(in: answer.emoji)
+            } catch {
+                if !Task.isCancelled { CraLog.note("Group emoji: the AI tool failed") }
+                return nil
+            }
+        }
         #if canImport(FoundationModels)
         if #available(macOS 26.0, *) {
             do {

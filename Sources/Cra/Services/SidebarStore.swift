@@ -86,6 +86,7 @@ final class SidebarStore {
             if settings.tidyTabTitles != oldValue.tidyTabTitles { tidyTabTitlesChanged(settings.tidyTabTitles) }
             if settings.tidyGroupNames != oldValue.tidyGroupNames { tidyGroupNamesChanged(settings.tidyGroupNames) }
             if settings.notifyMe != oldValue.notifyMe { notifyMeChanged(settings.notifyMe) }
+            if settings.maxEngine != oldValue.maxEngine { maxEngineChanged(settings.maxEngine) }
         }
     }
 
@@ -153,6 +154,8 @@ final class SidebarStore {
 
     /// Max ▸ Notify Me turned on or off: checks start, or the one under way stops (PageWatchService).
     @ObservationIgnored var notifyMeChanged: (Bool) -> Void = { _ in }
+
+    @ObservationIgnored var maxEngineChanged: (MaxEngine) -> Void = { _ in }
 
     /// A page Chrome keeps out of incognito was opened from an incognito window and went to this
     /// normal window instead (#412): AppDelegate brings that window to the front.

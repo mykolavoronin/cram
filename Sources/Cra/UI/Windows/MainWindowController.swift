@@ -1761,7 +1761,10 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
             CraLog.note("Download finished from a \(URL(string: download.url)?.scheme ?? "unknown"): address")
             let id = download.identifier
             TidyDownloadsService.shared.finished(id, path: download.fullPath, downloadURL: download.url, window: windowID, store: store,
-                ownerEligible: { [weak self] in self?.window != nil && self?.isPutAway == false }) { [weak self] path in
+                ownerEligible: { [weak self] in
+                    // An incognito download's name and page go to no AI tool (MaxCLI).
+                    self?.window != nil && self?.isPutAway == false && !(MaxCLI.shared.isOn && self?.isIncognito == true)
+                }) { [weak self] path in
                 guard let self, var recent = self.sidebarUI.recentDownload, recent.id == id, recent.path == download.fullPath else { return }
                 recent.path = path
                 self.sidebarUI.recentDownload = recent

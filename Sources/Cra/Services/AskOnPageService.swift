@@ -135,7 +135,9 @@ extension AskOnPageService {
         switch failure {
         case .unreadablePage: return AskOnPagePrompt.unreadable
         case .inputTooLong: return L10n.tr("This question is too long. Try a shorter question.")
-        case .unavailable: return L10n.tr("Apple Intelligence isn’t available right now.")
+        case .unavailable:
+            if MaxCLI.shared.isOn { return MaxMasterSwitch.problem(MaxCLI.shared.engine, MaxCLI.shared.problem ?? .failed) }
+            return L10n.tr("Apple Intelligence isn’t available right now.")
         case .timedOut: return L10n.tr("Sorry, the answer took too long. Try again.")
         default: return AskOnPagePrompt.failed
         }
@@ -334,6 +336,7 @@ enum AskOnPageLocalModel {
     private static var fakeEchoes = 0
     static var isAvailable: Bool {
         if TidyTabsService.fakeModel { return true }
+        if MaxCLI.shared.isOn { return MaxCLI.shared.isReady }
         #if canImport(FoundationModels)
         if #available(macOS 26.0, *), case .available = SystemLanguageModel.default.availability { return true }
         #endif
@@ -346,16 +349,21 @@ enum AskOnPageLocalModel {
     }
     /// The model's real context, 8192 tokens on some Macs with macOS 27. Byte estimates keep the smallest one's limits.
     static var contextSize: Int {
+        if MaxCLI.shared.isOn { return cliContextSize }
         #if canImport(FoundationModels)
         if #available(macOS 26.4, *), !estimatesTokens { return SystemLanguageModel.default.contextSize }
         #endif
         return AskOnPagePrompt.contextTokens
     }
+    /// How much of a page a tool gets: a long article whole, and still an answer in seconds.
+    private static let cliContextSize = 48_000
     static var tokenCount: AskOnPagePrompt.TokenCount {
         { instructions, prompt in
             try Task.checkCancellation()
             // Deterministic UI fixture only: no tokenizer or on-device model is invoked.
             if TidyTabsService.fakeModel { return (instructions.utf8.count + prompt.utf8.count + 2) / 3 + 256 }
+            // The tools have no tokenizer to ask: three bytes a token is on the safe side.
+            if MaxCLI.shared.isOn { return (instructions.utf8.count + prompt.utf8.count + 2) / 3 + 256 }
             #if canImport(FoundationModels)
             if #available(macOS 26.0, *) {
                 if #available(macOS 26.4, *) {
@@ -420,6 +428,32 @@ enum AskOnPageLocalModel {
     }
     #endif
 
+    /// The answer from an AI command-line tool (`MaxCLI`), whole: the tools give nothing before it is done.
+    private static func askTool(_ fitted: AskOnPagePrompt.Fitted) async throws -> AskOnPage.Draft {
+        let earlier = fitted.turns.map { "Question: \($0.question)\nAnswer: \($0.answer)" }
+        let prompt = (earlier.isEmpty ? [] : ["PREVIOUS TURNS:"] + earlier + ["END PREVIOUS TURNS"]) + [fitted.prompt]
+        func ask<Answer: Decodable>(_ type: Answer.Type, _ schema: MaxSchema) async throws -> Answer {
+            try await MaxCLI.shared.ask(type, instructions: fitted.instructions, prompt: prompt.joined(separator: "\n\n"),
+                                        schema: schema, depth: .thorough)
+        }
+        do {
+            switch fitted.form {
+            case .plain:
+                return AskOnPage.plainDraft(try await ask(MaxCLIAnswer.PagePlain.self, MaxCLIAnswer.PagePlain.schema).answer)
+            case .summary:
+                let schema = MaxCLIAnswer.PagePoints.schema(AskOnPagePrompt.summaryPointsGuide, maximum: AskOnPagePrompt.summaryPoints)
+                let points = try await ask(MaxCLIAnswer.PagePoints.self, schema).points
+                return .init(excerpts: [], answer: AskOnPage.listed(points: Array(points.prefix(AskOnPagePrompt.summaryPoints))))
+            default:
+                let a = try await ask(MaxCLIAnswer.PageAnswer.self, MaxCLIAnswer.PageAnswer.schema)
+                return .init(excerpts: Array(a.excerpts.prefix(4)), answer: a.answer, keyAnswer: a.keyAnswer)
+            }
+        } catch let error as MaxCLIError {
+            CraLog.note("Ask on Page: the AI tool failed (\(error.rawValue))")
+            throw error == .timedOut ? AskOnPageService.Failure.timedOut : .unavailable
+        }
+    }
+
     static func stream(_ fitted: AskOnPagePrompt.Fitted, update: @escaping @MainActor (AskOnPage.Draft) -> Void) async throws -> AskOnPage.Draft {
         guard isAvailable else { throw AskOnPageService.Failure.unavailable }
         if TidyTabsService.fakeModel {
@@ -439,6 +473,7 @@ enum AskOnPageLocalModel {
             update(draft)
             return draft
         }
+        if MaxCLI.shared.isOn { return try await askTool(fitted) }
         #if canImport(FoundationModels)
         if #available(macOS 26.0, *) {
             do {

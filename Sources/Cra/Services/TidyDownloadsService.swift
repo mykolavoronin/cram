@@ -260,6 +260,17 @@ extension TidyDownloadsService {
                 .filter { !$0.isNumber }.split(separator: " ").joined(separator: " ").capitalized
             return ext.isEmpty ? stem : "\(stem).\(ext)"
         }
+        if MaxCLI.shared.isOn {
+            return await TidyDownloads.answer(request) { instructions in
+                do {
+                    return try await MaxCLI.shared.ask(MaxCLIAnswer.FileName.self, instructions: instructions,
+                                                       prompt: TidyDownloads.prompt(request), schema: MaxCLIAnswer.FileName.schema).newName
+                } catch {
+                    CraLog.note("Tidy Downloads: the AI tool failed")
+                    return nil
+                }
+            }
+        }
         #if canImport(FoundationModels)
         if #available(macOS 26.0, *) {
             return await TidyDownloads.answer(request) { instructions in
