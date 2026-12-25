@@ -11,6 +11,9 @@ expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
 wait 1
 cra://action/openChat
 until-log cra://debug?chat=state&as=opened chat opened: title=.* reads=.+ busy=false typed= turns=$
+# What the chat offers and the page it reads are whole words, not cut off (the first Cram, 25 Dec 2026: "Claude Co…").
+cra://debug?chat=words&as=offered
+expect-log chat offered: pills=[1-9] labels=[0-9]+ cut=$
 cra://debug?chat=ask:Summarize%20it&as=asked
 expect-log chat asked: .* busy=true typed= turns=Q:Summarize it$
 until-log cra://debug?chat=state&as=answered chat answered: title=Summarize it .*busy=false typed= turns=Q:Summarize it\|A:\*\*Answer 1\*\* to Summarize it\..*Pages: .* \(read\)$

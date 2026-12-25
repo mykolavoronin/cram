@@ -180,9 +180,9 @@ final class ChatQuestionRow: ChatRow, PointerHovering {
         let inset = ChatLook.bubbleInset, w = textWidth(bounds.width), foot = bounds.height - ChatLook.metaHeight
         bubble.frame = NSRect(x: bounds.width - w - 2 * inset.width, y: 0, width: w + 2 * inset.width, height: foot)
         text.frame = NSRect(x: bubble.frame.minX + inset.width, y: inset.height, width: w, height: foot - inset.height)
-        let side = ChatLook.actionSide, line = time.intrinsicContentSize
+        let side = ChatLook.actionSide, line = NSSize(width: time.wholeWidth, height: time.intrinsicContentSize.height)
         copy.frame = NSRect(x: bounds.width - side, y: foot + (ChatLook.metaHeight - side) / 2, width: side, height: side)
-        time.frame = NSRect(x: copy.frame.minX - ceil(line.width) - 8, y: foot + (ChatLook.metaHeight - line.height) / 2, width: ceil(line.width), height: line.height)
+        time.frame = NSRect(x: copy.frame.minX - line.width - 8, y: foot + (ChatLook.metaHeight - line.height) / 2, width: line.width, height: line.height)
     }
 
     override func updateTrackingAreas() {
@@ -427,7 +427,7 @@ final class ChatPill: NSView, PointerHovering {
 
     required init?(coder: NSCoder) { fatalError() }
 
-    var width: CGFloat { ceil(label.intrinsicContentSize.width) + ChatLook.pillHeight }
+    var width: CGFloat { label.wholeWidth - 2 * SidebarText.inset + ChatLook.pillHeight }
 
     private func fill(animated: Bool) {
         let light = !NoteEditorView.dark, hover = Design.Ink.rowHover(light: light), line = Design.Ink.separator(light: light)
@@ -439,7 +439,8 @@ final class ChatPill: NSView, PointerHovering {
     override func layout() {
         super.layout()
         let height = label.intrinsicContentSize.height
-        label.frame = NSRect(x: ChatLook.pillHeight / 2, y: (bounds.height - height) / 2, width: max(0, bounds.width - ChatLook.pillHeight), height: height)
+        let side = ChatLook.pillHeight / 2 - SidebarText.inset
+        label.frame = NSRect(x: side, y: (bounds.height - height) / 2, width: max(0, bounds.width - 2 * side), height: height)
     }
 
     override func viewDidChangeEffectiveAppearance() {

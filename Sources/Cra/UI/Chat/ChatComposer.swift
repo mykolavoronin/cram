@@ -322,7 +322,9 @@ final class ChatPageChip: NSView, PointerHovering {
     required init?(coder: NSCoder) { fatalError() }
 
     private var iconWidth: CGFloat { max(ChatLook.chipHeight, (icon.image?.size.width ?? 0) + 8) }
-    var width: CGFloat { min(260, ceil(label.intrinsicContentSize.width) + iconWidth + ChatLook.chipHeight + 4) }
+    /// A long title is cut here, and only here.
+    static let widest: CGFloat = 260
+    var width: CGFloat { min(Self.widest, label.wholeWidth + iconWidth + ChatLook.chipHeight + 4) }
 
     private func fill(animated: Bool) {
         let light = !NoteEditorView.dark, ink = hovering ? Design.Ink.glyphHover(light: light) : Design.Ink.rowHover(light: light)
