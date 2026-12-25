@@ -5642,6 +5642,7 @@ enum GroupIconReadout {
             switch GroupIcon.row(tab.id, t) {
             case .easel: drawn = SpaceListView.easelGlyph
             case .note: drawn = SpaceListView.noteGlyph
+            case .chat: drawn = SpaceListView.chatGlyph
             case .tab(_, let key): drawn = list.favicons.image(forKey: key)
             case .folder, .picked, .maker, .empty: drawn = nil
             }

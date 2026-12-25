@@ -1256,6 +1256,8 @@ public struct AppSettings: Codable, Equatable {
     /// Settings ▸ Max ▸ "Runs on", Cram's own: what answers Max's requests. Apple Intelligence by default; an installed AI
     /// command-line tool sends them to its provider (`MaxEngine`).
     public var maxEngine: MaxEngine = .appleIntelligence
+    /// The tool picked in a chat's + menu: none, the one Max runs on (`ChatEngine`).
+    public var maxChatEngine: MaxEngine?
     /// The model picked for Max's chat, by tool (`MaxEngine.rawValue`): none, the tool's own default.
     public var maxChatModels: [String: MaxModelChoice] = [:]
     /// Arc Max's Tidy Tab Titles (renamePinnedTabsEnabled): a tab you pin gets a shorter name from the
@@ -1763,6 +1765,7 @@ extension AppSettings {
         perfHidesSiteNames = try c.decodeIfPresent(Bool.self, forKey: .perfHidesSiteNames) ?? false
         tidyTabs = try c.decodeIfPresent(Bool.self, forKey: .tidyTabs) ?? true
         maxEngine = (try? c.decodeIfPresent(MaxEngine.self, forKey: .maxEngine)) ?? .appleIntelligence
+        maxChatEngine = (try? c.decodeIfPresent(MaxEngine.self, forKey: .maxChatEngine)) ?? nil
         maxChatModels = (try? c.decodeIfPresent([String: MaxModelChoice].self, forKey: .maxChatModels)) ?? [:]
         tidyTabTitles = try c.decodeIfPresent(Bool.self, forKey: .tidyTabTitles) ?? false
         responsiveTabTitles = try c.decodeIfPresent(Bool.self, forKey: .responsiveTabTitles) ?? false

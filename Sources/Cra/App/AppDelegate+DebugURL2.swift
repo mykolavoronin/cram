@@ -121,6 +121,11 @@ extension AppDelegate {
             CraLog.note("note \(dict["as"] ?? step): \(said)")
             return true
         }
+        // chat=<step>&as=<label>: a step in the window's chat (ChatView.debug); cra.log says "chat <label>: title=… turns=…".
+        if let step = dict["chat"] {
+            CraLog.note("chat \(dict["as"] ?? step): \(main.chatView?.debug(step) ?? "not open")")
+            return true
+        }
         // addMenu=open|<row's title>: the bar's Add button pressed, or a row of its open menu; cra.log says the rows.
         if let step = dict["addMenu"] { CraLog.note("add menu \(step): \(main.debugAddMenu(step))"); return true }
         // captureToEasel=1: the page's screenshot, then the capture menu's New Easel.

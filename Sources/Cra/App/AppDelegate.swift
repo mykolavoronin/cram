@@ -321,6 +321,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         // Before any page is made: an easel's tab opens its canvas.
         EaselBrowser.register()
         NoteBrowser.register()
+        ChatBrowser.register()
         CaptureOverlay.easels = { EaselFiles.all().map { CaptureMenuLayout.Destination(id: $0.id, title: $0.title) } }
         CaptureEditors.make = { frame, image in CaptureEditorView(frame: frame, image: image) }
         EaselBrowser.registerServices(self)
@@ -3537,6 +3538,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             // An incognito window leaves nothing behind, and a note stays on the Mac.
             guard !main.isIncognito else { break }
             _ = store.createTab(url: Note.url(UUID()), title: Note.title(of: ""), select: true, window: main.windowID)
+        case ChatAsk.actionID: main.openChat()
         case SafariEngineCommand.id: main.runSafariEngineCommand()
         case ReplacePinCommand.id:
             // The tab in front's page becomes its pinned page, as the context menu's Replace Pinned URL with Current (#1537).

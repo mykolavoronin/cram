@@ -1052,10 +1052,14 @@ final class SpaceListView: NSView, NSDraggingSource {
     /// A note's, likewise.
     static let noteGlyph = NSImage(systemSymbolName: Note.symbol, accessibilityDescription: L10n.tr("Note"))
 
-    /// The glyph of a tab that shows an easel or a note, unless an icon was picked for it; nil for a page.
+    /// A chat's, likewise.
+    static let chatGlyph = NSImage(systemSymbolName: Chat.symbol, accessibilityDescription: L10n.tr("Chat"))
+
+    /// The glyph of a tab that shows an easel, a note or a chat, unless an icon was picked for it; nil for a page.
     static func nativeGlyph(_ tab: TabData) -> NSImage? {
         guard tab.customIconKey == nil else { return nil }
         if Easel.id(fromURL: tab.url) != nil { return easelGlyph }
+        if Chat.id(fromURL: tab.url) != nil { return chatGlyph }
         return Note.id(fromURL: tab.url) != nil ? noteGlyph : nil
     }
 
@@ -1086,6 +1090,7 @@ final class SpaceListView: NSView, NSDraggingSource {
             }
         case .easel: return (shown, Self.easelGlyph, false)
         case .note: return (shown, Self.noteGlyph, false)
+        case .chat: return (shown, Self.chatGlyph, false)
         case .folder, .empty: return (shown, nil, false)
         }
         guard let image = favicons.image(forKey: key) else { return (shown, nil, false) }

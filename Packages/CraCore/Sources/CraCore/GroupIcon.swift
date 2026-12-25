@@ -20,6 +20,8 @@ public enum GroupIcon: Equatable, Sendable {
     case easel(UUID)
     /// The note `tab`, with no icon picked for it: a note's glyph, as its row shows.
     case note(UUID)
+    /// The chat `tab`, likewise.
+    case chat(UUID)
     /// A group with no tab in it and nothing picked, as New Group leaves one: an empty slot, not a folder.
     case empty
 
@@ -103,6 +105,7 @@ public enum GroupIcon: Equatable, Sendable {
         case .tab(_, let key): (key, "globe")
         case .easel: (nil, "pencil.and.scribble")
         case .note: (nil, Note.symbol)
+        case .chat: (nil, Chat.symbol)
         case .empty: (nil, "square.dashed")
         }
     }
@@ -111,6 +114,7 @@ public enum GroupIcon: Equatable, Sendable {
     public static func row(_ id: UUID, _ t: TabData) -> GroupIcon {
         guard t.customIconKey == nil else { return .tab(id, key: t.iconKey) }
         if Easel.id(fromURL: t.url) != nil { return .easel(id) }
+        if Chat.id(fromURL: t.url) != nil { return .chat(id) }
         return Note.id(fromURL: t.url) != nil ? .note(id) : .tab(id, key: t.iconKey)
     }
 

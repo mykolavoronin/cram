@@ -232,6 +232,7 @@ extension MainWindowController {
         syncPeeks(onScreen: panes)
         syncRingPanel()
         syncSidebarUI()
+        chatView?.refreshPages()
         window?.title = selectedTab?.displayTitle ?? space.title
 
         // Another space came to the front (a shortcut, the menu) while one was being made: the page goes.

@@ -168,6 +168,19 @@ enum NoteFiles {
         return true
     }
 
+    /// A new note with words in it from elsewhere (a chat's Keep as Note); nil when it couldn't be written.
+    static func create(_ markdown: String) -> UUID? {
+        let id = UUID()
+        do {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try Data(markdown.utf8).write(to: file(id), options: .atomic)
+            return id
+        } catch {
+            CraLog.note("note not made: \(error.localizedDescription)")
+            return nil
+        }
+    }
+
     /// Every note with words in it, newest edit first, for the Add menu.
     static func all() -> [(id: UUID, title: String)] {
         let keys: [URLResourceKey] = [.contentModificationDateKey]

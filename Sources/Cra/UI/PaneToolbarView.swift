@@ -262,8 +262,8 @@ final class PaneToolbarView: NSView {
             // Arc shows the host only unless "Show Full URL" is on (#88); then the whole address, scheme included (#2000).
             let address = ToolbarAddressText.make(url: t.url, host: m.host, showsFullURL: store.settings.toolbarShowsFullURL)
             (m.lead, m.host, m.path) = (address.lead, address.host, address.path)
-            // An easel's bar shows its name (Arc 1.172.1), a note's likewise.
-            if Easel.id(fromURL: t.url) != nil || Note.id(fromURL: t.url) != nil { m.lead = ""; m.host = item.displayTitle; m.path = "" }
+            // An easel's bar shows its name (Arc 1.172.1), a note's and a chat's likewise.
+            if Easel.id(fromURL: t.url) != nil || Note.id(fromURL: t.url) != nil || Chat.id(fromURL: t.url) != nil { m.lead = ""; m.host = item.displayTitle; m.path = "" }
         }
         m.protectedMedia = m.tabID.flatMap { ui.navState(for: $0).protectedMedia }
         m.compass = SafariEngineNotice.showsCompass(service: m.protectedMedia, webEngine: PageEngines.defaultEngine) ? m.protectedMedia : nil

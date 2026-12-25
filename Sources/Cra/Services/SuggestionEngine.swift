@@ -266,6 +266,13 @@ final class SuggestionEngine {
                                     faviconKey: site.host, symbol: "magnifyingglass", trailing: ChatGPTCommandBar.ask, score: 0),
                          at: ChatGPTCommandBar.askRowIndex(rowCount: items.count))
         }
+        // Cram's Ask: what is typed goes to a chat with the person's own AI tool, on top when it reads as a question (ChatAsk).
+        if shortcut == nil, let at = ChatAsk.rowIndex(query: query, looksLikeURL: isAddress(query), canAnswer: !incognito && Self.chatAnswers(),
+                                                      rowCount: items.count) {
+            items.insert(Suggestion(id: ChatAsk.rowID, kind: .command(ChatAsk.actionID), title: query, subtitle: "", url: nil,
+                                    faviconKey: nil, symbol: Chat.symbol, trailing: L10n.tr("Ask"), score: 0), at: at)
+            if at == 0 { completion = nil }
+        }
         // Rows are scored without their subtitles; only the ones listed get them (#617). The bar holds
         // Arc's MaxSuggestions and shows five, the rest a scroll away (#805).
         result.items = items.prefix(maxListedRows).map(finished)
@@ -919,6 +926,8 @@ final class SuggestionEngine {
     // MARK: Sources
 
     /// The command bar is open in an incognito window (it acts on the window in use).
+    /// Whether an AI tool here can answer a chat, for the bar's Ask. The chat sets it (ChatBrowser.register), so the engine is tested without one.
+    static var chatAnswers: @MainActor () -> Bool = { false }
     private var incognito: Bool { store.window().isIncognito }
 
     /// The "New …" command the bar offers: the focused space's profile's choice (#375).
