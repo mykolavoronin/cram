@@ -195,6 +195,9 @@ public struct AutopilotPolicy: Equatable, Sendable {
         return trimmed.contains("://") || trimmed.isEmpty || trimmed.contains(where: \.isWhitespace) ? trimmed : "https://" + trimmed
     }
 
+    /// A page a run or a schedule can start on.
+    public static func canStart(on url: String) -> Bool { isWeb(url) }
+
     static func isWeb(_ url: String) -> Bool {
         guard let u = URL(string: url), let scheme = u.scheme?.lowercased(), u.host()?.isEmpty == false else { return false }
         return scheme == "http" || scheme == "https"
