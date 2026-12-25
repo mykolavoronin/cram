@@ -966,8 +966,8 @@ final class SpaceListView: NSView, NSDraggingSource {
                 let selected = row.selected
                 return .split(SplitRowModel(
                     id: item.id, depth: row.depth, today: !row.pinned,
-                    // Arc offers "2 Tabs" to a split with no name yet.
-                    title: item.title, renameText: item.title ?? L10n.plural("%lld Tabs", cells.count), editing: renaming == item.id,
+                    // What is in it, offered to a split with no name yet (Arc offers "2 Tabs").
+                    title: item.title, renameText: item.title ?? SplitName.offered(cells.map(\.title)) ?? L10n.plural("%lld Tabs", cells.count), editing: renaming == item.id,
                     selected: selected, highlighted: selected && !placeholder, glassOpacity: selected ? glassOpacity : nil,
                     focusRing: focusID.map { f in children.contains { $0.id == f } } ?? false,
                     cells: cells,
