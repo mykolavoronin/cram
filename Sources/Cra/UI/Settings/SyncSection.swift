@@ -96,6 +96,8 @@ struct SyncSection: View {
                 }
             }
             SettingsCardDivider()
+            SyncCodeRow()
+            SettingsCardDivider()
             SettingsCardRow {
                 Text(L10n.tr("Settings file")).font(.system(size: 13))
             } trailing: {
@@ -105,7 +107,7 @@ struct SyncSection: View {
                     .disabled(sync.transferring)
             }
         }
-        SettingsFootnote(notice ?? L10n.tr("Spaces, tabs, settings and shortcuts sync. Logins and history stay on each Mac."))
+        SettingsFootnote(notice ?? L10n.tr("Spaces, tabs, settings, shortcuts, Boosts and the Archive sync. You sign in to websites on each Mac."))
     }
 
     static let appleAccountSettings = URL(string: "x-apple.systempreferences:com.apple.systempreferences.AppleIDSettings")!

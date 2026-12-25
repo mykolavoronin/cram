@@ -155,6 +155,15 @@ content.
   15 Dec 2026): it copies its bundle there, and takes a bundle an older Cra wrote there into the mirror,
   where the service merges it and sends the result up to the zone. Below, "The Documents container".
 
+## Each Mac's own files
+
+Boosts, history and saved passwords (`SyncLibrary`, docs/development.md) are one `BundleFile` record per Mac and kind, path
+`mac-<kind>-<device>.json`, the last two encrypted before they reach the mirror. As with the Archive's record, no manifest
+lists them, `CloudSyncState.macFiles` keeps them apart from the bundle's, and an older Cra ignores them.
+`CloudSyncMirror.pull` puts the other Macs' beside the bundle in the mirror; `sendMacFiles`, after each round, sends this
+Mac's when their bytes changed and deletes one that went. They aren't copied to the Documents container: a Mac that syncs
+only there doesn't see them.
+
 ## The iPhone
 
 `MobileCloudZone` (CraCore) decides, `iOS/Cra/Spaces/CloudZone.swift` talks to CloudKit, `SyncedSidebar` shows the result.

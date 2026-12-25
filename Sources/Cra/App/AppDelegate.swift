@@ -378,6 +378,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             guard let zone = zoneSetting.zone, let transport = CloudKitSyncTransport(zone: zone) else { return nil }
             return CloudSyncMirror(folder: AppPaths.file(CloudSync.mirrorFolderName), transport: transport)
         }
+        // Boosts, the Archive, and with a sync code history and passwords (SyncLibrary).
+        let library = SyncLibrary(store: store, clock: composition.clock, device: composition.sync.deviceID)
+        library.boosts = { (BoostStore.shared.boosts, BoostStore.shared.unfinished) }
+        library.takeBoosts = { BoostStore.shared.takeSynced($0) }
+        library.deletePage = { CraEngineRuntime.deleteHistoryURL($0, profilePath: $1) }
+        composition.sync.library = library
         composition.sync.registerForPush = { NSApp.registerForRemoteNotifications() }
         // Opened at login, Cra starts behind other apps and never resigns: the poller starts at that pace (#2224).
         composition.sync.appBecame(active: NSApp.isActive)

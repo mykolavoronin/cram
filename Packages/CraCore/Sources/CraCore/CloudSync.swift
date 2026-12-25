@@ -774,6 +774,8 @@ public struct CloudSyncState: Codable, Equatable, Sendable {
     /// The Archive's record (ArchiveSync, #2166), kept apart from `records`: it is no bundle file, so an upload's plan
     /// never deletes it and a download never writes it into the mirror.
     public var archive: Entry?
+    /// The Macs' own files (SyncMacFile), by record name: apart from `records` for the same reason.
+    public var macFiles: [String: Entry] = [:]
 
     public init() { records = [:] }
 
@@ -786,6 +788,7 @@ public struct CloudSyncState: Codable, Equatable, Sendable {
         documentsSynced = try c.decodeIfPresent(String.self, forKey: .documentsSynced)
         upToDateAt = try c.decodeIfPresent(Date.self, forKey: .upToDateAt)
         archive = try c.decodeIfPresent(Entry.self, forKey: .archive)
+        macFiles = try c.decodeIfPresent([String: Entry].self, forKey: .macFiles) ?? [:]
     }
 
     /// The zone's bundle files, by path.
@@ -816,6 +819,7 @@ public struct CloudSyncState: Codable, Equatable, Sendable {
         changeToken = nil
         records = [:]
         archive = nil
+        macFiles = [:]
     }
 
     /// The test zone was deleted on purpose (`cra://debug?sync=deleteTestZone`): nothing of it is kept, not even what this
@@ -829,6 +833,7 @@ public struct CloudSyncState: Codable, Equatable, Sendable {
         changeToken = nil
         records = [:]
         archive = nil
+        macFiles = [:]
         subscribed = false
     }
 }

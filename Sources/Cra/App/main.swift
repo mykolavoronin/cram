@@ -115,6 +115,8 @@ MainActor.assumeIsolated {
     if profileIsFree {
         let profile = AppPaths.chromiumCache.appendingPathComponent("Default", isDirectory: true)
         if CredentialImport.hasPending { CredentialImport.applyPending(root: AppPaths.chromiumCache) }
+        // Then the passwords other Macs changed (SyncLibrary).
+        SyncedLogins.applyPending(root: AppPaths.chromiumCache)
         CredentialImport.repairImportedCookies(profileDir: profile)
         for folder in ProfileCleanup.chromiumFolders {
             CredentialImport.repairImportedLogins(profileDir: AppPaths.chromiumCache.appendingPathComponent(folder, isDirectory: true))

@@ -4,7 +4,7 @@ import Foundation
 /// with a copy of the sidebar, the settings and the shortcut overrides, plus this manifest.
 /// Each Mac writes the three files, then the manifest last, so a reader that sees a manifest
 /// whose hashes match the files has a whole bundle. Nothing leaves the Mac but through the
-/// folder the user chose, and the Chromium profile (logins, cookies, history) never does.
+/// folder the user chose, and of the Chromium profile only saved passwords do, encrypted (SyncMacFile).
 /// Easels go under `easels`, not `files`, which an older Cra reads alone and so still finds whole
 /// rather than waiting and writing over; a manifest without the key comes from an older Cra.
 public struct SyncManifest: Codable, Equatable {

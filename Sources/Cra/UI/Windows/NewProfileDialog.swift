@@ -9,6 +9,8 @@ struct NewProfileDialog: View {
     let spaces: [Space]
     /// Settings ▸ General ▸ Sync is on: the line under the name says what reaches the other Macs (#1453).
     var syncOn = false
+    /// With passwords and history (SyncLibrary).
+    var syncsHistory = false
     let onCreate: (String, Set<UUID>) -> Void
     let onCancel: () -> Void
     @State private var name = ""
@@ -20,9 +22,10 @@ struct NewProfileDialog: View {
     static let body = DialogTheme.body
     private var trimmed: String { name.trimmingCharacters(in: .whitespaces) }
 
-    init(spaces: [Space], ticked: Set<UUID>, syncOn: Bool = false, onCreate: @escaping (String, Set<UUID>) -> Void, onCancel: @escaping () -> Void) {
+    init(spaces: [Space], ticked: Set<UUID>, syncOn: Bool = false, syncsHistory: Bool = false, onCreate: @escaping (String, Set<UUID>) -> Void, onCancel: @escaping () -> Void) {
         self.spaces = spaces
         self.syncOn = syncOn
+        self.syncsHistory = syncsHistory
         self.onCreate = onCreate
         self.onCancel = onCancel
         _ticked = State(initialValue: ticked)
@@ -73,7 +76,7 @@ struct NewProfileDialog: View {
             HStack(spacing: 4) {
                 Image(systemName: "clock.arrow.2.circlepath").font(.system(size: 11, weight: .semibold))
                 // Arc's line with Sync off; with it on, the profile reaches the other Macs, its logins and history don't.
-                let note = ProfileSyncNote.text(syncOn: syncOn)
+                let note = ProfileSyncNote.text(syncOn: syncOn, withHistory: syncsHistory)
                 Text(note.sentence, slots: [Text(note.bold).bold()])
             }
             .font(.system(size: 11))
@@ -94,7 +97,7 @@ struct NewProfileDialog: View {
         .onAppear {
             focused = true
             // For a scenario: the line under the name as it shows (#1453).
-            CraLog.note("new profile dialog: \(ProfileSyncNote.plain(syncOn: syncOn))")
+            CraLog.note("new profile dialog: \(ProfileSyncNote.plain(syncOn: syncOn, withHistory: syncsHistory))")
         }
     }
 }

@@ -32,6 +32,7 @@ enum CloudSyncServiceTests {
         await tabsRestoredAfterManyBundlesSurviveTheOtherMacsMerge(data)
         await oldTabsBroughtBackByCommandZAfterManyBundlesSurviveTheOtherMacsMerge(data)
         await theArchiveReachesTheOtherMacThroughCloudKit(data)
+        await whatEachMacHasOfItsOwnTravelsThroughTheZone(data)
         await thePollerLooksLessOftenInTheBackground(data)
         thePollerLooksLessOftenInTheBackgroundOnAFolder(data)
         thePollerRestsWhileNobodyIsAtTheMac(data)
@@ -456,6 +457,74 @@ enum CloudSyncServiceTests {
         expect(server.paths.values.contains(ArchiveSync.path), "bundle uploads leave the Archive's record in the zone")
 
         a.sync.disable()
+        b.sync.disable()
+    }
+
+    /// Boosts and, with a sync code, history (SyncLibrary) reach the other Mac as records of each Mac's own beside the bundle;
+    /// turned off, a Mac's encrypted records leave the zone.
+    private static func whatEachMacHasOfItsOwnTravelsThroughTheZone(_ data: URL) async {
+        let server = InMemoryCloudSyncTransport.Server()
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        final class Boosts { var all: [Boost] = [] }
+        func mac(_ name: String, _ boosts: Boosts) -> Mac {
+            for file in ["sidebar.json", "archive.json", "history.json", "sync.json", "sync-history.json"] { try? FileManager.default.removeItem(at: AppPaths.file(file)) }
+            let mac = Mac(name, server: server, data: data, drive: false, push: false, clock: ManualScheduler(now: start))
+            let home = data.appendingPathComponent(name, isDirectory: true), key = ChromiumCrypto.key(fromSecret: name)
+            let library = SyncLibrary(store: mac.store, clock: mac.clock, device: mac.sync.deviceID, home: home.appendingPathComponent("MacSync"),
+                                      chromium: home.appendingPathComponent("Chromium"), pending: SyncLocalFile(url: home.appendingPathComponent("waiting.box")),
+                                      localKeys: { [key] })
+            library.boosts = { (boosts.all, nil) }
+            library.takeBoosts = { boosts.all = $0 }
+            mac.sync.library = library
+            return mac
+        }
+        func turns(_ macs: Mac...) async {
+            for _ in 0..<3 {
+                for mac in macs {
+                    mac.clock.advance(by: SettingsSyncService.pollInterval)
+                    await mac.settle()
+                }
+            }
+        }
+        let onA = Boosts(), onB = Boosts()
+        onA.all = [Boost(host: "a.example", name: "One")]
+        let a = mac("OwnAir", onA)
+        await a.sync.refreshCloudAccount()
+        _ = a.sync.enableICloud()
+        await turns(a)
+        let boosts = SyncMacFile.boosts.name(device: "ownair")
+        expect(server.paths.values.contains(boosts), "a Mac's Boosts are a record of its own")
+        expect(!server.paths.values.contains(SyncMacFile.archive.name(device: "ownair")), "the Archive keeps the record it has")
+        a.store.flushSaves()
+        let b = mac("OwnMini", onB)
+        await b.sync.refreshCloudAccount()
+        _ = b.sync.enableICloud()
+        await b.settle()
+        expect(onB.all.isEmpty && !server.paths.values.contains(SyncMacFile.boosts.name(device: "ownmini")), "nothing is exchanged before the question about the other Mac's sidebar is answered")
+        b.sync.useRemote()
+        await turns(b, a)
+        expect(onB.all.map(\.name) == ["One"], "the Boost reaches the other Mac")
+        let manifest = server.data(path: SettingsSync.manifestName).map { String(decoding: $0, as: UTF8.self) } ?? ""
+        expect(!manifest.isEmpty && !manifest.contains("mac-"), "the bundle's manifest lists no Mac's own file")
+
+        a.store.recordVisit(url: "https://private.example/page", title: "Private", profile: nil)
+        a.sync.library?.turnOn()
+        await turns(a, b)
+        let history = SyncMacFile.history.name(device: "ownair")
+        expect(server.data(path: history).map { $0.range(of: Data("private.example".utf8)) == nil } == true, "history is in the zone, encrypted")
+        expect(b.sync.library?.codeState == .asks && b.store.history["https://private.example/page"] == nil, "the other Mac asks for the code")
+        b.sync.library?.enter(a.sync.library?.code ?? "") { expect($0 == .taken, "and takes it") }
+        await turns(b, a)
+        expect(b.store.history["https://private.example/page"]?.title == "Private", "then it has the history")
+        a.sync.library?.turnOff()
+        await turns(a, b)
+        expect(!server.paths.values.contains(history) && server.paths.values.contains(boosts), "turned off, the encrypted records leave the zone")
+        a.sync.disable()
+        let sent = server.data(path: boosts)
+        onA.all = []
+        a.store.deleteHistoryPage("https://private.example/page", profile: nil)
+        await turns(a, b)
+        expect(server.data(path: boosts) == sent, "with sync off nothing more is sent")
         b.sync.disable()
     }
 
