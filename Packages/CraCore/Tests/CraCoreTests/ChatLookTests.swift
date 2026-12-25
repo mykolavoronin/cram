@@ -15,7 +15,12 @@ struct ChatLookTests {
     @Test func oneLineMakesAPill() {
         let line: CGFloat = 17
         #expect(abs(line + 2 * ChatLook.bubbleInset.height - 2 * ChatLook.bubbleRadius) <= 1)
-        #expect(ChatLook.buttonSide + 2 * ChatLook.fieldInset == 2 * ChatLook.fieldRadius)
+    }
+
+    /// Dia's field is 48 pt tall with one line in it, and not quite a pill (Elena's screenshot at 2x).
+    @Test func theFieldIsABoxAndNotAPill() {
+        #expect(ChatLook.buttonSide + 2 * ChatLook.fieldInset == 48)
+        #expect(ChatLook.fieldRadius < 24 && ChatLook.fieldRadius >= ChatLook.buttonSide / 2)
     }
 
     @Test func eachDotIsBackBeforeItHopsAgain() {

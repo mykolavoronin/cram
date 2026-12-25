@@ -19,7 +19,7 @@ struct HomeExtrasTests {
 
     /// Dia's box (Elena, 25 Dec 2026), which the chat's field is too; its buttons are round at their ends.
     @Test func theSearchHasTheChatFieldsCornersAndRoundButtons() {
-        #expect(RiseLayout.barRadius == 24)
+        #expect(RiseLayout.barRadius == 20)
         #expect(RiseLayout.barRadius == ChatLook.fieldRadius)
         #expect(RiseLayout.buttonRadius == 16)
     }

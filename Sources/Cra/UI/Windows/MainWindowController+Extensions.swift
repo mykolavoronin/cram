@@ -342,6 +342,8 @@ extension MainWindowController {
         openCommandBar(.editURL, fromSidebarAddress: fromSidebarAddress)
         return commandBar.isOpen ? commandHost.outlineReadout : "closed"
     }
+    /// cra://debug?commandBarCorners: the open bar's outline, its shadow's and its rows' corners.
+    var debugCommandBarCorners: String? { commandPanel.isVisible ? commandHost?.cornersReadout : nil }
     var debugCommandBarShadow: String? { commandPanel.isVisible ? commandHost?.shadowReadout : nil }
     /// cra://debug?commandBarBounce (#1302): what the open bar's last bounce dipped with it.
     var debugCommandBarBounce: String { commandPanel.isVisible ? commandHost?.bounceReadout ?? "none" : "closed" }

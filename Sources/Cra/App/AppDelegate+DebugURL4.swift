@@ -93,6 +93,11 @@ extension AppDelegate {
             CraLog.note("command bar open \(how): \(main.debugCommandBarOpen(fromSidebarAddress: how == "sidebar"))")
             return true
         }
+        // commandBarCorners=<label>: the open bar's corners, its shadow's and its rows' (CommandBarShape).
+        if let label = dict["commandBarCorners"] {
+            CraLog.note("command bar corners \(label): \(main.debugCommandBarCorners ?? "none")")
+            return true
+        }
         // commandBarShadow=<label> (#1049): the open bar's shadow panel (room round the bar, opacity, blur, drop).
         if let label = dict["commandBarShadow"] {
             NSLog("Cra command bar shadow %@: %@", label, main.debugCommandBarShadow ?? "none")

@@ -17,7 +17,8 @@ public enum Design {
     public enum Radius {
         // Cram's one family (Elena, 25 Dec 2026: "consistent and really polished", "Dia and Arc both"), measured on Elena's
         // screenshots of Dia at 2x: 16 the window, 14 what floats over it, 13 the page card in it, 10 a row, a tile or a
-        // button, 8 a button in a dialog. A card that hangs from a button with a tail is 18.
+        // button, 8 a button in a dialog. A card that hangs from a button with a tail is 18, a
+        // box to type into 20.
         /// The browser window, macOS' own (`DrawnWindowShadow.cornerRadius` reads it); Dia's is the same.
         public static let window: CGFloat = 16
         /// The page card and the panes of a split, 5 pt in from the window's edge (Arc 1.170's was 6 at 10 pt).
@@ -32,6 +33,9 @@ public enum Design {
         public static let dialog: CGFloat = 14
         /// A large card with a tail under the button it belongs to (Dia's tab card).
         public static let tailCard: CGFloat = 18
+        /// A box to type into that stands by itself: the ⌘T bar, the chat's field, the home page's box. Dia's two, fitted on
+        /// Elena's screenshots at 2x, are 19 to 20 (Arc 1.175's bar was 12).
+        public static let field: CGFloat = 20
         /// A card that opens over a link or a tab under the pointer (LinkSummaryCardLayout, TabHoverCardMetrics).
         public static let hoverCard: CGFloat = LinkSummaryCardLayout.cornerRadius
         /// A toast at the bottom of the window (ShinyToast, Arc 1.177).
@@ -118,7 +122,7 @@ public enum Design {
         public let y: CGFloat
 
         /// A see-through card drawn in the window: the find bar, Ask on Page's card (CardShadow, #1927).
-        public static let card = Shadow(opacity: Double(CardShadow.opacity), radius: CardShadow.radius, y: -CardShadow.drop)
+        public static let card = Shadow(opacity: 0.14, radius: CardShadow.radius, y: -CardShadow.drop)
         /// A popover or menu over the window: Dia's search menu, 9 % darker at its edge and gone within 14 pt. It stands on
         /// a hairline (`popoverLine`) rather than on a dark shadow. Cra's was 25 %.
         public static let popover = Shadow(opacity: 0.14, radius: 6, y: -2)

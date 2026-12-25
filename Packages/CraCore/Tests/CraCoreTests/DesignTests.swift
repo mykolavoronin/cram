@@ -24,7 +24,7 @@ struct DesignTests {
         #expect(Design.Radius.window == 16 && Design.Radius.pageCard == 13)
         #expect(Design.Radius.menu == 14 && Design.Radius.popover == 14 && Design.Radius.dialog == 14)
         #expect(Design.Radius.menuRow == 10 && Design.Radius.tile == 10)
-        #expect(Design.Radius.tailCard == 18)
+        #expect(Design.Radius.tailCard == 18 && Design.Radius.field == 20)
         #expect(Design.Radius.glyphButton == 7)
         #expect(Design.Radius.settingsCard == 5.5 && Design.Radius.dialogField == 5.5)
         #expect(Design.Ink.rowHover(light: true) == .init(white: 0, alpha: 0.045))  // Arc 1.170: a hovered row darkens 4.5 %

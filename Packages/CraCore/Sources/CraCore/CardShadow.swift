@@ -2,7 +2,8 @@ import CoreGraphics
 
 /// The soft shadow of a see-through card drawn in the browser window (the find bar, Ask on Page's card; #1927).
 public enum CardShadow {
-    public static let opacity: Float = 0.25
+    /// A menu's (Design.Shadow.popover), which has the same blur and drop: Cram's shadows are one family. Cra's was 25 %.
+    public static let opacity = Float(Design.Shadow.card.opacity)
     public static let radius: CGFloat = 6
     public static let drop: CGFloat = 2
 
