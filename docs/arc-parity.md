@@ -390,6 +390,9 @@ with the count, and Dia 1.60.1 floats the pressed row alone with the count (meas
 Off cards the drag is Arc's: the same stack with its count and its words floats on the row's own drag card, the picked
 rows stay in place, dimmed, no gap opens, and Arc's line shows where they land (`SidebarDragGap.look`, scenario
 sidebar-drag-picked-stack).
+A tab resting on another tab's middle goes into that tab, as in Dia (recorded 25 Dec 2026, 60 fps): the dragged row leaves the
+pointer and shrinks in 0.12 s into a slot at the row's right end, the row takes 60 % of the open tab's fill, and the gap stays
+right under it and says "Drop to Add". Off cards it is Arc's split preview (`SidebarAddSlot`, scenario sidebar-add-slot).
 A link dragged in from a page keeps Arc's line.
 
 On cards a group holds a group, a box in a box, in Today as in Pinned, as Dia's do. A folder let go in Today stays a
@@ -1103,7 +1106,7 @@ Behaviour and timing only, read from arc.net, Dia's release notes and a recordin
 
 | Dia, arc.net | Cra | Off switch |
 |---|---|---|
-| Groups on colored cards, inside each other | *Deviation:* Open folders on cards is on from the start, once per data folder (`AppSettings.adoptGroupCards`). On cards a folder opens and closes on the shared settle spring, its rows unrolling from its name and folding back under it, and a closed one that takes a tab opens its folder and shuts it, or its icon springs (`GroupMotion`). A dragged one leans 1.5° at 1.02 of its size (`SidebarDragTilt`; level with Reduce Motion) | Settings ▸ Design ▸ Sidebar ▸ Open folders on cards |
+| Groups on colored cards, inside each other | *Deviation:* Open folders on cards is on from the start, once per data folder (`AppSettings.adoptGroupCards`). On cards a folder opens and closes on the shared settle spring, its rows unrolling from its name and folding back under it, and a closed one that takes a tab opens its folder and shuts it, or its icon springs (`GroupMotion`). | Settings ▸ Design ▸ Sidebar ▸ Open folders on cards |
 | Link Rules suggested as tabs move | Moving a site's tabs to another space offers to always open it there (`LinkRuleSuggestion`), an Air Traffic Control route with Undo. Once per site and space since launch; never where a route matches already | Settings ▸ Tabs ▸ Suggest rules when you move tabs |
 | Eight colors and a knob from a light wash to 11 | *Deviation:* Space Color… under Edit Theme Color… in the space menu, and in the command bar (`SpaceColorDial`), with the theme editor's nine bright colors. The Spaces menu keeps Arc's rows (#471). It sets the theme Edit Theme Color… does | |
 | Notes, in a tab or beside a page | New Note (⌃⇧N, Arc's key before 1.172 dropped its Notes; the command bar, the Add menu): a page of text on dotted paper named by its first line, with headings, lists, checkboxes, quotes, bold, italic, code (`NoteText`) and tables (`NoteTable`: Tab and Return go from cell to cell and add rows; columns from Text Style). One Markdown file each in the data folder's Notes, not synced between Macs. A note's row menu copies it as Markdown or puts it in the Trash. Not in an incognito window. No tables, unlike Dia | |
