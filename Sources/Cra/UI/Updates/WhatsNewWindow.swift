@@ -4,8 +4,7 @@ import SwiftUI
 
 /// The version history (CHANGELOG.md, read by CraCore's `VersionHistory`): Help ▸ Release Notes, the "Cra updated!" card's and
 /// the new tab page's What's New open it, and it opens by itself once after an update that brought a feature. Cram's own,
-/// not Arc's. It wears the first launch's look: the painted landscape, the serif title and the wide button that also takes
-/// Return. The versions new to the person are open; the ones before them are rows that unfold.
+/// not Arc's. A clean page without artwork, with onboarding's serif title and its wide button that also takes Return. The versions new to the person are open; the ones before them are rows that unfold.
 @MainActor
 final class WhatsNewWindow {
     static let shared = WhatsNewWindow()
@@ -37,7 +36,7 @@ final class WhatsNewWindow {
         let w = window ?? makeWindow()
         let host = NSHostingView(rootView: WhatsNewView(model: model))
         host.sizingOptions = []
-        host.safeAreaRegions = []  // the painting runs under the title bar
+        host.safeAreaRegions = []  // the page runs under the title bar
         w.contentView = host
         if !w.isVisible {
             w.setContentSize(Self.size)
@@ -84,7 +83,7 @@ private final class WhatsNewModel {
     init(open: [VersionNotes], earlier: [VersionNotes]) { (self.open, self.earlier) = (open, earlier) }
 }
 
-/// Its type sizes: the first launch's serif title and lead, a little smaller.
+/// Its type sizes: onboarding's serif title and lead, a little smaller.
 private enum WhatsNewLook {
     static let title: CGFloat = 34, version: CGFloat = 20, lead: CGFloat = 15
 }
@@ -113,7 +112,8 @@ private struct WhatsNewView: View {
                         if !model.earlier.isEmpty { earlier }
                     }
                     .padding(.horizontal, 32)
-                    .padding(.vertical, 26)
+                    .padding(.top, 20)
+                    .padding(.bottom, 26)
                 }
             }
             footer
@@ -132,18 +132,16 @@ private struct WhatsNewView: View {
                 .padding(.top, 8)
             if let notes = model.open.first {
                 Text(verbatim: [notes.version, notes.date()].filter { !$0.isEmpty }.joined(separator: " · "))
-                    .font(.system(size: Design.TypeSize.body, weight: .medium))
+                    .font(.system(size: Design.TypeSize.body))
+                    .foregroundStyle(c.body)
                     .padding(.top, 3)
             }
         }
-        .foregroundStyle(scheme == .dark ? Color.white : Color(hex: "#1B2030"))
+        .foregroundStyle(c.title)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
         .padding(.leading, 32)
-        .padding(.top, 34)
-        .frame(width: WhatsNewWindow.size.width, height: 200, alignment: .topLeading)
-        .background(alignment: .top) { WhatsNewPainting(dark: scheme == .dark) }
-        .clipped()
+        .padding(.top, 48)
     }
 
     private func versionTitle(_ notes: VersionNotes) -> some View {
@@ -196,21 +194,6 @@ private struct WhatsNewView: View {
         .background {
             // Escape closes it too.
             Button("", action: model.close).keyboardShortcut(.cancelAction).opacity(0).accessibilityHidden(true)
-        }
-    }
-}
-
-/// The first launch's painted landscape, by day or by night.
-private struct WhatsNewPainting: View {
-    let dark: Bool
-    private static func load(_ name: String) -> NSImage? {
-        Bundle.main.url(forResource: name, withExtension: "jpg", subdirectory: "whats-new").flatMap(NSImage.init(contentsOf:))
-    }
-    private static let day = load("day"), night = load("night")
-
-    var body: some View {
-        if let image = dark ? Self.night : Self.day {
-            Image(nsImage: image).resizable().interpolation(.high).frame(width: WhatsNewWindow.size.width, height: 200).accessibilityHidden(true)
         }
     }
 }
