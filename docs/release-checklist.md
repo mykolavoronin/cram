@@ -482,6 +482,9 @@ built release app with a test profile. Note anything that fails in the release's
   of youtube.com"; Google's stay in Chromium), the film goes on from where it was, and its quality menu offers
   more than 480p. An ordinary video opened in that tab is Chromium's again, extensions and all.
   The Chromium session is still signed in afterwards.
+- **Extensions in Safari's engine** (docs/protected-media.md, macOS 15.4; it takes real accounts): with Bitwarden installed,
+  open netflix.com, unlock Bitwarden from its button and fill the login. The film then plays. Tick Run on Safari’s Engine
+  Pages for 1Password and try the same.
 - **Widevine that fails** (docs/protected-media.md; it takes an account, which widevine-fails.scenario's Clear Key
   fixture can't stand in for): signed in in Chromium to a DRM service that isn't listed (Viaplay, Zattoo or RTL+),
   play a film. Within seconds the tab opens again in WebKit, signed in (cra.log: "Widevine failed on <site>: moves the
@@ -757,6 +760,10 @@ built release app with a test profile. Note anything that fails in the release's
   status page) for a sentence, and press Check Now in Settings ▸ Max ▸ Watched Pages once the page says it. The macOS notification shows as a banner with the page's name and the page's own line (or the amounts compared), with Cra behind another
   app, and clicking it brings Cra forward and shows the page (the tab already open, else a new one in the watch's profile).
   The `page-watch` scenario checks the unread dot and what was delivered with a fake model; it can't see a banner or a click.
+- **Live folder pull request cards:** signed in to GitHub, hover a pull request with an approval and a Vercel (or other
+  status-only) deployment: the card says **Approved** and counts as many checks as GitHub does. Signed in to Bitbucket
+  Cloud, **New Bitbucket Live Folder** fills with your pull requests and the ones waiting for your review, and a hover
+  shows builds and review state. `LiveFolderProviderTests` covers the parsing, with made-up answers.
 - **First watch:** the first Notify Me made on a Mac that never answered asks for permission to send notifications, once;
   allowing it posts banners, and refusing (or System Settings ▸ Notifications turning Cra off) leaves the popover and
   Settings saying matches show in Cra only, while the dot and the toast still work. A test copy never shows the prompt.

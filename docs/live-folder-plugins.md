@@ -1,7 +1,7 @@
 # Live folder plugins
 
-Live folders use JavaScript providers and native sidebar rows. GitHub, GitLab, Jira, Azure DevOps,
-RSS Feed and Documents ship in `resources/live-folder-plugins`; they use the same execution and presentation API as
+Live folders use JavaScript providers and native sidebar rows. GitHub, GitLab, Bitbucket, Jira,
+Azure DevOps, RSS Feed and Documents ship in `resources/live-folder-plugins`; they use the same execution and presentation API as
 installed packages. Service-specific requests, parsing, filters, icons, labels and navigation triggers belong
 to the package. Cra owns tabs, persistence, scheduling, profile selection and permission checks.
 
@@ -53,6 +53,14 @@ your vote is still "No vote", so a pull request leaves once you approve, wait fo
 Arc's GitHub review requests do. Reviews requested from a team you're in aren't listed: the API matches reviewers
 by id only. Rows show the title and the author; **Repositories** groups them by `project/repository`, or by the
 repository alone when it has the project's name. Opening a page in the organization refreshes the folder 2 s later.
+
+## Bitbucket
+
+Add **Live Folders → Bitbucket** (or **New Bitbucket Live Folder** in the command bar) and sign in to Bitbucket Cloud in
+the same Space's Profile. **Created by Me** lists your open pull requests in every workspace, **Review Requests** the ones
+waiting for your review, from the 20 repositories last pushed to and those already in the folder. Rows show the title and
+the author, **Repositories** hides one, and hovering a row shows the pull request card. Bitbucket Data Center isn't covered.
+[live-folders.md](live-folders.md) has the requests.
 
 ## RSS Feed
 
@@ -140,6 +148,7 @@ imports, filesystem access and browser globals are not exposed. Promise results 
 | `refresh(input)` | `settings`, `filters`, `state`, `groups`, session grants and cached metadata | Complete snapshot |
 | `signIn(input)` | Folder configuration | Sign-in action and instance-specific strings |
 | `checks(input)` (optional) | `url`, `revision`, `settings`, `state` | Hover-card `{checks: {passed, failed, pending, skipped, failing}}`, or `{}` |
+| `review(input)` (optional) | `url`, `updatedAt`, `settings`, `state` | Hover-card `{review}`, or `{}`; not called for an item that brought its own |
 | `pageChanged(input)` | `url`, `previousURL`, `settings`, `state` | `{state, refreshAfter, checkSignIn}` |
 
 `pageChanged` runs only when a tab in the folder’s profile moves to or from one of the folder’s
@@ -166,7 +175,8 @@ A snapshot contains `items`, `actions` and `preservedGroups`, plus optional `sta
 success) and `folderTitle` (used when the folder still has its default title). Each item has a unique `id` and `url`,
 `title`, optional `subtitle` (the line under the row's title while its tab is on the item), `group`,
 `createdAt` and `updatedAt` (Unix seconds), `revision`
-(the head commit), and `details: {draft?, commentCount?, labels?: [{name, color?}], tasks?: {done, total}}`.
+(the head commit), and `details: {draft?, review?, commentCount?, labels?: [{name, color?}], tasks?: {done, total}}`.
+`review` is `approved`, `changesRequested`, `required` or `awaitingYou`; any other value is left out.
 The new fields decode independently and fail soft: wrong types are omitted, negative counts and
 `done > total` drop that part, and labels with no nonempty name are dropped. A malformed details
 object never fails the snapshot or sidebar file. Old snapshots need none of these keys.
@@ -232,7 +242,8 @@ The dev build uses `build/CraDev.app` and `build/dev-data` by default.
 ## Pull request hover checks
 
 `checks({url, revision, settings, state})` is optional and used only on hover of a live PR row.
-The GitHub plugin makes one GET to `<url>/checks` with the same JSON headers as refresh, through
+With a head commit the GitHub plugin asks for its status details, which hold commit statuses too
+([live-folders.md](live-folders.md)); without one, or when it can't read them, it makes one GET to `<url>/checks` with the same JSON headers as refresh, through
 `cra.session.fetch` and the folder's exact session origins and profile. It reads labelled job SVGs
 and the names in `a.SideNav-subItem` from the JSON-wrapped HTML, excluding suite headings.
 Unknown job icons, sign-in/SSO, non-2xx and malformed answers return `{}`. Failed names are in
@@ -244,3 +255,6 @@ items, alerts or `lastError`. Snapshot content shows first and the card updates 
 A per-run, in-memory cache (separate per profile) fetches once per URL and revision, falling back
 to updatedAt without a revision; even an empty or failed answer finishes that key. It is never
 persisted and refresh does not request checks.
+
+`review` is cached apart: once per URL and `updatedAt`, since a review leaves the revision as it was. The last known
+state shows until the next answer is in.

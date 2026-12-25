@@ -41,7 +41,7 @@ final class LiveFolderManager {
     /// A page on a folder's service loaded while it waits for a sign-in: refresh once pages have settled.
     @ObservationIgnored private var signInChecks: [UUID: DispatchWorkItem] = [:]
 
-    @ObservationIgnored private var checksCaches: [String: PullRequestChecksCache] = [:]
+    @ObservationIgnored private var hovers: [String: PullRequestHover] = [:]
 
     private struct RefreshKey: Hashable {
         var pluginID: String
@@ -73,44 +73,36 @@ extension LiveFolderManager {
 
     func checks(for item: LiveFolderPluginItem, tab: UUID) -> PullRequestChecks? {
         let profile = store?.profilePath(item: tab) ?? ""
-        return checksCaches[profile]?.checks(for: .init(item))
+        return hovers[profile]?.checks(for: item)
     }
 
     func reservesChecksSlot(for item: LiveFolderPluginItem, tab: UUID) -> Bool {
         let profile = store?.profilePath(item: tab) ?? ""
-        return checksCaches[profile]?.reservesSlot(for: .init(item)) ?? true
+        return hovers[profile]?.reservesChecksSlot(for: item) ?? true
     }
 
-    /// Best effort, entirely separate from refresh: no folder state or error is written.
-    func fetchChecks(for item: LiveFolderPluginItem, tab: UUID) {
+    func review(for item: LiveFolderPluginItem, tab: UUID) -> LiveFolderPluginItem.Details.Review? {
+        let profile = store?.profilePath(item: tab) ?? ""
+        return hovers[profile]?.review(for: item) ?? item.details?.review
+    }
+
+    /// What the card asks for when it shows. Best effort, entirely separate from refresh: no folder state or error is written.
+    func fetchPreview(for item: LiveFolderPluginItem, tab: UUID) {
         guard let store, let folder = store.liveFolder(containing: tab), let configuration = folder.liveFolder?.plugin,
               let context = store.liveRequestContext(folder.id),
               LiveFolderPluginStore.shared.isEnabled(configuration.id),
               let entry = LiveFolderPluginStore.shared.entries[configuration.id] else { return }
         let profile = store.profilePath(item: tab)
-        let scope = profile ?? ""
-        let key = PullRequestChecksCache.Key(item)
-        if checksCaches[scope] == nil { checksCaches[scope] = PullRequestChecksCache() }
-        guard checksCaches[scope]!.begin(key) else { return }
-        Task {
-            var checks: PullRequestChecks?
-            do {
-                struct Input: Encodable {
-                    var url: String
-                    var revision: String?
-                    var settings: [String: String]
-                    var state: [String: String]
-                }
-                struct Output: Decodable { var checks: PullRequestChecks? }
-                let input = Input(url: item.url, revision: item.revision, settings: configuration.settings, state: configuration.state)
-                let data = try await LiveFolderPluginStore.shared.invoke(entry.package, method: "checks", input: JSONEncoder().encode(input),
+        for method in hovers[profile ?? "", default: PullRequestHover()].begin(item) {
+            Task {
+                let answer = try? await LiveFolderPluginStore.shared.invoke(entry.package, method: method.rawValue,
+                    input: JSONEncoder().encode(PullRequestHover.Request(item, configuration)),
                     origins: LiveFolderPluginStore.shared.origins(configuration, entry.package), profile: profile,
                     isCurrent: { store.liveRequestContext(folder.id) == context })
-                checks = try JSONDecoder().decode(Output.self, from: data).checks
-            } catch { checks = nil }
-            checksCaches[scope]?.finish(key, checks: checks)
-            CraLog.note("pull request checks: \(checks == nil ? "empty" : "loaded")")
-            NotificationCenter.default.post(name: Self.checksChanged, object: nil)
+                let loaded = hovers[profile ?? ""]?.finish(method, item, answer: answer) == true
+                CraLog.note("pull request \(method.rawValue): \(loaded ? "loaded" : "empty")")
+                NotificationCenter.default.post(name: Self.checksChanged, object: nil)
+            }
         }
     }
 
