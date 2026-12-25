@@ -66,6 +66,7 @@ The app carries the file and shows it in its own window (`WhatsNewWindow`, read 
 Help ▸ Release Notes, ⌘T, the "Cram updated!" card and the new tab page's line. It opens by itself once after an update
 whose entry has a New section; everything since the version that ran before is open, the rest are rows. An update that
 only mends things shows the card alone. The update window lists the offered version's notes from its GitHub release.
+The picture at its top (`resources/whats-new`) is a still of the first launch's waves of light, by day and by night.
 
 Write the entry before the tag, for people who use the app and not for developers:
 

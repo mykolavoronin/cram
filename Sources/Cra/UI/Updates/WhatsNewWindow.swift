@@ -4,7 +4,8 @@ import SwiftUI
 
 /// The version history (CHANGELOG.md, read by CraCore's `VersionHistory`): Help ▸ Release Notes, the "Cra updated!" card's and
 /// the new tab page's What's New open it, and it opens by itself once after an update that brought a feature. Cram's own,
-/// not Arc's. A clean page without artwork, with onboarding's serif title and its wide button that also takes Return. The versions new to the person are open; the ones before them are rows that unfold.
+/// not Arc's. It wears the first launch's look: its waves of light, the serif title and the wide button that also
+/// takes Return. The versions new to the person are open; the ones before them are rows that unfold.
 @MainActor
 final class WhatsNewWindow {
     static let shared = WhatsNewWindow()
@@ -36,7 +37,7 @@ final class WhatsNewWindow {
         let w = window ?? makeWindow()
         let host = NSHostingView(rootView: WhatsNewView(model: model))
         host.sizingOptions = []
-        host.safeAreaRegions = []  // the page runs under the title bar
+        host.safeAreaRegions = []  // the waves run under the title bar
         w.contentView = host
         if !w.isVisible {
             w.setContentSize(Self.size)
@@ -112,8 +113,7 @@ private struct WhatsNewView: View {
                         if !model.earlier.isEmpty { earlier }
                     }
                     .padding(.horizontal, 32)
-                    .padding(.top, 20)
-                    .padding(.bottom, 26)
+                    .padding(.vertical, 26)
                 }
             }
             footer
@@ -141,7 +141,9 @@ private struct WhatsNewView: View {
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
         .padding(.leading, 32)
-        .padding(.top, 48)
+        .padding(.top, 32)
+        .frame(width: WhatsNewWindow.size.width, height: WhatsNewWaves.height, alignment: .topLeading)
+        .background { WhatsNewWaves(dark: scheme == .dark) }
     }
 
     private func versionTitle(_ notes: VersionNotes) -> some View {
@@ -194,6 +196,23 @@ private struct WhatsNewView: View {
         .background {
             // Escape closes it too.
             Button("", action: model.close).keyboardShortcut(.cancelAction).opacity(0).accessibilityHidden(true)
+        }
+    }
+}
+
+/// The first launch's waves of light, by day or by night: a still, so reading the notes keeps nothing drawing.
+private struct WhatsNewWaves: View {
+    let dark: Bool
+    static let height: CGFloat = 200
+    private static func load(_ name: String) -> NSImage? {
+        Bundle.main.url(forResource: name, withExtension: "jpg", subdirectory: "whats-new").flatMap(NSImage.init(contentsOf:))
+    }
+    private static let day = load("day"), night = load("night")
+
+    var body: some View {
+        if let image = dark ? Self.night : Self.day {
+            Image(nsImage: image).resizable().interpolation(.high)
+                .frame(width: WhatsNewWindow.size.width, height: Self.height).accessibilityHidden(true)
         }
     }
 }
