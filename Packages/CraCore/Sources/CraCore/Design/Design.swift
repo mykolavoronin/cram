@@ -122,7 +122,7 @@ public enum Design {
         public let y: CGFloat
 
         /// A see-through card drawn in the window: the find bar, Ask on Page's card (CardShadow, #1927).
-        public static let card = Shadow(opacity: Double(CardShadow.opacity), radius: CardShadow.radius, y: -CardShadow.drop)
+        public static let card = Shadow(opacity: 0.14, radius: CardShadow.radius, y: -CardShadow.drop)
         /// A popover or menu over the window: Dia's search menu, 9 % darker at its edge and gone within 14 pt. It stands on
         /// a hairline (`popoverLine`) rather than on a dark shadow. Cra's was 25 %.
         public static let popover = Shadow(opacity: 0.14, radius: 6, y: -2)

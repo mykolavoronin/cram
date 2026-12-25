@@ -40,7 +40,7 @@ hover and press timings are Arc's. Read the token; don't copy the number.
 | Dialog button | 8 | `.dialogButton` |
 | Sidebar | fills 6 in, icon 9 further, title 8 after it; tiles 41 tall, 7 apart; a row every 41 | `SidebarLook.dia` |
 | Shadow of what is open, and of the page card | black 13.5 %, σ 2, 1 pt down | `TabLook.card` |
-| Shadow of a menu, popover, dialog | black 14 %, σ 6, 2 pt down, and a 0.5 pt line of black 24 % on a light ground | `Design.Shadow.popover`, `.popoverLine` |
+| Shadow of a menu, popover, dialog, the find bar | black 14 %, σ 6, 2 pt down, and a 0.5 pt line of black 24 % on a light ground | `Design.Shadow.popover`, `.popoverLine` |
 | Shadow of a hover card | black 18 %, σ 8, 3 pt down | `Design.Shadow.hoverCard` |
 | The window's shadow, light | macOS' and a tighter one under it | `DrawnShadowLook.dia` |
 | Text | 14 a row, 13 body and menus, 12 tooltips, 11 captions, 17.5 a dialog's title | `Design.TypeSize` |
