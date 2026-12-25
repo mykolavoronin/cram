@@ -37,7 +37,7 @@ struct SkippedList: View {
                             if !skip.url.isEmpty {
                                 Text(skip.url).font(.system(size: 11)).foregroundStyle(c.caption).lineLimit(1).truncationMode(.middle)
                             }
-                            Text(skip.reason.text).font(.system(size: 11)).foregroundStyle(c.body).lineLimit(1)
+                            Text(skip.reason.text).font(.system(size: 11)).foregroundStyle(c.body).lineLimit(2)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .textSelection(.enabled)

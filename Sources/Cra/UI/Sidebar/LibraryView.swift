@@ -340,6 +340,8 @@ private final class LibraryRailButton: NSView {
     private let wash = CALayer()
     private let icon: LibraryRailIconView
     private let label = NSTextField.sidebarLabel(size: LibraryRailTile.labelSize, weight: .bold)
+    /// One line, or two for a name wider than the tile.
+    private let name: LibraryRailTile.Label
     private(set) var selected = false
     private var dark = true
     private var tones: (lines: NSColor, inside: NSColor) = (.white, .black)
@@ -375,7 +377,7 @@ private final class LibraryRailButton: NSView {
             label.animator().alphaValue = alpha
         }
         // Offset the new centre by the old one, including any unfinished movement on reversal.
-        let shift = (LibraryRailTile.iconLabelGap + LibraryRailTile.labelLine) / 2
+        let shift = (LibraryRailTile.iconLabelGap + LibraryRailTile.labelLine * CGFloat(name.lines)) / 2
         let move = CABasicAnimation(keyPath: "position.y")
         move.isAdditive = true
         move.fromValue = (layer.presentation()?.position.y ?? layer.position.y) - layer.position.y + (showsLabel ? shift : -shift)
@@ -390,6 +392,9 @@ private final class LibraryRailButton: NSView {
     init(page: LibraryPage) {
         self.page = page
         icon = LibraryRailIconView(icon: page.railIcon)
+        name = LibraryRailTile.label(page.title) { text, size in
+            (text as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: size, weight: .bold)]).width
+        }
         super.init(frame: .zero)
         wantsLayer = true
         wash.cornerRadius = LibraryRailTile.cornerRadius
@@ -397,7 +402,13 @@ private final class LibraryRailButton: NSView {
         layer?.addSublayer(wash)
         addSubview(icon)
         label.wantsLayer = true
-        label.stringValue = page.title
+        label.font = .systemFont(ofSize: name.size, weight: .bold)
+        if name.lines > 1 {
+            label.usesSingleLineMode = false
+            label.lineBreakMode = .byWordWrapping
+            label.maximumNumberOfLines = name.lines
+        }
+        label.stringValue = name.text
         label.alignment = .center
         addSubview(label)
         setAccessibilityLabel(page.title)
@@ -458,9 +469,10 @@ private final class LibraryRailButton: NSView {
         super.layout()
         placeWash(animated: false)
         let box = LibraryRailTile.iconBox
-        icon.frame = NSRect(x: (bounds.width - box) / 2, y: LibraryRailTile.iconTop(tileHeight: bounds.height, showsLabel: showsLabel), width: box, height: box)
+        icon.frame = NSRect(x: (bounds.width - box) / 2, y: LibraryRailTile.iconTop(tileHeight: bounds.height, showsLabel: showsLabel, lines: name.lines), width: box, height: box)
         // AppKit sets an 11 pt line half a point lower in its field than SwiftUI does in Arc's.
-        label.frame = NSRect(x: 0, y: LibraryRailTile.labelTop(tileHeight: bounds.height) - 0.5, width: bounds.width, height: 14)
+        label.frame = NSRect(x: 0, y: LibraryRailTile.labelTop(tileHeight: bounds.height, lines: name.lines) - 0.5, width: bounds.width,
+                             height: LibraryRailTile.labelLine * CGFloat(name.lines) + 1)
     }
 
     override func updateTrackingAreas() {
@@ -486,13 +498,16 @@ private final class LibraryRailButton: NSView {
 
     /// For cra://debug?libraryRail: what the tile shows.
     var readout: String {
+        // The size the whole name needs at the label's width: more than its frame has means some of it is cut off.
+        let needs = label.cell?.cellSize(forBounds: NSRect(x: 0, y: 0, width: label.frame.width, height: 1000)) ?? .zero
+        let whole = needs.width <= label.frame.width + 0.5 && needs.height <= label.frame.height + 2
         func hex(_ c: NSColor?) -> String {
             guard let c = c?.usingColorSpace(.sRGB) else { return "none" }
             return String(format: "%02X%02X%02X/%.3f", Int((c.redComponent * 255).rounded()), Int((c.greenComponent * 255).rounded()),
                           Int((c.blueComponent * 255).rounded()), c.alphaComponent)
         }
         return "\(icon.readout) selected=\(selected ? "yes" : "no") tile=\(Int(bounds.width))x\(Int(bounds.height)) label=\(showsLabel ? "shown" : "dropped") tip=\(tip?.text ?? "none") wash=\(hex(wash.backgroundColor.flatMap(NSColor.init(cgColor:)))) "
-            + "washSize=\(Int(wash.frame.width))x\(Int(wash.frame.height)) ink=\(hex(label.textColor)) lines=\(hex(icon.primary)) inside=\(hex(icon.secondary))"
+            + "washSize=\(Int(wash.frame.width))x\(Int(wash.frame.height)) ink=\(hex(label.textColor)) lines=\(hex(icon.primary)) inside=\(hex(icon.secondary)) name=\(whole ? "whole" : "cut") nameLines=\(name.lines)"
     }
 }
 

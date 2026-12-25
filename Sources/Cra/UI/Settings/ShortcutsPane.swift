@@ -225,7 +225,8 @@ struct ShortcutsPane: View {
         let tint = a.id == selectedID ? ShortcutChipStyle.rowTint(conflict: conflict != nil) : 0
         return Button { choose(a.id) } label: { HStack(spacing: 8) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(tab?.title ?? L10n.lookup(a.name)).font(.system(size: Design.TypeSize.body)).lineLimit(1)
+                Text(tab?.title ?? L10n.lookup(a.name)).font(.system(size: Design.TypeSize.body))
+                    .lineLimit(tab == nil ? 2 : 1).multilineTextAlignment(.leading)
                 if let tab, !tab.subtitle.isEmpty {
                     Text(tab.subtitle).font(.system(size: Design.TypeSize.caption)).foregroundStyle(.secondary).lineLimit(1)
                 }

@@ -88,7 +88,7 @@ struct StepHeader: View {
             .font(.system(size: 29, weight: .regular, design: .serif))
             .tracking(-0.6)
             .foregroundStyle(c.title)
-            .lineLimit(1)
+            .lineLimit(1).minimumScaleFactor(0.7)
             .frame(width: ImportMetrics.columnWidth, height: 36, alignment: .leading)
             .offset(y: ImportMetrics.titleTop)
         Text(subtitle)
@@ -379,7 +379,7 @@ private struct BrowserCard: View {
                     Text(L10n.tr("An HTML file")).font(.system(size: 11)).foregroundStyle(c.caption).lineLimit(1)
                 } else if !available {
                     Text(source.isInstalled ? L10n.tr("Nothing to import") : L10n.tr("Not on this Mac"))
-                        .font(.system(size: 11)).foregroundStyle(c.caption).lineLimit(1)
+                        .font(.system(size: 11)).foregroundStyle(c.caption).lineLimit(2).fixedSize(horizontal: false, vertical: true)
                 } else if blocked {
                     Text(L10n.tr("Needs Full Disk Access")).font(.system(size: 11)).foregroundStyle(c.body)
                         .lineLimit(2).fixedSize(horizontal: false, vertical: true)
@@ -477,12 +477,12 @@ struct RowTitle: View {
     let title: String
     let caption: String
     let c: ImportColors
-    /// More than one for a caption that has to be read whole, however long its translation is.
-    var captionLines = 1
+    /// Two lines: a caption has to be read whole, however long its translation is.
+    private static let captionLines = 2
     var body: some View {
         VStack(alignment: .leading, spacing: 1) {
             Text(title).font(.system(size: 14, weight: .medium)).foregroundStyle(c.title).lineLimit(1)
-            Text(caption).font(.system(size: 12)).foregroundStyle(c.caption).lineLimit(captionLines)
+            Text(caption).font(.system(size: 12)).foregroundStyle(c.caption).lineLimit(Self.captionLines)
         }
     }
 }
@@ -530,7 +530,7 @@ struct CategoryTile: View {
                     }
                     .font(.system(size: 12)).foregroundStyle(c.caption).lineLimit(1).underline(hover)
                 } else {
-                    Text(category.detail).font(.system(size: 12)).foregroundStyle(c.caption).lineLimit(1)
+                    Text(category.detail).font(.system(size: 12)).foregroundStyle(c.caption).lineLimit(2)
                 }
             }
             Spacer(minLength: 4)
