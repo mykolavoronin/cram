@@ -130,7 +130,7 @@ extension MainWindowController {
 
     /// Where a popup from a URL-bar button hangs: under the toolbar, or, with the toolbar
     /// hidden, under the sidebar's URL pill (also while the sidebar floats in its panel).
-    private func urlBarBottomOnScreen() -> CGFloat? {
+    func urlBarBottomOnScreen() -> CGFloat? {
         guard !store.settings.showToolbar else { return toolbarBottomOnScreen()?.y }
         let host = shell.sidebarHost
         guard let w = host.window else { return nil }
