@@ -304,7 +304,7 @@ services pick their DRM by browser.
   places it, and scenario `safari-engine-notice` drives it.
 - **The Site Control Center**: on a WebKit page, a Protected Media card comes before the Extensions
   grid. It names the service, says why, and lists what that means here: you sign in once,
-  extensions can't reach the page, and Web Inspector opens instead of DevTools. The grid under it
+  whether any extension works on the page, and Web Inspector opens instead of DevTools. The grid under it
   works as the pinned buttons do: an extension with a popup opens it, one without is dimmed and says
   why, and pins work on both. ⌘E's picker goes only through the ones that open. Learn more opens
   crabrowser.app/help/protected-media. Its Ad Blocking switch pauses the site as on a Chromium
@@ -339,11 +339,39 @@ Chromium page. A list update reaches open pages from their next load. Not on Web
 (WebKit can't replace a response) and the AdShield and page-recovery helpers, which are Chromium's.
 Tested by `WebKitContentRulesTests` and `webkit-ad-blocking.scenario`.
 
+## Extensions
+
+On macOS 15.4 and later a WebKit page can run a profile's Chrome extensions through Apple's own web extension support
+(`WKWebExtension`), the one Safari's extensions use. It works on the page around the player. FairPlay and the video aren't
+touched, and nothing about how a service checks its DRM changes. `WebKitExtensionPages` (app) hosts it and
+`WebKitExtensionPlan` (CraCore) decides:
+
+- **Which run:** Bitwarden by itself, and any other extension once **Run on Safari’s Engine Pages** is ticked in its
+  right-click menu. The choices are in the data folder's `webkit-extensions.json`. Only extensions turned on in the
+  page's profile run (in incognito, those allowed there).
+- **A second copy:** WebKit loads the folder Chromium installed and keeps its storage apart, per profile. A password
+  manager signs in there once more. Its version follows Chromium's.
+- **What it may do:** the permissions and sites its manifest asks for, which were accepted when it was installed. If
+  Chrome's site access is anything but On All Sites, WebKit's copy gets no site by itself.
+- **No native messaging:** WebKit's copy can't reach an app on the Mac, so unlocking Bitwarden with Touch ID through its
+  desktop app doesn't work there. The master password or PIN does.
+- **Its tabs** are the profile's WebKit pages, all in one window. Chromium's tabs aren't listed.
+- **Its button** opens its popup on the page. A page of its own (options, a popped-out unlock) opens in a plain window. A
+  website it opens before its button was ever used is its welcome page, and stays shut.
+- **When WebKit can't load it**, `cra.log` says so and the button opens Chromium's popup as before.
+
+Not confirmed with a real account yet: Bitwarden filling a login on Netflix or Disney+, and 1Password at all, which is
+why it is off until ticked. `defaults write dk.kildahl.cra webKitExtensions -bool NO` turns all of it off.
+
+The other licensed route, Verified Media Path for Chromium's Widevine, would let these services play where every extension
+already runs. It needs a company, a licence agreement with Google and the costs under [Why](#why).
+
+Tested by `WebKitExtensionPlanTests`, `PolicyTests` and `webkit-extension-fill.scenario`.
+
 ## What a WebKit page doesn't have
 
-- **Chrome extensions**, including password managers' autofill: those services are signed into
-  once, by hand, from the password manager's own app, or by copying from its popup (a pinned
-  extension's popup still opens, in a window of its own).
+- **Chrome's own extensions.** WebKit runs copies of some (see [Extensions](#extensions)). The rest can't reach the
+  page: a login is typed by hand or copied from a password manager's popup, which still opens in a window of its own.
 - **Chromium's logins and cookies**: the first visit to a service signs in again. The exception
   is a page moved for a protected video on a mixed site, whose sign-in cookies are copied.
 - **Chromium's site settings, HTTPS-Only and fingerprinting protection**

@@ -93,14 +93,15 @@ extension LittleWindowController {
         let profile = pageProfileDirectory, incognito = isIncognito
         let available = ExtensionStore.shared.entries.filter { $0.isInstalled(inProfile: profile) }.map {
             ExtensionLaunch.Extension(id: $0.extensionID, popupPath: $0.popupPath, optionsPath: $0.optionsPath,
-                                      enabled: $0.isEnabled(inProfile: profile, incognito: incognito))
+                                      enabled: $0.isEnabled(inProfile: profile, incognito: incognito),
+                                      webKitRuns: WebKitExtensionPages.runs($0.extensionID))
         }
         let anchor = hangingFrom ?? NSPoint(x: window.frame.minX + puzzleMidX + 13, y: window.frame.maxY - LittleMetrics.barHeight)
         let onWebKitPage = browser.map { PageEngines.protectedMediaService(of: $0) != nil } ?? false
         CraLog.note("little extension \(id): run")
         func fallback(_ launch: ExtensionLaunch) {
             switch launch {
-            case .nothing, .runAction: break
+            case .nothing, .runAction, .runWebKitAction: break
             case .popupWindow(let url):
                 ExtensionPageWindow.open(url: url, anchor: anchor, app: app, owner: window, profilePath: ExtensionStore.profilePath(profile))
             case .openTab(let url): app.openInNormalWindow(url)
@@ -115,6 +116,11 @@ extension LittleWindowController {
                    let e = available.first(where: { $0.id == id }) {
                     fallback(ExtensionLaunch.fallback(e))
                 }
+            }
+        case .runWebKitAction:
+            guard let browser else { return }
+            if !WebKitExtensionPages.run(id, on: browser, from: anchor, in: window), let e = available.first(where: { $0.id == id }), e.popupPath != nil {
+                fallback(ExtensionLaunch.fallback(e))
             }
         case let launch: fallback(launch)
         }
