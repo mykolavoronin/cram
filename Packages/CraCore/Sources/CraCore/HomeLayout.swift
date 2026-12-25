@@ -121,9 +121,10 @@ public enum RiseLayout {
 
     /// The site cards' frames in a card `w`×`h` (top-left origin): one row centred under the bar's resting frame, up to
     /// FrequentSites.limit and as many as fit across; none when the row wouldn't fit under the bar with 16 pt to spare.
-    public static func siteFrames(cardWidth w: CGFloat, cardHeight h: CGFloat, count: Int) -> [CGRect] {
+    /// `drop`: how much lower they stand with something between (NewTabTiles.sitesDrop).
+    public static func siteFrames(cardWidth w: CGFloat, cardHeight h: CGFloat, count: Int, drop: CGFloat = 0) -> [CGRect] {
         let bar = barFrame(cardWidth: w, cardHeight: h)
-        let top = bar.maxY + barToSites
+        let top = bar.maxY + barToSites + drop
         guard count > 0, top + siteSize.height + 16 <= h else { return [] }
         let across = min(w - 48, sitesMaxWidth)
         let fit = max(0, Int(((across + siteGap) / (siteSize.width + siteGap)).rounded(.down)))

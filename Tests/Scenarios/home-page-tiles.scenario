@@ -1,0 +1,27 @@
+# The home page's tiles under its box (after Dia's new tab; not in Arc): a note takes the New Tab's place rather than
+# opening another, and with the Add button off the page has none.
+budget rss=900 stalls50=20
+seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true, "showToolbar": false, "searchSuggestions": false, "newTabOpens": "homePage"}
+cra://debug?windowSize=1280x800
+wait 2
+cra://debug?activate=1
+cra://debug?showAddButton=on
+wait 0.5
+cra://action/newTab
+wait 1
+cra://debug?newTabTile=list
+expect-log new tab tile list: Chat\|Note
+cra://debug?newTabTile=Note
+expect-log new tab tile Note: pressed$
+wait 1.5
+cra://debug?note=type:Fresh&as=home
+expect-log note home: title=Fresh text=Fresh$
+cra://debug?homePage=note
+expect-log home page note: shown=0
+cra://debug?showAddButton=off
+wait 0.5
+cra://action/newTab
+wait 1
+cra://debug?newTabTile=list
+expect-log new tab tile list: none$
+reject-log fault:
