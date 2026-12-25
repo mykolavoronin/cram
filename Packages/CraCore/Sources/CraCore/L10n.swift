@@ -146,3 +146,15 @@ public enum L10n {
         L10nLanguage.searchNames(english: english, translated: lookup(english))
     }
 }
+
+/// Here and not in ProductName.swift, which harnesses compile without L10n.
+extension ProductName {
+    /// `text`, looked up as `key`, under this app's name, unless it's about Cra itself.
+    static func apply(_ text: String, key: String, name: String) -> String {
+        if key == commandTitle, name != original { return text.replacingOccurrences(of: "cra", with: name.lowercased()) }
+        return aboutCra.contains(key) ? text : apply(text, name: name)
+    }
+
+    /// Settings ▸ AI ▸ Agents: the one text that names the shell command, "cram" in Cram (MCPCommandLineInstall.commandName).
+    static let commandTitle = L10n.key("The cra command")
+}

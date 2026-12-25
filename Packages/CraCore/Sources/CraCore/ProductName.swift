@@ -22,15 +22,6 @@ public enum ProductName {
         "This copy can’t use the Mac’s passkeys. Cra from crabrowser.app can.",
     ]
 
-    /// `text`, looked up as `key`, under this app's name, unless it's about Cra itself.
-    static func apply(_ text: String, key: String, name: String) -> String {
-        if key == commandTitle, name != original { return text.replacingOccurrences(of: "cra", with: name.lowercased()) }
-        return aboutCra.contains(key) ? text : apply(text, name: name)
-    }
-
-    /// Settings ▸ AI ▸ Agents: the one text that names the shell command, "cram" in Cram (MCPCommandLineInstall.commandName).
-    static let commandTitle = L10n.key("The cra command")
-
     /// `text` with the word "Cra" as `name`: "Quit Cra" is "Quit Cram", "Cra.app" is "Cram.app", while "Craft", "CraDev"
     /// and "CRA_DATA_DIR" stay. Turkish joins a suffix to the name's last sound, so the letter that parts two vowels
     /// goes when the name ends in a consonant: "Cra’yı" is "Cram’ı".
