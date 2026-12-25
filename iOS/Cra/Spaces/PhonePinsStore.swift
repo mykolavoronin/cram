@@ -2,7 +2,8 @@ import CraCore
 import Foundation
 
 /// This phone's "Pin to Space:" requests (`PhonePins` in CraCore): `phone-pins-<device>.json` beside the Mac's bundle in
-/// the sync folder. The phone writes only this file, never the Mac's; a Mac carries the requests out at its next look.
+/// each folder the phone reads one from, the iCloud Documents container's and the copy of the CloudKit zone, from which
+/// `CloudZone` sends it. The phone writes only this file, never the Mac's; a Mac carries the requests out at its next look.
 /// Every read and write runs on one queue, so a pick made while the Spaces are read is never lost.
 enum PhonePinsStore {
     private static let queue = DispatchQueue(label: "dk.kildahl.cra.phone-pins")
@@ -20,43 +21,57 @@ enum PhonePinsStore {
 
     /// The requests still waiting after a read of the Mac's sidebar and manifest (off the main thread): the rest are
     /// dropped from the file.
-    static func pending(in folder: URL, document: SidebarDocument?, handled: Set<UUID>) -> PhonePins {
+    static func pending(in folders: [URL], document: SidebarDocument?, handled: Set<UUID>) -> PhonePins {
         queue.sync {
-            var pins = load(in: folder)
+            var pins = load(in: folders)
             let waiting = pins.pending(document: document, handled: handled, now: Date())
             if waiting != pins.requests {
                 pins.requests = waiting
-                save(pins, in: folder)
+                save(pins, in: folders)
             }
             return pins
         }
     }
 
     /// Changes the requests and writes the file; `done` gets them on the main thread.
-    static func change(in folder: URL, _ body: @escaping (inout PhonePins) -> Void, done: @escaping (PhonePins) -> Void) {
+    static func change(in folders: [URL], _ body: @escaping (inout PhonePins) -> Void, done: @escaping (PhonePins) -> Void) {
         queue.async {
-            var pins = load(in: folder)
+            var pins = load(in: folders)
             body(&pins)
-            save(pins, in: folder)
+            save(pins, in: folders)
             DispatchQueue.main.async { done(pins) }
+        }
+    }
+
+    /// The requests and the file's bytes, for CloudZone to send (off the main thread).
+    static func file(in folders: [URL]) -> (pins: PhonePins, data: Data?) {
+        queue.sync {
+            let pins = load(in: folders)
+            return (pins, try? encoder.encode(pins))
         }
     }
 
     private static func file(in folder: URL) -> URL { folder.appendingPathComponent(PhonePins.fileName(device: device)) }
 
-    private static func load(in folder: URL) -> PhonePins {
+    private static func load(in folders: [URL]) -> PhonePins {
         if let current { return current }
-        var data: Data?
-        var error: NSError?
-        NSFileCoordinator().coordinate(readingItemAt: file(in: folder), options: [], error: &error) { data = try? Data(contentsOf: $0) }
-        let read = data.flatMap { try? decoder.decode(PhonePins.self, from: $0) } ?? PhonePins()
+        let read = MobileCloudZone.union(folders.compactMap { folder in
+            var data: Data?
+            var error: NSError?
+            NSFileCoordinator().coordinate(readingItemAt: file(in: folder), options: [], error: &error) { data = try? Data(contentsOf: $0) }
+            return data.flatMap { try? decoder.decode(PhonePins.self, from: $0) }
+        })
         current = read
         return read
     }
 
-    private static func save(_ pins: PhonePins, in folder: URL) {
+    private static func save(_ pins: PhonePins, in folders: [URL]) {
         current = pins
         guard let data = try? encoder.encode(pins) else { return }
+        for folder in folders { write(data, in: folder) }
+    }
+
+    private static func write(_ data: Data, in folder: URL) {
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         var error: NSError?
         NSFileCoordinator().coordinate(writingItemAt: file(in: folder), options: .forReplacing, error: &error) { url in
