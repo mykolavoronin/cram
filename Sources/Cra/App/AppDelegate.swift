@@ -1152,6 +1152,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         observeChanges(of: { [store] in store.settings.craBlocks(on: .webKit) }) {
             WebKitContentBlocking.shared.enabled = $0
         }
+        // Extensions installed, updated, switched or removed reach the copies Safari's engine runs.
+        observeChanges(of: { ExtensionStore.shared.entries }) { _ in WebKitExtensionPages.reconcile() }
         observeChanges(of: { [store] in
             (store.settings.adAwayEnabled ? ["adaway"] : []) + (store.settings.anudeepEnabled ? ["anudeep"] : [])
         }) {
@@ -2348,6 +2350,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         if c.isIncognito, !mainWindows.contains(where: \.isIncognito) {
             CraEngineRuntime.endIncognitoSession()
             WebKitStores.endIncognitoSession()
+            WebKitExtensionPages.endIncognitoSession()
             BoostZoomStore.shared.endIncognitoSession()
         }
         // AppKit makes the next window key on its own; until then actions go to the frontmost.

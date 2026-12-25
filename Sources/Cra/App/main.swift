@@ -125,6 +125,7 @@ MainActor.assumeIsolated {
         ProfileCleanup.removed = { name in
             MainActor.assumeIsolated {
                 WebKitStores.removeProfile(folderName: name)
+                WebKitExtensionPages.removeProfile(folderName: name)
                 BoostZoomStore.shared.removeProfile(folderName: name)
             }
         }

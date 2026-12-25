@@ -1,0 +1,35 @@
+# An extension that runs in Safari's engine (docs/protected-media.md, "Extensions"): on a DRM service's page its content
+# script gets an answer from its service worker, with the page as its active tab in a window, and its popup acts on the
+# page. It is off until the menu's Run on Safari's Engine Pages turns it on, on the open page too, and off again after.
+# The welcome page it opens as it is installed stays shut: Chromium's copy showed it. Needs macOS 15.4.
+# ${WEBKIT} is the fixture server as a DRM service.
+budget rss=1000 stalls50=30
+seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true, "showToolbar": true, "autoPictureInPictureSites": {"localhost": false}}
+cra://debug?installExtension=${FIXTURES}/WebKitFillExtension
+relaunch
+cra://debug?windowSize=1200x800
+cra://open?url=${WEBKIT}/page.html?n=fill
+expect-log loaded localhost \(HTTP 200\)
+cra://debug?pinExtension=${WEBKIT_FILL_EXTENSION_ID}
+wait 1
+cra://debug?cdp=Runtime.evaluate&params={"expression":"'off:'+document.documentElement.dataset.filled"}
+expect-log Cra cdp Runtime.evaluate .*"value":"off:undefined"
+
+cra://debug?webKitExtension=${WEBKIT_FILL_EXTENSION_ID}&on=1
+expect-log webkit extension [a-p]{8} 1\.0: running
+cra://action/reload
+until-log cra://debug?cdp=Runtime.evaluate&params={"expression":"'on:'+document.documentElement.dataset.filled"} Cra cdp Runtime.evaluate .*"value":"on:fixture,true,normal"
+reject-log localhost/welcome
+
+# The button runs WebKit's copy, not Chromium's popup in a window of its own.
+cra://debug?extensionAction=${WEBKIT_FILL_EXTENSION_ID}
+expect-log webkit extension [a-p]{8}: popup shown
+until-log cra://debug?cdp=Runtime.evaluate&params={"expression":"'popup:'+document.documentElement.dataset.popup"} Cra cdp Runtime.evaluate .*"value":"popup:filled"
+reject-log extension popup page in its own window
+
+cra://debug?webKitExtension=${WEBKIT_FILL_EXTENSION_ID}&on=0
+expect-log webkit extension [a-p]{8}: off
+cra://action/reload
+wait 2
+cra://debug?cdp=Runtime.evaluate&params={"expression":"'offAgain:'+document.documentElement.dataset.filled"}
+expect-log Cra cdp Runtime.evaluate .*"value":"offAgain:undefined"

@@ -164,6 +164,8 @@ extension AppDelegate {
             return true
         }
         if let id = dict["extensionAction"] { main.runExtensionAction(id); return true }
+        // webKitExtension=<id>&on=0|1: the menu's Run on Safari's Engine Pages.
+        if let id = dict["webKitExtension"] { WebKitExtensionPages.choose(dict["on"] != "0", for: id); return true }
         // extensionsMenuPick=<id>: the extension's row in the menu bar's Extensions menu, picked (#2434).
         if let id = dict["extensionsMenuPick"] {
             let menu = NSApp.mainMenu?.items.compactMap(\.submenu).first { $0.delegate is ExtensionsMenu }

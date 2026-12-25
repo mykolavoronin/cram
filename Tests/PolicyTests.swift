@@ -319,6 +319,21 @@ enum PolicyTests {
         expect(!ExtensionLaunch.runsOnWebKitPage(options), "without a popup its button dims there")
         expect(!ExtensionLaunch.runsOnWebKitPage(off), "and so does one turned off")
         expect(ExtensionLaunch.decide("pop", available: all, hasPage: true) == .runAction, "a Chromium page still runs Chrome's action")
+        extensionLaunchInWebKit()
+    }
+
+    /// An extension WebKit runs a copy of acts on the page itself, popup or not.
+    private static func extensionLaunchInWebKit() {
+        typealias E = ExtensionLaunch.Extension
+        let popup = E(id: "pop", popupPath: "popup.html", webKitRuns: true)
+        let bare = E(id: "bare", webKitRuns: true)
+        let off = E(id: "off", popupPath: "popup.html", enabled: false, webKitRuns: true)
+        let all = [popup, bare, off]
+        expect(ExtensionLaunch.decide("pop", available: all, hasPage: true, onWebKitPage: true) == .runWebKitAction, "WebKit runs its action")
+        expect(ExtensionLaunch.decide("bare", available: all, hasPage: true, onWebKitPage: true) == .runWebKitAction, "also without a popup")
+        expect(ExtensionLaunch.decide("off", available: all, hasPage: true, onWebKitPage: true) == .nothing, "never one turned off")
+        expect(ExtensionLaunch.decide("pop", available: all, hasPage: true) == .runAction, "on a Chromium page Chrome runs it")
+        expect(ExtensionLaunch.runsOnWebKitPage(bare) && !ExtensionLaunch.runsOnWebKitPage(off), "its button dims only when turned off")
     }
 
     /// PR #1646 (golfettina): NordPass's popup asks for the active tab and closes at once in a window with none
