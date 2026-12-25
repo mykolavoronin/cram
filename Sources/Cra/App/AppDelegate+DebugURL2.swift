@@ -129,6 +129,12 @@ extension AppDelegate {
             CraLog.note("pane picture \(dict["as"] ?? step): \(main.debugPanePicture(step))")
             return true
         }
+        // tabCard=open|close|keep:<title>|color:<name>|name:<text>|read&as=<label>: the open tab's card and what it does;
+        // cra.log says what the tab holds.
+        if let step = dict["tabCard"] {
+            CraLog.note("tab card \(dict["as"] ?? step): \(main.debugTabCard(step))")
+            return true
+        }
         // captureToEasel=1: the page's screenshot, then the capture menu's New Easel.
         if let how = dict["captureToEasel"] { main.debugCaptureToEasel(send: how == "send"); return true }
         // easelLive=<s>: the open easel's first capture shows the live website; <s> seconds later

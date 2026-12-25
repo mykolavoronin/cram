@@ -1552,6 +1552,12 @@ final class ShellView: NSView {
         return paneCards.lazy.compactMap { ($0.toolbarHost as? PaneToolbarView)?.picture(of: id) }.first
     }
 
+    /// The open tab's pill, in whichever bar has it.
+    var tabPill: TabPillView? {
+        layoutSubtreeIfNeeded()
+        return paneCards.lazy.compactMap { ($0.toolbarHost as? PaneToolbarView)?.shownTabPill }.first
+    }
+
     /// Scenarios: the first bar that has an Add button, that button pressed; false without one.
     func debugPressAdd() -> Bool {
         layoutSubtreeIfNeeded()

@@ -443,6 +443,8 @@ final class SidebarActions {
     /// A pane shrunk to its picture beside Add, and brought back (MinimizedPanes).
     var minimizePane: (UUID) -> Void = { _ in }
     var restorePane: (UUID) -> Void = { _ in }
+    /// The card of what the open tab holds, hung from its pill (TabCardController).
+    var showTabCard: (NSView) -> Void = { _ in }
     /// Split view: move a pane out into its own tab (Arc: "Separate Tab from Split").
     var separatePane: (UUID) -> Void = { _ in }
     /// Split view: put the panes in a layout from the pane's split menu, that pane the big one (Links ▸ "Stack panes in a split").

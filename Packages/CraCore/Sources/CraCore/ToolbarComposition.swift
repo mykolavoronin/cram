@@ -100,6 +100,8 @@ public struct ToolbarComposition: Equatable, Sendable {
         /// Dia's Add (`AppSettings.showAddButton`): a pill in Add Split View's place, a plain + in a split pane.
         case add
         case splitOptions
+        /// The tab's name and what it holds (TabPill), first in a tab of several things, with the Add button on.
+        case tabPill
         /// Shrinks the pane to a picture beside Add (MinimizedPanes), with the Add button on.
         case minimizePane
         /// A shrunk pane's picture: a click brings it back.
@@ -119,10 +121,11 @@ public struct ToolbarComposition: Equatable, Sendable {
     /// `reader`: Reader's button (#1202).
     /// `addButton`: Settings' "Show the Add button".
     /// `minimized`: the split's shrunk panes, on the bar that shows them.
+    /// `tabPill`: the tab holds several things and this is its first bar.
     public init(kind: Kind, inSplit: Bool, sidebarVisible: Bool, sidebarSide: SidebarSide = .left, focusedPane: Bool,
                 hovered: Bool = false, canGoBack: Bool, canGoForward: Bool, isLoading: Bool, pinnedExtensions: [String],
                 translatable: Bool = false, blockedPopups: Bool = false, reader: ReaderButton = .none,
-                addButton: Bool = false, minimized: [UUID] = []) {
+                addButton: Bool = false, minimized: [UUID] = [], tabPill: Bool = false) {
         // Arc's essential controls only: a split pane that neither has the focus nor the pointer.
         let essentialOnly = inSplit && !focusedPane && !hovered
         // Never in a split pane or an empty one.
@@ -140,6 +143,7 @@ public struct ToolbarComposition: Equatable, Sendable {
         case .developer:
             right += [.copyURL, .divider, .captureWindow, .capture, .secondDivider, .console, .network, .inspect]
         }
+        if tabPill, addButton { left.append(.tabPill) }
         // Arc's right end: pinned extensions, the Extensions button, then Split View (not in a
         // split); also on the no-tab bar. The developer bar has the Extensions button first.
         if !essentialOnly, kind != .emptyPane {
@@ -150,11 +154,11 @@ public struct ToolbarComposition: Equatable, Sendable {
             right += kind == .developer ? [.extensions] + pins : pins + [.extensions]
             // Reader, Cra's own: between the Extensions button and Split View (#1253), so Arc's buttons keep their places.
             if let item = reader.item, kind == .normal || kind == .developer { right.append(item) }
-            right += minimized.map(Item.minimizedPane)
+            right += minimized.suffix(PanePicture.inBar).map(Item.minimizedPane)
             let adds = addButton && (kind == .normal || kind == .developer)
             if adds { right.append(.add) } else if !inSplit { right.append(.addSplit) }
         } else {
-            right += minimized.map(Item.minimizedPane)
+            right += minimized.suffix(PanePicture.inBar).map(Item.minimizedPane)
         }
         reloadMenu = left.contains { if case .reload(_, true) = $0 { true } else { false } }
         if inSplit {

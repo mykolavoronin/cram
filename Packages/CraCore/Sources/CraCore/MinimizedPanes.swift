@@ -45,9 +45,15 @@ extension SplitData {
 
 /// How the picture of a shrunk pane looks and flies.
 public enum PanePicture {
-    /// The picture in the bar, the whole of it a button.
-    public static let size = CGSize(width: 40, height: 24)
+    /// The picture in the bar.
+    public static let size = CGSize(width: 56, height: 22)
     public static let radius: CGFloat = 6
+    /// What it is, a site's icon on a small card, over the picture's top left corner and this far past it.
+    public static let badge: CGFloat = 14, overhang: CGFloat = 4
+    /// The button: the picture and what of the badge is past it.
+    public static let button = CGSize(width: size.width + overhang, height: size.height + overhang)
+    /// The bar shows the ones folded last; the tab's card has them all.
+    public static let inBar = 3
     /// The hairline round it, so a white page shows on a white bar.
     public static let edge: CGFloat = 0.18
     /// The flight ends when the settle spring is within a point of its place.
