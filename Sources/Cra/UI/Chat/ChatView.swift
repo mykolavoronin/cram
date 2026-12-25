@@ -369,7 +369,7 @@ final class ChatView: NSView {
         if !rows.isEmpty {
             offers = []
         } else if engine != nil {
-            greeting.stringValue = tabs.isEmpty ? L10n.tr("What’s on your mind?") : L10n.tr("Ask about what you’re reading")
+            greeting.stringValue = ChatPages.greeting(tabs)
             offers = ChatPages.suggestions(session.chat.reads, pages: tabs.count).map { text in (text, { [weak self] in self?.offer(text) }) }
         } else {
             let tools = ChatModel.tools

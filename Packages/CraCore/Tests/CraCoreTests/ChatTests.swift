@@ -119,6 +119,16 @@ struct ChatTests {
         #expect(ChatPages.label([page, other]) == "2 tabs")
     }
 
+    /// An empty chat names the one page or note it reads (Elena's recording of Dia, 25 Dec 2026).
+    @Test func anEmptyChatNamesWhatItReads() {
+        func tab(_ title: String) -> ChatPages.Tab { .init(id: UUID(), url: "https://a.com/", title: title) }
+        #expect(ChatPages.greeting([]) == "What’s on your mind?")
+        #expect(ChatPages.greeting([tab("Lisbon plan")]) == "Ask about Lisbon plan")
+        #expect(ChatPages.greeting([tab("a"), tab("b")]) == "Ask about what you’re reading")
+        let long = ChatPages.greeting([tab(String(repeating: "word ", count: 40))])
+        #expect(long.count < 64 && long.hasSuffix("word…"))
+    }
+
     @Test func aChatNeverPicksACompanyByItself() {
         let both: Set<MaxEngine> = [.claude, .codex]
         #expect(ChatEngine.pick(chosen: nil, max: .appleIntelligence, installed: both) == nil)

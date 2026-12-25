@@ -191,6 +191,19 @@ public enum ChatPages {
         return pages.count == 1 ? (first.title.isEmpty ? first.url : first.title) : L10n.plural("%lld tabs", pages.count)
     }
 
+    /// The words over an empty chat: they name the page or note it reads, as Dia's do, or say that it reads several. A long
+    /// title is cut, since the greeting is set large.
+    public static func greeting(_ pages: [Tab]) -> String {
+        guard let name = label(pages) else { return L10n.tr("What’s on your mind?") }
+        guard pages.count == 1 else { return L10n.tr("Ask about what you’re reading") }
+        guard name.count > nameLimit else { return L10n.tr("Ask about \(name)") }
+        // At a word's end where it has one.
+        let cut = name.prefix(nameLimit), words = cut.lastIndex(of: " ").map { cut[..<$0] } ?? cut
+        return L10n.tr("Ask about \(words + "…")")
+    }
+
+    private static let nameLimit = 48
+
     /// What an empty chat offers to ask.
     public static func suggestions(_ reads: Chat.Reads, pages: Int) -> [String] {
         if pages > 1 { return [L10n.tr("Compare these tabs"), L10n.tr("Summarize all of them"), L10n.tr("Which one should I read first?")] }
