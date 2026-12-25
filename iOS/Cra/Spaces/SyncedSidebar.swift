@@ -23,6 +23,8 @@ enum SyncedSidebar {
         var pins: PhonePins
         /// The Mac's Settings ▸ Tabs ▸ "More folder icons", which decides how its folders' icons are drawn (#1446).
         var moreFolderIcons = true
+        /// The Mac's Settings ▸ Design ▸ Sidebar ▸ "Space icons": the shapes its spaces' icons are drawn in.
+        var spaceIconShape = SpaceIconShape.arc
 
         var shown: SidebarDocument { pins.applied(to: document, handled: handled, now: Date()) }
     }
@@ -106,6 +108,7 @@ enum SyncedSidebar {
     private static func remember(_ found: Found) -> State {
         guard let read = found.mac else { return found.state }
         mac = read
+        SpaceIconLook.shared.show(read.spaceIconShape)
         keepSpacesForTheShareSheet(read.document)
         NotificationCenter.default.post(name: changed, object: nil)
         return .spaces(read.shown)
@@ -298,7 +301,7 @@ enum SyncedSidebar {
         // `-CraSyncDelay <seconds>`: a read as slow as a phone's iCloud can be, for a test.
         if let delay = LaunchOptions.value("CraSyncDelay").flatMap(Double.init) { Thread.sleep(forTimeInterval: delay) }
         let container = folder, zone = CloudZone.folder, folders = [container, zone].compactMap { $0 }
-        if LaunchOptions.value("CraSyncDir") == "demo" { return found(demoDocument, handled: [], in: folders, moreFolderIcons: true) }
+        if LaunchOptions.value("CraSyncDir") == "demo" { return found(demoDocument, handled: [], in: folders, moreFolderIcons: true, spaceIconShape: .arc) }
         let documents = container.flatMap(bundle), fetched = zone.flatMap(bundle)
         let source = MobileCloudZone.source(zone: fetched?.manifest?.writtenAt, documents: documents?.manifest?.writtenAt, hasDocuments: documents != nil)
         guard let shown = source == .zone ? fetched : documents else {
@@ -306,7 +309,8 @@ enum SyncedSidebar {
         }
         // The requests a Mac handled: what either manifest lists, as the older one may be a Mac's that handled it first.
         let handled = [documents, fetched].reduce(into: Set<UUID>()) { $0.formUnion($1?.manifest?.phonePinsHandled.keys.map { $0 } ?? []) }
-        return found(shown.document, handled: handled, in: folders, moreFolderIcons: MobileSpaces.macMoreFolderIcons(settings: shown.settings))
+        return found(shown.document, handled: handled, in: folders, moreFolderIcons: MobileSpaces.macMoreFolderIcons(settings: shown.settings),
+                     spaceIconShape: MobileSpaces.macSpaceIconShape(settings: shown.settings))
     }
 
     private struct MacBundle {
@@ -336,10 +340,11 @@ enum SyncedSidebar {
         return MacBundle(document: document, manifest: manifest, settings: coordinatedRead(settings))
     }
 
-    private static func found(_ document: SidebarDocument, handled: Set<UUID>, in folders: [URL], moreFolderIcons: Bool) -> Found {
+    private static func found(_ document: SidebarDocument, handled: Set<UUID>, in folders: [URL], moreFolderIcons: Bool,
+                              spaceIconShape: SpaceIconShape) -> Found {
         let pins = PhonePinsStore.pending(in: folders, document: document, handled: handled)
         return Found(state: .spaces(document), mac: Mac(folders: folders, document: document, handled: handled, pins: pins,
-                                                        moreFolderIcons: moreFolderIcons))
+                                                        moreFolderIcons: moreFolderIcons, spaceIconShape: spaceIconShape))
     }
 
     private static func coordinatedRead(_ url: URL) -> Data? {

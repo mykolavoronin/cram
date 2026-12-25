@@ -130,6 +130,12 @@ public enum SpaceDock {
         lit ? 0.5 : (dark ? 0.18 : 0.25)
     }
 
+    /// How far an icon that isn't lit steps back: its opacity and saturation, 1 and 1 when it is. Arc greys an emoji and
+    /// its one-ink symbols; an icon in its space's colour (SpaceIconTone, not in Arc) keeps it, or the row would be grey.
+    public static func dimmed(coloured: Bool) -> (opacity: CGFloat, saturation: CGFloat) {
+        coloured ? (0.75, 1) : (0.45, 0.2)
+    }
+
     /// What a space's cell draws. `isOpen`: the space holds the wide cell (`wide`), which is the
     /// open space unless another one is hovered.
     public static func mark(for icon: SpaceIcon, isOpen: Bool, squeezed: Bool) -> SpaceDockMark {

@@ -79,8 +79,8 @@
 #2320  Tests/Scenarios/pip-opted-out.scenario  689d80ff71c7
 #2320  Tests/Scenarios/sidebar-spring-loading.scenario  710f083b5d94
 #2320  Tests/Scenarios/site-controls-pip-blocked.scenario  b32e5290fcc4
-#2320  Tests/Scenarios/space-emoji-search.scenario  f6b96ce74950
-#2320  Tests/Scenarios/space-emoji-skin-tones.scenario  00166051308a
+#2320  Tests/Scenarios/space-emoji-search.scenario  dc49e9250a24
+#2320  Tests/Scenarios/space-emoji-skin-tones.scenario  2589b0482a4d
 #2320  Tests/Scenarios/space-icon-picker-stays-open.scenario  f2e483526a86
 #2320  Tests/Scenarios/split-address-bar-over-pane.scenario  4bcf033996e5
 #2320  Tests/Scenarios/split-divider-double-click.scenario  f5f913fa7496

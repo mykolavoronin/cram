@@ -54,7 +54,7 @@ enum SafariImporter {
             var skipped: [ImportSkip] = []
             let (favorites, folders) = bookmarks(html: html, skip: { skipped.append($0) })
             let pinned = favorites + folders
-            if !pinned.isEmpty { plan.spaces.append(ImportedSpace(title: "Safari", emoji: "🧭", theme: nil, pinned: pinned, skipped: skipped)) }
+            if !pinned.isEmpty { plan.spaces.append(ImportedSpace(title: "Safari", emoji: "", symbol: "safari.fill", theme: nil, pinned: pinned, skipped: skipped)) }
             else { plan.skipped = skipped }
         }
         let logins = (try? String(contentsOf: root.appendingPathComponent("Passwords.csv"), encoding: .utf8)).map(PasswordCSV.logins) ?? []

@@ -75,6 +75,7 @@ final class SidebarStore {
 
     var settings = AppSettings() {
         didSet {
+            SpaceIconLook.shared.show(settings.spaceIconShape)
             guard !isLoadingInitialState else { return }
             // Deliver the disable edge inline, including master-switch/replacement and same-turn off/on.
             if oldValue.askOnPage && !settings.askOnPage {
@@ -419,6 +420,9 @@ extension SidebarStore {
         let rawSettings = settingsStore.load(or: { AppSettings() })
         var loaded = rawSettings
         loaded.migrateToolbarDefault(arcShowsToolbar: ArcImporter.showsToolbar)
+        // Once, after the update that draws Arc's icons: 🌱 becomes the leaf, 🏠 the house.
+        let renewedIcons = loaded.migrateSpaceEmoji(Array(spaces.values))
+        for space in renewedIcons { spaces[space.id] = space }
         settings = loaded
         // Settings ▸ General ▸ "Reset pinned tabs when Cra opens" (PinnedLaunchReset): back on their pinned pages before
         // any page loads, so the selected one opens there too.
@@ -441,6 +445,7 @@ extension SidebarStore {
         settings.sharedFavorites ? shareFavorites() : unshareFavorites()
         tabsAtLaunch = Set(allTabs().map(\.id))
 
+        if !renewedIcons.isEmpty { scheduleSidebarSave() }
         if settings != rawSettings { scheduleSettingsSave() }
         if !loadedPrefs.windows.isEmpty && prefs.withoutIncognito != loadedPrefs.withoutIncognito {
             schedulePrefsSave()

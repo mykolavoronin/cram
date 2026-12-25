@@ -21,7 +21,7 @@ extension MainWindowController {
             SpaceIconImage.setPicture(data, space: id, in: store)
             close()
         }
-        let picker = SpaceIconPicker(current: space.emoji, currentSymbol: space.symbol, currentImage: space.iconImage,
+        let picker = SpaceIconPicker(current: space.emoji, currentSymbol: space.symbol, currentImage: space.iconImage, opensOnIcons: true,
                                      onPick: { set(.emoji($0)) }, onPickSymbol: { set(.symbol($0)) },
                                      onPickImage: pickImage, currentImageTinted: space.tintsIconImage,
                                      onTintImage: { on in
@@ -29,7 +29,9 @@ extension MainWindowController {
                                          s.iconImageTinted = on ? true : nil
                                          store.updateSpace(s)
                                      },
-                                     onRemove: { set(.none); close() }, onReturn: close)
+                                     onRemove: { set(.none); close() }, onReturn: close,
+                                     footer: AnyView(SpaceColorRow(current: space.theme) { [weak self] in self?.recolour(space: id, with: $0) }),
+                                     footerWidth: SpaceColorRow.width)
         // A fixed size: NSPopover placed itself for the hosting view's first, larger size and then
         // shrank toward its bottom-left corner, which left it 52 pt low with the arrow off-centre.
         let host = NSHostingController(rootView: picker)
@@ -47,6 +49,13 @@ extension MainWindowController {
         // Arc's arrow tip sits a point higher, at the icon box's last row.
         rect.origin.y += content.isFlipped ? -1 : 1
         popover.show(relativeTo: rect, of: content, preferredEdge: content.isFlipped ? .maxY : .minY)
+    }
+
+    /// The colour row under the icon picker: the space's theme on `colour` (SpaceColorPresets.recoloured).
+    func recolour(space id: UUID, with colour: String) {
+        guard var s = store.space(id) else { return }
+        s.theme = SpaceColorPresets.recoloured(s.theme, with: colour)
+        store.updateSpace(s)
     }
 
     /// Rename Space… from the list's empty part, the top bar, the dock, the Library and the menu bar: Arc 1.176.0's

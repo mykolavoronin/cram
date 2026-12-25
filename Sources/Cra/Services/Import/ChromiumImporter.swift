@@ -61,7 +61,7 @@ enum ChromiumImporter {
         var plan = ImportPlan(source: browser)
         for p in profiles {
             let title = profiles.count == 1 ? browser : "\(browser) · \(p.name)"
-            var space = ImportedSpace(title: title, emoji: "🌐", theme: nil)
+            var space = ImportedSpace(title: title, emoji: "", symbol: "globe", theme: nil)
             space.historyFolder = p.id
             var skipped: [ImportSkip] = []
             let bm = bookmarks(profile: p.dir, skip: { skipped.append($0) })

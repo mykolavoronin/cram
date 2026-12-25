@@ -4,6 +4,14 @@
 # Victor decided on 23 Dec 2026: it closed before). Cra picked the yellow one at once.
 # Esc closes only the strip. An emoji with one look is still picked by its click. EmojiCatalogTests has the tones.
 budget rss=800 stalls50=20
+# A space with an emoji for its icon, so the picker opens on the Emoji tab.
+cra://action/newSpace
+wait 1
+cra://debug?spaceCreation=type:Emoji
+cra://debug?spaceCreation=icon:%F0%9F%8E%AE
+cra://debug?spaceCreation=create
+expect-log space creation made
+wait 4
 cra://open?url=${PAGE}?n=space-emoji-skin-tones
 expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
 wait 1

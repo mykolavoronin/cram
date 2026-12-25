@@ -328,24 +328,29 @@ struct SpacesView: View {
     private func iconRow(_ spaces: [MobileSpaces.SpaceView], palette: Palette) -> some View {
         HStack(spacing: MobileSpaceBar.spacing) {
             ForEach(spaces) { space in
+                // Its Space's own colour, as in the Mac's dock (SpaceIconTone); an emoji or a picture has its own.
+                let tone = iconTone(space, among: spaces, lightText: palette.lightText)
+                let dimmed = SpaceDock.dimmed(coloured: tone != nil)
                 Button { model.selected = space.id } label: {
                     Group {
                         if let data = space.iconImage, let picture = UIImage(data: data) {
                             // The Space's own picture, tinted in the sheet's ink when the Mac tints it.
                             if space.iconImageTinted {
                                 Image(uiImage: picture.withRenderingMode(.alwaysTemplate)).resizable().interpolation(.high)
-                                    .scaledToFit().frame(width: 20, height: 20).foregroundStyle(palette.text)
+                                    .scaledToFit().frame(width: 20, height: 20).foregroundStyle(tone ?? palette.text)
                             } else {
                                 Image(uiImage: picture).resizable().interpolation(.high).scaledToFit().frame(width: 20, height: 20)
                             }
+                        } else if let glyph = space.symbol.flatMap(SpaceIconGlyph.ionicon), let font = Ionicons.font(size: 21, shape: SpaceIconLook.shared.shape) {
+                            Text(glyph.character).font(font).foregroundStyle(tone ?? palette.text)
                         } else if let symbol = space.symbol, UIImage(systemName: symbol) != nil {
-                            Image(systemName: symbol).font(.system(size: 17, weight: .semibold)).foregroundStyle(palette.text)
+                            Image(systemName: symbol).font(.system(size: 17, weight: .semibold)).foregroundStyle(tone ?? palette.text)
                         } else {
                             Text(space.emoji.isEmpty ? "•" : space.emoji).font(.system(size: 20))
                         }
                     }
-                    .saturation(space.id == model.selected ? 1 : 0.3)
-                    .opacity(space.id == model.selected ? 1 : 0.45)
+                    .saturation(space.id == model.selected || tone != nil ? 1 : 0.3)
+                    .opacity(space.id == model.selected ? 1 : dimmed.opacity)
                     .frame(width: MobileSpaceBar.icon, height: MobileSpaceBar.icon)
                     // Centred 39 pt under the bar's top edge, past the middle of its 50.
                     .offset(y: 14)
@@ -358,6 +363,13 @@ struct SpacesView: View {
                 .id(space.id)
             }
         }
+    }
+
+    private func iconTone(_ space: MobileSpaces.SpaceView, among spaces: [MobileSpaces.SpaceView], lightText: Bool) -> Color? {
+        guard space.iconImage == nil ? space.symbol != nil : space.iconImageTinted else { return nil }
+        let open = spaces.first { $0.id == model.selected } ?? space
+        return SpaceIconTone.tone(of: space.theme, over: open.theme, systemDark: scheme == .dark, lightInk: lightText)
+            .map { Color(.sRGB, red: $0.r, green: $0.g, blue: $0.b) }
     }
 
     /// `-CraFolderGlyphReadout YES`: what the bar draws for a Space, for a UI test: "picture" (", tinted"), its
@@ -604,16 +616,32 @@ private struct FolderEmblem: View {
     }
 }
 
-/// The Ionicons font the Mac draws Arc's folder icons in, bundled with the app.
-private enum Ionicons {
-    private static let graphics: CGFont? = {
-        guard let url = Bundle.main.url(forResource: "Ionicons", withExtension: "ttf"),
-              let provider = CGDataProvider(url: url as CFURL) else { return nil }
-        return CGFont(provider)
+/// The Ionicons font the Mac draws Arc's folder and space icons in, and the rounder one it can draw space icons in
+/// (SpaceIconShape), bundled with the app.
+enum Ionicons {
+    private static let graphics: [SpaceIconShape: CGFont] = {
+        var fonts: [SpaceIconShape: CGFont] = [:]
+        for shape in SpaceIconShape.allCases {
+            guard let url = Bundle.main.url(forResource: shape.font, withExtension: "ttf"),
+                  let provider = CGDataProvider(url: url as CFURL) else { continue }
+            fonts[shape] = CGFont(provider)
+        }
+        return fonts
     }()
 
-    static func font(size: CGFloat) -> Font? {
-        graphics.map { Font(CTFontCreateWithGraphicsFont($0, size, nil, nil)) }
+    static func font(size: CGFloat, shape: SpaceIconShape = .arc) -> Font? {
+        graphics[shape].map { Font(CTFontCreateWithGraphicsFont($0, size, nil, nil)) }
+    }
+
+    /// A Space's icon as a menu's template image; nil when it is an SF Symbol of its own.
+    static func image(forSymbol symbol: String, side: CGFloat) -> UIImage? {
+        guard let graphics = graphics[SpaceIconLook.shared.shape], let glyph = SpaceIconGlyph.ionicon(forSymbol: symbol) else { return nil }
+        let font = CTFontCreateWithGraphicsFont(graphics, side, nil, nil) as UIFont
+        let text = NSAttributedString(string: glyph.character, attributes: [.font: font])
+        return UIGraphicsImageRenderer(size: CGSize(width: side, height: side)).image { _ in
+            let size = text.size()
+            text.draw(at: CGPoint(x: (side - size.width) / 2, y: (side - size.height) / 2))
+        }.withRenderingMode(.alwaysTemplate)
     }
 }
 

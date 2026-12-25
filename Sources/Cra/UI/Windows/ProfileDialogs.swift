@@ -242,7 +242,11 @@ private struct SpaceProfileIcon: View {
                 } else if let symbol = space.symbol {
                     SpaceSymbolImage(name: symbol, size: 26, weight: .medium).foregroundStyle(.white)
                 } else {
-                    Text(space.emoji.isEmpty ? "🌱" : space.emoji).font(.system(size: 30))
+                    if space.emoji.isEmpty, let symbol = SpaceIcon.newSpace.symbol {
+                        SpaceSymbolImage(name: symbol, size: 26, weight: .medium).foregroundStyle(.white)
+                    } else {
+                        Text(space.emoji).font(.system(size: 30))
+                    }
                 }
             }
             .frame(width: 62, height: 62)

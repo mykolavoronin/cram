@@ -36,7 +36,7 @@ enum FirefoxImporter {
     static func plan(browser: String, root: URL) throws -> ImportPlan {
         guard let profile = defaultProfile(root: root) else { throw ImportError.notFound(browser) }
         var plan = ImportPlan(source: browser)
-        var space = ImportedSpace(title: browser, emoji: "🦊", theme: nil)
+        var space = ImportedSpace(title: browser, emoji: "", symbol: "globe", theme: nil)
         var skipped: [ImportSkip] = []
         if let db = SQLiteSnapshot(copying: profile.appendingPathComponent("places.sqlite")) {
             space.pinned = bookmarks(db, skip: { skipped.append($0) })
