@@ -6,6 +6,8 @@
 budget rss=700 stalls50=10
 cra://debug?installExtension=${FIXTURES}/PasskeyExtension
 relaunch
+# The extension registers its run-time script as Cra starts, as in Chrome: a page opened before that (a slow Mac) has none.
+wait 5
 cra://open?url=${ORIGIN}/passkey-get.html
 expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
 wait 3

@@ -139,6 +139,8 @@ jobs:
           # The repository variable CRA_ALLOW_OLD_ENGINE=1 ships the pinned engine past release.sh's check
           # (docs/release.md). Delete the variable after the release.
           CRA_ALLOW_OLD_ENGINE: ${{ vars.CRA_ALLOW_OLD_ENGINE }}
+          # Fewer Crams side by side than on a desk's Mac: six at once stalled for seconds here and lost races.
+          CRA_LANES: 3
         run: scripts/release.sh
 
       - name: Keep a pending notarization

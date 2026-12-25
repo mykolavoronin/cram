@@ -28,4 +28,5 @@ cra://debug?docPipDrop=bottom
 expect-log pip: document window let go at 10,-
 wait 2
 cra://debug?docPip=bottom
-expect-log Cra docPip bottom: windows=1 frame=10,10,.* onScreen=1
+# 10 pt over the bottom of the room for windows, which a Dock standing there makes higher.
+expect-log Cra docPip bottom: windows=1 frame=10,[1-9][0-9]*,.* onScreen=1
