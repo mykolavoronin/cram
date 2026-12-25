@@ -26,6 +26,14 @@ struct AutopilotPolicyTests {
         (p ?? policy()).decide(AutopilotAction(.press, text: key), target: target, pageURL: page)
     }
 
+    /// A saved prompt run with the focus in a chat works on the page beside it, not on nothing (25 Dec 2026).
+    @Test func aSavedPromptStartsOnThePageBesideAChat() {
+        #expect(AutopilotPolicy.startPage(of: ["cra://chat/1", Self.shop]) == 1)
+        #expect(AutopilotPolicy.startPage(of: [Self.other, Self.shop]) == 0)
+        #expect(AutopilotPolicy.startPage(of: ["cra://chat/1", ""]) == nil)
+        #expect(AutopilotPolicy.startPage(of: []) == nil)
+    }
+
     func link(_ href: String, _ name: String = "Kettles", downloads: Bool = false) -> AutopilotTarget {
         AutopilotTarget(tag: "a", name: name, href: href, downloads: downloads)
     }

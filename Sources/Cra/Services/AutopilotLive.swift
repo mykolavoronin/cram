@@ -73,7 +73,7 @@ extension AppDelegate {
     }
 
     /// Whether the person is in Cram, looking at a browser window.
-    private var isLookedAt: Bool { NSApp.isActive && main?.window?.isVisible == true }
+    private var isLookedAt: Bool { AutopilotDebug.isActive && main?.window?.isVisible == true }
 
     /// The window and tab with the chat `run` was given in.
     private func chat(of run: UUID) -> (window: MainWindowController, tab: UUID)? {
@@ -205,10 +205,13 @@ extension MainWindowController {
         window?.isVisible == true && selectedTabID.map { $0 == tab || store.paneTabIDs(for: $0).contains(tab) } == true
     }
 
-    /// The tab in front as a task's start: nil fields without a web page there.
+    /// The page a saved prompt starts on (AutopilotPolicy.startPage): nil fields without one in front.
     private var autopilotStart: (tab: UUID?, url: String?) {
-        guard let id = selectedTabID, let url = store.item(id)?.tab?.url, AutopilotPolicy.canStart(on: url) else { return (nil, nil) }
-        return (id, url)
+        guard let current = selectedTabID else { return (nil, nil) }
+        let panes = store.paneTabIDs(for: current)
+        let shown = ([current] + panes.filter { $0 != current }).map { store.item($0)?.tab?.url ?? "" }
+        guard let at = AutopilotPolicy.startPage(of: shown) else { return (nil, nil) }
+        return (([current] + panes.filter { $0 != current })[at], shown[at])
     }
 
     /// Autopilot…: the page to write a task on, beside the page it is about. Off, or without a tool, Settings ▸ Max shows what is missing.
