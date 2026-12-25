@@ -1,19 +1,20 @@
 #!/bin/bash
 # Makes a release the Stable channel's (GitHub #476, docs/release.md "Channels"):
-#   scripts/promote.sh 0.1.46            rewrite the feeds on the latest release, set scripts/stable-version and
+#   scripts/promote.sh 0.1.46            rewrite the feeds on the latest release, set scripts/cram-stable-version and
 #                                        commit it with scripts/feed-counts.tsv (push main afterwards)
 #   scripts/promote.sh 0.1.46 --dry-run  write them to build/promote and upload nothing
 # The latest GitHub release carries the feeds every Cra reads (releases/latest/download/...): appcast.xml
 # (the newest release for engine builds, then Stable) and appcast-stable.xml (Stable alone), each per CPU.
 # Promoting rewrites both from the two releases' own appcasts, so the signatures stay the ones the releases
-# were signed with. The next release carries Stable forward from scripts/stable-version, so push the commit.
+# were signed with. The next release carries Stable forward from scripts/cram-stable-version, so push the commit.
 # Uploading over the feeds starts their download counts over, so their counts go to scripts/feed-counts.tsv first.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+source scripts/release-config.sh
 VERSION="${1:?usage: scripts/promote.sh <version> [--dry-run]}"
 VERSION="${VERSION#v}"
 DRY="${2:-}"
-REPO=crabrowser/cra
+REPO="$CRA_REPO"
 
 LATEST="$(gh release view -R "$REPO" --json tagName -q .tagName)"
 NEWEST="${LATEST#v}"
@@ -62,13 +63,14 @@ if [ "$DRY" = "--dry-run" ]; then
 fi
 printf '%s\n' "$COUNTS" >> scripts/feed-counts.tsv
 gh release upload -R "$REPO" "$LATEST" --clobber "$OUT"/appcast*.xml
-printf '%s\n' "$VERSION" > scripts/stable-version
+printf '%s\n' "$VERSION" > "$CRA_STABLE_FILE"
 # Committed here, those two files only (a shared checkout may hold other work), so the counts and the
-# Stable version can't be left behind. Pushing stays yours: the next release reads stable-version from main.
+# Stable version can't be left behind. Pushing stays yours: the next release reads cram-stable-version from main.
 if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+  git add -- "$CRA_STABLE_FILE"   # new the first time
   git commit -q -m "Stable is Cra $VERSION" -m "scripts/promote.sh: feeds on $LATEST; their download counts before the upload are in scripts/feed-counts.tsv." \
-    -- scripts/stable-version scripts/feed-counts.tsv
+    -- "$CRA_STABLE_FILE" scripts/feed-counts.tsv
   echo "Stable is Cra $VERSION (feeds on $LATEST), committed as $(git rev-parse --short HEAD). Push main before the next release."
 else
-  echo "Stable is Cra $VERSION (feeds on $LATEST). Commit scripts/stable-version and scripts/feed-counts.tsv."
+  echo "Stable is Cra $VERSION (feeds on $LATEST). Commit $CRA_STABLE_FILE and scripts/feed-counts.tsv."
 fi
