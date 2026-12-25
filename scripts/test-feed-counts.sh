@@ -1,6 +1,6 @@
 #!/bin/bash
 # scripts/promote.sh keeps the latest release's feed download counts in scripts/feed-counts.tsv before it uploads
-# over the feeds, which starts GitHub's counts over, and commits them with scripts/stable-version (docs/release.md,
+# over the feeds, which starts GitHub's counts over, and commits them with scripts/cram-stable-version (docs/release.md,
 # "Channels"). Runs promote.sh in a git copy of the scripts with a stand-in gh, so nothing reaches GitHub and the
 # real repository is never touched.
 set -euo pipefail
@@ -11,8 +11,7 @@ trap 'rm -rf "$DIR"' EXIT
 
 REPO_COPY="$DIR/repo"
 mkdir -p "$REPO_COPY/scripts" "$DIR/bin"
-cp scripts/promote.sh scripts/feed-counts.sh scripts/appcast-feeds.py "$REPO_COPY/scripts/"
-echo 0.1.40 > "$REPO_COPY/scripts/stable-version"
+cp scripts/promote.sh scripts/feed-counts.sh scripts/appcast-feeds.py scripts/release-config.sh "$REPO_COPY/scripts/"
 grep '^#' scripts/feed-counts.tsv > "$REPO_COPY/scripts/feed-counts.tsv"
 export GIT_AUTHOR_NAME=Test GIT_AUTHOR_EMAIL=test@example.com GIT_COMMITTER_NAME=Test GIT_COMMITTER_EMAIL=test@example.com
 git -C "$REPO_COPY" init -q
@@ -42,7 +41,7 @@ case "\$1 \$2" in
     else cp "$ROOT/Tests/Fixtures/Appcast/stable.xml" "\$dest/\$pattern"; fi ;;
   "release upload")
     echo "kept before upload: \$(grep -vc '^#' "$REPO_COPY/scripts/feed-counts.tsv")" >> "$LOG" ;;
-  "api repos/crabrowser/cra/releases/tags/v0.1.46")
+  "api repos/mykolavoronin/cram/releases/tags/v0.1.46")
     cat <<'JSON'
 {"assets": [
   {"name": "appcast.xml", "download_count": 1243},
@@ -85,11 +84,11 @@ check "a dry run uploads nothing" "$(grep -c '^release upload' "$LOG" || true)" 
 check "promoting keeps the counts" "$(counts)" "$EXPECTED"
 check "the counts are kept before the upload starts them over" "$(grep '^kept before upload' "$LOG")" \
   "kept before upload: 4"
-check "promoting still uploads the feeds" "$(grep -c '^release upload -R crabrowser/cra v0.1.46 --clobber' "$LOG")" 1
-check "promoting still sets stable-version" "$(cat "$REPO_COPY/scripts/stable-version")" 0.1.43
+check "promoting still uploads the feeds" "$(grep -c '^release upload -R mykolavoronin/cram v0.1.46 --clobber' "$LOG")" 1
+check "promoting still sets stable-version" "$(cat "$REPO_COPY/scripts/cram-stable-version")" 0.1.43
 check "promoting commits" "$(git -C "$REPO_COPY" log -1 --format=%s)" "Stable is Cra 0.1.43"
 check "the commit holds stable-version and the counts, nothing else" \
-  "$(git -C "$REPO_COPY" show --name-only --format= HEAD | tr '\n' ' ')" "scripts/feed-counts.tsv scripts/stable-version "
+  "$(git -C "$REPO_COPY" show --name-only --format= HEAD | tr '\n' ' ')" "scripts/cram-stable-version scripts/feed-counts.tsv "
 check "other work in the checkout stays staged and uncommitted" "$(git -C "$REPO_COPY" diff --cached --name-only)" other.txt
 
 "$REPO_COPY/scripts/promote.sh" 0.1.43 > /dev/null

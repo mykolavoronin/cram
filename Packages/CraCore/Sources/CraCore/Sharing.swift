@@ -8,7 +8,7 @@ import Foundation
 public enum Sharing {
     public static let base = "https://crabrowser.app"
 
-    /// Release builds of the real app report; dev builds (no SUFeedURL), CRA_DATA_DIR test copies
+    /// Release builds of the real app report; Cram's (UpdateSource.isCraFeed), dev builds (no SUFeedURL), CRA_DATA_DIR test copies
     /// and renamed bundles never do, unless CRA_SHARING_ENDPOINT points them somewhere on purpose.
     public static func mayReport(hasUpdateFeed: Bool, testDataFolder: Bool, bundleID: String?, endpointOverride: Bool) -> Bool {
         endpointOverride || (hasUpdateFeed && !testDataFolder && bundleID == "dk.kildahl.cra")

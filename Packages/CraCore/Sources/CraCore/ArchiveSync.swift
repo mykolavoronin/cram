@@ -99,6 +99,36 @@ public enum ArchiveSync {
         return (archive, gone, open, added.count, local.count - kept.count)
     }
 
+    // MARK: Rest
+
+    /// How a round left the Archive's record: the zone holds this Mac's bytes. While the zone's record and this Mac's
+    /// archive stay as they were, another round finds the same, so it reads, merges and writes none of it. A round runs
+    /// every 30 seconds with Cra in front (SyncPollPace), and each read and wrote up to 30 days of closed tabs.
+    public struct Rest: Equatable, Sendable {
+        /// Entries and removals leave the record as they pass `window`: a full round notices at least this often.
+        public static let longest: TimeInterval = 3600
+
+        /// The hash of the zone's record, nil when there is none.
+        public let record: String?
+        /// This Mac's archive's change count (SidebarStore.archiveVersion).
+        public let archive: Int
+        public let since: Date
+
+        /// `open`: merge's. Those entries follow the sidebar's tabs, which nothing here watches, so with any there is no
+        /// rest.
+        public init?(record: String?, archive: Int, open: [ArchivedItem], since: Date) {
+            guard open.isEmpty else { return nil }
+            self.record = record
+            self.archive = archive
+            self.since = since
+        }
+
+        public func holds(record: String?, archive: Int, now: Date) -> Bool {
+            // A clock set back ends it too.
+            record == self.record && archive == self.archive && now >= since && now.timeIntervalSince(since) < Self.longest
+        }
+    }
+
     // MARK: Bytes
 
     private struct Gone: Codable { var id: UUID; var at: Date }

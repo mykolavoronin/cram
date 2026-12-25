@@ -322,6 +322,27 @@ wakeups at 1 and 12 tabs, against a control run with a switch that changes nothi
 Trap: a process that ends during `bench.sh`'s idle stretch takes its whole CPU time out of the total, so the 1-tab idle
 CPU can come out too low; compare the main process there, or wait until the process count stands still.
 
+### Done 25 Dec 2026: the archive isn't read when nothing changed
+
+Main-thread work that grew with the archive (30 days of closed tabs, up to 10,000) or the downloads list. The times are
+of the CraCore code alone, optimised, on a Linux x86-64 machine with a made-up archive, medians: read them as ratios. Cra
+itself hasn't been measured with this on a Mac yet.
+
+| | 1,000 entries | 10,000 entries |
+|---|---|---|
+| iCloud sync round, nothing changed (every 30 s in front): decode, merge, encode | 57 ms → none | 588 ms → none |
+| The same round after a change, what stays on the main thread | 57 → 1.3 ms | 588 → 19 ms |
+| Library ▸ Archived Tabs, grouping by day | 17 → 1.3 ms | 164 → 6 ms |
+| Typing "release" in its search, all 7 letters | 94 → 17 ms | 926 → 125 ms |
+
+- **Sync**: a round that left the zone's record and this Mac's archive the same rests until either changes, an hour at
+  most (`ArchiveSync.Rest`). Otherwise the record is decoded and encoded off the main thread.
+- **The Library** follows only what its page lists (`LibraryPage.sources`): each report of a running download rebuilt
+  Archived Tabs and walked Media's folders again. Its search lowercases the archive once (`ArchiveSearch`), and a day's
+  name is formatted once a day, not once an entry (`LibraryDays`).
+- **The downloads tray** looks on disk for the files it shows: 4 looks per report with 200 finished downloads, not 200
+  (`DownloadList.tray`).
+
 ### 3. Leave CEF (browser process, ~50 MB at 20 tabs; any Chromium version)
 
 Done: Cra runs on Chrome's own framework since 0.1.44, and CEF builds were removed on 17 Dec 2026 (#1793);

@@ -85,4 +85,24 @@ extension ArchiveSyncTests {
         // a was restored while Cra was quit: the next round finds it gone.
         #expect(ArchiveSync.gone(seen: read.seen, after: [], known: read.goneByID, now: now).keys.sorted() == [a.id])
     }
+
+    /// With Cra in front a round runs every 30 seconds. One that left the zone with this Mac's Archive needs no other
+    /// until the zone's record or this Mac's Archive changes.
+    @Test func aSettledArchiveRestsUntilEitherSideChanges() throws {
+        let rest = try #require(ArchiveSync.Rest(record: "abc", archive: 7, open: [], since: now))
+        #expect(rest.holds(record: "abc", archive: 7, now: now.addingTimeInterval(30)))
+        #expect(!rest.holds(record: "def", archive: 7, now: now.addingTimeInterval(30)), "another Mac's record came")
+        #expect(!rest.holds(record: nil, archive: 7, now: now.addingTimeInterval(30)), "the zone was emptied")
+        #expect(!rest.holds(record: "abc", archive: 8, now: now.addingTimeInterval(30)), "a tab was archived here")
+        // Entries and removals pass the 30 days with nothing else changing.
+        #expect(!rest.holds(record: "abc", archive: 7, now: now.addingTimeInterval(ArchiveSync.Rest.longest)))
+        #expect(!rest.holds(record: "abc", archive: 7, now: now.addingTimeInterval(-1)), "the clock was set back")
+        let empty = try #require(ArchiveSync.Rest(record: nil, archive: 0, open: [], since: now))
+        #expect(empty.holds(record: nil, archive: 0, now: now), "no record and nothing archived rests too")
+    }
+
+    /// An entry left out because its tab is open here goes in once the tab is gone, which changes neither side's Archive.
+    @Test func noRestWhileATabOfTheOthersArchiveIsOpenHere() {
+        #expect(ArchiveSync.Rest(record: "abc", archive: 7, open: [entry("https://a.example", hoursAgo: 1)], since: now) == nil)
+    }
 }
