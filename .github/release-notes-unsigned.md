@@ -1,6 +1,8 @@
 ## Install
 
-**Easiest: paste this into Terminal** (Applications → Utilities → Terminal)
+### Easiest: paste this into Terminal
+
+Terminal is in Applications → Utilities.
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/mykolavoronin/cram/main/scripts/install.sh | bash
@@ -8,9 +10,9 @@ curl -fsSL https://raw.githubusercontent.com/mykolavoronin/cram/main/scripts/ins
 
 It puts Cram in your Applications folder and opens it, with no security prompts. From then on Cram keeps itself up to date.
 
-**Or download `Cram.dmg` below**
+### Or download `Cram.dmg` below (`Cram-Intel.dmg` for an Intel Mac)
 
-1. Open `Cram.dmg` and drag Cram to Applications.
+1. Open it and drag Cram to Applications.
 2. Open Cram. macOS says it could not verify the app. Click **Done**.
 3. Open **System Settings → Privacy & Security**, scroll down, and click **Open Anyway** next to "Cram was blocked".
 4. Confirm with Touch ID or your password, then click **Open Anyway** once more.
