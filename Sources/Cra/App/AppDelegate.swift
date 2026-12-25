@@ -752,7 +752,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             CraLog.note("website appearance from Chromium settings: \(appearance.rawValue)")
             store.settings.websiteAppearance = appearance
         }
-        observeChanges(of: { [store] in store.settings.soundEffects }) { CaptureSound.enabled = $0 }
+        observeChanges(of: { [store] in store.settings.soundEffects }) { CaptureSound.enabled = $0; AppSounds.enabled = $0 }
+        AppSounds.busy = { [weak self] in
+            self?.mainWindows.contains { $0.browsers.runtimes.values.contains { $0.isAudible || $0.isReadingAloud || $0.browser.isCapturingMedia } } == true
+        }
+        DownloadHistory.shared.finished = { AppSounds.play(.downloadFinished) }
         installEngineLabels()
         observeLinkMenu()
         askBeforeRemoteDebugging()
@@ -894,6 +898,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             guard let window, window.store.item(last.id) != nil else { return }
             window.store.selectTab(last.id, window: window.windowID)
         })
+        AppSounds.play(.snoozedTabBack)
     }
 
     private func watchForReturnToAutoArchiveNotice() {
@@ -3712,6 +3717,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
                 if picks.count > 1 { store.togglePinned(picks, following: c) } else { store.togglePinned(c) }
                 // Arc's toast says where it went (#1503).
                 if store.isPinned(c) != was {
+                    if !was { AppSounds.play(.tabPinned) }
                     let title = store.spaceID(ofItem: c).flatMap { store.space($0)?.title } ?? ""
                     main.showToast(PinTabToast.text(pinned: !was, spaceTitle: title))
                 }
