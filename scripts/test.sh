@@ -51,6 +51,7 @@ suite "Discord release post" python3 Tests/test_discord_release.py
 suite "Discord iPhone release post" python3 Tests/test_discord_release_ios.py
 suite "Taking an issue (/take, /drop)" python3 Tests/test_issue_take.py
 suite "iPhone UI test result (scripts/ios.sh test)" python3 Tests/test_ios_test_result.py
+suite "Cram's own releases and update key" python3 Tests/test_release_config.py
 suite "Notarize dist (#720)" scripts/test-notarize-dist.sh
 suite "Load paths (#720)" scripts/test-load-paths.sh
 suite "Strip release binaries and dSYMs" scripts/test-strip-release-binaries.sh
