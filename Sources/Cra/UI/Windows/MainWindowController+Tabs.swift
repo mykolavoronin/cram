@@ -644,8 +644,8 @@ extension MainWindowController {
             revealForLittleWindowEasel(from: peek)
         case .retake?:
             capturePage(in: peek)
-        case .edit?, .library?, .copy?, .save?, .message?, nil:
-            // Edit stays in the capture (its editor); Save to Library, Copy, Save… and Send via iMessage… run in captureAction and leave
+        case .edit?, .library?, .twofold?, .copy?, .save?, .message?, nil:
+            // Edit stays in the capture (its editor); Save to Library, Save to Twofold, Copy, Save… and Send via iMessage… run in captureAction and leave
             // the capture up (#2154). None of them ends the mode.
             break
         }

@@ -115,7 +115,7 @@ final class FavoritesInviteTile: NSView {
         // Beside the sidebar, level with the tile, kept in the window, as a row's card is.
         let sidebar = superview.map { window.convertToScreen($0.convert($0.bounds, to: nil)) } ?? tile
         let bounds = window.parent?.frame ?? window.frame
-        let top = TabHoverCard.cardTop(rowMidY: tile.midY, height: c.cardFrame.height, windowMinY: bounds.minY, windowMaxY: bounds.maxY,
+        let top = TabHoverCard.cardTop(wanted: tile.midY + c.cardFrame.height / 2, height: c.cardFrame.height, windowMinY: bounds.minY, windowMaxY: bounds.maxY,
                                        inset: FolderPreviewMetrics.windowInset)
         c.place(cardTopLeft: NSPoint(x: side.cardMinX(beside: sidebar, gap: FolderPreviewMetrics.gapFromSidebar, width: c.cardFrame.width), y: top))
         window.addChildWindow(c, ordered: .above)
