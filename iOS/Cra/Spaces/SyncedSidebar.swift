@@ -39,7 +39,7 @@ enum SyncedSidebar {
 
     /// The iCloud Documents container's folder. `-CraSyncDir demo` keeps its pins in the
     /// launch's data folder.
-    private static var folder: URL? {
+    static var folder: URL? {
         if let path = LaunchOptions.value("CraSyncDir") {
             if path == "demo" { return LaunchOptions.dataDirectory.appendingPathComponent("demo-sync", isDirectory: true) }
             return URL(fileURLWithPath: path, isDirectory: true)

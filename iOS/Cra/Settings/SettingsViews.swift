@@ -386,6 +386,15 @@ struct AppSettingsList: View {
                 }
             }
             .settingsRow()
+            // Not in Arc Search: the page left on the Mac is offered here, and this phone's there (ContinueTab).
+            Section {
+                Toggle(isOn: model.binding(\.asksToContinue)) {
+                    SettingLabel(title: L10n.tr("Continue from Other Devices"), symbol: "laptopcomputer.and.iphone", color: .green,
+                                 subtitle: L10n.tr("Asks to open the page you just had there"))
+                }
+                .accessibilityIdentifier("setting-continue-tabs")
+            }
+            .settingsRow()
             // Arc Search's "Gift Arc to a friend" capsule; Cra has nothing to gift, so it shares the app.
             Section {
                 Button { model.shareCra(shareFrame) } label: {

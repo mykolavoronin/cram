@@ -47,12 +47,13 @@ public enum DownloadMenu {
         }
     }
 
-    public static func title(_ action: Action, kind: Kind?, fileName: String) -> String {
+    /// `viewer`: the app that shows the file in its folder.
+    public static func title(_ action: Action, kind: Kind?, fileName: String, viewer: FileViewer = .finder) -> String {
         let noun = kind?.name ?? { let ext = (fileName as NSString).pathExtension; return ext.isEmpty ? L10n.tr("File") : ext }()
         switch action {
         case .open: return L10n.tr("Open \(noun)")
         case .copy: return L10n.tr("Copy \(noun)")
-        case .showInFinder: return L10n.tr("Show in Finder")
+        case .showInFinder: return viewer.showTitle
         case .pause: return L10n.tr("Pause Download")
         case .resume: return L10n.tr("Resume Download")
         case .cancel: return L10n.tr("Cancel Download")

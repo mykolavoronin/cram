@@ -9,6 +9,8 @@ protocol CloudZoneSource {
     func files(_ paths: [String]) async throws -> [String: Data]
     /// This phone's requests, over the ones it saved before.
     func save(_ data: Data, as path: String) async throws
+    /// The names of the files there that no manifest lists (`LastTab`), those not on the phone yet included.
+    func names() async throws -> [String]
 }
 
 /// The phone's copy of the Mac's bundle from the CloudKit zone (`MobileCloudZone` in CraCore), kept in the data folder so
@@ -132,6 +134,16 @@ enum CloudZone {
         return true
     }
 
+    /// The other devices' `last-tab-<device>.json` files.
+    static func lastTabs(except device: String) async -> [Data] {
+        guard let source, let names = try? await source.names() else { return [] }
+        let others = LastTab.others(in: names, own: device)
+        guard !others.isEmpty else { return [] }
+        return Array(((try? await source.files(others)) ?? [:]).values)
+    }
+
+    static func saveLastTab(_ data: Data, as name: String) async { try? await source?.save(data, as: name) }
+
     private static let sentKey = "CraPhonePinsSent"
 
     private static func sendRequests(_ source: CloudZoneSource) async throws {
@@ -187,7 +199,11 @@ private struct CloudKitZone: CloudZoneSource {
         return files
     }
 
+    /// The devices' last tabs don't go through CloudKit yet: none to name.
+    func names() async throws -> [String] { [] }
+
     func save(_ data: Data, as path: String) async throws {
+        guard !LastTab.isFileName(path) else { return }
         let file = FileManager.default.temporaryDirectory.appendingPathComponent("cra-pins-\(UUID().uuidString)")
         try data.write(to: file)
         defer { try? FileManager.default.removeItem(at: file) }
@@ -212,6 +228,8 @@ private struct FolderZone: CloudZoneSource {
         for path in paths { files[path] = try? Data(contentsOf: folder.appendingPathComponent(path)) }
         return files
     }
+
+    func names() async throws -> [String] { try FileManager.default.contentsOfDirectory(atPath: folder.path) }
 
     func save(_ data: Data, as path: String) async throws { try data.write(to: folder.appendingPathComponent(path), options: .atomic) }
 }

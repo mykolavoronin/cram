@@ -115,6 +115,10 @@ folder, requests to pin or unpin (`PhonePins` in CraCore, #829). A Mac whose sid
 out the requests it hasn't handled at each look (`PhonePins.plan`, `SidebarStore.applyPhonePins`), remembers them in
 `sync.json` and lists them in its next manifest (`phonePins`), written at once when the folder's manifest doesn't list
 them yet. A pinned tab takes the request's id, so two Macs that carry out the same request make one tab.
+Each device also keeps the page it showed last in its own `last-tab-<device>.json` there (`LastTab`), for the question
+"Continue with this page from your iPhone?" on the others. It is written as the page changes and as Cra is left, never for
+an incognito page, and emptied when the question is turned off. `ContinueTabQuestion` decides when to ask; `TabContinuity`
+(Mac) and `ContinueTab.swift` (iPhone) look at the others' files as someone comes to the device, and for 30 seconds after.
 `cra://debug?sync=<label>` logs what the last look found. `sync.json` in the data
 folder holds the location, the last bundle written or applied and the phone requests handled. To try it on one Mac, run a second instance on another
 `CRA_DATA_DIR` with `CRA_SYNC_DEVICE=<name>` (a Mac is known in the folder by a hash of its

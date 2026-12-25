@@ -432,6 +432,8 @@ extension MainWindowController {
             } else {
                 app.perform(id)
             }
+        case .file(let path):
+            FileShower.open(path)
         case .switchSpace(let id):
             store.focusSpace(id, window: windowID)
         case .moveToSpace(let id):
@@ -587,6 +589,18 @@ extension MainWindowController {
         toast.show(text, action: ShinyToast.Action(title: action) {}, page: page, in: window, theme: focusedSpace.theme,
                    onClose: {})
         CraLog.note("sticky toast shown: \(text)")
+    }
+
+    /// A question in the toast: its button answers it, its ✕ puts it away, and it goes by itself after `staysUp`.
+    func showQuestionToast(_ text: String, action title: String, staysUp: TimeInterval, run: @escaping () -> Void) {
+        guard let window else { return }
+        protectedVideoPromptUp = false
+        toast.show(text, action: ShinyToast.Action(title: title, run: run, answers: true),
+                   page: shell.webContainer.convert(shell.webContainer.bounds, to: nil), in: window, theme: focusedSpace.theme, onClose: {})
+        DispatchQueue.main.asyncAfter(deadline: .now() + staysUp) { [weak self] in
+            guard let self, toast.isShown, toast.text == text else { return }
+            toast.dismiss()
+        }
     }
 
     /// cra://debug?toastShown=<label>: whether a toast is up in this window.

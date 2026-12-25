@@ -708,6 +708,23 @@ built release app with a test profile. Note anything that fails in the release's
 - **#753, dialog corners on macOS 15:** on a Mac with macOS 15, press ⌘Q (with Ask before quitting on) and open
   New Profile. No white shows in the dialog's corners: the dark card rounds with the sheet. On macOS 26 they
   keep Arc's rounder corners. `DialogCornerTests` pins the radius; only macOS 15's own sheet shows the fit.
+- **Apple features:** with the release app opened once, search Spotlight for a tab's title and for a space's name: each
+  shows under Cra and opens there; a closed tab is gone a few seconds later. Select text in Notes, right-click ▸ Services:
+  Search with Cra and, on a web address, Open in Cra. Right-click an easel's canvas with an iPhone near: Take Photo and Scan
+  Documents show under Import from iPhone or iPad, and the picture lands there. On an iPhone with Cra as its default
+  browser, a page open in Cra on the Mac shows in the app switcher and opens in Cra; Control Center's gallery has Cra's
+  Search and Voice Search.
+- **Continue from your other devices:** with the Mac and an iPhone syncing through one folder in iCloud Drive, open a page
+  in Cra on the Mac, then Cra on the iPhone: its card offers the page. Then the other way round. Note how long the file
+  takes to arrive; past 30 seconds after Cra opens, nothing is asked.
+- **Files in Twofold:** with Twofold on the Mac, right-click a download ▸ Show in Twofold: it is selected there, in the
+  window that shows its folder already. Again with Show in Twofold switched off in System Settings ▸ Keyboard ▸ Keyboard
+  Shortcuts ▸ Services. ⌘T, "files", Tab, part of a file's name: its files show with their icons; Return opens one and
+  ⌘Return shows it. Note whether macOS asks for access to a folder. Drag a file from Twofold onto a page's upload field and
+  onto the chat, and a download into a Twofold folder: each is copied, and the original stays.
+- **Save to Twofold** (a Twofold after 1.4): with a folder open there, File ▸ Save Page to Twofold on a web page and on a PDF,
+  then right-click a picture ▸ Capture Image… ▸ Save to Twofold. All three are in that folder and open. With no Twofold
+  window open the file isn't lost.
 - **#745, Handoff to the iPhone:** with the release app in front on a web page, swipe up to the app
   switcher on an iPhone signed in to the same Apple Account. A Handoff suggestion at the bottom opens
   that page in the iPhone's default browser. Another tab's page replaces it; an incognito window or a

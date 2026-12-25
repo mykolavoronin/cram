@@ -15,6 +15,33 @@ import WidgetKit
 struct CraWidgetBundle: WidgetBundle {
     var body: some Widget {
         SearchWidget()
+        if #available(iOSApplicationExtension 18.0, *) {
+            SearchControl()
+            VoiceSearchControl()
+        }
+    }
+}
+
+/// Search and Voice Search as controls (iOS 18): in Control Center, on the Lock Screen and on the Action button.
+@available(iOSApplicationExtension 18.0, *)
+struct SearchControl: ControlWidget {
+    var body: some ControlWidgetConfiguration {
+        StaticControlConfiguration(kind: "dk.kildahl.cra.control.search") {
+            ControlWidgetButton(action: SearchIntent()) { Label("Search", systemImage: "magnifyingglass") }
+        }
+        .displayName("Search")
+        .description("Opens Cra ready to search.")
+    }
+}
+
+@available(iOSApplicationExtension 18.0, *)
+struct VoiceSearchControl: ControlWidget {
+    var body: some ControlWidgetConfiguration {
+        StaticControlConfiguration(kind: "dk.kildahl.cra.control.voice") {
+            ControlWidgetButton(action: VoiceSearchIntent()) { Label("Voice Search", systemImage: "mic.fill") }
+        }
+        .displayName("Voice Search")
+        .description("Opens Cra listening for what to search for.")
     }
 }
 
@@ -57,6 +84,18 @@ struct VoiceSearchIntent: AppIntent {
     static let title: LocalizedStringResource = "Voice Search"
     static let description = IntentDescription("Opens Cra listening for what to search for.")
     static let openAppWhenRun = true
+
+    func perform() async throws -> some IntentResult { .result() }
+}
+
+/// The app's own Search, declared again here as Voice Search is, for the Search control.
+struct SearchIntent: AppIntent {
+    static let title: LocalizedStringResource = "Search"
+    static let description = IntentDescription("Opens Cra ready to search, or searches for what you give it.")
+    static let openAppWhenRun = true
+
+    @Parameter(title: "Search for")
+    var query: String?
 
     func perform() async throws -> some IntentResult { .result() }
 }

@@ -301,7 +301,7 @@ final class SidebarView: NSView {
         let ui = self.ui
         v.onClose = { service.dismiss() }
         v.onHover = { service.hold($0) }
-        v.onOpen = { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: r.newPath)]) }
+        v.onOpen = { FileShower.show([URL(fileURLWithPath: r.newPath)]) }
         v.onRevert = {
             Task { @MainActor in
                 let ok = await service.revert(r) { old, back in

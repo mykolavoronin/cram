@@ -37,6 +37,7 @@ enum CloudSyncServiceTests {
         await thePollerLooksLessOftenInTheBackground(data)
         thePollerLooksLessOftenInTheBackgroundOnAFolder(data)
         thePollerRestsWhileNobodyIsAtTheMac(data)
+        await aPageLeftOnOneMacIsAskedAboutOnTheOther(data)
         print("CloudKit sync service: \(checks) checks passed")
     }
 
@@ -94,6 +95,87 @@ enum CloudSyncServiceTests {
                 n += 1
             }
         }
+    }
+
+    /// One device's "Continue with this page?" on a sync folder, with what it asked about.
+    @MainActor
+    private final class Continuing {
+        var page: TabContinuity.Page?
+        var isOn = true
+        var canAsk = true
+        var asked: [LastTab] = []
+        private(set) var tabs: TabContinuity!
+
+        init(_ id: String, folder: URL, clock: ManualScheduler) {
+            tabs = TabContinuity(clock: clock, deviceID: id, folder: { folder }, isOn: { [unowned self] in isOn }, page: { [unowned self] in page },
+                                 canAsk: { [unowned self] in canAsk }, ask: { [unowned self] in asked.append($0) })
+        }
+    }
+
+    /// The page in front goes into the device's own file in the folder, never an incognito one; the other device asks about
+    /// it once someone comes to it, also when the file arrives a little late, and not when they only switched apps there.
+    private static func aPageLeftOnOneMacIsAskedAboutOnTheOther(_ data: URL) async {
+        let folder = data.appendingPathComponent("continue", isDirectory: true)
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let clock = ManualScheduler(now: Date(timeIntervalSince1970: 1_800_000_000))
+        let a = Continuing("a1", folder: folder, clock: clock), b = Continuing("b2", folder: folder, clock: clock)
+        func file() -> String { (try? String(contentsOf: folder.appendingPathComponent("last-tab-a1.json"), encoding: .utf8)) ?? "" }
+
+        a.page = .init(address: "https://secret.example/", title: "Secret", offTheRecord: true)
+        a.tabs.start(active: true)
+        a.tabs.pageChanged()
+        clock.advance(by: 3)
+        await a.tabs.settle()
+        expect(file().isEmpty, "an incognito page is never written")
+
+        a.page = .init(address: "https://example.com/story", title: "A Story", offTheRecord: false)
+        a.tabs.pageChanged()
+        clock.advance(by: 1)
+        await a.tabs.settle()
+        expect(file().isEmpty, "a page only passed through isn't written")
+        clock.advance(by: 2)
+        await a.tabs.settle()
+        expect(LastTab(file: Data(file().utf8))?.title == "A Story", "the page in front is written once it has stayed")
+
+        // Over to the other device, which can't ask at first (a sheet is up) and does at a later look.
+        clock.advance(by: 20)
+        a.tabs.appBecame(active: false)
+        await a.tabs.settle()
+        b.canAsk = false
+        b.tabs.start(active: true)
+        clock.advance(by: 0)
+        await b.tabs.settle()
+        expect(b.asked.isEmpty, "nothing is asked over a sheet")
+        b.canAsk = true
+        clock.advance(by: 3)
+        await b.tabs.settle()
+        expect(b.asked.map(\.url) == ["https://example.com/story"], "the page is asked about")
+        clock.advance(by: 30)
+        await b.tabs.settle()
+        expect(b.asked.count == 1, "once")
+
+        // The first device, left with Cra in front: a key after a while there is someone coming back.
+        b.page = .init(address: "https://example.com/other", title: "Other", offTheRecord: false)
+        a.tabs.appBecame(active: true)
+        clock.advance(by: 60)
+        await a.tabs.settle()
+        expect(a.asked.isEmpty, "nothing was left on the other device yet")
+        b.tabs.pageChanged()
+        clock.advance(by: 3)
+        await b.tabs.settle()
+        b.tabs.appBecame(active: false)
+        await b.tabs.settle()
+        a.tabs.input()
+        clock.advance(by: 0)
+        await a.tabs.settle()
+        expect(a.asked.map(\.url) == ["https://example.com/other"], "asked as someone comes back to the Mac")
+
+        a.isOn = false
+        a.tabs.turned(on: false)
+        await a.tabs.settle()
+        expect(!file().isEmpty && !file().contains("example.com"), "turned off, the file holds no page")
+        expect(Set((try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []) == ["last-tab-a1.json", "last-tab-b2.json"],
+               "each device writes only its own file")
     }
 
     // promise: #1670

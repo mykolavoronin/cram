@@ -23,15 +23,19 @@ public struct SyncState: Codable, Equatable {
     /// settings.json that syncs. Missing until it's decided here: then CloudKit is the way (`throughCloudKit`). False is
     /// saved, as someone's own choice; an older Cra reads that as off too, and one before the switch ignores the key.
     public var cloudKit: Bool?
+    /// Settings ▸ Sync ▸ "Continue from your other devices" turned off on this Mac (`LastTab`); missing while it is on.
+    public var continueTabs: Bool?
 
     public init(location: SyncLocation? = nil, lastApplied: SyncManifest? = nil, lastWritten: SyncManifest? = nil,
-                devices: [String] = [], phonePins: [String: Date]? = nil, cloudKit: Bool? = nil) {
+                devices: [String] = [], phonePins: [String: Date]? = nil, cloudKit: Bool? = nil,
+                continueTabs: Bool? = nil) {
         self.location = location
         self.lastApplied = lastApplied
         self.lastWritten = lastWritten
         self.devices = devices
         self.phonePins = phonePins
         self.cloudKit = cloudKit
+        self.continueTabs = continueTabs
     }
 
     /// The switch as a Bool: on while the key is missing. An older Cra, where it was off by default, saved no key for off,
@@ -39,6 +43,12 @@ public struct SyncState: Codable, Equatable {
     public var throughCloudKit: Bool {
         get { cloudKit ?? true }
         set { cloudKit = newValue }
+    }
+
+    /// Whether this Mac offers its last page to the other devices and asks about theirs.
+    public var asksToContinue: Bool {
+        get { continueTabs ?? true }
+        set { continueTabs = newValue ? nil : false }
     }
 
     /// A Mac whose "Sync with iCloud" ran on the Documents container before CloudKit was the default: its first launch on

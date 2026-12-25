@@ -1504,7 +1504,32 @@ enum EaselCanvasTests {
         sheet.addPictures(from: [svg(50)], at: nil)
         wait(for: 4, 0.5)
         precondition(sheet.document.items.count == 3, "an easel deleted meanwhile gets no picture")
-        print("Easel canvas: added pictures land after their files, in order, passed")
+
+        // Continuity Camera: the canvas takes a picture, and nothing else, from an iPhone or iPad near the Mac.
+        EaselFiles.deleted.remove(id)
+        precondition(sheet.validRequestor(forSendType: nil, returnType: .png) as? EaselSheetView === sheet, "the canvas takes a photo")
+        precondition(sheet.validRequestor(forSendType: nil, returnType: .string) == nil, "but no text")
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+        board.setString("words", forType: .string)
+        precondition(!sheet.readSelection(from: board), "text adds nothing")
+        board.clearContents()
+        board.setData(pasted.tiffRepresentation!, forType: .tiff)
+        precondition(sheet.readSelection(from: board), "a photo is taken")
+        wait(for: 4)
+        precondition(sheet.document.items.count == 4 && sheet.document.items[3].frame.width == 300, "and lands on the easel")
+        // A scan is a PDF: every page is a picture.
+        let scan = NSMutableData()
+        var page = CGRect(x: 0, y: 0, width: 200, height: 300)
+        let pdf = CGContext(consumer: CGDataConsumer(data: scan)!, mediaBox: &page, nil)!
+        for _ in 0..<2 { pdf.beginPDFPage(nil); pdf.setFillColor(CGColor(red: 1, green: 0, blue: 0, alpha: 1)); pdf.fill(page); pdf.endPDFPage() }
+        pdf.closePDF()
+        board.clearContents()
+        board.setData(scan as Data, forType: .pdf)
+        precondition(sheet.readSelection(from: board), "a scan is taken")
+        wait(for: 6)
+        precondition(sheet.document.items.suffix(2).map(\.frame.height) == [300, 300], "both its pages: \(sheet.document.items.map(\.frame))")
+        print("Easel canvas: added pictures land after their files, in order, and from an iPhone, passed")
     }
 
     @MainActor

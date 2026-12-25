@@ -65,7 +65,7 @@ enum SidebarExport {
             guard response == .OK, let url = panel.url else { return }
             do {
                 try html.write(to: url, atomically: true, encoding: .utf8)
-                NSWorkspace.shared.activateFileViewerSelecting([url])
+                FileShower.show([url])
             } catch {
                 DispatchQueue.main.async { AppDialog(error: error).runModal(over: window ?? AppDialog.parentWindow) }
             }

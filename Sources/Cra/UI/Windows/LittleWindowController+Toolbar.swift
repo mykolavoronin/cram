@@ -498,6 +498,8 @@ extension LittleWindowController {
             open(s.url ?? "", address: true)
         case .command(let id):
             app.perform(id)
+        case .file(let path):
+            FileShower.open(path)
         case .switchSpace(let id):
             // Switching spaces in a Little Window switches its own "Open in", not the browser
             // window's space (#316); the next Little Window follows the window used last again.
