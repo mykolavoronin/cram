@@ -155,7 +155,7 @@ final class LinkSummaryService {
     }
 
     /// One phase deadline covers fitting, preflight and both possible attempts (Cra, not Arc timing).
-    static let modelTimeout: TimeInterval = 18
+    static var modelTimeout: TimeInterval { MaxCLI.shared.isOn ? 45 : 18 }
     typealias ModelResponse = (LinkSummaryPrompt.Input, @escaping (LinkSummaryPrompt.Answer?) -> Void) async throws -> LinkSummaryPrompt.Answer?
 
     /// A concrete generation owns only its deadline, task and single terminal continuation.
@@ -255,6 +255,12 @@ final class LinkSummaryService {
             try await Task.sleep(for: .seconds(0.6))
             try Task.checkCancellation()
             return answer
+        }
+        if MaxCLI.shared.isOn {
+            let a = try await MaxCLI.shared.ask(MaxCLIAnswer.Preview.self, instructions: LinkSummaryPrompt.instructions,
+                                                prompt: input.prompt, schema: MaxCLIAnswer.Preview.schema)
+            return LinkSummaryPrompt.Answer(blocked: a.blocked, userQuestion: a.userQuestion, quickSummary: a.quickSummary,
+                                            details: a.details.prefix(4).map { .init(label: $0.label, icon: $0.icon, info: $0.info) })
         }
         #if canImport(FoundationModels)
         if #available(macOS 26.0, *) { return try await LinkSummaryModel.respond(input, partial: partial) }

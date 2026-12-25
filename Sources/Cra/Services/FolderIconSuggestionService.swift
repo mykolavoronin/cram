@@ -37,7 +37,7 @@ final class FolderIconSuggestionService {
     static let shared = FolderIconSuggestionService()
 
     /// Two calls of a few words each take a second or two; with no row by then the picker shows none.
-    static let timeout: TimeInterval = 10
+    static var timeout: TimeInterval { MaxCLI.shared.isOn ? 40 : 10 }
 
     private struct Asked {
         let input: FolderIconSuggestion.Input
@@ -151,6 +151,12 @@ final class FolderIconSuggestionService {
 @MainActor
 enum FolderIconSuggestionModel {
     static func keywords(_ input: FolderIconSuggestion.Input) async throws -> [String] {
+        if MaxCLI.shared.isOn {
+            let answer = try await MaxCLI.shared.ask(MaxCLIAnswer.IconKeywords.self, instructions: FolderIconSuggestion.keywordInstructions,
+                                                     prompt: FolderIconSuggestion.keywordPrompt(input),
+                                                     schema: MaxCLIAnswer.IconKeywords.schema(maximum: FolderIconSuggestion.maximumKeywords))
+            return Array(answer.keywords.prefix(FolderIconSuggestion.maximumKeywords))
+        }
         #if canImport(FoundationModels)
         if #available(macOS 26.0, *) {
             try Task.checkCancellation()
@@ -165,6 +171,12 @@ enum FolderIconSuggestionModel {
     }
 
     static func pick(_ input: FolderIconSuggestion.Input, candidates: [String]) async throws -> [String] {
+        if MaxCLI.shared.isOn {
+            let answer = try await MaxCLI.shared.ask(MaxCLIAnswer.IconSymbols.self, instructions: FolderIconSuggestion.pickInstructions,
+                                                     prompt: FolderIconSuggestion.pickPrompt(input, candidates: candidates),
+                                                     schema: MaxCLIAnswer.IconSymbols.schema(candidates, maximum: FolderIconSuggestion.maximumSuggestions))
+            return Array(answer.symbols.filter(candidates.contains).prefix(FolderIconSuggestion.maximumSuggestions))
+        }
         #if canImport(FoundationModels)
         if #available(macOS 26.0, *) {
             try Task.checkCancellation()

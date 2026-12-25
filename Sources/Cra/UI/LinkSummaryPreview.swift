@@ -29,7 +29,7 @@ final class LinkSummaryPreviewController {
 
     /// Cra's total loading bound, not an Arc timing measurement. A stuck fetch or provider must
     /// not leave a card loading forever; transport/model phases have their own tighter limits.
-    static let loadingTimeout: TimeInterval = 40
+    static var loadingTimeout: TimeInterval { MaxCLI.shared.isOn ? 70 : 40 }
     private let clock: Scheduler
     private let service: LinkSummaryService
     private var hover: Hover?
