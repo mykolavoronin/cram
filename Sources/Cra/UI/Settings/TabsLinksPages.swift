@@ -59,6 +59,11 @@ struct BehaviorPage: View {
                                   detail: "Spaces on the same profile share their Favorites.",
                                   isOn: Binding(get: { store.settings.sharedFavorites }, set: { store.setFavoritesShared($0) }))
                 SettingsCardDivider()
+                // Arc's "Include Favorites in Ordering" (2022), the other way round: on is the exception.
+                SettingsToggleRow("Leave Favorites out of ⌘1 to ⌘9",
+                                  detail: "⌘1 opens the first pinned tab, or Today’s first with none pinned.",
+                                  isOn: $store.settings.numbersSkipFavorites)
+                SettingsCardDivider()
                 // GitHub #2589, not in Arc: its Blank Window has no Favorites.
                 SettingsToggleRow("Show Favorites in dragged-out windows",
                                   detail: "Drag a tab out and its window has your Favorites too.",

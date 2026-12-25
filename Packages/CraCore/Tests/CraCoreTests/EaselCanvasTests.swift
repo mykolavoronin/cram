@@ -155,4 +155,17 @@ struct EaselPinchTests {
         let after = pinch(nudged, to: 0.5, at: 880)
         #expect(abs(off(after)) <= 30.001 && off(after) * 0.5 <= 30)
     }
+
+    /// Arc, Jan 2023: ⌘↑ and ⌘↓ go to an easel's top and bottom. The bottom is the lowest item, not the endless canvas.
+    @Test func commandArrowsGoToTheEnds() {
+        func end(_ top: Bool, _ items: [Easel.Rect]) -> Double { Easel.scrollEnd(top: top, home: home, items: items, viewHeight: 700) }
+        let low = Easel.Rect(x: 0, y: 3000, width: 100, height: 100), high = Easel.Rect(x: 0, y: 80, width: 100, height: 100)
+        #expect(end(true, [low, high]) == 0)
+        #expect(end(false, [low, high]) == 3140 - 700)
+        #expect(end(false, [high]) == 0)
+        #expect(end(false, []) == 0)
+        // An older easel's item above the title is its top; a damaged file's stretches nothing.
+        #expect(end(true, [Easel.Rect(x: 0, y: -300, width: 10, height: 10)]) == -300)
+        #expect(end(false, [low, Easel.Rect(x: 0, y: .infinity, width: 10, height: 10)]) == 3140 - 700)
+    }
 }

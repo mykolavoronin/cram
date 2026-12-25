@@ -1395,7 +1395,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
         openCommandBar(.editURL)
     }
 
-    /// Add Right Split and Add Bottom Split (⇧⌘↑, ⇧⌘↓): a new empty pane beside the focused one, where a page dropped on
+    /// Add Right Split and Add Bottom Split (⇧⌘↑, ⇧⌘↓), Add Left Split and Add Top Split: a new empty pane beside the focused one, where a page dropped on
     /// that edge of it would go, with the command bar ready to fill it.
     func addSplitPane(on side: SplitDropProposal.Side) {
         guard let current = selectedTabID else { openCommandBar(.newTab); return }

@@ -212,6 +212,18 @@ final class EaselCanvasView: NSView {
         toolbar.onPick = pick
         // A tool's key, pressed on the canvas, picks it as a click on its button does.
         sheet.onToolKey = pick
+        sheet.onEndKey = { [weak self] top in self?.scrollToEnd(top: top) }
+    }
+
+    /// ⌘↑ and ⌘↓ on the canvas (Easel.scrollEnd).
+    private func scrollToEnd(top: Bool) {
+        guard let home = sheet.home else { return }
+        let y = Easel.scrollEnd(top: top, home: .init(x: home.minX, y: home.minY, width: home.width, height: home.height),
+                                items: sheet.document.items.map(\.frame), viewHeight: Double(view.height))
+        let clip = scroll.contentView
+        clip.scroll(to: NSPoint(x: clip.bounds.minX, y: CGFloat(y) - sheet.bounds.minY))
+        scroll.reflectScrolledClipView(clip)
+        settle()
     }
 
     var toolbarView: EaselToolbar { toolbar }
@@ -382,6 +394,8 @@ final class EaselSheetView: NSView, NSTextFieldDelegate, NSMenuItemValidation {
     var home: NSRect? { didSet { if home != oldValue { needsLayout = true } } }
     /// A tool's key was pressed (Arc: V, I, T, O, R, A, P), or Escape with a tool in hand.
     var onToolKey: (Easel.Tool) -> Void = { _ in }
+    /// ⌘↑ (true) or ⌘↓ pressed on the canvas.
+    var onEndKey: (Bool) -> Void = { _ in }
     /// Arc's capture editor (#851): the sheet lies over a capture, with no title.
     var editsImage = false { didSet { title.isHidden = editsImage } }
     private let title = EaselTextField()
@@ -1060,6 +1074,9 @@ final class EaselSheetView: NSView, NSTextFieldDelegate, NSMenuItemValidation {
             picked = []
             // Arc: Escape with a tool in hand goes back to the pointer.
             if tool != .pointer { onToolKey(.pointer) }
+        } else if event.keyCode == 126 || event.keyCode == 125,
+                  event.modifierFlags.intersection([.command, .shift, .option, .control]) == .command {  // ⌘↑, ⌘↓
+            onEndKey(event.keyCode == 126)
         } else if let picked = Easel.Tool.picked(byKey: event.latinKey,
                                                  command: event.modifierFlags.contains(.command),
                                                  control: event.modifierFlags.contains(.control),
