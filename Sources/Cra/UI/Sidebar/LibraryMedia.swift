@@ -393,14 +393,15 @@ struct MediaOptInCard: View {
                 .padding(.top, 18)
             Text(L10n.tr("Media never leaves your computer and is not viewable by anyone but you."))
                 .font(.system(size: Look.noteSize))
-                .foregroundStyle(Color(nsColor: colors.textSecondary))
+                .foregroundStyle(Color(nsColor: colors.textPrimary.withAlphaComponent(Look.noteInk)))
                 .padding(.top, 12)
         }
         .multilineTextAlignment(.center)
         .fixedSize(horizontal: false, vertical: true)
         .padding(Look.padding)
         .frame(maxWidth: .infinity)
-        .background(Color(nsColor: colors.hoverFill), in: RoundedRectangle(cornerRadius: Look.cardCorner, style: .continuous))
+        .background(colors.isDark ? Color.white.opacity(Look.cardWhiteDark) : Color(nsColor: colors.hoverFill),
+                    in: RoundedRectangle(cornerRadius: Look.cardCorner, style: .continuous))
         .overlay(alignment: .topTrailing) { CloseButton(colors: colors, close: close).padding(8) }
     }
 

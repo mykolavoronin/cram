@@ -24,4 +24,9 @@ public enum MediaWelcomeLook {
 
     /// How wide the card is in a list `width` points wide.
     public static func width(in width: CGFloat) -> CGFloat { max(0, min(cardWidth, width - 2 * cardInset)) }
+
+    /// The card's fill on a dark space: above a hovered row's 7 %, which hardly showed over so large an area.
+    public static let cardWhiteDark = 0.1
+    /// The privacy line is the smallest text here, so it is stronger than the Library's secondary text.
+    public static let noteInk: CGFloat = 0.75
 }
