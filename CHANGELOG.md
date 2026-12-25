@@ -32,6 +32,9 @@ The first Cram. It is built on Cra, with its spaces, pinned tabs, favorites, com
 - Help ▸ Release Notes shows what each version brought, inside Cram.
 - Spaces have drawn icons in their own color instead of emoji.
 - New tabs offer a chat, a note, a repeating task or a task before you type.
+- Choose what Add and new tabs offer, up to eight, in your order, including a new Google Doc, Sheet, Meet or Notion page.
+- Drag a divider all the way over a part of a tab to fold it away, and back to unfold it.
+- Pin a tab with several things and it becomes one favorite, with all their icons on it.
 - Hovering over a tab shows a card with its details, and the song or unread chats when it has them.
 - Groups fold and unfold with their card, and can hold other groups.
 - Max can run on Claude Code, Codex or Gemini CLI, or on your own Claude, OpenAI or Gemini key, as well as on Apple Intelligence.
