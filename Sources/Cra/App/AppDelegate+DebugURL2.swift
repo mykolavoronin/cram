@@ -295,8 +295,8 @@ extension AppDelegate {
             return true
         }
         // easelTileHover=1|0: the pointer over Library ▸ Easels' first tile, or gone; cra.log says
-        // how large it is drawn and how bright its backing is. easelTile=open|delete: a click on that
-        // tile (its Peek), or its menu's Delete (answered with answerDialog=Delete).
+        // how large it is drawn and how bright its backing is. easelTile=open|export|delete: a click on that
+        // tile (its Peek), its menu's Export All Easels… or its Delete (answered with answerDialog=Delete).
         if dict["easelTileHover"] != nil || dict["easelTile"] != nil {
             func first(in view: NSView) -> EaselTile? {
                 if let tile = view as? EaselTile, !tile.isHiddenOrHasHiddenAncestor { return tile }
@@ -647,6 +647,9 @@ extension AppDelegate {
             main.readerEvaluate(js) { CraLog.note("reader eval \(label): \($0)") }
             return true
         }
+        // listen=<label>[&do=skip|stop|<speed>]: Reader reading aloud (ReaderListening), after a block skipped, the end or
+        // a new speed, "listen <label>: reading block=1/8 speed=1 buttons=4".
+        if let label = dict["listen"] { CraLog.note("listen \(label): \(main.listenReadout(doing: dict["do"]))"); return true }
         // readerMenu=<label>: the Aa menu's themes with the settings in use, "reader menu <label>: … cut=…".
         if let label = dict["readerMenu"] {
             let menu = ReaderSettingsController(settings: store.settings.reader) { _ in }

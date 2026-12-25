@@ -530,8 +530,8 @@ public struct SidebarDocument: Codable, Equatable {
         let fav = SidebarItem.container(.favorites(spaceID: spaceID))
         let pinned = SidebarItem.container(.pinned(spaceID: spaceID))
         let today = SidebarItem.container(.today(spaceID: spaceID))
-        let space = Space(id: spaceID, title: L10n.tr("Personal"), emoji: "🌱", theme: SpaceTheme.firstSpace, favoritesContainerID: fav.id,
-                          pinnedContainerID: pinned.id, todayContainerID: today.id, createdAt: Date())
+        let space = Space(id: spaceID, title: L10n.tr("Personal"), emoji: SpaceIcon.newSpace.emoji, theme: SpaceTheme.firstSpace, favoritesContainerID: fav.id,
+                          pinnedContainerID: pinned.id, todayContainerID: today.id, createdAt: Date(), symbol: SpaceIcon.newSpace.symbol)
         return SidebarDocument(spaceOrder: [spaceID], spaces: [space], items: [fav, pinned, today])
     }
 }
@@ -661,6 +661,9 @@ public struct AppSettings: Codable, Equatable {
     /// Cra 0.1.0 saved `showToolbar` as on for everyone; settings without this mark
     /// take the toolbar from Arc's own preference once (off without Arc).
     public var toolbarDefaultMigrated: Bool = true
+    /// Spaces had emoji for icons, 🌱 to begin with. Settings without this mark turn them into the matching icons
+    /// once (`migrateSpaceEmoji`); an emoji picked after that stays.
+    public var spaceEmojiMigrated: Bool = true
     /// Arc's "Show Full URL" on the toolbar address's menu (toolbarShowFullURLsEnabledPreference):
     /// the normal bar shows the host and the dimmer path. Off like Arc, which shows the host only.
     public var toolbarShowsFullURL: Bool = false
@@ -793,6 +796,8 @@ public struct AppSettings: Codable, Equatable {
     /// Icon… offers emoji, Inside Folder or Replace Folder, and with Apple Intelligence on a row of the symbols it
     /// suggests (`FolderIconLook`, `FolderIconSuggestion`). Off, a folder looks as in Arc.
     public var moreFolderIcons: Bool = false
+    /// Settings ▸ Design ▸ Sidebar ▸ Space icons: Arc's shapes, by default, or rounder ones, not in Arc (`SpaceIconShape`).
+    public var spaceIconShape: SpaceIconShape = .arc
     /// On Open folders on cards, the custom colors last picked in the picker the ring after Dia's 8 swatches opens,
     /// newest first, at most 3 (`GroupColor.recents`). Empty until one is picked.
     public var recentGroupColors: [GroupColor] = []
@@ -1069,6 +1074,9 @@ public struct AppSettings: Codable, Equatable {
     /// closed folder or group keeps every tab inside it whose page is loaded in sight, not only the open one
     /// (`FolderPeek.shown`). Off is Arc's.
     public var showLoadedTabsInClosedFolders: Bool = false
+    /// Settings ▸ Tabs & Links ▸ Behavior ▸ "Leave Favorites out of ⌘1 to ⌘9": the numbers start at the first pinned or
+    /// Today tab. Off, Favorites count first. Arc had the switch the other way round ("Include Favorites in Ordering", 2022).
+    public var numbersSkipFavorites: Bool = false
     /// Settings ▸ Advanced ▸ Command bar ▸ "Fill the command bar with the site’s color" (not in Arc,
     /// GitHub #457): while Tab's site search is on, the bar takes the site's colour
     /// (`ScopedSearchFill`). Off, the bar stays Arc's: the site only in the pill and a one-second wash.
@@ -1402,6 +1410,12 @@ public struct AppSettings: Codable, Equatable {
         showToolbar = arcShowsToolbar() ?? false
         toolbarDefaultMigrated = true
     }
+    /// The spaces whose emoji becomes an icon, for settings saved without `spaceEmojiMigrated`; none after that.
+    public mutating func migrateSpaceEmoji(_ spaces: [Space]) -> [Space] {
+        guard !spaceEmojiMigrated else { return [] }
+        spaceEmojiMigrated = true
+        return spaces.compactMap(\.withEmojiAsIcon)
+    }
 }
 
 /// One browser window. Each window shows its own space and remembers its own
@@ -1541,6 +1555,7 @@ extension AppSettings {
         showStatusBar = try c.decodeIfPresent(Bool.self, forKey: .showStatusBar) ?? true
         // Without the mark, `showToolbar` waits for migrateToolbarDefault(arcShowsToolbar:).
         toolbarDefaultMigrated = try c.decodeIfPresent(Bool.self, forKey: .toolbarDefaultMigrated) == true
+        spaceEmojiMigrated = try c.decodeIfPresent(Bool.self, forKey: .spaceEmojiMigrated) == true
         if toolbarDefaultMigrated {
             showToolbar = try c.decodeIfPresent(Bool.self, forKey: .showToolbar) ?? false
         }
@@ -1613,6 +1628,7 @@ extension AppSettings {
         tabColors = try c.decodeIfPresent(Bool.self, forKey: .tabColors) ?? false
         manualTabHeaders = try c.decodeIfPresent(Bool.self, forKey: .manualTabHeaders) ?? false
         moreFolderIcons = try c.decodeIfPresent(Bool.self, forKey: .moreFolderIcons) ?? false
+        spaceIconShape = (try? c.decodeIfPresent(SpaceIconShape.self, forKey: .spaceIconShape)) ?? .arc
         siteIconsOnFolders = try c.decodeIfPresent(Bool.self, forKey: .siteIconsOnFolders) ?? true
         // A color this Cra can't read, such as one a newer Cra adds, is left out, not a settings.json that can't be read.
         recentGroupColors = (try? c.decodeIfPresent([String].self, forKey: .recentGroupColors))?
@@ -1695,6 +1711,7 @@ extension AppSettings {
         resetPinnedTabsOnLaunch = try c.decodeIfPresent(Bool.self, forKey: .resetPinnedTabsOnLaunch) ?? false
         loadPinnedTabsOnLaunch = try c.decodeIfPresent(Bool.self, forKey: .loadPinnedTabsOnLaunch) ?? false
         renamedPinnedTabsShowPage = try c.decodeIfPresent(Bool.self, forKey: .renamedPinnedTabsShowPage) ?? false
+        numbersSkipFavorites = try c.decodeIfPresent(Bool.self, forKey: .numbersSkipFavorites) ?? false
         showLoadedTabsInClosedFolders = try c.decodeIfPresent(Bool.self, forKey: .showLoadedTabsInClosedFolders) ?? false
         commandBarSiteColor = try c.decodeIfPresent(Bool.self, forKey: .commandBarSiteColor) ?? false
         if try c.decodeIfPresent(Bool.self, forKey: .siteSearchHistoryDefaultMigrated) == true {

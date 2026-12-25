@@ -2711,6 +2711,7 @@ final class BrowserViewController: UIViewController, SearchSheetDelegate, WebPag
 
     /// A Space's emoji drawn as a menu image, or its symbol.
     static func spaceIcon(emoji: String, symbol: String?) -> UIImage? {
+        if emoji.isEmpty, let symbol, let glyph = Ionicons.image(forSymbol: symbol, side: 22) { return glyph }
         guard !emoji.isEmpty else { return UIImage(systemName: symbol ?? "square.grid.2x2") ?? UIImage(systemName: "square.grid.2x2") }
         let size = CGSize(width: 22, height: 22)
         return UIGraphicsImageRenderer(size: size).image { _ in
@@ -2722,6 +2723,8 @@ final class BrowserViewController: UIViewController, SearchSheetDelegate, WebPag
 
     /// A read of the Mac's sidebar, or a pin: the Pin tile's menu follows, and a link saved to a Space is pinned.
     @objc func syncedSidebarChanged() {
+        // The Mac's Spaces arrived while the card that offers them was up.
+        switcher?.viewWithTag(SyncCardView.tag)?.removeFromSuperview()
         refreshMenu()
         takeSharedLinks()
     }

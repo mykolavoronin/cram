@@ -136,3 +136,12 @@ enum SpaceIconImage {
         if let data = normalized(from: url) { completion(data) } else { NSSound.beep() }
     }
 }
+
+extension NSColor {
+    /// A space's icon in the colour of its `theme` over the sidebar of `ground` (SpaceIconTone); nil for the ink.
+    @MainActor
+    convenience init?(spaceIcon theme: SpaceTheme, over ground: SpaceTheme, lightInk: Bool) {
+        guard let c = SpaceIconTone.tone(of: theme, over: ground, systemDark: SystemAppearance.shared.isDark, lightInk: lightInk) else { return nil }
+        self.init(srgbRed: c.r, green: c.g, blue: c.b, alpha: 1)
+    }
+}

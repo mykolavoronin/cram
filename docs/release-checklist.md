@@ -760,6 +760,10 @@ built release app with a test profile. Note anything that fails in the release's
   status page) for a sentence, and press Check Now in Settings ▸ Max ▸ Watched Pages once the page says it. The macOS notification shows as a banner with the page's name and the page's own line (or the amounts compared), with Cra behind another
   app, and clicking it brings Cra forward and shows the page (the tab already open, else a new one in the watch's profile).
   The `page-watch` scenario checks the unread dot and what was delivered with a fake model; it can't see a banner or a click.
+- **Live folder pull request cards:** signed in to GitHub, hover a pull request with an approval and a Vercel (or other
+  status-only) deployment: the card says **Approved** and counts as many checks as GitHub does. Signed in to Bitbucket
+  Cloud, **New Bitbucket Live Folder** fills with your pull requests and the ones waiting for your review, and a hover
+  shows builds and review state. `LiveFolderProviderTests` covers the parsing, with made-up answers.
 - **First watch:** the first Notify Me made on a Mac that never answered asks for permission to send notifications, once;
   allowing it posts banners, and refusing (or System Settings ▸ Notifications turning Cra off) leaves the popover and
   Settings saying matches show in Cra only, while the dot and the toast still work. A test copy never shows the prompt.
@@ -789,6 +793,14 @@ built release app with a test profile. Note anything that fails in the release's
   is in Library ▸ Archive on the other within a round or two; restoring it there takes it out of the first Mac's Archive
   and puts it back in both sidebars. A Mac on the Documents container (CloudKit off) and the iPhone don't change. Needs
   real CloudKit: the harness (`theArchiveReachesTheOtherMacThroughCloudKit`) only stands in for the zone.
+- **Boosts, history and passwords between Macs:** with two Macs on one sync folder (or iCloud): a Boost made on one shows on
+  the other within a minute; Settings ▸ Sync ▸ Sync passwords and history shows a code on the first, and the second asks for
+  it; then a page visited on one is in ⌘T and ⌘Y on the other within about ten minutes, a password saved on one fills on the
+  other after Cra is opened again, and one deleted is gone there after that too. Search the sync folder for a password and a
+  visited address: neither is in it. Needs a real Chromium password store: the harness makes one with its table only.
+- **The iPhone through CloudKit:** with a signed Mac build and a TestFlight build on one Apple ID, and iCloud Drive off on
+  both: the Mac's Spaces show on the phone, a page pinned to a Space there shows pinned on the Mac within a minute, and the
+  phone's Spaces sheet shows a tab opened on the Mac since. Needs real CloudKit: the tests only stand in for the zone.
 - **#1368:** with the signed release installed over one that showed a "Cra" folder in iCloud Drive, and Sync with iCloud
   on: Finder's iCloud Drive no longer lists "Cra" (after Cra has launched once), System Settings ▸ Apple Account ▸
   iCloud ▸ Manage lists Cra, and a tab opened on this Mac still shows on a Mac running the previous release and in the

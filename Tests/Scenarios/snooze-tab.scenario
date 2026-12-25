@@ -1,0 +1,37 @@
+# Snooze ▸ in a Today tab's right-click menu (Cram's own, not in Arc: SigmaOS's snoozed tabs). A tab snoozed before Cra was
+# quit, due since, is back at the top of Today at launch and not opened. A pick in the menu sends the tab to the Archive
+# and a toast says until when, with Undo, which puts it back in front. A pinned tab has no Snooze ▸. The times and which
+# tabs are TabSnoozeTests' (CraCore), the minute's pass StoreTests.snoozedTabsComeBackByThemselves'; this is the wiring.
+budget rss=700 stalls50=15
+seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true, "autoArchiveEnabled": false, "showToolbar": false}
+seed sidebar.json {"version":1,"spaceOrder":["A0000000-0000-0000-0000-000000000001"],"spaces":[{"id":"A0000000-0000-0000-0000-000000000001","title":"Home","emoji":"🏠","theme":{"colors":["#8389FF","#8389FF"],"intensity":0.5,"noise":0,"appearance":"light","accent":"#8389FF","solid":true,"key":["#8389FF"]},"favoritesContainerID":"C0000000-0000-0000-0000-000000000011","pinnedContainerID":"C0000000-0000-0000-0000-000000000012","todayContainerID":"C0000000-0000-0000-0000-000000000013","createdAt":"2026-11-01T08:00:00Z"}],"items":[{"id":"C0000000-0000-0000-0000-000000000011","children":[],"isUnread":false,"createdAt":"2026-11-01T08:00:00Z","data":{"container":{"_0":{"favorites":{"spaceID":"A0000000-0000-0000-0000-000000000001"}}}}},{"id":"C0000000-0000-0000-0000-000000000012","children":[],"isUnread":false,"createdAt":"2026-11-01T08:00:00Z","data":{"container":{"_0":{"pinned":{"spaceID":"A0000000-0000-0000-0000-000000000001"}}}}},{"id":"C0000000-0000-0000-0000-000000000013","children":[],"isUnread":false,"createdAt":"2026-11-01T08:00:00Z","data":{"container":{"_0":{"today":{"spaceID":"A0000000-0000-0000-0000-000000000001"}}}}}]}
+seed archive.json [{"archivedAt":"2026-11-20T08:00:00Z","reason":"manual","sourceSpaceID":"A0000000-0000-0000-0000-000000000001","wasPinned":false,"item":{"id":"E0000000-0000-0000-0000-000000000001","children":[],"isUnread":false,"createdAt":"2026-11-19T08:00:00Z","data":{"tab":{"_0":{"url":"https://example.invalid/flights","savedTitle":"Flights"}}}}}]
+seed snoozed-tabs.json {"until":{"E0000000-0000-0000-0000-000000000001":"2026-11-21T08:00:00Z"}}
+expect-log snooze: 1 back$
+
+cra://open?url=${PAGE}?n=pin
+expect-log n=pin HTTP
+cra://action/pinTab
+cra://open?url=${PAGE}?n=a
+expect-log n=a HTTP
+cra://open?url=${PAGE}?n=b
+expect-log n=b HTTP
+
+# Listed: the pinned tab, then Today's b (open), a and the tab that came back.
+cra://debug?tabMenu=1&label=pinned
+expect-log tab menu pinned: .*\|Unload Tab\|Remove Pin$
+cra://debug?tabMenu=4&label=back
+expect-log tab menu back: .*\|Unload Tab \(off\)\|Snooze ▸\|Archive Tab
+cra://debug?tabMenu=2&label=open
+expect-log tab menu open Snooze: In 1 Hour, .*\|Tomorrow, 
+
+# The open tab goes away, and Undo brings it back in front.
+cra://debug?snoozeTab=tomorrow
+expect-log snooze: tab away$
+until-log cra://debug?toastShown=away toast shown away: yes 'Snoozed until .*'$
+until-log cra://debug?selectedTab=away selected tab away: \S+n=a$
+cra://debug?toastPress=Undo
+expect-log snooze: undone$
+until-log cra://debug?selectedTab=undone selected tab undone: \S+n=b$
+cra://debug?checkStore=1
+reject-log fault:

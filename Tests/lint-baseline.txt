@@ -209,7 +209,7 @@ design-raw-font-size	UI/Windows/PermissionPopover.swift	3
 design-raw-font-size	UI/Windows/PermissionPromptView.swift	2
 design-raw-font-size	UI/Windows/ProfileDialogs.swift	10
 design-raw-font-size	UI/Windows/ShinyToast.swift	4
-design-raw-font-size	UI/Windows/SpaceEditorView.swift	6
+design-raw-font-size	UI/Windows/SpaceEditorView.swift	5
 design-raw-font-size	UI/Windows/SpaceStyleEditor.swift	5
 design-raw-ink	UI/AppKitControls.swift	1
 design-raw-ink	UI/ArcTooltip.swift	2

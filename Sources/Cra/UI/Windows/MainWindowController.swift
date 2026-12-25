@@ -1226,6 +1226,11 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
                 self?.showNotifyMe(for: uuid)
             } else if id.hasPrefix("unloadTab:"), let uuid = UUID(uuidString: String(id.dropFirst(10))) {
                 self?.unloadTab(uuid)
+            } else if id.hasPrefix("snoozeTab:") {
+                let parts = id.split(separator: ":")
+                if parts.count == 3, let uuid = UUID(uuidString: String(parts[1])), let time = TimeInterval(parts[2]) {
+                    self?.snoozeTab(uuid, until: Date(timeIntervalSinceReferenceDate: time))
+                }
             } else if id.hasPrefix("muteTab:"), let uuid = UUID(uuidString: String(id.dropFirst(8))) {
                 let muted = self?.store.item(uuid)?.tab?.muted ?? false
                 self?.app.runtime(for: uuid)?.browser.setAudioMuted(muted)
@@ -1395,7 +1400,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
         openCommandBar(.editURL)
     }
 
-    /// Add Right Split and Add Bottom Split (⇧⌘↑, ⇧⌘↓): a new empty pane beside the focused one, where a page dropped on
+    /// Add Right Split and Add Bottom Split (⇧⌘↑, ⇧⌘↓), Add Left Split and Add Top Split: a new empty pane beside the focused one, where a page dropped on
     /// that edge of it would go, with the command bar ready to fill it.
     func addSplitPane(on side: SplitDropProposal.Side) {
         guard let current = selectedTabID else { openCommandBar(.newTab); return }

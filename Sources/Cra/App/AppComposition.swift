@@ -27,16 +27,30 @@ final class AppComposition {
     /// Arc's timeToFreezeTab: a page out of sight 30 minutes is voted to freeze.
     static let tabFreezeAfter: TimeInterval = 30 * 60
 
-    /// `autoArchived`: how many tabs each archive pass sent to the Archive, the launch's pass first.
-    func startPeriodicWork(autoArchived: @escaping @MainActor (Int) -> Void = { _ in }, sleepTabs: @escaping @MainActor () -> Void) {
+    /// Brings back the snoozed tabs that are due and says which: every minute, and as the Mac wakes.
+    private var wokeTabs: @MainActor ([SidebarItem]) -> Void = { _ in }
+    func wakeSnoozedTabs() {
+        let back = store.wakeSnoozedTabs()
+        if !back.isEmpty { wokeTabs(back) }
+    }
+
+    /// `autoArchived`: how many tabs each archive pass sent to the Archive, the launch's pass first. `woke`: the snoozed
+    /// tabs each minute's pass brought back, the launch's first.
+    func startPeriodicWork(autoArchived: @escaping @MainActor (Int) -> Void = { _ in },
+                           woke: @escaping @MainActor ([SidebarItem]) -> Void = { _ in }, sleepTabs: @escaping @MainActor () -> Void) {
         periodic.forEach { $0.cancel() }
         autoArchived(store.runAutoArchive())
+        wokeTabs = woke
+        wakeSnoozedTabs()
         periodic = [
             clock.every(Self.autoArchiveInterval) { [weak self] in
                 guard let self else { return }
                 autoArchived(store.runAutoArchive())
             },
-            clock.every(Self.tabSleepInterval) { sleepTabs() },
+            clock.every(Self.tabSleepInterval) { [weak self] in
+                self?.wakeSnoozedTabs()
+                sleepTabs()
+            },
         ]
     }
 }

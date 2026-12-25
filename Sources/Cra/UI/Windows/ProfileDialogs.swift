@@ -108,6 +108,8 @@ struct ChangeProfileDialog: View {
     let others: [Space]
     /// Sync is on, for Create a new Profile's line (#1453).
     var syncOn = false
+    /// With passwords and history.
+    var syncsHistory = false
     let onChange: (UUID?) -> Void
     let onCreate: (String, Set<UUID>) -> Void
     let onCancel: () -> Void
@@ -115,13 +117,14 @@ struct ChangeProfileDialog: View {
     @State private var creating = false
     @State private var pill = CGRect.zero
 
-    init(space: Space, profiles: [BrowserProfile], defaultName: String = ProfileNames.defaultName, spaces: [Space], syncOn: Bool = false, onChange: @escaping (UUID?) -> Void,
+    init(space: Space, profiles: [BrowserProfile], defaultName: String = ProfileNames.defaultName, spaces: [Space], syncOn: Bool = false, syncsHistory: Bool = false, onChange: @escaping (UUID?) -> Void,
          onCreate: @escaping (String, Set<UUID>) -> Void, onCancel: @escaping () -> Void) {
         self.space = space
         self.profiles = profiles
         self.defaultName = defaultName
         self.others = spaces
         self.syncOn = syncOn
+        self.syncsHistory = syncsHistory
         self.onChange = onChange
         self.onCreate = onCreate
         self.onCancel = onCancel
@@ -130,7 +133,7 @@ struct ChangeProfileDialog: View {
 
     var body: some View {
         if creating {
-            NewProfileDialog(spaces: others, ticked: [space.id], syncOn: syncOn, onCreate: onCreate, onCancel: onCancel)
+            NewProfileDialog(spaces: others, ticked: [space.id], syncOn: syncOn, syncsHistory: syncsHistory, onCreate: onCreate, onCancel: onCancel)
         } else {
             picker
         }
@@ -239,7 +242,11 @@ private struct SpaceProfileIcon: View {
                 } else if let symbol = space.symbol {
                     SpaceSymbolImage(name: symbol, size: 26, weight: .medium).foregroundStyle(.white)
                 } else {
-                    Text(space.emoji.isEmpty ? "🌱" : space.emoji).font(.system(size: 30))
+                    if space.emoji.isEmpty, let symbol = SpaceIcon.newSpace.symbol {
+                        SpaceSymbolImage(name: symbol, size: 26, weight: .medium).foregroundStyle(.white)
+                    } else {
+                        Text(space.emoji).font(.system(size: 30))
+                    }
                 }
             }
             .frame(width: 62, height: 62)

@@ -427,7 +427,7 @@ enum CredentialImport {
         try? fm.moveItem(at: staging, to: url)
     }
 
-    private static func open(_ url: URL) -> OpaquePointer? {
+    static func open(_ url: URL) -> OpaquePointer? {
         guard FileManager.default.fileExists(atPath: url.path) else { return nil }
         var db: OpaquePointer?
         guard sqlite3_open_v2(url.path, &db, SQLITE_OPEN_READWRITE, nil) == SQLITE_OK else { sqlite3_close(db); return nil }
@@ -498,7 +498,7 @@ enum CredentialImport {
         }
     }
 
-    private static func transaction(_ db: OpaquePointer?, _ body: () -> Bool) -> Bool {
+    static func transaction(_ db: OpaquePointer?, _ body: () -> Bool) -> Bool {
         guard sqlite3_exec(db, "BEGIN IMMEDIATE", nil, nil, nil) == SQLITE_OK else { return false }
         if body() { return sqlite3_exec(db, "COMMIT", nil, nil, nil) == SQLITE_OK }
         sqlite3_exec(db, "ROLLBACK", nil, nil, nil)

@@ -208,6 +208,10 @@ enum SidebarMenus {
         add(menu, action: "unloadTab", L10n.tr("Unload Tab"), enabled: TabUnload.isEnabled(awake: ui.awakeTabIDs.contains(id))) {
             actions.performAction("unloadTab:\(id.uuidString)")
         }
+        // Not in Arc (SigmaOS's snooze): away until the time picked, then back at the top of Today (TabSnooze).
+        if store.canSnooze(id) {
+            snoozeItems(submenu(menu, L10n.tr("Snooze"))) { actions.performAction("snoozeTab:\(id.uuidString):\($0.timeIntervalSinceReferenceDate)") }
+        }
         if m.pinned {
             // Arc's Remove Pin archives the tab (StorableArchiveItems, reason manual).
             add(menu, L10n.tr("Remove Pin")) { store.archiveTab(id, reason: .manual) }
@@ -222,6 +226,11 @@ enum SidebarMenus {
             alternate(add(menu, L10n.tr("Archive Tabs Above"), enabled: store.hasTodayTabs(above: id)) { store.archiveTabsAbove(id) }, of: below)
         }
         return menu
+    }
+
+    /// The times a tab can be snoozed to now, soonest first: the tab menu's Snooze ▸ and the command bar's Snooze Tab….
+    static func snoozeItems(_ menu: NSMenu, now: Date = Date(), pick: @escaping (Date) -> Void) {
+        for (choice, date) in SnoozeChoice.offered(now: now) { add(menu, choice.title(date)) { pick(date) } }
     }
 
     /// Change Icon… (Arc's Emoji | Icon picker, with a picture too; #640), and Use Site Icon while it has
@@ -534,6 +543,25 @@ enum SidebarMenus {
                 toast(L10n.tr("Copied \(kind) URL"))
             }
         }
+    }
+
+    /// Share Space… in a space's menu: Arc's published the space on arc.net; Cra's copies a link that carries the space's
+    /// pinned tabs and folders (FolderShareLink.space), after the same warning as Share Folder….
+    static func shareSpaceItem(_ menu: NSMenu, _ space: Space, store: SidebarStore, actions: SidebarActions, window: NSWindow?) {
+        let link = spaceLink(space, store: store)
+        let toast = actions.showToast, kind = L10n.tr("Space")
+        add(menu, L10n.tr("Share Space…"), enabled: link != nil) { [weak window] in
+            guard let link else { return }
+            confirmShare(over: window, kind: kind) {
+                copy(link)
+                toast(L10n.tr("Copied \(kind) URL"))
+            }
+        }
+    }
+
+    /// The link Share Space… copies; nil with no web page pinned in the space.
+    static func spaceLink(_ space: Space, store: SidebarStore) -> String? {
+        FolderShareLink.url(for: FolderShareLink.space(title: space.title, pinned: space.pinnedContainerID) { store.children(of: $0) })
     }
 
     private static func openPinnedFolderItem(_ menu: NSMenu, _ item: SidebarItem, list: SpaceListView) {

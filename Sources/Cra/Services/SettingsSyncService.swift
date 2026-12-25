@@ -10,7 +10,8 @@ import Security
 /// into a `Cra` folder there when something changed here and applies a bundle another Mac
 /// wrote when it is newer (SettingsSync in CraCore decides). Easels go in its `Easels` folder as in
 /// the data folder, each JSON with the pictures its cards show, and apply with the rest or not at all.
-/// No server of Cra's own: iCloud or the provider moves the files. Logins, cookies, history and the
+/// No server of Cra's own: iCloud or the provider moves the files. Boosts and the Archive travel beside the bundle, and
+/// history and saved passwords do once a sync code is on both Macs, encrypted (SyncLibrary). Cookies and the rest of the
 /// Chromium profile stay on each Mac.
 @MainActor
 @Observable
@@ -45,6 +46,9 @@ final class SettingsSyncService {
 
     /// The bundle a Use That Sidebar could not apply: not asked about again, so its error shows until a new one comes.
     private var failedChoice: SyncManifest?
+
+    /// Each Mac's own files beside the bundle: Boosts, the Archive, history, passwords. nil in a harness without them.
+    var library: SyncLibrary? { didSet { wireLibrary() } }
 
     /// Reads keybindings.json again after a bundle wrote it (KeyBindingRegistry.reloadOverrides).
     var keybindingsChanged: @MainActor () -> Void = {}
@@ -331,8 +335,6 @@ extension SettingsSyncService {
         case failed(String)
     }
 
-    static let newerCraError = L10n.tr("Your other Mac syncs with a newer version of Cra. Update Cra on this Mac to keep syncing.")
-
     /// How often the folder is looked at besides when a watcher fires, with Cra in front (SyncPollPace): a provider may
     /// change a file without a directory event, and the timer is what a test host drives.
     static let pollInterval = SyncPollPace.active
@@ -402,7 +404,18 @@ extension SettingsSyncService {
     /// Picks up where the last run left off, and finds out whether iCloud is there.
     func start() {
         // Through CloudKit when the switch (or CRA_SYNC_CLOUDKIT=1) says so, in a build signed for it.
-        if cloud == nil, cloudKitSwitch.usesCloudKit, let mirror = makeCloudMirror?() { useCloudKit(mirror) }
+        if cloud == nil, cloudKitSwitch.usesCloudKit, let mirror = makeCloudMirror?() {
+            if state.movesToCloudKitByDefault, !cloudKitForced {
+                // Once: from now on this Mac's sync.json says it syncs through CloudKit.
+                mirror.startOver()
+                // Its question about another Mac's bundle was still open: asked again about the zone's.
+                movingToCloudKit = !hasSynced
+                state.throughCloudKit = true
+                stateFile.saveNow(state)
+                CraLog.note("sync: moved from the Documents container to CloudKit, now the default")
+            }
+            useCloudKit(mirror)
+        }
         resolveICloud()
         identityObserver = NotificationCenter.default.addObserver(forName: .NSUbiquityIdentityDidChange, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.resolveICloud() }
@@ -492,6 +505,8 @@ extension SettingsSyncService {
             stopWatching()
             location = .iCloud
             state.location = .iCloud
+            // Turned on through CloudKit: the next launch has nothing to move over (movesToCloudKitByDefault).
+            if !cloudKitForced { state.throughCloudKit = true }
             folder = nil
             error = nil
             pendingChoice = nil
@@ -602,6 +617,7 @@ extension SettingsSyncService {
     /// Sync stops; what is on this Mac and in the folder or in iCloud stays as it is.
     func disable() {
         stopWatching()
+        library?.stop()
         enablingCloud = false
         location = nil
         folder = nil
@@ -677,6 +693,25 @@ extension SettingsSyncService {
     private func pollNow(_ folder: URL) {
         lookNow(folder)
         sendUnsentBundle()
+        lookAtMacFiles()
+    }
+
+    /// Once this Mac syncs, and never while the user is asked about another Mac's bundle or a newer Cra's is there. After
+    /// the bundle, so the profiles that history and passwords name are here.
+    private func lookAtMacFiles() {
+        guard let library, let folder, hasSynced, pendingChoice == nil, error != Self.newerCraError else { return }
+        // CloudKit carries the Archive in one record of its own (syncArchive).
+        library.look(in: folder, archive: cloud == nil)
+    }
+
+    private func wireLibrary() {
+        library?.wrote = { [weak self] in self?.sendMacFiles() }
+        library?.askForLook = { [weak self] in self?.lookAtMacFiles() }
+    }
+
+    /// CloudKit: a file SyncLibrary wrote into the mirror goes up now rather than at the next poll.
+    private func sendMacFiles() {
+        if cloud != nil, location == .iCloud { scheduleCloudRound() }
     }
 
     private func lookNow(_ folder: URL) {
@@ -1444,10 +1479,11 @@ extension SettingsSyncService {
             + "encodes=\(localEncodes) decodes=\(folderDecodes) easelReads=\(easelReads) writes=\(bundleWrites)"
             + (cloud == nil && zoneSetting() == .standard ? "" : " zone=\(cloudZoneSetting.readout)")
             // Settings ▸ Sync ▸ Sync through CloudKit, wherever it's on or could be.
-            + (cloudKitSigned || state.throughCloudKit || cloudKitForced
+            + (cloudKitSigned || state.cloudKit == true || cloudKitForced
                 ? " cloudKitSwitch=\(state.throughCloudKit ? "on" : "off") signedForCloudKit=\(cloudKitSigned) throughCloudKit=\(cloud != nil)" : "")
             + (cloud == nil ? "" : " cloudKit=\(cloudAvailability.map { "\($0)" } ?? "-") round=\(cloudOutcome ?? "-") copiesToDocuments=\(cloudRoute.copiesToDocuments) "
                                 + "progress=\(cloudProgress.map { "\($0)" } ?? "-") \(cloudDetails.readout)")
+            + (library.map { " \($0.readout)" } ?? "")
     }
 
     /// `merge`: what changed here since the bundle it was written from stays (SidebarMerge). Pictures this Mac lacks
@@ -1803,8 +1839,8 @@ extension SettingsSyncService {
     }
 
     /// The folders the phones' requests are read in (CloudSyncRoute.phonePinsFolders): the one this Mac syncs, and on
-    /// CloudKit the Documents container too while this Mac keeps a copy there, as the phone writes its file only there
-    /// (#1670). A request read in both is carried out once (PhonePins.plan).
+    /// CloudKit the Documents container too while this Mac keeps a copy there, as an older iPhone app writes its file only
+    /// there (#1670). A request read in both is carried out once (PhonePins.plan).
     private func phonePinFolders(_ folder: URL) -> [URL] {
         guard cloud != nil, location == .iCloud, cloudRoute.folder == .mirror else { return [folder] }
         return cloudRoute.phonePinsFolders.compactMap {
@@ -1815,12 +1851,12 @@ extension SettingsSyncService {
         }
     }
 
-    /// Whether the Documents copy holds a phone's request this Mac hasn't handled: a CloudKit round then looks at the
-    /// mirror, which carries it out, though nothing came from the zone (#1670).
-    private func phonePinsWaiting(in documents: URL?) -> Bool {
-        guard let documents else { return false }
+    /// Whether one of `folders` holds a phone's request this Mac hasn't handled: the Documents copy, or the mirror, where a
+    /// round puts what a phone saved in the zone. A CloudKit round then looks at the mirror, which carries it out, though
+    /// no bundle came from the zone (#1670).
+    private func phonePinsWaiting(in folders: [URL?]) -> Bool {
         let known = state.phonePinsHandled
-        return phonePinRequests(in: documents).contains { known[$0.id] == nil }
+        return folders.compactMap { $0 }.flatMap(phonePinRequests(in:)).contains { known[$0.id] == nil }
     }
 
     /// Every phone's requests in the folder. A file iCloud hasn't downloaded is asked for, and read at a later look.
@@ -2027,6 +2063,7 @@ extension SettingsSyncService {
     /// when "Sync through CloudKit" is turned on.
     func useCloudKit(_ mirror: CloudSyncMirror) {
         cloud = mirror
+        mirror.device = deviceID
         if case .iCloud? = location {
             folder = nil
             // "Synced" is when a round last left this Mac and iCloud in step, not when the mirror was written.
@@ -2215,6 +2252,8 @@ extension SettingsSyncService {
             guard self.cloud === cloud else { return }
             try await syncArchive(cloud)
             guard self.cloud === cloud else { return }
+            if library != nil { try await cloud.sendMacFiles() }
+            guard self.cloud === cloud else { return }
             downloaded = outcome == .downloaded
             wentThrough = true
             cloudOutcome = "\(outcome)"
@@ -2267,9 +2306,12 @@ extension SettingsSyncService {
         if enablingCloud {
             enablingCloud = false
             _ = enableMirror(cloud)
-        } else if downloaded || took || pollAfterCloud || phonePinsWaiting(in: documents) {
+        } else if downloaded || took || cloud.takeReceivedMacFiles() || pollAfterCloud || phonePinsWaiting(in: [documents, cloud.bundle]) {
             pollAfterCloud = false
             poll()
+        } else {
+            // Nothing new for the bundle; a Boost or a visit here may be.
+            lookAtMacFiles()
         }
         // After the look: what it wrote is on its way, not synced.
         cloudRoundEnded(cloud, wentThrough: wentThrough)
@@ -2344,6 +2386,8 @@ extension SettingsSyncService {
         sendUnsentBundle()
         return outcome
     }
+
+    static let newerCraError = L10n.tr("Your other Mac syncs with a newer version of Cra. Update Cra on this Mac to keep syncing.")
 
     /// Whether this process is signed with `entitlement`.
     nonisolated static func signedWith(_ entitlement: String) -> Bool {

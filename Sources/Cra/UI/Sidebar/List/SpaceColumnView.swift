@@ -224,6 +224,8 @@ final class SpaceHeaderView: NSView, NSTextFieldDelegate {
     /// The space has something pinned, which the header collapses; with nothing pinned it renames.
     private var hasPinned = false
     private var colors = SidebarColors()
+    /// The icon's own colour, the theme's (SpaceIconTone); nil draws it in the header's ink.
+    private var tone: NSColor?
     private let observation = ObservationGate()
     /// The column lays out again when Arc's single-space mode hides or shows the header.
     var onHiddenChange: (() -> Void)?
@@ -292,6 +294,7 @@ final class SpaceHeaderView: NSView, NSTextFieldDelegate {
             title.stringValue = space.title
             blank = space.standaloneWindowID != nil
             colors = SidebarColors(ui.shownPalette(of: space))
+            tone = NSColor(spaceIcon: space.theme, over: ui.shownTheme(of: space), lightInk: colors.isDark)
             collapsed = store.isPinnedCollapsed(spaceID)
             hasPinned = store.item(space.pinnedContainerID)?.children.isEmpty == false
             hide = store.hidesSpaceHeader(spaceID)
@@ -314,7 +317,7 @@ final class SpaceHeaderView: NSView, NSTextFieldDelegate {
         chevron.alphaValue = showsChevron ? 1 : 0
         emoji.alphaValue = showsChevron ? 0 : 1
         symbol.alphaValue = showsChevron ? 0 : 1
-        symbol.contentTintColor = colors.textSecondary
+        symbol.contentTintColor = tone ?? colors.textSecondary
         more.colors = colors
         more.isHidden = !lit || renameField != nil || blank || dropTargeted
         done.isHidden = renameField == nil
@@ -668,7 +671,8 @@ enum SpaceMenu {
                                                    enabled: store.settings.tabContainersEnabled)
             && !store.containers(forSpace: id).isEmpty
         let sections = SpaceMenuLayout.sections(spaceCount: store.orderedSpaces.count, incognito: store.isIncognito(space: id),
-                                                headerHidden: store.hidesSpaceHeader(id), from: origin, containers: containers)
+                                                headerHidden: store.hidesSpaceHeader(id), from: origin, containers: containers,
+                                                shares: SidebarMenus.spaceLink(space, store: store) != nil)
         for (i, section) in sections.enumerated() {
             if i > 0 { m.addItem(.separator()) }
             for item in section {
@@ -721,6 +725,8 @@ enum SpaceMenu {
             }
         case .liveFolders:
             SidebarMenus.addLiveFolderPlugins(to: MenuItems.submenu(m, L10n.tr("Live Folders")), space: id, store: store, window: anchor.sheetWindow)
+        case .share:
+            SidebarMenus.shareSpaceItem(m, space, store: store, actions: actions, window: anchor.sheetWindow)
         case .export:
             let cards = store.settings.folderCards
             let title = SpaceMenuTitle.named(space.title, in: TabGroupEdits.exportRow(cards: cards, space: L10nSlots.at(0)))

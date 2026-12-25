@@ -4,6 +4,14 @@
 # "flag: Denmark". Cra searched the names only, with their capitals, so both found nothing. EmojiCatalogTests has the
 # rules; here the picker's own field and grid are read.
 budget rss=800 stalls50=20
+# A space with an emoji for its icon, so the picker opens on the Emoji tab.
+cra://action/newSpace
+wait 1
+cra://debug?spaceCreation=type:Emoji
+cra://debug?spaceCreation=icon:%F0%9F%8E%AE
+cra://debug?spaceCreation=create
+expect-log space creation made
+wait 4
 cra://open?url=${PAGE}?n=space-emoji-search
 expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
 wait 1

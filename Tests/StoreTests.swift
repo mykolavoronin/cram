@@ -107,6 +107,7 @@ enum StoreTests {
             { autoArchive() },
             { restoredWithoutSelectingOutlivesTheNextArchivePass() },
             { autoArchiveCounts() },
+            { snoozedTabsComeBackByThemselves() },
             { longAutoArchive() },
             { profileAutoArchive() },
             { oldTabsCard() },
@@ -173,6 +174,7 @@ enum StoreTests {
             { undoneSpaceForgetsARemovedContainer() },
             { profileTabsSpaceBySpace() },
             { newDocumentApps() },
+            { numbersWithoutFavorites() },
             { themePreview() },
             { pageThemeAndCookieCSS() },
             { try arcSpacesWithoutAThemeShareOneDefault() },
@@ -2742,6 +2744,64 @@ enum StoreTests {
         expect(passes.dropFirst().dropLast().allSatisfy { $0 == 0 }, "passes that archive nothing say 0: \(passes)")
     }
 
+    /// Snooze (TabSnooze in CraCore, not in Arc): the tab is away in the Archive, comes back by itself in the first minute
+    /// after its time at the top of Today, unread and not opened, and also when Cra was quit meanwhile. Clear Archive keeps
+    /// it; a restore or Remove ends it.
+    @MainActor
+    private static func snoozedTabsComeBackByThemselves() {
+        let clock = ManualScheduler()
+        let composition = AppComposition(clock: clock)
+        let store = composition.store
+        store.clearArchive()
+        let archives = store.settings.autoArchiveEnabled
+        defer { store.settings.autoArchiveEnabled = archives }
+        store.settings.autoArchiveEnabled = false
+        let sid = store.createSpace(title: "Snooze", emoji: "⏰", focus: true).id
+        guard let space = store.space(sid) else { return expect(false, "the space is made") }
+        func today() -> [UUID] { store.children(of: space.todayContainerID).map(\.id) }
+        let open = store.createTab(url: "https://example.com/snooze-open", in: sid).id
+        let away = store.createTab(url: "https://example.com/snooze-away", in: sid, select: false).id
+        let closed = store.createTab(url: "https://example.com/snooze-closed", in: sid, select: false).id
+        let pinned = store.createTab(url: "https://example.com/snooze-pinned", in: sid, pinned: true, select: false).id
+        let empty = store.createTab(url: "", in: sid, select: false).id
+        expect(store.canSnooze(away) && !store.canSnooze(pinned) && !store.canSnooze(empty), "a page in Today can be snoozed, not a pinned or an empty tab")
+        expect(!store.snoozeTab(pinned, until: clock.now) && store.item(pinned) != nil, "a pinned tab stays")
+        var back: [[UUID]] = []
+        composition.startPeriodicWork(woke: { back.append($0.map(\.id)) }) {}
+
+        expect(store.snoozeTab(away, until: clock.now.addingTimeInterval(3600)), "the tab is snoozed")
+        store.archiveTab(closed, reason: .manual)
+        expect(store.item(away) == nil && store.snoozed.ids == [away], "it leaves the sidebar")
+        store.clearArchive()
+        expect(store.archive.map(\.id) == [away], "Clear Archive takes the closed tab and keeps the snoozed one")
+        clock.advance(by: 3590)
+        expect(store.item(away) == nil && back.isEmpty, "not before its time")
+        clock.advance(by: 70)
+        expect(back == [[away]], "a minute's pass brings it back once: \(back)")
+        expect(store.item(away)?.isUnread == true && store.selectedTabID == open, "unread, with the open tab still open")
+        expect(today().first == away, "at the top of Today")
+        expect(store.snoozed.isEmpty && store.archive.isEmpty, "and its snooze is over")
+
+        // Early, from the Archive, or removed there: the snooze ends with it.
+        store.snoozeTab(away, until: clock.now.addingTimeInterval(3600))
+        store.restoreArchived(away, select: false)
+        expect(store.snoozed.isEmpty, "a restore ends the snooze")
+        store.snoozeTab(away, until: clock.now.addingTimeInterval(3600))
+        store.removeFromArchive(away)
+        expect(store.snoozed.isEmpty, "and so does Remove")
+
+        // Quit while a tab is away: the next launch knows it, and brings it back when it is due.
+        let later = store.createTab(url: "https://example.com/snooze-relaunch", in: sid, select: false).id
+        store.snoozeTab(later, until: clock.now.addingTimeInterval(3600))
+        store.flushSaves()
+        let nextClock = ManualScheduler(now: clock.now.addingTimeInterval(7200))
+        let next = AppComposition(clock: nextClock)
+        var nextBack: [UUID] = []
+        next.startPeriodicWork(woke: { nextBack += $0.map(\.id) }) {}
+        expect(nextBack == [later] && next.store.item(later)?.isUnread == true, "the next launch brings back the tab that came due")
+        expect(store.integrityProblems().isEmpty && next.store.integrityProblems().isEmpty, "and the sidebar stays sound")
+    }
+
     // promise: #278
     /// 180 days, past Arc's 30 (#278): kept until the whole threshold has passed unused, archived
     /// by the next pass after it; the selected tab and pinned tabs never are.
@@ -4352,7 +4412,7 @@ enum StoreTests {
     // promise: #252
     /// An Arc space with no `customInfo.iconType` (Remove Icon in Arc's picker) is a dot in Arc's
     /// dock, and imports with no icon so Cra's dock draws the same dot. It used to come over as 🗂️.
-    /// A space with an icon the importer can't read still gets 🗂️ rather than a dot (#252).
+    /// A space with an icon the importer can't read still gets a folder rather than a dot (#252).
     @MainActor
     private static func arcSpaceWithoutAnIconImportsAsADot() throws {
         let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("Fixtures/Arc/StorableSidebar.json")
@@ -4372,7 +4432,8 @@ enum StoreTests {
         sidebar["containers"] = containers
         root["sidebar"] = sidebar
         let plan = try ArcImporter.plan(sidebar: JSONSerialization.data(withJSONObject: root))
-        expect(plan.spaces.map(\.emoji) == ["", "🗂️"], "an icon-less Arc space comes over with no icon, an unreadable one as 🗂️ (#252)")
+        expect(plan.spaces.map { SpaceIcon(emoji: $0.emoji, symbol: $0.symbol) } == [.none, .symbol("folder.fill")],
+               "an icon-less Arc space comes over with no icon, an unreadable one as a folder (#252)")
 
         let store = AppComposition(clock: ManualScheduler()).store
         let ids = store.apply(plan, includeArchive: false, includeSettings: false).spaceIDs
@@ -4381,8 +4442,8 @@ enum StoreTests {
     }
 
     /// An Arc space with a glyph from the Icon tab of Arc's picker (`iconType.icon`, e.g. "star")
-    /// imports with the SF Symbol in the same slot of Cra's Icon tab, not 🗂️, so nobody picks it
-    /// again. A name Cra has no symbol for (Arc's "github") still gets 🗂️.
+    /// imports with the SF Symbol in the same slot of Cra's Icon tab, not a folder, so nobody picks it
+    /// again. A name Cra has no symbol for (Arc's "github") gets a folder.
     @MainActor
     private static func arcSpaceIconTabGlyphImports() throws {
         let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("Fixtures/Arc/StorableSidebar.json")
@@ -4405,7 +4466,7 @@ enum StoreTests {
         let store = AppComposition(clock: ManualScheduler()).store
         let ids = store.apply(plan, includeArchive: false, includeSettings: false).spaceIDs
         let icons = ids.map { store.space($0)?.icon }
-        expect(icons == [.symbol("star.fill"), .emoji("🗂️")], "Arc's Icon-tab star imports as Cra's star, an unknown glyph as 🗂️ (\(icons))")
+        expect(icons == [.symbol("star.fill"), .symbol("folder.fill")], "Arc's Icon-tab star imports as Cra's star, an unknown glyph as a folder (\(icons))")
         for id in ids { store.deleteSpace(id) }
     }
 
@@ -11688,6 +11749,23 @@ enum StoreTests {
         expect(store.numberedTabs(in: sid) == [x.id, fb.id, yt.id, a.id, c.id], "a split takes one number, opening its first pane")
         store.selectTab(tg.id)
         expect(store.numberedTabs(in: sid) == [x.id, tg.id, yt.id, a.id, c.id], "and then the pane focused last")
+    }
+
+    /// Arc's "Include Favorites in Ordering" (2022): with Favorites left out, ⌘1 is the first pinned tab. Next Tab still
+    /// goes through the Favorites.
+    @MainActor
+    private static func numbersWithoutFavorites() {
+        let store = AppComposition(clock: ManualScheduler()).store
+        defer { store.settings.numbersSkipFavorites = false }
+        let space = store.createSpace(title: "No favorites", emoji: "🔢")
+        let favorite = store.createTab(url: "https://favorite.example/", in: space.id, pinned: true, select: false, parent: space.favoritesContainerID, index: 0)
+        let pinned = store.createTab(url: "https://pinned.example/", in: space.id, pinned: true, select: false, parent: space.pinnedContainerID, index: 0)
+        let today = store.createTab(url: "https://today.example/", in: space.id, select: false, parent: space.todayContainerID, index: 0)
+        store.settings.numbersSkipFavorites = false
+        expect(store.numberedTabs(in: space.id) == [favorite.id, pinned.id, today.id], "Favorites take the first numbers, as in Arc")
+        store.settings.numbersSkipFavorites = true
+        expect(store.numberedTabs(in: space.id) == [pinned.id, today.id], "left out, ⌘1 is the first pinned tab")
+        expect(store.shortcutTabs(in: space.id) == [favorite.id, pinned.id, today.id], "Next Tab goes through the Favorites all the same")
     }
 
     @MainActor

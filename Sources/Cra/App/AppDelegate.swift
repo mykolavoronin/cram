@@ -60,7 +60,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     private var littleWindowLastUsed: [ObjectIdentifier: Date] = [:]
     private var littleWindowArchiveCheck: ScheduledWork?
     /// The app in use before Cra came forward, which a Little Window opened from it goes back to (#430).
-    private var frontmostApps = FrontmostAppHistory()
+    private(set) var frontmostApps = FrontmostAppHistory()
     /// The apps behind `frontmostApps`' ids (#2570).
     private var knownApps = FrontmostApps<NSRunningApplication>()
 
@@ -356,7 +356,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         installCommandFileWatcher()
         handoff.start()
         MCPServer.shared.start(app: self)
-        composition.startPeriodicWork(autoArchived: { [weak self] in self?.noteAutoArchived($0) }) { [weak self] in self?.sleepIdleTabs() }
+        composition.startPeriodicWork(autoArchived: { [weak self] in self?.noteAutoArchived($0) }, woke: { [weak self] in self?.noteWoken($0) }) { [weak self] in self?.sleepIdleTabs() }
         composition.sync.keybindingsChanged = { [weak self] in self?.bindings.reloadOverrides() }
         composition.sync.changeOpenEasel = { EaselFiles.changeOpen($0, $1) }
         composition.sync.easelsChanged = { [weak self] removed in
@@ -378,6 +378,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             guard let zone = zoneSetting.zone, let transport = CloudKitSyncTransport(zone: zone) else { return nil }
             return CloudSyncMirror(folder: AppPaths.file(CloudSync.mirrorFolderName), transport: transport)
         }
+        // Boosts, the Archive, and with a sync code history and passwords (SyncLibrary).
+        let library = SyncLibrary(store: store, clock: composition.clock, device: composition.sync.deviceID)
+        library.boosts = { (BoostStore.shared.boosts, BoostStore.shared.unfinished) }
+        library.takeBoosts = { BoostStore.shared.takeSynced($0) }
+        library.deletePage = { CraEngineRuntime.deleteHistoryURL($0, profilePath: $1) }
+        composition.sync.library = library
         composition.sync.registerForPush = { NSApp.registerForRemoteNotifications() }
         // Opened at login, Cra starts behind other apps and never resigns: the poller starts at that pace (#2224).
         composition.sync.appBecame(active: NSApp.isActive)
@@ -885,6 +891,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         window?.showToast(text) { [weak window] in window?.showLibrary(.archive) }
     }
 
+    /// Snoozed tabs came back (TabSnooze): their unread dots wait in the sidebar, and a toast says so to someone who is at
+    /// Cra now. Its button opens the tab, the last one due when several came.
+    private func noteWoken(_ tabs: [SidebarItem]) {
+        CraLog.note("snooze: \(tabs.count) back")
+        guard let last = tabs.last, NSApp.isActive, !isOnboarding, !mainWindows.isEmpty, let window = main else { return }
+        window.showToast(SnoozedTabs.backText(titles: tabs.map(\.displayTitle)), action: ShinyToast.Action(title: L10n.tr("Open")) { [weak window] in
+            guard let window, window.store.item(last.id) != nil else { return }
+            window.store.selectTab(last.id, window: window.windowID)
+        })
+    }
+
     private func watchForReturnToAutoArchiveNotice() {
         guard autoArchiveReturnMonitor == nil else { return }
         autoArchiveReturnMonitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .leftMouseDown, .rightMouseDown, .scrollWheel, .mouseMoved]) { [weak self] event in
@@ -907,6 +924,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         CraLog.note(AudioServiceWake.line(beforeSleep: audioServiceBeforeSleep, now: PerfProcessSampler.audioServicePID()))
         audioServiceBeforeSleep = nil
         for w in mainWindows { w.browsers.systemDidWake() }
+        composition.wakeSnoozedTabs()
         sleepIdleTabs()
         MCPServer.shared.expireDueSessions()
     }
@@ -1268,7 +1286,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     /// window: a link clicked in another app brings Cra forward (LaunchServices) before it arrives, so the browser
     /// window had already risen over that app when the Little Window opened (#607), and the window AppKit made key
     /// had become the one in use.
-    private var beforeComingForward: BeforeComingForward?
+    private(set) var beforeComingForward: BeforeComingForward?
     /// Cra is coming forward (from applicationWillBecomeActive to applicationDidBecomeActive): AppKit picks its key
     /// window then, the browser window at times before a Little Window, which isn't the browser in use (#659).
     private var comingForward = false
@@ -1673,6 +1691,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         switch store.settings.destination(forExternalURL: url) {
         case .littleWindow(let space):
             // #258: the route's space names the page's profile and where ⌘O sends it.
+            // The same link clicked again: its Little Window comes forward, as in Arc (LittleWindowReuse).
+            if let open = littleWindow(having: url, space: openableSpace(space)) { bringBack(open); return }
             openLittleWindow(url: url, space: openableSpace(space), fromOtherApp: true)
             return
         case .space(let id) where store.space(id) != nil:
@@ -2312,7 +2332,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 
     func applicationDockMenu(_ sender: NSApplication) -> NSMenu? {
         let menu = NSMenu()
-        for (title, id) in [(L10n.tr("New Window"), "newWindow"), (L10n.tr("New Incognito Window"), "newIncognitoWindow")] {
+        // Arc's Show All and Hide All Little Arcs, while there are some (LittleWindowDockRow).
+        for (title, id) in [(L10n.tr("New Window"), "newWindow"), (L10n.tr("New Incognito Window"), "newIncognitoWindow")]
+            + littleWindowDockRows.map({ ($0.title, $0.rawValue) }) {
             let item = NSMenuItem(title: title, action: #selector(menuAction(_:)), keyEquivalent: "")
             item.representedObject = id
             item.target = self
@@ -2378,12 +2400,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
                           fromOtherApp: Bool = false, fromTab: UUID? = nil) -> LittleWindowController {
         // The browser windows stay where they were (#607): for a link, where they were before Cra came forward for it.
         // They go back at once, before the Little Window is made, and again as it comes up.
-        var behind = BrowserWindowsBehind.none
-        if activate {
-            let before = fromOtherApp ? beforeComingForward?.forLink(at: store.clock.now, craActive: NSApp.isActive)?.stack : nil
-            behind = BrowserWindowsBehind(mainWindows.compactMap(\.window), stack: before ?? StackedWindow.onScreen())
-            behind.putBack(clickedIfKey: false)
-        }
+        let behind = activate ? browserWindowsBehind(fromOtherApp: fromOtherApp) : .none
         let w = makeLittleWindow(url: url, opener: opener, space: space, fromTab: fromTab)
         // Opened over another app (a link from it, the shortcut pressed in it): it goes back there (#430).
         if activate {
@@ -2718,8 +2735,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             return store.selectedTabID != nil
         case "revealTab": return store.selectedTabID != nil
         case "unloadTab": return keyLittleWindow == nil && store.selectedTabID != nil
+        case "snoozeTab": return keyLittleWindow == nil && store.selectedTabID.map(store.canSnooze) == true
         // Reader reads the window's selected tab; a Little Window in front has none of its own (#1202).
-        case "readerMode": return keyLittleWindow == nil && store.selectedTabID != nil
+        case "readerMode", "listenToPage": return keyLittleWindow == nil && store.selectedTabID != nil
         case "closeTab":
             // Arc shows Close Tab only while a tab is selected; ⌘W still closes the window (#279).
             item.isHidden = !FileMenu.shows("closeTab", tabSelected: store.selectedTabID != nil)
@@ -2754,7 +2772,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         case "checkForUpdates": return SoftwareUpdater.shared.validateMenuItem(item)
         case "closeSplitPane", "separateFromSplit", "flipSplitOrientation", "expandSplitPane":
             return store.selectedTabID.flatMap { store.splitContaining($0) } != nil
-        case "addSplitView", "addRightSplit", "addBottomSplit": return store.selectedTabID != nil
+        case "addSplitView", "addRightSplit", "addBottomSplit", "addLeftSplit", "addTopSplit": return store.selectedTabID != nil
         case "editTheme", "renameSpace", "deleteSpace", "nextSpace", "previousSpace", "manageSpaces", "changeProfile": return !main.isStandalone
         // A Blank Window has no favorites or pinned section to put a tab in (Arc).
         case "favoriteTab", "newFolder", "resetTab": return !main.isBlank
@@ -3482,6 +3500,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         switch id {
         case "newLittleWindow": openLittleWindow(url: "")
         case "closeLittleWindows": closeLittleWindows()
+        case LittleWindowDockRow.showAll.rawValue: showLittleWindows()
+        case LittleWindowDockRow.hideAll.rawValue: hideLittleWindows()
         case "promoteLittleWindow", "littleWindowOpenInMenu": break  // only meaningful while a little window is key
         case "newTab":
             // A second ⌘T closes the ⌘T bar, as Arc's does (#2010; CommandBarShortcut.newTabClosesBar).
@@ -3735,6 +3755,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             if let group = current.flatMap({ store.groupForNewTab(of: $0) }) { main.openCommandBar(.newTab, group: group) } else { NSSound.beep() }
         case "resetTab": if let c = current { main.resetPinnedTab(c) }
         case "unloadTab": if let c = current { main.unloadTab(c) }
+        case "snoozeTab": main.showSnoozeMenu()
         case "muteTab":
             if let c = current, let t = store.item(c)?.tab {
                 store.setMuted(c, !t.muted)
@@ -3743,6 +3764,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         case "clearToday": main.clearToday()
         case "pictureInPicture": main.currentBrowser?.requestPictureInPicture(automatic: false)
         case "readerMode": main.toggleReader()
+        case "listenToPage": main.listenToPage()
         case "nextTab": main.cycleTab(1)
         case "previousTab": main.cycleTab(-1)
         // ⌃Tab lists every space's recent tabs, as Arc 1.177's does, unless "⌃Tab stays in the current Space" (#1526).
@@ -3756,6 +3778,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         case "addSplitView": main.addSplitPane()
         case "addRightSplit": main.addSplitPane(on: .right)
         case "addBottomSplit": main.addSplitPane(on: .bottom)
+        case "addLeftSplit": main.addSplitPane(on: .left)
+        case "addTopSplit": main.addSplitPane(on: .top)
         case "closeSplitPane": if let c = current { main.closeSplitPane(c) }
         case "separateFromSplit": if let c = current { main.separatePane(c) }
         case "expandSplitPane": if let c = current { main.expandSplitPane(c) }
@@ -3791,7 +3815,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             _ = store.createTab(url: BrowsingDataClear.pageURL, select: true)
             normal.showWindow(nil)
         default:
-            if id.hasPrefix("item"), let n = Int(id.dropFirst(4)) {
+            if let create = QuickCreateCommand(id: id) {
+                guard !main.isIncognito else { break }
+                _ = store.createTab(url: create.url, select: true, window: main.windowID)
+            } else if id.hasPrefix("item"), let n = Int(id.dropFirst(4)) {
                 let tabs = store.numberedTabs(in: main.focusedSpaceID, window: main.windowID)
                 // ⌘9 is the last one (Arc's "Go to last Sidebar Item").
                 if n == 9, let last = tabs.last { store.selectTab(last, window: main.windowID) } else if n - 1 < tabs.count { store.selectTab(tabs[n - 1], window: main.windowID) }
@@ -4083,7 +4110,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         view.addItem(item("pictureInPicture")); view.addItem(item("cast"))
         view.addItem(.separator())
         // Arc's order: Add, Close, Separate, Expand Current Split (Cra's Right and Bottom after Add, its Flip last).
-        for id in ["addSplitView", "addRightSplit", "addBottomSplit", "closeSplitPane", "separateFromSplit", "expandSplitPane", "flipSplitOrientation"] { view.addItem(item(id)) }
+        for id in ["addSplitView", "addRightSplit", "addBottomSplit", "addLeftSplit", "addTopSplit", "closeSplitPane", "separateFromSplit", "expandSplitPane", "flipSplitOrientation"] { view.addItem(item(id)) }
         view.addItem(.separator())
         let dev = NSMenu(title: L10n.tr("Developer"))
         for id in ["viewSource", "devTools", "inspectElement", "jsConsole"] { dev.addItem(item(id)) }

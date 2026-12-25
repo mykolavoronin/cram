@@ -3,8 +3,8 @@ import Foundation
 import Security
 
 /// Settings ▸ Sync's records in the person's own iCloud private database (#1670, docs/sync-cloudkit.md): the zone
-/// `CloudSync.zoneName` (or a test copy's, `CRA_SYNC_CLOUDKIT_ZONE`, CloudSyncZone) in container `CloudSync.containerID`. No Cra server sees them, and the Chromium profile
-/// (logins, cookies, history) is never among them.
+/// `CloudSync.zoneName` (or a test copy's, `CRA_SYNC_CLOUDKIT_ZONE`, CloudSyncZone) in container `CloudSync.containerID`. No Cra server sees them. Of the
+/// Chromium profile only saved passwords can be among them, and those and the history only encrypted (SyncLibrary).
 ///
 /// Made only when Settings ▸ Sync ▸ "Sync through CloudKit" (or `CRA_SYNC_CLOUDKIT=1`) asks for it (CloudKitSwitch), and
 /// never in a build signed without the CloudKit entitlement for Cra's container: CKContainer traps there, so nothing
