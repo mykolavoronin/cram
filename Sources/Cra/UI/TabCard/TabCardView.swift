@@ -331,7 +331,7 @@ private struct TabCardRow: View {
         .background(Color.white)
         .clipShape(shape)
         .overlay(shape.strokeBorder(.primary.opacity(TabCard.Tone.hairline), lineWidth: 0.5))
-        .shadow(color: .black.opacity(TabCard.Tone.hairline), radius: 2, y: 1)
+        .shadow(color: .black.opacity(SidebarRowShadow.layerOpacity), radius: SidebarRowShadow.layerRadius, y: SidebarRowShadow.layerDrop)
         .opacity(thing.onScreen ? 1 : TabCard.Tone.folded)
         .overlay(alignment: .bottomTrailing) {
             if let icon = TabIcons.icon(thing.id) {

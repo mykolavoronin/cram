@@ -8,7 +8,7 @@ struct PartIconTests {
     @Test(arguments: PartIcon.allCases)
     func everyPartIsAWholeDrawing(icon: PartIcon) throws {
         #expect(!icon.parts.isEmpty)
-        #expect(icon.parts.contains(where: \.casts))
+        #expect(icon.parts.contains { $0.casts })
         #expect(Set(icon.parts.map(\.name)).count == icon.parts.count)
         for part in icon.parts {
             let svg = icon.svg(part, accent: RGB(0.42, 0.73, 0.85))

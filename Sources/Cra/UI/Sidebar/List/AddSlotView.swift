@@ -40,10 +40,10 @@ final class AddSlotView: NSView {
         slot.layer?.backgroundColor = colors.textPrimary.withAlphaComponent(SidebarAddSlot.slotInk).cgColor
         card.layer?.cornerRadius = max(0, CraMetrics.rowCorner - SidebarAddSlot.cardInset)
         card.layer?.backgroundColor = colors.selectedFill.cgColor
-        let shadow = Design.Shadow.card
-        card.layer?.shadowOpacity = Float(shadow.opacity)
-        card.layer?.shadowRadius = shadow.radius / 2
-        card.layer?.shadowOffset = CGSize(width: 0, height: shadow.y / 2)
+        // The open row's soft shadow: whatever is lifted in the sidebar sits at one height.
+        card.layer?.shadowOpacity = Float(SidebarRowShadow.layerOpacity)
+        card.layer?.shadowRadius = SidebarRowShadow.layerRadius
+        card.layer?.shadowOffset = CGSize(width: 0, height: SidebarRowShadow.layerOffsetHeight(contentsFlipped: true))
         card.addSubview(cardIcon)
         card.addSubview(cardTitle)
         for v in [icon, title, slot, card] { addSubview(v) }
