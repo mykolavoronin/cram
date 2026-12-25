@@ -1,0 +1,9 @@
+# The bundled Bitbucket live folder loads in the app next to GitHub: its plug-in describes itself in the
+# sandboxed host, its icon resolves, and "New Bitbucket Live Folder" is a command the bar finds. What the
+# plug-in asks Bitbucket and how it reads the answers is LiveFolderProviderTests.bitbucketFolder.
+budget rss=900
+seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true}
+
+wait 2
+cra://commandbar?query=bitbucket
+until-log cra://debug?commandBarRows=bitbucket Cra command bar rows bitbucket: open=1 .*New Bitbucket Live Folder
