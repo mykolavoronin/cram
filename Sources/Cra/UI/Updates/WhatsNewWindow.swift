@@ -132,8 +132,7 @@ private struct WhatsNewView: View {
                 .padding(.top, 8)
             if let notes = model.open.first {
                 Text(verbatim: [notes.version, notes.date()].filter { !$0.isEmpty }.joined(separator: " · "))
-                    .font(.system(size: Design.TypeSize.body))
-                    .foregroundStyle(c.body)
+                    .font(.system(size: Design.TypeSize.body, weight: .medium))
                     .padding(.top, 3)
             }
         }
