@@ -232,13 +232,13 @@ final class PermissionCardView: NSView {
         super.init(frame: .zero)
         wantsLayer = true
         layer?.backgroundColor = NSColor(srgbRed: 5 / 255, green: 6 / 255, blue: 39 / 255, alpha: 1).cgColor
-        layer?.cornerRadius = 10
+        layer?.cornerRadius = Design.Radius.popover
         layer?.cornerCurve = .continuous
         layer?.masksToBounds = false
         layer?.shadowColor = NSColor.black.cgColor
-        layer?.shadowOpacity = 0.25
-        layer?.shadowRadius = 8
-        layer?.shadowOffset = CGSize(width: 0, height: -3)
+        layer?.shadowOpacity = Float(Design.Shadow.popover.opacity)
+        layer?.shadowRadius = Design.Shadow.popover.radius
+        layer?.shadowOffset = CGSize(width: 0, height: Design.Shadow.popover.y)
         appearance = NSAppearance(named: .darkAqua)
 
         badge.wantsLayer = true

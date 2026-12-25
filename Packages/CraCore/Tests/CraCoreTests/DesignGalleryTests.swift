@@ -26,10 +26,11 @@ struct DesignGalleryTests {
         let radii = DesignGallery.radii.map(\.value)
         for r in [Design.Radius.badge, Design.Radius.settingsCard, Design.Radius.dialogField, Design.Radius.pageCard,
                   Design.Radius.glyphButton, Design.Radius.menuRow, Design.Radius.dialogButton, Design.Radius.popover,
-                  Design.Radius.menu, Design.Radius.hoverCard, Design.Radius.toast, Design.Radius.tile] {
+                  Design.Radius.menu, Design.Radius.hoverCard, Design.Radius.toast, Design.Radius.tile,
+                  Design.Radius.window, Design.Radius.dialog, Design.Radius.tailCard] {
             #expect(radii.contains(r))
         }
-        #expect(DesignGallery.radii.count == 12)
+        #expect(DesignGallery.radii.count == 15)
         #expect(Set(DesignGallery.radii.map(\.role)).count == DesignGallery.radii.count)
         #expect(Set(DesignGallery.durations.map(\.value)) ==
                 [Design.Motion.sidebarSlide, Design.Motion.rowButtonHover, Design.Motion.hover, Design.Motion.press])

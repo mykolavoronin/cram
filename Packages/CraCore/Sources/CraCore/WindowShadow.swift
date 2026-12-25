@@ -20,10 +20,11 @@ public enum WindowShadow {
         case none, system, drawn
     }
 
+    /// `diaLook`: the window wears Dia's shadow (`DrawnShadowLook.dia`), which macOS doesn't draw, so an opaque one's is drawn too.
     public static func kind(seeThrough: Bool, powerSaving: Bool, fullScreen: Bool, liveResize: Bool = false, inDock: Bool = false,
-                            macOSMajor: Int = 26, macOSMinor: Int = 0) -> Kind {
+                            diaLook: Bool = false, macOSMajor: Int = 26, macOSMinor: Int = 0) -> Kind {
         guard casts(seeThrough: seeThrough, powerSaving: powerSaving) else { return .none }
-        return seeThrough && !fullScreen && !liveResize && !inDock && drawsShadow(macOSMajor: macOSMajor, macOSMinor: macOSMinor)
+        return (seeThrough || diaLook) && !fullScreen && !liveResize && !inDock && drawsShadow(macOSMajor: macOSMajor, macOSMinor: macOSMinor)
             ? .drawn : .system
     }
 
@@ -108,6 +109,11 @@ public struct DrawnShadowLook: Equatable, Sendable {
     public enum Corner: Equatable, Sendable { case plain, blended, solid }
     public var corner: Corner = .blended
     public static let cornerBlend = 0.65
+    /// A second, tighter shadow under the first (Dia's); nil where there is one alone, as macOS draws.
+    public struct Contact: Equatable, Sendable {
+        public let blur: Double, drop: Double, opacity: Double
+    }
+    public var contact: Contact?
     /// How far the shadow reaches past each side, as the system's does (what screencapture -l adds to the window).
     public var left: Double
     public var right: Double
@@ -150,6 +156,28 @@ public struct DrawnShadowLook: Equatable, Sendable {
         }
         if scale > 1 { look.feather = dark ? 0.02 : 0.025 }
         return look
+    }
+
+    /// Dia's window on a light desktop (Elena, 25 Dec 2026: "the same rounding and shadow"). Measured on Elena's screenshots
+    /// at 2x, above and below the window: macOS' own light shadow, and under it a tighter, darker one that ends about
+    /// 20 pt below the window, with a clear line round the edge. The two together are within 1 % of the screenshots below
+    /// the window. Its sides are never in sight there (Dia's window fills the screen's width), and neither is a window behind
+    /// another app's: that one keeps the proportions macOS has between its two. The line is half as strong as the black one of
+    /// issue 2688. In Dark, macOS' shadow stays: Dia wasn't seen there.
+    public static func dia(active: Bool, scale: Double) -> DrawnShadowLook {
+        var look = look(active: active, dark: false, scale: scale)
+        look.contact = Contact(blur: 12, drop: 8.5, opacity: active ? 0.56 : 0.31)
+        look.ringOpacity = active ? 0.5 : 0.38
+        if scale > 1 { look.feather = 0.08 }
+        return look
+    }
+
+    /// How dark the shadow is `d` points outside a straight edge, far from the corners, without the line.
+    public func darkness(outside d: Double, below: Bool) -> Double {
+        func cast(_ opacity: Double, _ blur: Double, _ drop: Double) -> Double {
+            opacity * 0.5 * erfc((d + (below ? -drop : drop)) / (blur / 2 * 2.0.squareRoot()))
+        }
+        return 1 - (1 - cast(opacity, blur, drop)) * (1 - (contact.map { cast($0.opacity, $0.blur, $0.drop) } ?? 0))
     }
 
     /// The shadow window's frame for a window's, in AppKit's screen coordinates (y up).

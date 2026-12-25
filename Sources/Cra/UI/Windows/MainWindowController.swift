@@ -270,7 +270,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
 
         let store = app.store
         SidebarGlassSetting.shared.isOn = store.settings.translucentSidebar
-        SidebarDensitySetting.current = store.settings.tabSize
+        SidebarDensitySetting.current = SidebarDensitySetting.size(store.settings)
         let palette = focusedSpace.theme.palette
         let statusBubble = StatusBubbleView(overlay: overlay)
         self.statusBubble = statusBubble

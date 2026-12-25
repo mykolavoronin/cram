@@ -98,4 +98,21 @@ struct GroupCardsAdoptionTests {
         #expect(!s.forSync().tabHoverCardAdopted && s.applyingSynced(AppSettings()).tabHoverCardAdopted)
         #expect(UsageStats.unreportedSettings.contains("tabHoverCardAdopted"))
     }
+
+    /// Dia's 5 pt round the page card comes once too, and only over Arc's 10: a margin the person moved stays.
+    @Test func diasMarginComesOnce() throws {
+        var s = try JSONDecoder().decode(AppSettings.self, from: Data("{}".utf8))
+        let moved = s.adoptDiaMargin()
+        #expect(moved && s.pageMargin == 5)
+        s.pageMargin = 10
+        var again = try JSONDecoder().decode(AppSettings.self, from: JSONEncoder().encode(s))
+        let twice = again.adoptDiaMargin()
+        #expect(!twice && again.pageMargin == 10, "set back by the person, it stays")
+        var own = AppSettings()
+        own.pageMargin = 3
+        _ = own.adoptDiaMargin()
+        #expect(own.pageMargin == 3)
+        #expect(!s.forSync().diaMarginAdopted && s.applyingSynced(AppSettings()).diaMarginAdopted)
+        #expect(UsageStats.unreportedSettings.contains("diaMarginAdopted"))
+    }
 }

@@ -35,6 +35,7 @@ final class DrawnWindowShadow {
     private struct ImageKey: Hashable {
         var active: Bool
         var dark: Bool
+        var dia: Bool
         var radius: CGFloat
         var scale: CGFloat
     }
@@ -66,6 +67,13 @@ final class DrawnWindowShadow {
         return macOSOverride ?? (real.majorVersion, real.minorVersion)
     }
 
+    /// A light window wears Dia's shadow (DrawnShadowLook.dia); off, macOS'. Scenarios written with Arc's look keep macOS'.
+    static var wearsDia = ProcessInfo.processInfo.environment["CRA_TEST_KEEP_LINE"] != "1"
+    static func diaLook(of window: NSWindow) -> Bool { wearsDia && !isDark(window) }
+    private static func isDark(_ window: NSWindow) -> Bool {
+        window.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+    }
+
     init(owner: NSWindow) {
         self.owner = owner
     }
@@ -80,9 +88,10 @@ final class DrawnWindowShadow {
     /// Under the window, with the key window's look or any other window's.
     func show(active: Bool) {
         guard let owner else { return }
-        let dark = owner.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
-        let key = ImageKey(active: active, dark: dark, radius: Self.cornerRadius(of: owner), scale: max(1, owner.backingScaleFactor))
-        let look = DrawnShadowLook.look(active: active, dark: dark, scale: key.scale)
+        let dark = Self.isDark(owner), dia = Self.diaLook(of: owner)
+        let key = ImageKey(active: active, dark: dark, dia: dia, radius: Self.cornerRadius(of: owner), scale: max(1, owner.backingScaleFactor))
+        let look = dia ? DrawnShadowLook.dia(active: active, scale: key.scale)
+            : DrawnShadowLook.look(active: active, dark: dark, scale: key.scale)
         let screen = owner.screen ?? NSScreen.main
         let state = ShownState(look: look, imageKey: key, ownerFrame: owner.frame, ownerLevel: owner.level,
                                ownerVisible: owner.isVisible, ownerMiniaturized: owner.isMiniaturized,
@@ -229,7 +238,7 @@ final class DrawnWindowShadow {
         // The shadow round the whole window, as it is laid out; its window stops at the menu bar (menuBarReadout).
         let f = CGRect(origin: panel.frame.origin, size: picture?.frame.size ?? panel.frame.size)
         return "drawn=\(imageKey.active ? "active" : "inactive") visible=\(panel.isVisible) below=\(isRightUnder)"
-            + String(format: " frame=%.0f,%.0f,%.0fx%.0f", f.minX, f.minY, f.width, f.height)
+            + String(format: " frame=%.0f,%.0f,%.0fx%.0f", f.minX, f.minY, f.width, f.height) + (imageKey.dia ? " like=dia" : "")
     }
 
     /// Whether the shadow's window is where `look` puts it round the window's frame, stopped at the menu bar, with its
@@ -373,6 +382,11 @@ final class DrawnWindowShadow {
         ctx.setShadow(offset: CGSize(width: shift, height: -CGFloat(look.drop) * s), blur: CGFloat(look.blur) * s,
                       color: CGColor(gray: 0, alpha: CGFloat(look.opacity)))
         ctx.draw(window, in: shapeRect.offsetBy(dx: -shift, dy: 0))
+        if let contact = look.contact {
+            ctx.setShadow(offset: CGSize(width: shift, height: -CGFloat(contact.drop) * s), blur: CGFloat(contact.blur) * s,
+                          color: CGColor(gray: 0, alpha: CGFloat(contact.opacity)))
+            ctx.draw(window, in: shapeRect.offsetBy(dx: -shift, dy: 0))
+        }
         ctx.restoreGState()
         if look.feather > 0 {
             ctx.setAlpha(look.feather)

@@ -49,7 +49,7 @@ extension MainWindowController {
                                                          batteryLevel: PowerSource.shared.batteryLevel)
         let kind = WindowShadow.kind(seeThrough: !w.isOpaque, powerSaving: saving,
                                      fullScreen: w.styleMask.contains(.fullScreen) || fullScreenTransitioning, liveResize: w.inLiveResize,
-                                     inDock: dockTrip.inDock(at: CACurrentMediaTime()),
+                                     inDock: dockTrip.inDock(at: CACurrentMediaTime()), diaLook: DrawnWindowShadow.diaLook(of: w),
                                      macOSMajor: DrawnWindowShadow.macOS.major, macOSMinor: DrawnWindowShadow.macOS.minor)
         // A closed window's children are gone (teardown); a late call doesn't hang a shadow on it again.
         if isTornDown { drawnShadow?.hide(); return }
@@ -115,8 +115,8 @@ extension MainWindowController {
         }
         // Settings ▸ Tabs ▸ "Sidebar player" (#1317): the window's player shows its cards, or none.
         if sidebarUI.nowPlaying.playerOn != store.settings.sidebarPlayer { sidebarUI.nowPlaying.playerOn = store.settings.sidebarPlayer }
-        if SidebarDensitySetting.current != store.settings.tabSize {
-            SidebarDensitySetting.current = store.settings.tabSize
+        if SidebarDensitySetting.current != SidebarDensitySetting.size(store.settings) {
+            SidebarDensitySetting.current = SidebarDensitySetting.size(store.settings)
             SpaceListView.densityChanged()
             FavoritesGridView.densityChanged()
             SpaceHeaderView.densityChanged()

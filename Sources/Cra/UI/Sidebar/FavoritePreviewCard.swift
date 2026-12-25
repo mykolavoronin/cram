@@ -557,9 +557,9 @@ private final class PreviewPanel: HoverCardPanel {
                    onEnter: { FavoritePreviewCard.shared.pointerEnteredCard() },
                    onExit: { FavoritePreviewCard.shared.pointerLeftCard() })
         card.layer?.shadowColor = NSColor.black.cgColor
-        card.layer?.shadowOpacity = 0.35
-        card.layer?.shadowRadius = 10
-        card.layer?.shadowOffset = CGSize(width: 0, height: -4)
+        card.layer?.shadowOpacity = Float(Design.Shadow.hoverCard.opacity)
+        card.layer?.shadowRadius = Design.Shadow.hoverCard.radius
+        card.layer?.shadowOffset = CGSize(width: 0, height: Design.Shadow.hoverCard.y)
         card.addSubview(host)
         fit()
     }

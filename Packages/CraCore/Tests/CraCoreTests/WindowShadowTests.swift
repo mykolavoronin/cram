@@ -219,6 +219,36 @@ struct DrawnShadowLookTests {
         }
     }
 
+    /// Dia's window on a light desktop, read off Elena's screenshots at 2x (25 Dec 2026): the desktop's brightness beside the
+    /// shadow at these distances under the window, over its brightness out of the shadow's reach (223).
+    @Test
+    func diasShadowIsTheOneMeasured() {
+        let look = DrawnShadowLook.dia(active: true, scale: 2)
+        for (px, brightness) in [(6, 75.0), (16, 99), (26, 130), (36, 159), (46, 180), (66, 201), (86, 213), (126, 221)] {
+            let outside = (Double(px) - 5.5) / 2
+            #expect(abs(223 * (1 - look.darkness(outside: outside, below: true)) - brightness) < 5, "\(outside) pt under the window")
+        }
+        // Above it, under the menu bar: about 13 % at the edge.
+        #expect(abs(look.darkness(outside: 0.5, below: false) - 0.13) < 0.03)
+        // It reaches no further than macOS' own, so its window is the same.
+        #expect(look.frame(around: .zero) == DrawnShadowLook.active.frame(around: .zero))
+        // A window behind has the lighter one, and the line round Dia's isn't the black one of #2688.
+        let behind = DrawnShadowLook.dia(active: false, scale: 2)
+        #expect(behind.darkness(outside: 1, below: true) < look.darkness(outside: 1, below: true))
+        #expect(behind.ringOpacity < look.ringOpacity && look.ringOpacity <= 0.5)
+    }
+
+    /// macOS draws no such shadow, so an opaque window's is drawn too, where a see-through one's would be.
+    @Test
+    func anOpaqueWindowWearsItToo() {
+        #expect(WindowShadow.kind(seeThrough: false, powerSaving: false, fullScreen: false, diaLook: true) == .drawn)
+        #expect(WindowShadow.kind(seeThrough: false, powerSaving: false, fullScreen: false, diaLook: true, macOSMajor: 27, macOSMinor: 3) == .drawn)
+        #expect(WindowShadow.kind(seeThrough: false, powerSaving: false, fullScreen: false, diaLook: true, macOSMajor: 27, macOSMinor: 2) == .system)
+        #expect(WindowShadow.kind(seeThrough: false, powerSaving: false, fullScreen: true, diaLook: true) == .system)
+        #expect(WindowShadow.kind(seeThrough: false, powerSaving: false, fullScreen: false, liveResize: true, diaLook: true) == .system)
+        #expect(WindowShadow.kind(seeThrough: true, powerSaving: true, fullScreen: false, diaLook: true) == .none)
+    }
+
     /// #2688: in Light the active window had Dark's outline, 0.93 opaque, so a see-through window stood in a sharp black
     /// line that went away when another app was in front (1.0.4, macOS 15). Light's is a faint one, active or not.
     @Test(.bug("https://github.com/crabrowser/cra/issues/2688"))
