@@ -89,6 +89,16 @@ final class CloudSyncMirror {
         return true
     }
 
+    /// Forgets the zone and whatever an earlier try of CloudKit left in the mirror, on this Mac only: the next look writes
+    /// this Mac's sidebar as it is now, and the next round fetches the zone from its start. A bundle left from before would
+    /// pass for this Mac's latest and be copied over the newer one in the Documents container. The Archive's own notes stay.
+    func startOver() {
+        state = CloudSyncState()
+        try? FileManager.default.removeItem(at: remote)
+        try? FileManager.default.removeItem(at: bundle)
+        try? saveState()
+    }
+
     /// Posted when the iCloud account changes.
     var accountChanged: Notification.Name? { transport.accountChanged }
 
@@ -232,6 +242,11 @@ final class CloudSyncMirror {
             if changes.deleted.contains(archiveRecordName) {
                 state.archive = nil
                 try? FileManager.default.removeItem(at: remoteURL(archiveRecordName))
+            }
+            // An iPhone's requests (PhonePins, MobileCloudZone) are no bundle file either: they go beside the bundle, where
+            // the service reads them as it does in the Documents container.
+            for p in changes.changed where p.record.kind == .file && PhonePins.isFileName(p.record.path) && Self.hash(p.data) == p.record.hash {
+                try write(p.data, to: bundleURL(p.record.path))
             }
             var kept: [CloudSyncRecord] = []
             for p in changes.changed where Self.hash(p.data) == p.record.hash

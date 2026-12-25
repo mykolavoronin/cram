@@ -402,7 +402,18 @@ extension SettingsSyncService {
     /// Picks up where the last run left off, and finds out whether iCloud is there.
     func start() {
         // Through CloudKit when the switch (or CRA_SYNC_CLOUDKIT=1) says so, in a build signed for it.
-        if cloud == nil, cloudKitSwitch.usesCloudKit, let mirror = makeCloudMirror?() { useCloudKit(mirror) }
+        if cloud == nil, cloudKitSwitch.usesCloudKit, let mirror = makeCloudMirror?() {
+            if state.movesToCloudKitByDefault, !cloudKitForced {
+                // Once: from now on this Mac's sync.json says it syncs through CloudKit.
+                mirror.startOver()
+                // Its question about another Mac's bundle was still open: asked again about the zone's.
+                movingToCloudKit = !hasSynced
+                state.throughCloudKit = true
+                stateFile.saveNow(state)
+                CraLog.note("sync: moved from the Documents container to CloudKit, now the default")
+            }
+            useCloudKit(mirror)
+        }
         resolveICloud()
         identityObserver = NotificationCenter.default.addObserver(forName: .NSUbiquityIdentityDidChange, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.resolveICloud() }
@@ -492,6 +503,8 @@ extension SettingsSyncService {
             stopWatching()
             location = .iCloud
             state.location = .iCloud
+            // Turned on through CloudKit: the next launch has nothing to move over (movesToCloudKitByDefault).
+            if !cloudKitForced { state.throughCloudKit = true }
             folder = nil
             error = nil
             pendingChoice = nil
@@ -1444,7 +1457,7 @@ extension SettingsSyncService {
             + "encodes=\(localEncodes) decodes=\(folderDecodes) easelReads=\(easelReads) writes=\(bundleWrites)"
             + (cloud == nil && zoneSetting() == .standard ? "" : " zone=\(cloudZoneSetting.readout)")
             // Settings ▸ Sync ▸ Sync through CloudKit, wherever it's on or could be.
-            + (cloudKitSigned || state.throughCloudKit || cloudKitForced
+            + (cloudKitSigned || state.cloudKit == true || cloudKitForced
                 ? " cloudKitSwitch=\(state.throughCloudKit ? "on" : "off") signedForCloudKit=\(cloudKitSigned) throughCloudKit=\(cloud != nil)" : "")
             + (cloud == nil ? "" : " cloudKit=\(cloudAvailability.map { "\($0)" } ?? "-") round=\(cloudOutcome ?? "-") copiesToDocuments=\(cloudRoute.copiesToDocuments) "
                                 + "progress=\(cloudProgress.map { "\($0)" } ?? "-") \(cloudDetails.readout)")
@@ -1803,8 +1816,8 @@ extension SettingsSyncService {
     }
 
     /// The folders the phones' requests are read in (CloudSyncRoute.phonePinsFolders): the one this Mac syncs, and on
-    /// CloudKit the Documents container too while this Mac keeps a copy there, as the phone writes its file only there
-    /// (#1670). A request read in both is carried out once (PhonePins.plan).
+    /// CloudKit the Documents container too while this Mac keeps a copy there, as an older iPhone app writes its file only
+    /// there (#1670). A request read in both is carried out once (PhonePins.plan).
     private func phonePinFolders(_ folder: URL) -> [URL] {
         guard cloud != nil, location == .iCloud, cloudRoute.folder == .mirror else { return [folder] }
         return cloudRoute.phonePinsFolders.compactMap {
@@ -1815,12 +1828,12 @@ extension SettingsSyncService {
         }
     }
 
-    /// Whether the Documents copy holds a phone's request this Mac hasn't handled: a CloudKit round then looks at the
-    /// mirror, which carries it out, though nothing came from the zone (#1670).
-    private func phonePinsWaiting(in documents: URL?) -> Bool {
-        guard let documents else { return false }
+    /// Whether one of `folders` holds a phone's request this Mac hasn't handled: the Documents copy, or the mirror, where a
+    /// round puts what a phone saved in the zone. A CloudKit round then looks at the mirror, which carries it out, though
+    /// no bundle came from the zone (#1670).
+    private func phonePinsWaiting(in folders: [URL?]) -> Bool {
         let known = state.phonePinsHandled
-        return phonePinRequests(in: documents).contains { known[$0.id] == nil }
+        return folders.compactMap { $0 }.flatMap(phonePinRequests(in:)).contains { known[$0.id] == nil }
     }
 
     /// Every phone's requests in the folder. A file iCloud hasn't downloaded is asked for, and read at a later look.
@@ -2267,7 +2280,7 @@ extension SettingsSyncService {
         if enablingCloud {
             enablingCloud = false
             _ = enableMirror(cloud)
-        } else if downloaded || took || pollAfterCloud || phonePinsWaiting(in: documents) {
+        } else if downloaded || took || pollAfterCloud || phonePinsWaiting(in: [documents, cloud.bundle]) {
             pollAfterCloud = false
             poll()
         }

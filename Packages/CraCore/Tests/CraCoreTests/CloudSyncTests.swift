@@ -27,8 +27,7 @@ struct CloudSyncTests {
 
     // MARK: The switch: Settings ▸ Sync ▸ Sync through CloudKit
 
-    /// GitHub #1670: CloudKit sync ships behind a per-Mac switch, off by default (Victor, 16 Dec 2026): before, only
-    /// CRA_SYNC_CLOUDKIT=1 turned it on, which no one using a release sets. The switch or that variable turns it on, and
+    /// GitHub #1670: CloudKit sync is behind a per-Mac switch, on by default since 25 Dec 2026. The switch or that variable turns it on, and
     /// neither does in a build not signed for CloudKit, where CKContainer traps.
     @Test(.bug("https://github.com/crabrowser/cra/issues/1670"))
     func cloudKitWhenTheSwitchOrTheEnvironmentAsksInABuildSignedForIt() {
@@ -48,7 +47,7 @@ struct CloudSyncTests {
             #expect(s.canChange == c.canChange, "setting \(c.setting) env \(c.environment) signed \(c.signed)")
         }
         #expect(CloudKitSwitch.environmentKey == "CRA_SYNC_CLOUDKIT")
-        #expect(!SyncState().throughCloudKit, "off by default: a new sync.json has no key")
+        #expect(SyncState().throughCloudKit && SyncState().cloudKit == nil, "on by default: a new sync.json has no key")
     }
 
     /// GitHub #1670: in a build not signed for CloudKit the switch can't turn on, and its line says so; a copy the

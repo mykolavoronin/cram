@@ -792,6 +792,9 @@ built release app with a test profile. Note anything that fails in the release's
   is in Library ▸ Archive on the other within a round or two; restoring it there takes it out of the first Mac's Archive
   and puts it back in both sidebars. A Mac on the Documents container (CloudKit off) and the iPhone don't change. Needs
   real CloudKit: the harness (`theArchiveReachesTheOtherMacThroughCloudKit`) only stands in for the zone.
+- **The iPhone through CloudKit:** with a signed Mac build and a TestFlight build on one Apple ID, and iCloud Drive off on
+  both: the Mac's Spaces show on the phone, a page pinned to a Space there shows pinned on the Mac within a minute, and the
+  phone's Spaces sheet shows a tab opened on the Mac since. Needs real CloudKit: the tests only stand in for the zone.
 - **#1368:** with the signed release installed over one that showed a "Cra" folder in iCloud Drive, and Sync with iCloud
   on: Finder's iCloud Drive no longer lists "Cra" (after Cra has launched once), System Settings ▸ Apple Account ▸
   iCloud ▸ Manage lists Cra, and a tab opened on this Mac still shows on a Mac running the previous release and in the
