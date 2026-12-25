@@ -97,6 +97,7 @@ extension TidyTabsService {
     private enum Outcome { case success(TidyTabsModel.Answer, TidyTabs.Plan), failure(TidyTabs.Request) }
 
     func refresh() {
+        if MaxCLI.shared.isOn { MaxCLI.shared.refresh() }
         let now = Self.currentStatus()
         // Invalidate synchronously even if the unavailable status was already cached.
         if now != .available { cancelAll(); downloadsUnavailable(); previewsUnavailable(); titlesUnavailable(); notifyMeUnavailable() }
@@ -132,6 +133,8 @@ extension TidyTabsService {
         case "not-offered": return Status(reason: .deviceNotEligible, hardware: .appleSilicon)
         default: break
         }
+        // Settings ▸ Max ▸ "Runs on" an AI tool: Apple Intelligence doesn't matter then.
+        if MaxCLI.shared.isOn { return MaxCLI.shared.isReady ? .available : .unavailable }
         #if canImport(FoundationModels)
         if #available(macOS 26.0, *) {
             let reason: Status.Reason?

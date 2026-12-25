@@ -747,7 +747,9 @@ final class SpaceListView: NSView, NSDraggingSource {
         // Settings ▸ Max ▸ Responsive tab titles, while Apple Intelligence can run: read here, so turning either off
         // rebuilds the rows on their page titles.
         let responsiveSwitch = store.settings.responsiveTabTitles
+        // An incognito tab's title goes to no AI tool (MaxCLI).
         let responsiveModel = responsiveSwitch && TidyTabsService.shared.modelAvailable
+            && !(MaxCLI.shared.isOn && store.isIncognito(space: spaceID))
         let refreshing = LiveFolderManager.shared.refreshing
         let tidyEffects = TidyTitlesService.shared.effects
         let incognito = store.isIncognito(space: spaceID)

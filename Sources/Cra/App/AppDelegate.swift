@@ -242,6 +242,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             GroupAutoColorService.shared.cancelAll()
         }
         TidyTabsService.shared.notifyMeUnavailable = { PageWatchService.shared.cancelAll() }
+        // Settings ▸ Max ▸ "Runs on": Apple Intelligence, or an installed AI command-line tool (MaxCLI).
+        let maxEngine = { (engine: MaxEngine) in
+            MaxCLI.shared.use(engine)
+            TidyTabsService.shared.refresh()
+        }
+        store.maxEngineChanged = maxEngine
+        maxEngine(store.settings.maxEngine)
         // Max ▸ Tidy Group Names: a ⌘-click link group named from its tabs (LinkGroupNames).
         store.linkGroupChanged = { [unowned self] in TidyGroupNamesService.shared.groupChanged($0, store: self.store) }
         store.tidyGroupNamesChanged = { enabled in if !enabled { TidyGroupNamesService.shared.cancelAll() } }

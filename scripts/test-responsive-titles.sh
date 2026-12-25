@@ -7,6 +7,8 @@ trap 'rm -rf "$TEST_DIR"' EXIT
 xcrun swiftc -swift-version 5 -parse-as-library ${CRA_TEST_SWIFTC_FLAGS:-} \
   Packages/CraCore/Sources/CraCore/ResponsiveTitle.swift Packages/CraCore/Sources/CraCore/UnspacedScript.swift \
   Packages/CraCore/Sources/CraCore/TabRowTrailing.swift \
+  Packages/CraCore/Sources/CraCore/MaxEngine.swift Packages/CraCore/Sources/CraCore/MaxCLI.swift Packages/CraCore/Sources/CraCore/MaxCLIAnswers.swift \
+  Packages/CraCore/Sources/CraCore/MaxCLIProcess.swift Packages/CraCore/Sources/CraCore/ProcessExit.swift \
   Sources/Cra/Services/ResponsiveTitles.swift \
   Tests/ResponsiveTitlesTests.swift \
   -o "$TEST_DIR/responsive-titles-tests"

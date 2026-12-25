@@ -753,6 +753,9 @@ built release app with a test profile. Note anything that fails in the release's
 
 ### Notify Me
 
+- **Max ▸ "Runs on" an AI tool (Cram's own):** with Claude Code, Codex and Gemini CLI each signed in, pick it in Settings ▸ Max
+  and run Tidy Tabs and one Ask on Page question with a quote. Sign out of the tool in Terminal and ask again: the card and the
+  "Runs on" row say it is signed out. The tests use stand-ins for the tools; only this shows the real ones still take Cram's arguments.
 - **Max ▸ Notify Me (Cra's own):** on a release build with Apple Intelligence on, watch a real page (a product page, a
   status page) for a sentence, and press Check Now in Settings ▸ Max ▸ Watched Pages once the page says it. The macOS notification shows as a banner with the page's name and the page's own line (or the amounts compared), with Cra behind another
   app, and clicking it brings Cra forward and shows the page (the tab already open, else a new one in the watch's profile).

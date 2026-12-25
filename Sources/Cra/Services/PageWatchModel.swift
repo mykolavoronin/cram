@@ -12,7 +12,74 @@ enum PageWatchModel {
     /// The longest answer is the any-change one: a sentence, a short check and a flag, with room for the structure.
     static let maximumResponseTokens = 160
 
+    /// Each call asks what Settings ▸ Max runs on when it is made: the service keeps these for the whole launch.
     static var calls: PageWatchModelCalls {
+        let mac = macCalls
+        return PageWatchModelCalls(
+            condition: { r in
+                guard MaxCLI.shared.isOn else { return await mac.condition(r) }
+                return await askTool(r, MaxCLIAnswer.WatchCondition.self, MaxCLIAnswer.WatchCondition.schema) { a in
+                    let direction: PageWatchConditionReply.Direction = switch a.kind {
+                    case "fallsBelowAnAmount": .fallsBelow
+                    case "risesAboveAnAmount": .risesAbove
+                    case "goesDown": .goesDown
+                    case "goesUp": .goesUp
+                    default: .none
+                    }
+                    return PageWatchConditionReply(number: a.number, direction: direction, amount: a.amount, isReduction: a.asksAbout == "aDiscountOrSaving")
+                }
+            },
+            question: { r in
+                guard MaxCLI.shared.isOn else { return await mac.question(r) }
+                return await askTool(r, MaxCLIAnswer.WatchQuestion.self, MaxCLIAnswer.WatchQuestion.schema) { $0.question }
+            },
+            amounts: { r in
+                guard MaxCLI.shared.isOn else { return await mac.amounts(r) }
+                return await askTool(r, MaxCLIAnswer.WatchAmounts.self, MaxCLIAnswer.WatchAmounts.schema) { PageWatchAmountsReply(before: $0.before, after: $0.after) }
+            },
+            evidence: { r in
+                guard MaxCLI.shared.isOn else { return await mac.evidence(r) }
+                return await askTool(r, MaxCLIAnswer.WatchEvidence.self, MaxCLIAnswer.WatchEvidence.schema) { $0.line }
+            },
+            line: { r in
+                guard MaxCLI.shared.isOn else { return await mac.line(r) }
+                return await askTool(r, MaxCLIAnswer.WatchLine.self, MaxCLIAnswer.WatchLine.schema, lineAnswer)
+            },
+            lines: { r in
+                guard MaxCLI.shared.isOn else { return await mac.lines(r) }
+                return await askTool(r, MaxCLIAnswer.WatchLine.self, MaxCLIAnswer.WatchLine.schema, lineAnswer)
+            },
+            anyChange: { r in
+                guard MaxCLI.shared.isOn else { return await mac.anyChange(r) }
+                return await askTool(r, MaxCLIAnswer.WatchChange.self, MaxCLIAnswer.WatchChange.schema) { PageWatchAnswer(matches: $0.matches, summary: $0.summary) }
+            },
+            countTokens: { stage, instructions, prompt in
+                // Bytes for a tool, as before macOS 26.4: never fewer than tokens.
+                guard !MaxCLI.shared.isOn, let count = mac.countTokens else { return instructions.utf8.count + prompt.utf8.count }
+                return try await count(stage, instructions, prompt)
+            }, estimatedTokenCount: estimatesTokens)
+    }
+
+    private static func lineAnswer(_ a: MaxCLIAnswer.WatchLine) -> PageWatchLineAnswer {
+        switch a.answer {
+        case "yes": .yes
+        case "no": .no
+        default: .doesNotSay
+        }
+    }
+
+    private static func askTool<Answer: Decodable, Value>(_ request: PageWatchModelRequest, _ type: Answer.Type, _ schema: MaxSchema,
+                                                         _ value: (Answer) -> Value) async -> PageWatchReply<Value> {
+        do {
+            return .answer(value(try await MaxCLI.shared.ask(type, instructions: request.fitted.instructions,
+                                                             prompt: request.fitted.prompt, schema: schema)))
+        } catch {
+            if !Task.isCancelled { CraLog.note("Notify Me: the AI tool failed at \(request.stage.rawValue)") }
+            return .failed
+        }
+    }
+
+    private static var macCalls: PageWatchModelCalls {
         #if canImport(FoundationModels)
         if #available(macOS 26.0, *) {
             return PageWatchModelCalls(
