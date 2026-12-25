@@ -5,7 +5,8 @@ import Foundation
 /// (a name from the Icon tab of its picker, `SymbolIconType`, e.g. `{"icon": "star"}`) and `symbol`.
 public enum ArcSpaceIcon {
     /// What an icon Cra can't read becomes: a space that had an icon keeps one (#252).
-    public static let fallback = "🗂️"
+    public static let fallback = SpaceIcon.symbol(fallbackSymbol)
+    public static let fallbackSymbol = "folder.fill"
 
     /// Arc's Icon tab in its order (7 rows of 8), each beside the SF Symbol Cra's Icon tab shows in
     /// the same slot. Arc's planet, pizza, skull and shapes have no SF Symbol and get the nearest one.
@@ -31,14 +32,15 @@ public enum ArcSpaceIcon {
     ]
 
     /// Arc's planet, pizza, skull and shapes (a triangle over a circle) have no SF Symbol. A space keeps the stand-in's name from `picker`, which older Cra
-    /// and the iPhone draw, and the Mac draws Arc's own Ionicons glyph for it, as Arc does (giladgd, #944). Keyed by the
+    /// and the iPhone draw, and the Mac draws Arc's own Ionicons glyph for it, as Arc does (giladgd, #944). The other icons are Ionicons too (SpaceIconGlyph), but show
+    /// what their SF Symbol shows; these don't, so a search by the symbol's words leaves them out. Keyed by the
     /// stand-in, valued by Arc's icon name.
     public static let ioniconStandIns: [String: String] = [
         "globe.americas.fill": "planet", "birthday.cake.fill": "pizza", "theatermasks.fill": "skull",
         "triangle.circle.fill": "shapes",
     ]
 
-    /// Arc's icon name for a stored space symbol the Mac draws from Ionicons, nil for an SF Symbol.
+    /// Arc's icon name for a stored space symbol that only stands in for it, nil for one that shows the same thing.
     public static func ionicon(forSymbol name: String) -> String? { ioniconStandIns[name] }
 
     /// `SymbolIconType` names past the picker's 56. Arc's github, linear and figma are brand marks
@@ -59,7 +61,7 @@ public enum ArcSpaceIcon {
         if let code = iconType["emoji"] as? Int, let scalar = UnicodeScalar(code) { return .emoji(String(Character(scalar))) }
         if let name = iconType["icon"] as? String, let symbol = symbol(forArcIcon: name) { return .symbol(symbol) }
         if let name = iconType["symbol"] as? String, !name.isEmpty, symbolExists(name) { return .symbol(name) }
-        return .emoji(fallback)
+        return fallback
     }
 }
 
@@ -85,5 +87,9 @@ extension SpaceIcon {
         "newspaper.fill", "hammer.fill", "stethoscope", "cross.case.fill",
         "pill.fill", "flask.fill", "atom", "cat.fill",
         "dog.fill", "fish.fill", "bird.fill", "tortoise.fill",
+        "globe", "safari.fill", "cube.fill", "gearshape.fill",
+        "eyeglasses", "film", "wineglass.fill", "mug.fill",
+        "tshirt.fill", "soccerball", "cloud.rain.fill", "shield.fill",
+        "megaphone.fill", "banknote.fill", "ladybug.fill", "camera.macro",
     ]
 }

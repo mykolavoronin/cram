@@ -170,7 +170,7 @@ enum DiaSidebar {
 
         return db.rows("SELECT id, title, theme FROM spaces ORDER BY creation_date").map { row in
             let id = row["id"] as? String ?? ""
-            var space = ImportedSpace(title: row["title"] as? String ?? "Space", emoji: "🗂️", theme: theme(row["theme"] as? String))
+            var space = ImportedSpace(title: row["title"] as? String ?? "Space", emoji: "", symbol: ArcSpaceIcon.fallbackSymbol, theme: theme(row["theme"] as? String))
             refused = []
             space.favorites = contents(of: "favorites", in: id)
             space.skipped = refused.map { var s = $0; s.kind = .favorites; return s }

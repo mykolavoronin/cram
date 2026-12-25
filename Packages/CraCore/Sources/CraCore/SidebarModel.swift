@@ -530,8 +530,8 @@ public struct SidebarDocument: Codable, Equatable {
         let fav = SidebarItem.container(.favorites(spaceID: spaceID))
         let pinned = SidebarItem.container(.pinned(spaceID: spaceID))
         let today = SidebarItem.container(.today(spaceID: spaceID))
-        let space = Space(id: spaceID, title: L10n.tr("Personal"), emoji: "🌱", theme: SpaceTheme.firstSpace, favoritesContainerID: fav.id,
-                          pinnedContainerID: pinned.id, todayContainerID: today.id, createdAt: Date())
+        let space = Space(id: spaceID, title: L10n.tr("Personal"), emoji: SpaceIcon.newSpace.emoji, theme: SpaceTheme.firstSpace, favoritesContainerID: fav.id,
+                          pinnedContainerID: pinned.id, todayContainerID: today.id, createdAt: Date(), symbol: SpaceIcon.newSpace.symbol)
         return SidebarDocument(spaceOrder: [spaceID], spaces: [space], items: [fav, pinned, today])
     }
 }
@@ -661,6 +661,9 @@ public struct AppSettings: Codable, Equatable {
     /// Cra 0.1.0 saved `showToolbar` as on for everyone; settings without this mark
     /// take the toolbar from Arc's own preference once (off without Arc).
     public var toolbarDefaultMigrated: Bool = true
+    /// Spaces had emoji for icons, 🌱 to begin with. Settings without this mark turn them into the matching icons
+    /// once (`migrateSpaceEmoji`); an emoji picked after that stays.
+    public var spaceEmojiMigrated: Bool = true
     /// Arc's "Show Full URL" on the toolbar address's menu (toolbarShowFullURLsEnabledPreference):
     /// the normal bar shows the host and the dimmer path. Off like Arc, which shows the host only.
     public var toolbarShowsFullURL: Bool = false
@@ -1402,6 +1405,12 @@ public struct AppSettings: Codable, Equatable {
         showToolbar = arcShowsToolbar() ?? false
         toolbarDefaultMigrated = true
     }
+    /// The spaces whose emoji becomes an icon, for settings saved without `spaceEmojiMigrated`; none after that.
+    public mutating func migrateSpaceEmoji(_ spaces: [Space]) -> [Space] {
+        guard !spaceEmojiMigrated else { return [] }
+        spaceEmojiMigrated = true
+        return spaces.compactMap(\.withEmojiAsIcon)
+    }
 }
 
 /// One browser window. Each window shows its own space and remembers its own
@@ -1541,6 +1550,7 @@ extension AppSettings {
         showStatusBar = try c.decodeIfPresent(Bool.self, forKey: .showStatusBar) ?? true
         // Without the mark, `showToolbar` waits for migrateToolbarDefault(arcShowsToolbar:).
         toolbarDefaultMigrated = try c.decodeIfPresent(Bool.self, forKey: .toolbarDefaultMigrated) == true
+        spaceEmojiMigrated = try c.decodeIfPresent(Bool.self, forKey: .spaceEmojiMigrated) == true
         if toolbarDefaultMigrated {
             showToolbar = try c.decodeIfPresent(Bool.self, forKey: .showToolbar) ?? false
         }

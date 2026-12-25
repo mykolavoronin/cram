@@ -338,6 +338,8 @@ struct SpacesView: View {
                             } else {
                                 Image(uiImage: picture).resizable().interpolation(.high).scaledToFit().frame(width: 20, height: 20)
                             }
+                        } else if let glyph = space.symbol.flatMap(SpaceIconGlyph.ionicon), let font = Ionicons.font(size: 21) {
+                            Text(glyph.character).font(font).foregroundStyle(palette.text)
                         } else if let symbol = space.symbol, UIImage(systemName: symbol) != nil {
                             Image(systemName: symbol).font(.system(size: 17, weight: .semibold)).foregroundStyle(palette.text)
                         } else {
@@ -604,8 +606,8 @@ private struct FolderEmblem: View {
     }
 }
 
-/// The Ionicons font the Mac draws Arc's folder icons in, bundled with the app.
-private enum Ionicons {
+/// The Ionicons font the Mac draws Arc's folder and space icons in, bundled with the app.
+enum Ionicons {
     private static let graphics: CGFont? = {
         guard let url = Bundle.main.url(forResource: "Ionicons", withExtension: "ttf"),
               let provider = CGDataProvider(url: url as CFURL) else { return nil }
@@ -614,6 +616,17 @@ private enum Ionicons {
 
     static func font(size: CGFloat) -> Font? {
         graphics.map { Font(CTFontCreateWithGraphicsFont($0, size, nil, nil)) }
+    }
+
+    /// A Space's icon as a menu's template image; nil when it is an SF Symbol of its own.
+    static func image(forSymbol symbol: String, side: CGFloat) -> UIImage? {
+        guard let graphics, let glyph = SpaceIconGlyph.ionicon(forSymbol: symbol) else { return nil }
+        let font = CTFontCreateWithGraphicsFont(graphics, side, nil, nil) as UIFont
+        let text = NSAttributedString(string: glyph.character, attributes: [.font: font])
+        return UIGraphicsImageRenderer(size: CGSize(width: side, height: side)).image { _ in
+            let size = text.size()
+            text.draw(at: CGPoint(x: (side - size.width) / 2, y: (side - size.height) / 2))
+        }.withRenderingMode(.alwaysTemplate)
     }
 }
 

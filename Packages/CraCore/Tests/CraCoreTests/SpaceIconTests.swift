@@ -45,7 +45,7 @@ struct SpaceIconTests {
         #expect(SpaceIcon(emoji: "🌱", symbol: "square.on.square.fill") == .symbol("square.on.square.fill"))
         #expect(SpaceIcon(emoji: "🌱", symbol: "") == .emoji("🌱"))
         #expect(SpaceIcon(emoji: "", symbol: nil) == .none)
-        #expect(SpaceIcon.newSpace.emoji == "🌱" && SpaceIcon.newSpace.symbol == nil)
+        #expect(SpaceIcon.newSpace.emoji == "" && SpaceIcon.newSpace.symbol == "leaf.fill")
     }
 
     /// A picture icon survives a save and a JSON round trip, and never stacks with an emoji or symbol.

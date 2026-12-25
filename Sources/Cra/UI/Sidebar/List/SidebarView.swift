@@ -3048,7 +3048,11 @@ final class SpaceCellView: NSView, ArcTooltipTarget {
         switch mark {
         case .emoji(let e): return e
         // Arc's Ionicons glyph drawn for its stand-in (#944): "globe.americas.fill=planet".
-        case .symbol(let s): return ArcSpaceIcon.ionicon(forSymbol: s).map { "\(s)=\(symbol.image?.accessibilityDescription == $0 ? $0 : "missing")" } ?? s
+        // Any other Ionicons glyph is its symbol's name, or "star.fill=missing" when the font's glyph isn't what shows.
+        case .symbol(let s):
+            guard let glyph = SpaceIconGlyph.ionicon(forSymbol: s) else { return s }
+            guard symbol.image?.accessibilityDescription == glyph.name else { return "\(s)=missing" }
+            return ArcSpaceIcon.ionicon(forSymbol: s).map { "\(s)=\($0)" } ?? s
         case .image: return "image"
         case .dot(let d): return "dot\(Int(d))"
         }
@@ -3245,7 +3249,7 @@ final class SpaceCellView: NSView, ArcTooltipTarget {
     private func showSymbol(_ name: String?) {
         guard symbolName != name else { return }
         symbolName = name
-        // Arc's planet, pizza, skull and shapes come from Ionicons (#944); an SF Symbol takes the view's configuration.
+        // Drawn from Ionicons, as Arc's are (SpaceIconGlyph); an SF Symbol takes the view's configuration.
         symbol.image = name.flatMap { IoniconSpaceGlyph.image(forSymbol: $0, pointSize: 11) ?? NSImage(systemSymbolName: $0, accessibilityDescription: nil) }
         symbol.isHidden = name == nil
         // Down to fit a narrow sidebar's cell (#988); Arc's cells are wider than any icon, so it draws as is there.

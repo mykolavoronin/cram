@@ -21,7 +21,7 @@ extension MainWindowController {
             SpaceIconImage.setPicture(data, space: id, in: store)
             close()
         }
-        let picker = SpaceIconPicker(current: space.emoji, currentSymbol: space.symbol, currentImage: space.iconImage,
+        let picker = SpaceIconPicker(current: space.emoji, currentSymbol: space.symbol, currentImage: space.iconImage, opensOnIcons: true,
                                      onPick: { set(.emoji($0)) }, onPickSymbol: { set(.symbol($0)) },
                                      onPickImage: pickImage, currentImageTinted: space.tintsIconImage,
                                      onTintImage: { on in
