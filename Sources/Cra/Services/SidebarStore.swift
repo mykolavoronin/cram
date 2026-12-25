@@ -1288,6 +1288,16 @@ extension SidebarStore {
             .compactMap { items[$0] }
     }
 
+    /// The top-level Today rows a space's list draws: folded under "Recents", only the one that holds the open tab
+    /// (SidebarSections.listed).
+    func listedRecents(in space: Space, window: UUID? = nil) -> [UUID] {
+        let rows = items[space.todayContainerID]?.children ?? []
+        guard isRecentsFolded(space.id) else { return rows }
+        let open = selectedTabID(in: space.id, window: self.window(window).id)
+        let row = open.map { folderChain(of: $0).first ?? splitContaining($0)?.id ?? $0 }
+        return SidebarSections.listed(rows, openRow: row, folded: true)
+    }
+
     /// Every tab of a space, favorites + pinned + today, in sidebar order, each pane of a split
     /// on its own (⌘1…⌘9 count a split once: `numberedTabs`).
     func visibleTabs(in spaceID: UUID) -> [SidebarItem] {
@@ -1326,7 +1336,7 @@ extension SidebarStore {
             if isPinnedCollapsed(spaceID) { walk(listedPinnedItems(in: space, window: window).map(\.id)) }
             else { walk(items[space.pinnedContainerID]?.children ?? []) }
         }
-        walk(items[space.todayContainerID]?.children ?? [])
+        walk(listedRecents(in: space, window: window))
         return tabs
     }
 
@@ -1638,7 +1648,10 @@ extension SidebarStore {
         // Selecting a pane focuses it inside its split (Arc: focusItemID).
         if let p = it.parentID, var split = items[p], var s = split.split {
             s.focusTabID = id
-            s.restore(id)
+            if s.minimized?.contains(id) == true {
+                s.restore(id)
+                s.makeRoom(for: id, panes: split.children, limit: splitPaneLimit)
+            }
             s.timeLastActiveAt = clock.now
             split.data = .split(s)
             items[p] = split
@@ -1890,6 +1903,9 @@ extension SidebarStore {
         s.orientation = data.orientation
         s.emoji = data.emoji
         s.symbol = data.symbol
+        s.color = data.color
+        s.minimized = data.minimized?.compactMap { copies[$0] }
+        s.unread = data.unread?.compactMap { copies[$0] }
         s.widthFactors = Dictionary(uniqueKeysWithValues: data.widthFactors.compactMap { k, v in copies[k].map { ($0, v) } })
         s.grid = data.grid
         s.stacks = data.stacks.map { st in
@@ -2360,6 +2376,71 @@ extension SidebarStore {
         splitContaining(tabID)?.split?.minimizedPanes(paneTabIDs(for: tabID), selected: tabID) ?? []
     }
 
+    /// A pane more fits beside those on screen; folded ones take no room there, up to TabContents.limit in all.
+    func takesPane(_ tabID: UUID) -> Bool {
+        shownPaneTabIDs(for: tabID).count < splitPaneLimit && paneTabIDs(for: tabID).count < TabContents.limit
+    }
+
+    /// Everything in the tab `tabID` belongs to, its panes in their order (TabContents).
+    func tabContents(of tabID: UUID) -> [TabContent] {
+        let panes: [TabContents.Pane] = paneTabIDs(for: tabID).compactMap { id in
+            items[id].map { (id: id, title: $0.displayTitle, address: $0.tab?.url ?? "") }
+        }
+        return TabContents.list(panes, split: splitContaining(tabID)?.split, selected: tabID)
+    }
+
+    /// What the chat in `tabID`'s tab reads.
+    func chatContents(of tabID: UUID) -> [TabContent] {
+        TabContents.forChat(tabContents(of: tabID), incognito: isIncognito(item: tabID))
+    }
+
+    func setRead(_ read: Bool, _ pane: UUID) {
+        guard var split = splitContaining(pane), var s = split.split else { return }
+        s.setRead(read, pane, panes: split.children)
+        split.data = .split(s)
+        items[split.id] = split
+        touch()
+    }
+
+    func setSplitColor(_ color: GroupColor?, for splitID: UUID) {
+        guard var split = items[splitID], var s = split.split, s.color != color else { return }
+        s.color = color
+        split.data = .split(s)
+        items[splitID] = split
+        touch()
+        rememberCustomColor(color)
+    }
+
+    /// An open tab, or a page by its address, joins the tab `open` belongs to as a folded pane, and `open` stays open.
+    /// nil when the tab is full or `open` holds nothing yet.
+    @discardableResult
+    func keep(_ addition: TabContents.Addition, in open: UUID, window: UUID) -> UUID? {
+        guard let anchor = items[open], anchor.isTab, !anchor.isEmptyTab, addition.tab != open,
+              paneTabIDs(for: open).count < TabContents.limit else { return nil }
+        if let id = addition.tab, paneTabIDs(for: open).contains(id) { return id }
+        let pane: UUID
+        if let id = addition.tab, items[id]?.isTab == true {
+            guard let split = splitContaining(open) ?? createSplit(with: [open]) else { return nil }
+            let before = Set(split.children)
+            addToSplit(split.id, tabID: id, at: nil, folded: true)
+            guard let added = items[split.id]?.children.first(where: { !before.contains($0) }) else { return nil }
+            pane = added
+        } else {
+            guard !addition.address.isEmpty,
+                  let added = addEmptyPane(nextTo: open, placement: .end, url: addition.address, title: addition.title,
+                                           window: window, select: false) else { return nil }
+            pane = added.id
+        }
+        guard var split = splitContaining(pane), var s = split.split else { return nil }
+        s.fold(pane)
+        split.data = .split(s)
+        items[split.id] = split
+        // A pinned tab's page goes on in the split as a Today copy (createSplit), which then is the open one.
+        let shown = paneID(for: open, in: split) ?? open
+        if shown != open { selectTab(shown, window: window) } else { touch() }
+        return pane
+    }
+
     /// Shrinks `id` while `selected` is open in that window; false when it is the last pane on screen.
     @discardableResult
     func minimizePane(_ id: UUID, selected: UUID, window: UUID) -> Bool {
@@ -2497,7 +2578,7 @@ extension SidebarStore {
     @discardableResult
     func openLinkInSplit(_ url: String, from tabID: UUID, window: UUID? = nil, select: Bool = true,
                          placement: NewPanePlacement = .openLink, byPage: Bool = true) -> SidebarItem? {
-        guard items[tabID]?.isTab == true, paneTabIDs(for: tabID).count < splitPaneLimit else { return nil }
+        guard items[tabID]?.isTab == true, takesPane(tabID) else { return nil }
         let container = byPage ? TabContainerRule.inherited(from: items[tabID]?.tab?.containerID, in: tabContainers) : nil
         return addEmptyPane(nextTo: tabID, placement: placement, url: url, window: window, select: select, container: container)
     }
@@ -2507,12 +2588,15 @@ extension SidebarStore {
     /// A split already holding its most panes takes nothing (#498): Arc's four, or eight with
     /// "More than four panes in a split" on (`splitPaneLimit`), unless the tab takes the place of
     /// one of its panes (`replacing`, a drop on a pane), which leaves right after.
-    func addToSplit(_ splitID: UUID, tabID: UUID, at index: Int?, replacing: UUID? = nil) {
+    /// `folded`: it joins off screen (`keep`), where only TabContents.limit counts.
+    func addToSplit(_ splitID: UUID, tabID: UUID, at index: Int?, replacing: UUID? = nil, folded: Bool = false) {
         guard var split = items[splitID], split.isSplit, var tab = items[tabID], tab.isTab, tab.parentID != splitID else {
             if let i = index, let sp = items[splitID], sp.children.firstIndex(of: tabID) != nil { moveWithinSplit(splitID, tabID: tabID, to: i) }
             return
         }
-        guard split.children.count < splitPaneLimit || replacing.map(split.children.contains) == true else { return }
+        let shown = split.children.count - (split.split?.minimized ?? []).filter(split.children.contains).count
+        guard shown < splitPaneLimit && split.children.count < TabContents.limit || replacing.map(split.children.contains) == true
+                || folded && split.children.count < TabContents.limit else { return }
         let previousAskProfiles = askProfileOwnership(of: [tabID])
         defer { notifyAskProfileChanges(previousAskProfiles) }
         let from = tab.parentID
@@ -3484,6 +3568,7 @@ extension SidebarStore {
 
     private func notifyItemReaders(of old: WindowPrefs) {
         for id in old.collapsedPinnedSpaces.symmetricDifference(prefs.collapsedPinnedSpaces) { items.notify(id) }
+        for id in old.collapsedRecentsSpaces.symmetricDifference(prefs.collapsedRecentsSpaces) { items.notify(id) }
         for id in old.favoritesEmptyStateDismissed.symmetricDifference(prefs.favoritesEmptyStateDismissed) { items.notify(id) }
         let first = spaceOrder.first
         for w in prefs.windows {
@@ -3541,6 +3626,7 @@ extension SidebarStore {
     func revealInSidebar(_ id: UUID, window: UUID? = nil) {
         for f in folderChain(of: id) where !isExpanded(f, window: window) { setExpanded(f, true, window: window) }
         if isPinned(id), let sid = spaceID(ofItem: id), isPinnedCollapsed(sid) { togglePinnedCollapsed(sid) }
+        if let sid = spaceID(ofItem: id), rootContainer(of: id) == .today(spaceID: sid), isRecentsFolded(sid) { toggleRecentsFolded(sid) }
     }
 
     /// Arc's spacesWithCollapsedPinnedSections: clicking the space name hides its pinned tabs.
@@ -3567,6 +3653,17 @@ extension SidebarStore {
             let open = w.selectedTabPerSpace[spaceID].flatMap { pinnedRow(of: $0, in: spaceID) }
             pinnedPeeks[w.id, default: [:]][spaceID] = PinnedPeek.collapsing(openPinnedRow: open)
         }
+    }
+
+    /// "Recents" is folded (a click on it, SidebarSections). Only while the names show: nothing else opens it again.
+    func isRecentsFolded(_ spaceID: UUID) -> Bool {
+        items.observe(spaceID)
+        return settings.sidebarSectionNames && !isBlank(space: spaceID) && _prefs.collapsedRecentsSpaces.contains(spaceID)
+    }
+
+    func toggleRecentsFolded(_ spaceID: UUID) {
+        guard settings.sidebarSectionNames, prefs.collapsedRecentsSpaces.remove(spaceID) == nil else { return }
+        prefs.collapsedRecentsSpaces.insert(spaceID)
     }
 
     /// Arc's topAppsEmptyStateDismissedForProfiles: the × on the empty Favorites card closes it
@@ -3923,10 +4020,11 @@ extension SidebarStore {
         forgetClosedPinnedTab(id)
         // Empty panes never had a page and incognito pages leave no trace: nothing for the Library. An incognito tab is
         // kept in memory for its window's ⇧⌘T only, as Arc and Chrome do (#1369).
-        if !it.isEmptyTab, isIncognito(space: sid) {
+        let blank = it.isEmptyTab || it.tab.map { [RepeatTab.newRepeat, RepeatTab.newTask].contains($0.url) } == true
+        if !blank, isIncognito(space: sid) {
             closedIncognito.closed(ArchivedItem(archivedAt: clock.now, reason: reason, sourceSpaceID: sid, wasPinned: pinned, item: it,
                                                 sourceFolderID: folder, sourceIndex: index, clearBatchID: clearBatchID))
-        } else if !it.isEmptyTab {
+        } else if !blank {
             archiveInFront(ArchivedItem(archivedAt: clock.now, reason: reason, sourceSpaceID: sid, wasPinned: pinned, item: it,
                                         sourceFolderID: folder, sourceIndex: index, clearBatchID: clearBatchID))
             if !settings.reopenClosedTabKeepsSelection || selectedIn.contains(where: { w, space in focusedSpaceID(window: w) == space }) {

@@ -9,12 +9,13 @@ public enum SidebarListMotion {
 }
 
 public extension SidebarListMotion {
-    /// The rows' own move when a tab opens, closes or lands: the shared Settle spring as a curve, because rows, cards and
-    /// fades run on one timing. Within 3 % of the spring at every moment (SidebarListMotionTests).
-    static let duration: Double = 0.38
-    static let curve: (Double, Double, Double, Double) = (0.3, 0.25, 0.2, 1)
+    /// The rows' own move when a tab opens, closes, lands or folds: Core Animation's default curve over 0.15 s, as Dia's.
+    /// Measured frame by frame on Elena's recording (25 Dec 2026): rows making room under a drag, a dropped row going to
+    /// its place, New sliding down for a new tab and Recents folding all run on it (SidebarListMotionTests).
+    static let duration: Double = 0.15
+    static let curve: (Double, Double, Double, Double) = (0.25, 0.1, 0.25, 1)
 
-    /// Whether the one new row of a list grows into its place on Lively: a tab just opened, at the top level. Rows that come
-    /// in with a folder drop in as before, and several at once only fade.
-    static func grows(newRows: Int, depth: Int, moves: Bool) -> Bool { moves && newRows == 1 && depth == 0 }
+    /// Whether the one new row of a list is there at once while the rows below it make room, as Dia's: a tab just opened, at
+    /// the top level. Several at once fade in, and rows that come in with a folder drop in.
+    static func comesAtOnce(newRows: Int, depth: Int) -> Bool { newRows == 1 && depth == 0 }
 }

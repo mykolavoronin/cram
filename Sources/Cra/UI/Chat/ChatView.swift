@@ -1,4 +1,5 @@
 import AppKit
+import SwiftUI
 
 /// A chat's page: the conversation in a column, and the field at its foot. In a pane beside a page it reads that page.
 /// Cram's own, after Dia's chat; its look and motion are the mockup Elena chose on 25 Dec 2026.
@@ -21,6 +22,7 @@ final class ChatView: NSView {
     private var waiting: ChatWaitingRow?
     private var title: String
     private var shownPages: String?
+    private var shownIcons: [NSImage] = []
     private var link: CADisplayLink?
     private var lastFrame: CFTimeInterval = 0
     /// Reading along: the page follows the answer down until the person scrolls away.
@@ -28,6 +30,10 @@ final class ChatView: NSView {
     private var scrolling = false
     /// An opened chat stands at its end at once; only what comes after moves there.
     private var landed = false
+    /// The space's colour, in the paper, the person's words, the dots and Send.
+    private var accent = NSColor.controlAccentColor
+    /// Where a question being asked leaves from, in this view: the field, or the command bar.
+    private var sentFrom: NSRect?
 
     init(session: ChatSession) {
         self.session = session
@@ -48,6 +54,7 @@ final class ChatView: NSView {
         composer.onSend = { [weak self] in self?.ask($0) }
         composer.onStop = { [weak self] in self?.session.stop() }
         composer.onHeight = { [weak self] in self?.needsLayout = true }
+        composer.onOpenPages = { [weak self] chip in self?.main?.showTabCard(from: chip) }
         composer.onDropPages = { [weak self] in self?.session.setReads(.nothing) }
         composer.makeMenu = { [weak self] in self?.makeMenu() ?? NSMenu() }
         session.watch(self)
@@ -92,27 +99,31 @@ final class ChatView: NSView {
         }
     }
 
-    /// The question typed in the command bar flies in and is asked; with no tool picked yet it waits in the field.
+    /// The question typed in the command bar flies in as it is asked; with no tool picked yet it waits in the field.
     private func askWhatTheBarAsked() {
         guard window != nil, let question = session.question else { return }
         session.question = nil
         let from = session.flight
         session.flight = nil
+        layoutSubtreeIfNeeded()
+        if ChatModel.engine(settings) != nil {
+            return ask(question, from: from.flatMap { from in window.map { convert($0.convertFromScreen(from), from: nil) } })
+        }
         composer.text = question
         layoutSubtreeIfNeeded()
         if let from { ChatFlight.fly(question, from: from, to: composer) }
-        guard ChatModel.engine(settings) != nil else { return }
-        ask(question)
     }
 
     // MARK: Asking
 
-    func ask(_ text: String) {
+    func ask(_ text: String, from: NSRect? = nil) {
         guard let engine = ChatModel.engine(settings) else {
             composer.text = text
             refresh()
             return
         }
+        sentFrom = from ?? composer.frame
+        defer { sentFrom = nil }
         guard session.ask(text, tabs: tabs, engine: engine, settings: settings) else { return }
         composer.text = ""
         follows = true
@@ -168,7 +179,7 @@ final class ChatView: NSView {
         if !session.isAnswering || !session.incoming.isEmpty { waiting = nil }
         for turn in turns where !rows.contains(where: { $0.turn == turn.id }) {
             let view: ChatRow
-            if turn.role == .person { view = ChatQuestionRow(turn.text, zoom: scale) } else {
+            if turn.role == .person { view = ChatQuestionRow(turn, zoom: scale, accent: accent) } else {
                 let answer = ChatAnswerRow(zoom: scale)
                 wire(answer, turn)
                 answer.finish(turn)
@@ -179,7 +190,7 @@ final class ChatView: NSView {
         if session.isAnswering {
             if session.incoming.isEmpty {
                 let row = waiting ?? {
-                    let row = ChatWaitingRow()
+                    let row = ChatWaitingRow(accent: accent)
                     waiting = row
                     add(row, turn: nil, animated: false)
                     return row
@@ -206,18 +217,24 @@ final class ChatView: NSView {
         for row in rows { (row.view as? ChatAnswerRow)?.isNewest = row.view === newest && !session.isAnswering }
         refresh()
         run()
+        if let start = sentFrom, let row = rows.last(where: { $0.view is ChatQuestionRow })?.view as? ChatQuestionRow, turns.last?.role == .person {
+            sentFrom = nil
+            layoutSubtreeIfNeeded()
+            row.send(from: convert(start, to: row))
+        }
     }
 
     private func add(_ view: ChatRow, turn: UUID?, animated: Bool) {
         page.addSubview(view)
         rows.append((turn, view))
-        if animated, window != nil { view.arrive() }
+        // A question that is sent makes its own way (ChatQuestionRow.send).
+        if animated, window != nil, !(view is ChatQuestionRow && sentFrom != nil) { view.arrive() }
     }
 
     private func remove(where gone: ((turn: UUID?, view: ChatRow)) -> Bool) {
         rows.removeAll { row in
             guard gone(row) else { return false }
-            row.view.removeFromSuperview()
+            row.view.leave()
             return true
         }
     }
@@ -233,17 +250,27 @@ final class ChatView: NSView {
 
     /// The window's tabs changed: the page beside the chat may be another one now.
     func refreshPages() {
-        let label = ChatPages.label(tabs)
-        guard label != shownPages else { return }
+        let tabs = tabs
+        guard ChatPages.label(tabs) != shownPages || icons(tabs) != shownIcons else { return }
         refresh()
     }
+
+    /// The icons of the first few pages that go along, for the chip.
+    private func icons(_ tabs: [ChatPages.Tab]) -> [NSImage] { tabs.prefix(TabPill.icons).compactMap { TabIcons.icon($0.id) } }
 
     /// Everything that depends on the page beside the chat and on the tools: the chip, the greeting and what it offers.
     func refresh() {
         let tabs = tabs, engine = ChatModel.engine(settings)
         let accent = main.map { NSColor(hex: $0.focusedSpace.theme.accentSource(systemDark: SystemAppearance.shared.isDark)) } ?? .controlAccentColor
+        if accent != self.accent {
+            self.accent = accent
+            for row in rows { row.view.accent = accent }
+            applyColors()
+            onAppearanceChange()
+        }
         shownPages = ChatPages.label(tabs)
-        composer.show(pages: shownPages, answering: session.isAnswering,
+        shownIcons = icons(tabs)
+        composer.show(pages: shownPages, icons: shownIcons, answering: session.isAnswering,
                       placeholder: tabs.count == 1 ? L10n.tr("Ask about this page…") : L10n.tr("Ask anything…"), accent: accent)
         let offers: [(String, () -> Void)]
         if !rows.isEmpty {
@@ -316,7 +343,7 @@ final class ChatView: NSView {
     }
 
     private func layoutRows() {
-        let width = scroll.contentView.bounds.width, inset = ChatLook.inset(width: width), column = max(0, width - 2 * inset)
+        let width = scroll.contentView.bounds.width, inset = ChatLook.inset(width: width) + ChatLook.textInset, column = max(0, width - 2 * inset)
         var y = ChatLook.topInset
         for (n, row) in rows.enumerated() {
             if n > 0 { y += row.view is ChatQuestionRow ? ChatLook.turnGap : ChatLook.answerGap }
@@ -381,7 +408,10 @@ final class ChatView: NSView {
 
     // MARK: Colours
 
-    private func applyColors() { layer?.backgroundColor = NSColor(hex: NoteEditorView.paper).cgColor }
+    /// The page's ground, which the toolbar over it takes too.
+    var paper: String { Color(nsColor: ChatInk.ground(accent)).hexString }
+
+    private func applyColors() { layer?.backgroundColor = ChatInk.ground(accent).cgColor }
 
     override func viewDidChangeEffectiveAppearance() {
         super.viewDidChangeEffectiveAppearance()
@@ -394,7 +424,7 @@ final class ChatView: NSView {
     private func makeMenu() -> NSMenu {
         let menu = NSMenu(), chat = session.chat
         menu.addItem(.sectionHeader(title: L10n.tr("Read")))
-        for (reads, name, symbol) in [(Chat.Reads.page, L10n.tr("This Page"), "doc.text"), (.allTabs, L10n.tr("All Open Tabs"), "square.stack"),
+        for (reads, name, symbol) in [(Chat.Reads.page, L10n.tr("This Tab"), "doc.text"), (.allTabs, L10n.tr("All Open Tabs"), "square.stack"),
                                       (.nothing, L10n.tr("No Pages"), "nosign")] {
             MenuItems.add(menu, name, on: chat.reads == reads, image: NSImage(systemSymbolName: symbol, accessibilityDescription: nil)) { [weak self] in
                 self?.session.setReads(reads)

@@ -838,7 +838,7 @@ enum SidebarMenus {
         menu.addItem(.separator())
         add(menu, L10n.tr("Separate All Tabs")) { store.separateAll(id) }
         // Arc greys it out while the split is closed (no pane to add next to).
-        add(menu, action: "addSplitView", L10n.tr("Add Tab…"), enabled: open && children.count < store.splitPaneLimit) {
+        add(menu, action: "addSplitView", L10n.tr("Add Tab…"), enabled: open && (store.item(id)?.split?.focusTabID ?? children.first).map(store.takesPane) == true) {
             if let first = children.first {
                 actions.focusPane(first)
                 actions.performAction("addSplitView")

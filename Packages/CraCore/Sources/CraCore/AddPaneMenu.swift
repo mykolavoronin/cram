@@ -30,6 +30,19 @@ public enum AddPaneMenu {
             case .note, .tab: nil
             }
         }
+
+        /// A tile's drawn picture; nil for a row.
+        public var icon: PartIcon? {
+            switch self {
+            case .page: .page
+            case .chat: .chat
+            case .newNote: .note
+            case .schedule: .repeat
+            case .autopilot: .task
+            case .newEasel: .easel
+            case .note, .tab: nil
+            }
+        }
     }
 
     public struct Row: Equatable, Sendable {
@@ -97,6 +110,8 @@ public enum AddPaneMenu {
     public static let moreHeight: CGFloat = 16
     /// Above and below the rule over a heading.
     public static let gap: CGFloat = 6
+    /// A tile's picture at its own size, and its top in the tile.
+    public static let picture = PartIcon.board, pictureTop: CGFloat = 4
     /// From the button's bottom edge to the menu.
     public static let drop: CGFloat = 6
     /// Under the pointer a tile's picture leans, grows and rises this much, on `Design.Motion.lively`.
@@ -154,9 +169,11 @@ public enum AddPaneMenu {
         }
     }
 
-    /// The menu's frame on screen (y up): under the button, right edges level, inside the screen.
-    public static func frame(button: CGRect, height: CGFloat, screen: CGRect) -> CGRect {
-        let x = max(screen.minX + inset, min(button.maxX, screen.maxX - inset) - width)
+    /// The menu's frame on screen (y up): under the button, right edges level, inside the screen. From a button too near
+    /// `window`'s left edge for that (the tab's pill), left edges level.
+    public static func frame(button: CGRect, height: CGFloat, screen: CGRect, window: CGRect? = nil) -> CGRect {
+        let left = button.maxX - width < (window?.minX ?? -.infinity)
+        let x = max(screen.minX + inset, min(left ? button.minX + width : button.maxX, screen.maxX - inset) - width)
         return CGRect(x: x, y: max(screen.minY + inset, button.minY - drop - height), width: width, height: height)
     }
 }

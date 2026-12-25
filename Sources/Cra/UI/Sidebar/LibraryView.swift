@@ -887,7 +887,7 @@ private final class LibraryListView: NSView, NSTextFieldDelegate, NSTableViewDat
         menuGlyph.contentTintColor = label
         filterLabel.textColor = label
         empty.ink = ink
-        if let mediaCard, mediaCard.rootView.dark != colors.isDark { mediaCard.rootView.dark = colors.isDark }
+        if let mediaCard, mediaCard.rootView.colors != colors { mediaCard.rootView.colors = colors }
     }
 
     private var mediaContent: MediaLibrary.Content {
@@ -910,7 +910,7 @@ private final class LibraryListView: NSView, NSTextFieldDelegate, NSTableViewDat
 
     /// Arc's opt-in card, over the page until Show Media or its × is pressed.
     private func showMediaCard() {
-        let card = MediaOptInCard(dark: colors.isDark, close: { MediaIntroduction.shared.closed = true }) { [store] in store.settings.mediaLibraryEnabled = true }
+        let card = MediaOptInCard(colors: colors, close: { MediaIntroduction.shared.closed = true }) { [store] in store.settings.mediaLibraryEnabled = true }
         if let mediaCard { mediaCard.rootView = card } else {
             let host = NSHostingView(rootView: card)
             addSubview(host)

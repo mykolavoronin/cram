@@ -13,7 +13,7 @@ struct SpaceIconPicker: View {
     var currentImage: Data? = nil
     /// The Image tab (a space's own picture, not in Arc). A split's picker has Arc's two tabs (#600).
     var showsImage: Bool = true
-    /// With no icon yet, a space's picker opens on Icon, a tab's, a split's or a folder's on Emoji.
+    /// With no icon yet, a space's picker and a tab's card open on Icon; a split's or a folder's opens on Emoji.
     var opensOnIcons = false
     let onPick: (String) -> Void
     let onPickSymbol: (String) -> Void

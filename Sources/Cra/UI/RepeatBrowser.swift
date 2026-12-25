@@ -3,7 +3,8 @@ import CraEngine
 import SwiftUI
 
 /// A repeating task's page (Cram's own): its latest result in a pinned tab, as an easel's canvas is (EaselBrowser). The address is
-/// `repeat://<schedule id>` (RepeatTab); the task and its results are in autopilot.json.
+/// `repeat://<schedule id>` (RepeatTab); the task and its results are in autopilot.json. `repeat://new` and `repeat://new-task` are
+/// the pages to write one on (AutopilotStartView).
 final class RepeatBrowser: CraBrowser, NativePage {
     nonisolated func owns(_ url: String) -> Bool { url == address }
 
@@ -13,8 +14,8 @@ final class RepeatBrowser: CraBrowser, NativePage {
 
     override init(frame: NSRect, url: String?, delegate: CraBrowserDelegate?, incognito: Bool, profilePath: String?) {
         address = url ?? ""
-        let id = url.flatMap(RepeatTab.id(fromURL:)) ?? UUID()
-        page = MainActor.assumeIsolated { RepeatPageView(frame: frame, schedule: id) }
+        let shown = url.flatMap(RepeatTab.page(fromURL:)) ?? .newRepeat
+        page = MainActor.assumeIsolated { RepeatPageView(frame: frame, page: shown) }
         super.init()
         self.delegate = delegate
         MainActor.assumeIsolated {
@@ -45,6 +46,9 @@ final class RepeatBrowser: CraBrowser, NativePage {
         self.init(frame: frame, url: url, delegate: delegate, incognito: incognito, profilePath: nil)
     }
 
+    /// The page a task is written on, nil on a task's own.
+    var startView: AutopilotStartView? { MainActor.assumeIsolated { page.start } }
+
     override var containerView: NSView { page }
     override func zoomLevel() -> Double { 0 }
     override func setZoomLevel(_ level: Double) {}
@@ -70,7 +74,11 @@ final class RepeatBrowser: CraBrowser, NativePage {
     override func goBack() {}
     override func goForward() {}
     override func setFocused(_ focused: Bool) {
-        MainActor.assumeIsolated { if focused { page.readIfSeen() } }
+        MainActor.assumeIsolated {
+            guard focused else { return }
+            page.readIfSeen()
+            page.start?.focus()
+        }
     }
     override func probeBackgroundColor() {
         let paper = MainActor.assumeIsolated { page.paper }
@@ -91,7 +99,10 @@ final class RepeatBrowser: CraBrowser, NativePage {
     override func close() {
         guard !closed else { return }
         closed = true
-        MainActor.assumeIsolated { page.removeFromSuperview() }
+        MainActor.assumeIsolated {
+            page.start?.leave()
+            page.removeFromSuperview()
+        }
         DispatchQueue.main.async { [self] in delegate?.browserDidClose(self) }
     }
 }
@@ -100,9 +111,9 @@ extension RepeatBrowser {
     /// A repeating task's address gets its page, any other what it had (EaselBrowser.register, called first).
     static func register() {
         let isOther = PageEngines.isNativePage, other = PageEngines.nativePage
-        PageEngines.isNativePage = { RepeatTab.id(fromURL: $0) != nil || isOther?($0) ?? false }
+        PageEngines.isNativePage = { RepeatTab.page(fromURL: $0) != nil || isOther?($0) ?? false }
         PageEngines.nativePage = { frame, url, delegate, incognito, profilePath in
-            guard RepeatTab.id(fromURL: url) != nil else { return other?(frame, url, delegate, incognito, profilePath) }
+            guard RepeatTab.page(fromURL: url) != nil else { return other?(frame, url, delegate, incognito, profilePath) }
             return RepeatBrowser(frame: frame, url: url, delegate: delegate, incognito: incognito, profilePath: profilePath)
         }
     }
@@ -111,22 +122,31 @@ extension RepeatBrowser {
 /// The page's view. It marks the results read once the person has them in front.
 @MainActor
 final class RepeatPageView: NSView {
-    private let schedule: UUID
+    private let schedule: UUID?
+    private let page: RepeatTab.Page
+    let start: AutopilotStartView?
     private var active: NSObjectProtocol?
     var onTitle: (String) -> Void = { _ in }
     var onAppearanceChange: () -> Void = {}
 
-    init(frame: NSRect, schedule: UUID) {
-        self.schedule = schedule
+    init(frame: NSRect, page: RepeatTab.Page) {
+        self.page = page
+        if case .task(let id) = page { (schedule, start) = (id, nil) } else { (schedule, start) = (nil, AutopilotStartView(repeats: page == .newRepeat)) }
         super.init(frame: frame)
         wantsLayer = true
         autoresizesSubviews = true
-        let host = NSHostingView(rootView: RepeatPage(schedule: schedule, onTitle: { [weak self] in self?.onTitle($0) },
-                                                      onNews: { [weak self] in self?.readIfSeen() }))
-        host.sizingOptions = []
-        host.frame = bounds
-        host.autoresizingMask = [.width, .height]
-        addSubview(host)
+        let content: NSView
+        if let schedule {
+            let host = NSHostingView(rootView: RepeatPage(schedule: schedule, onTitle: { [weak self] in self?.onTitle($0) },
+                                                          onNews: { [weak self] in self?.readIfSeen() }))
+            host.sizingOptions = []
+            content = host
+        } else if let start {
+            content = start
+        } else { return }
+        content.frame = bounds
+        content.autoresizingMask = [.width, .height]
+        addSubview(content)
         active = NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.readIfSeen() }
         }
@@ -137,14 +157,20 @@ final class RepeatPageView: NSView {
 
     deinit { if let active { NotificationCenter.default.removeObserver(active) } }
 
-    var title: String { AutopilotService.shared.library.schedule(schedule)?.name ?? L10n.tr("Repeating task") }
+    var title: String {
+        switch page {
+        case .task: AutopilotService.shared.library.schedule(schedule)?.name ?? L10n.tr("Repeating task")
+        case .newRepeat: RepeatTab.newRepeatTitle
+        case .newTask: RepeatTab.newTaskTitle
+        }
+    }
 
-    private var isDark: Bool { effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua }
-    var paper: String { isDark ? "#1E1E1E" : "#FFFFFF" }
+    /// A chat's and a note's paper.
+    var paper: String { NoteEditorView.paper }
     private func applyColors() { layer?.backgroundColor = NSColor(hex: paper).cgColor }
 
     func readIfSeen() {
-        guard NSApp.isActive, window?.isVisible == true, !isHiddenOrHasHiddenAncestor else { return }
+        guard let schedule, NSApp.isActive, window?.isVisible == true, !isHiddenOrHasHiddenAncestor else { return }
         AutopilotService.shared.readAll(of: schedule)
     }
 
@@ -200,7 +226,7 @@ private struct RepeatPage: View {
         let latest = service.library.latest(of: schedule)
         VStack(alignment: .leading, spacing: 18) {
             VStack(alignment: .leading, spacing: 4) {
-                Label(AutopilotWords.when(task), systemImage: RepeatTab.symbol)
+                Label(AutopilotWords.when(task), systemImage: task.template?.symbol ?? RepeatTab.symbol)
                     .font(.system(size: Design.TypeSize.caption)).foregroundStyle(.secondary)
                 Text(task.name).font(.system(size: Design.TypeSize.dialogTitle, weight: .semibold)).textSelection(.enabled)
             }

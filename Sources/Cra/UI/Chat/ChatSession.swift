@@ -40,7 +40,7 @@ final class ChatSession {
 
     /// Asks `text` with the pages in `tabs`. False when it says nothing, or an answer is still being written.
     func ask(_ text: String, tabs: [ChatPages.Tab], engine: MaxEngine, settings: AppSettings) -> Bool {
-        guard !isAnswering, chat.ask(text, pages: tabs.map { $0.title.isEmpty ? $0.url : $0.title }) else { return false }
+        guard !isAnswering, chat.ask(text, pages: tabs.map { $0.title.isEmpty ? $0.url : $0.title }, at: Date()) else { return false }
         ChatFiles.save(chat)
         answer(tabs: tabs, engine: engine, settings: settings)
         return true
@@ -177,6 +177,8 @@ enum ChatPageReader {
     }
 
     private static func text(of tab: ChatPages.Tab) async -> AskOnPagePrompt.Page? {
+        // A note is a file of the person's own; it needs no tab awake.
+        if let note = Note.id(fromURL: tab.url) { return .init(url: tab.url, title: tab.title, text: NoteFiles.load(note)) }
         guard let app = NSApp.delegate as? AppDelegate, !app.store.isIncognito(item: tab.id),
               let browser = app.mainWindows.lazy.compactMap({ $0.browsers.runtime(for: tab.id) }).first(where: { !$0.discarded })?.browser,
               browser.isCreated, !browser.isClosed, !browser.isIncognito else { return nil }
@@ -231,18 +233,27 @@ enum ChatFiles {
         if let tab = chat.tab, besideTab != nil { besideTab?[tab] = chat.id }
     }
 
+    /// Every chat's file with when it was last written, the newest first.
+    private static func dated() -> [(id: UUID, written: Date)] {
+        let keys: [URLResourceKey] = [.contentModificationDateKey]
+        let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: keys)) ?? []
+        return files.compactMap { url in
+            Chat.id(fromFileName: url.lastPathComponent).map { ($0, (try? url.resourceValues(forKeys: Set(keys)).contentModificationDate) ?? .distantPast) }
+        }.sorted { $0.1 > $1.1 }
+    }
+
+    private static func saved(_ id: UUID) -> Chat { sessions[id]?.chat ?? store(id).load(or: { Chat(id: id) }) }
+
+    /// The latest chats, for the search menu.
+    static func recent(limit: Int) -> [(id: UUID, title: String, written: Date)] {
+        dated().prefix(limit).map { ($0.id, saved($0.id).title, $0.written) }
+    }
+
     /// The chat that was opened beside `tab`, to go on with.
     static func chat(beside tab: UUID) -> UUID? {
         if besideTab == nil {
-            let keys: [URLResourceKey] = [.contentModificationDateKey]
-            let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: keys)) ?? []
-            let dated = files.compactMap { url in
-                Chat.id(fromFileName: url.lastPathComponent).map { ($0, (try? url.resourceValues(forKeys: Set(keys)).contentModificationDate) ?? .distantPast) }
-            }
             var found: [UUID: UUID] = [:]
-            for (id, _) in dated.sorted(by: { $0.1 < $1.1 }) {
-                if let home = (sessions[id]?.chat ?? store(id).load(or: { Chat(id: id) })).tab { found[home] = id }
-            }
+            for (id, _) in dated().reversed() { if let home = saved(id).tab { found[home] = id } }
             besideTab = found
         }
         return besideTab?[tab]

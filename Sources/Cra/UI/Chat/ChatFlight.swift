@@ -1,7 +1,8 @@
 import AppKit
 
-/// The command bar turning into the chat's field: a card with the question leaves the bar's place and settles on the field
-/// (the shared Settle spring), which shows once the card is there. With Reduce Motion the field is just there.
+/// The command bar turning into the chat's field, for a question that waits there until a tool is picked: a card with the
+/// question leaves the bar's place and settles on the field (the shared Settle spring), which shows once the card is there.
+/// A question that is asked at once flies as its own bubble (ChatQuestionRow.send). With Reduce Motion the field is just there.
 @MainActor
 enum ChatFlight {
     static func fly(_ question: String, from start: NSRect, to composer: ChatComposer) {
@@ -41,12 +42,10 @@ private final class ChatFlightCard: NSView {
         label = NSTextField(labelWithString: question)
         super.init(frame: .zero)
         wantsLayer = true
-        let light = !NoteEditorView.dark, line = Design.Ink.separator(light: light), shadow = Design.Shadow.popover
+        let shadow = Design.Shadow.popover
         layer?.cornerRadius = ChatLook.fieldRadius
         layer?.cornerCurve = .continuous
-        layer?.backgroundColor = NSColor(hex: NoteEditorView.paper).cgColor
-        layer?.borderWidth = 1
-        layer?.borderColor = NSColor(white: line.white, alpha: line.alpha).cgColor
+        layer?.backgroundColor = ChatInk.raised.cgColor
         layer?.shadowColor = NSColor.black.cgColor
         layer?.shadowOpacity = Float(shadow.opacity)
         layer?.shadowRadius = shadow.radius
@@ -61,7 +60,7 @@ private final class ChatFlightCard: NSView {
 
     override func layout() {
         super.layout()
-        let height = label.intrinsicContentSize.height, x = ChatLook.fieldInset + ChatLook.buttonSide + 6
+        let height = label.intrinsicContentSize.height, x = ChatLook.textInset
         label.frame = NSRect(x: x, y: (bounds.height - height) / 2, width: max(0, bounds.width - 2 * x), height: height)
     }
 

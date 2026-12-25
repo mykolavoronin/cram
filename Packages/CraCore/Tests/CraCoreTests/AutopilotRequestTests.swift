@@ -1,4 +1,5 @@
 import CraCore
+import CoreGraphics
 import Foundation
 import Testing
 
@@ -39,6 +40,9 @@ struct AutopilotRequestTests {
         let json = #"{"name":"Fares","task":"Check fares","repeats":"weekly","days":["friday"],"date":null,"time":"09:00"}"#
         let request = try JSONDecoder().decode(AutopilotRequest.self, from: Data(json.utf8))
         let schedule = try #require(request.schedule(startURL: "https://a.example/", space: nil, now: now, calendar: calendar))
+        #expect(schedule.startURL == nil, "the page in front is only read when the sentence is about it")
+        let here = AutopilotRequest(name: "", task: "What is new here", repeats: .daily, page: true)
+        #expect(here.schedule(startURL: "https://a.example/", space: nil, now: now, calendar: calendar)?.startURL == "https://a.example/")
         #expect(schedule.name == "Fares" && schedule.nextAt == AutopilotRunTests.date("2027-01-01T07:00:00Z"))
     }
 
@@ -109,5 +113,76 @@ struct AutopilotRowNotesTests {
         #expect(notes(library, tabs: [run.id: tab]).note(tab: tab, url: url)?.line == "Done")
         library.read(run.id)
         #expect(notes(library, tabs: [run.id: tab]).note(tab: tab, url: url) == nil)
+    }
+}
+
+/// The ready-made repeating task.
+struct MorningBriefTests {
+    let calendar = AutopilotRunTests.calendar
+    let now = AutopilotRunTests.date("2026-12-25T08:00:00Z")
+
+    @Test func itReadsTheFavoritesOnceEach() {
+        let favorites = ["https://mail.example.com/inbox", "https://calendar.example.com/", "https://mail.example.com/other", "http://192.168.1.4/",
+                         "http://nas.local/", "easel://1", ""]
+        #expect(MorningBrief.sites(favorites: favorites) == ["mail.example.com", "calendar.example.com"])
+        #expect(MorningBrief.sites(favorites: (1...9).map { "https://s\($0).example.com/" }).count == MorningBrief.siteLimit)
+    }
+
+    @Test func withoutASiteThereIsNone() {
+        #expect(MorningBrief.schedule(favorites: ["http://localhost:3000/"], space: nil, now: now, calendar: calendar) == nil)
+    }
+
+    @Test func itRunsAtEightAndMayOpenItsSites() throws {
+        let brief = try #require(MorningBrief.schedule(favorites: ["https://mail.example.com/"], space: nil, now: now, calendar: calendar))
+        #expect(brief.timing == .daily(hour: 8, minute: 0) && brief.nextAt == AutopilotRunTests.date("2026-12-26T06:00:00Z"))
+        #expect(brief.prompt.contains("Open mail.example.com, one after the other"))
+        let kept = try JSONDecoder().decode(AutopilotSchedule.self, from: JSONEncoder().encode(brief))
+        #expect(kept == brief && kept.template == .morningBrief)
+    }
+
+    @Test func itsTabSaysItIsHere() throws {
+        let brief = try #require(MorningBrief.schedule(favorites: ["https://mail.example.com/"], space: nil, now: now, calendar: calendar))
+        var library = AutopilotLibrary()
+        library.keep(brief)
+        var run = AutopilotRun(scheduleID: brief.id, title: brief.name, task: brief.prompt, startedAt: now)
+        func note() -> AutopilotRowNotes.Note? {
+            AutopilotRowNotes(library: library, tabs: [:], questions: [:], working: [run.id], calendar: calendar).note(tab: UUID(), url: RepeatTab.url(brief.id))
+        }
+        library.record(run)
+        #expect(note()?.mark == .working)
+        run = run.ended(.done, answer: "Two events", at: now)
+        library.record(run)
+        #expect(note()?.line == "Your morning brief is here" && note()?.mark == .news)
+        library.readAll(of: brief.id)
+        #expect(note()?.mark == AutopilotRowNotes.Mark.none)
+    }
+
+    @Test func theBriefMayOpenTheSitesItNames() throws {
+        let brief = try #require(MorningBrief.schedule(favorites: ["https://mail.example.com/", "https://news.example.org/a"], space: nil, now: now, calendar: calendar))
+        let policy = AutopilotPolicy(task: brief.prompt, startURL: nil)
+        #expect(policy.decide(AutopilotAction(.open, text: "https://news.example.org/"), target: nil, pageURL: "https://mail.example.com/") == .free)
+        #expect(policy.decide(AutopilotAction(.open, text: "https://other.example.net/x"), target: nil, pageURL: "https://mail.example.com/") != .free)
+    }
+
+    @Test func theStandInReadsATimeAsTheToolWould() {
+        let timed = AutopilotScript.request(AutopilotRequest.prompt("daily 08:30 done Looked", now: now, calendar: calendar))
+        #expect(timed.task == "done Looked" && timed.timing(now: now, calendar: calendar) == .daily(hour: 8, minute: 30))
+        #expect(AutopilotScript.request(AutopilotRequest.prompt("check the news", now: now, calendar: calendar)).repeats == .unclear)
+    }
+
+    @Test func theAddressesOfItsPages() {
+        let id = UUID()
+        #expect(RepeatTab.page(fromURL: RepeatTab.url(id)) == .task(id))
+        #expect(RepeatTab.page(fromURL: "repeat://new") == .newRepeat && RepeatTab.page(fromURL: "repeat://new-task") == .newTask)
+        #expect(RepeatTab.page(fromURL: "repeat://other") == nil && RepeatTab.page(fromURL: "https://new") == nil)
+    }
+}
+
+struct TaskMarkLookTests {
+    @Test func theDotsStandInsideTheirPill() {
+        let pill = CGRect(origin: .zero, size: TaskMarkLook.pill), centres = TaskMarkLook.centres
+        #expect(centres.count == 3 && centres[1] == CGPoint(x: pill.midX, y: pill.midY))
+        #expect(centres.allSatisfy { pill.insetBy(dx: TaskMarkLook.dot, dy: TaskMarkLook.dot).contains($0) })
+        #expect(TaskMarkLook.single < pill.height)
     }
 }

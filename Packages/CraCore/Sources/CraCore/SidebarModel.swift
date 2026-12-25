@@ -154,6 +154,10 @@ public struct SplitData: Codable, Equatable {
     /// Panes shrunk to a picture beside Add (MinimizedPanes, not in Arc), in the order they were. Older Cra skips the key
     /// and shows them.
     public var minimized: [UUID]?
+    /// Panes the chat doesn't read (TabContents, not in Arc). Older Cra skips the key.
+    public var unread: [UUID]?
+    /// The color picked in the tab's card (not in Arc): it tints the split's row and its pill. Older Cra skips the key.
+    public var color: GroupColor?
 
     /// The icon as the picker gives it; `.none` clears it. A picture isn't offered for a split.
     public var icon: SpaceIcon {
@@ -176,6 +180,8 @@ public struct SplitData: Codable, Equatable {
         grid = try? c.decodeIfPresent(SplitGridFactors.self, forKey: .grid)
         stacks = try? c.decodeIfPresent(SplitStacks.self, forKey: .stacks)
         minimized = try? c.decodeIfPresent([UUID].self, forKey: .minimized)
+        unread = try? c.decodeIfPresent([UUID].self, forKey: .unread)
+        color = (try? c.decodeIfPresent(String.self, forKey: .color)).flatMap { $0 }.flatMap(GroupColor.init(rawValue:))
     }
 }
 
@@ -1090,6 +1096,9 @@ public struct AppSettings: Codable, Equatable {
     /// Settings ▸ Tabs & Links ▸ Behavior ▸ "Leave Favorites out of ⌘1 to ⌘9": the numbers start at the first pinned or
     /// Today tab. Off, Favorites count first. Arc had the switch the other way round ("Include Favorites in Ordering", 2022).
     public var numbersSkipFavorites: Bool = false
+    /// Settings ▸ Design ▸ "Name the sidebar’s sections" (Dia's; Elena, 25 Dec 2026), on by default: "Pinned" and
+    /// "Recents" over the lists (`SidebarSections`). Off, Arc's line is between them.
+    public var sidebarSectionNames: Bool = true
     /// Settings ▸ Advanced ▸ Command bar ▸ "Fill the command bar with the site’s color" (not in Arc,
     /// GitHub #457): while Tab's site search is on, the bar takes the site's colour
     /// (`ScopedSearchFill`). Off, the bar stays Arc's: the site only in the pill and a one-second wash.
@@ -1482,6 +1491,8 @@ public struct WindowPrefs: Codable, Equatable {
     public var expandedFolders: Set<UUID> = []
     public var collapsedTabGroups: Set<UUID> = []
     public var collapsedPinnedSpaces: Set<UUID> = []
+    /// The spaces whose "Recents" is folded (SidebarSections).
+    public var collapsedRecentsSpaces: Set<UUID> = []
     /// Arc's topAppsEmptyStateDismissedForProfiles: favorites containers whose empty-state card
     /// ("Drag to add Favorites") was closed with its ×. It stays closed.
     public var favoritesEmptyStateDismissed: Set<UUID> = []
@@ -1744,6 +1755,7 @@ extension AppSettings {
         renamedPinnedTabsShowPage = try c.decodeIfPresent(Bool.self, forKey: .renamedPinnedTabsShowPage) ?? false
         numbersSkipFavorites = try c.decodeIfPresent(Bool.self, forKey: .numbersSkipFavorites) ?? false
         showLoadedTabsInClosedFolders = try c.decodeIfPresent(Bool.self, forKey: .showLoadedTabsInClosedFolders) ?? false
+        sidebarSectionNames = try c.decodeIfPresent(Bool.self, forKey: .sidebarSectionNames) ?? true
         commandBarSiteColor = try c.decodeIfPresent(Bool.self, forKey: .commandBarSiteColor) ?? false
         if try c.decodeIfPresent(Bool.self, forKey: .siteSearchHistoryDefaultMigrated) == true {
             siteSearchHistory = try c.decodeIfPresent(Bool.self, forKey: .siteSearchHistory) ?? true
@@ -1840,6 +1852,7 @@ extension WindowPrefs {
         expandedFolders = try c.decodeIfPresent(Set<UUID>.self, forKey: .expandedFolders) ?? []
         collapsedTabGroups = try c.decodeIfPresent(Set<UUID>.self, forKey: .collapsedTabGroups) ?? []
         collapsedPinnedSpaces = try c.decodeIfPresent(Set<UUID>.self, forKey: .collapsedPinnedSpaces) ?? []
+        collapsedRecentsSpaces = try c.decodeIfPresent(Set<UUID>.self, forKey: .collapsedRecentsSpaces) ?? []
         favoritesEmptyStateDismissed = try c.decodeIfPresent(Set<UUID>.self, forKey: .favoritesEmptyStateDismissed) ?? []
         searchSuggestionsNoticeDismissed = try c.decodeIfPresent(Bool.self, forKey: .searchSuggestionsNoticeDismissed) ?? false
         peekedFolders = (try? c.decodeIfPresent([UUID: [UUID]].self, forKey: .peekedFolders)) ?? [:]

@@ -15,19 +15,17 @@ struct SidebarListMotionTests {
         #expect(!SidebarListMotion.moves(built: true, onScreen: true, paging: true, reduceMotion: false))
     }
 
-    /// The rows' curve is the shared Settle spring, near enough to share a timing with what springs.
-    @Test func theCurveIsSettle() {
-        let d = SidebarListMotion.duration
-        for i in 1...38 {
-            let t = d * Double(i) / 38
-            #expect(abs(SidebarMotion.progress(at: t, curve: SidebarListMotion.curve, duration: d) - Design.Motion.settle.value(at: t)) < 0.03)
+    /// A row making room for a dragged one in Dia, read off Elena's recording frame by frame: seconds, part of the way.
+    @Test func rowsMoveAsDiasDo() {
+        let measured: [(Double, Double)] = [(0.049, 0.55), (0.065, 0.72), (0.082, 0.84), (0.099, 0.93), (0.115, 0.98), (0.15, 1)]
+        for (t, way) in measured {
+            #expect(abs(SidebarMotion.progress(at: t, curve: SidebarListMotion.curve, duration: SidebarListMotion.duration) - way) < 0.03)
         }
     }
 
-    @Test func onlyATabOpenedByItselfGrows() {
-        #expect(SidebarListMotion.grows(newRows: 1, depth: 0, moves: true))
-        #expect(!SidebarListMotion.grows(newRows: 1, depth: 0, moves: false))
-        #expect(!SidebarListMotion.grows(newRows: 1, depth: 1, moves: true))
-        #expect(!SidebarListMotion.grows(newRows: 4, depth: 0, moves: true))
+    @Test func aTabOpenedByItselfIsThereAtOnce() {
+        #expect(SidebarListMotion.comesAtOnce(newRows: 1, depth: 0))
+        #expect(!SidebarListMotion.comesAtOnce(newRows: 1, depth: 1))
+        #expect(!SidebarListMotion.comesAtOnce(newRows: 4, depth: 0))
     }
 }

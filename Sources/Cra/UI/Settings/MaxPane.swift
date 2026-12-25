@@ -17,15 +17,7 @@ struct MaxPane: View {
     /// Max's mark in Arc's tile: Apple's, or sparkles before macOS 15.1.
     static var glyph: String { SettingsTab.ai.symbol }
 
-    /// Said each time Autopilot is turned on, as Dia does: it acts as the person.
-    private func confirmAutopilot() {
-        guard let window = AppDialog.parentWindow else { return }
-        AppDialog(title: L10n.tr("Turn On Autopilot?"),
-                  message: L10n.tr("Autopilot acts as you on the sites you’re signed in to, and sends the pages it reads to \(cli.engine.title).\n\nIt asks before it sends, buys, posts or deletes anything, so read what it asks before you allow it. AI makes mistakes, and Stop doesn’t undo what is already done."),
-                  actions: [DialogAction(L10n.tr("Turn On")), .cancel]).present(over: window) { response in
-            if response == .alertFirstButtonReturn { store.settings.autopilot = true }
-        }
-    }
+    @State private var asksAutopilot = false
 
     var body: some View {
         @Bindable var store = store
@@ -182,7 +174,7 @@ struct MaxPane: View {
                 // Cram's own, after Dia's Autopilot. It needs an AI command-line tool, so Turn On All leaves it alone.
                 SettingsSwitchRow("Autopilot",
                                   detail: "Clicks through pages and fills in forms for you, now or on a schedule. It asks before it sends, buys, posts or deletes anything.",
-                                  isOn: Binding { store.settings.autopilot } set: { $0 ? confirmAutopilot() : (store.settings.autopilot = false) },
+                                  isOn: Binding { store.settings.autopilot } set: { $0 ? (asksAutopilot = true) : (store.settings.autopilot = false) },
                                   enabled: cli.isOn || store.settings.autopilot) {
                     AutopilotPicture()
                 } below: {
@@ -224,6 +216,9 @@ struct MaxPane: View {
         // Coming back from System Settings brings Cra to the front, which reads the status again;
         // a model still downloading gets there without that.
         // The window is kept when it closes, so the pane is still there then.
+        .sheet(isPresented: $asksAutopilot) {
+            AutopilotConsentSheet(tool: cli.engine.title) { store.settings.autopilot = true }
+        }
         .task(id: nav.isOpen) {
             while nav.isOpen, !Task.isCancelled {
                 cli.refresh()

@@ -1,15 +1,22 @@
 # Autopilot, schedules and saved prompts
 
 Cram's own, after [Dia's](https://www.diabrowser.com) Autopilot, schedules and Skills; Arc had none of them. Off until it is
-turned on in Settings ▸ Max, which first says that it acts as you on signed-in sites, and Max ▸ "Runs on" has to name an AI command-line tool (Claude Code, Codex, Gemini CLI). Turn On All
+turned on in Settings ▸ Max, where a sheet first says what it does as you and what can go wrong (`AutopilotConsentSheet`), and Max ▸ "Runs on" has to name an AI command-line tool (Claude Code, Codex, Gemini CLI). Turn On All
 leaves it alone.
 
-- **Autopilot…** in the command bar opens a panel under the site controls' button. It works in the tab in front, or in a new one.
-- **Schedule…** in that panel, or **New Scheduled Task…** in the command bar, has a task done once, daily or weekly. Schedules run while Cram is open and the Mac awake.
+- **Autopilot…** in the command bar, or **Task** under Add, opens a page to write the task on, beside the page in front
+  (`repeat://new-task`, `AutopilotStartView`). It works in that page, or in a tab of its own.
+- **New Repeating Task…**, or **Repeat** under Add, opens one for a task and its time in a sentence ("Every Friday at 9, …";
+  `repeat://new`). The AI tool reads the time out of it (`AutopilotRequest`), a card shows what Cram understood, and only its
+  Start Repeating keeps the task. A task starts on the page beside it only when the sentence is about that page.
+- **The Morning Brief** on that page is ready-made: every day at 8:00, what is new on your first five Favorites (`MorningBrief`).
+- Tasks are done once, daily or weekly. Schedules run while Cram is open and the Mac awake.
   One due less than three hours ago still runs when Cram opens or the Mac wakes; an older one is listed as missed, with Run Now.
 - A repeating task has a **pinned tab** (`repeat://<id>`, `RepeatBrowser`) with its latest result, the earlier ones, Run Now, Edit,
   Pause and Stop Repeating. The line under its name says when it runs, what it does now, or the news, with a dot until it is opened.
   Removing the tab pauses the task, so none goes on unseen. Tabs sync between Macs and tasks don't: the other Mac's tab says so.
+- **In the sidebar** a tab a task works in has three dots at its row's end. When it asks something they draw together into one dot,
+  and the question stands under the tab's name in italics (`TaskMarkView`).
 - **Saved prompts** run by name from the command bar ("Run Morning news").
 - **Window ▸ Autopilot Tasks** lists the questions that wait, what runs now with Stop, the schedules, the saved prompts and every
   result, step by step, the failed and missed ones too. A scheduled run's end is also a notification.

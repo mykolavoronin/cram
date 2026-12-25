@@ -55,7 +55,7 @@ struct MinimizedPanesTests {
         _ = split.minimize(b, panes: panes, selected: a)
         let kept = split.widthFactors(resized: [a: 0.8, c: 0.2], panes: panes)
         #expect(kept[b] == 0.5)
-        #expect(abs(try #require(kept[a]) - 0.4) < 0.0001 && abs(try #require(kept[c]) - 0.1) < 0.0001)
+        #expect(abs((kept[a] ?? 0) - 0.4) < 0.0001 && abs((kept[c] ?? 0) - 0.1) < 0.0001)
         #expect(split.widthFactors(resized: [a: 0.5, b: 0.3, c: 0.2], panes: panes) == [a: 0.5, b: 0.3, c: 0.2])
     }
 
