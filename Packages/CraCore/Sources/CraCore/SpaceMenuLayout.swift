@@ -3,13 +3,13 @@ import Foundation
 /// Arc's space menu (SpaceMenu.swift in Arc 1.171), the same from the space header's ••• and
 /// right-click, the Library's Spaces cards and, since GitHub #339, a right-click on a space's
 /// icon in the bottom bar (Arc 1.172.2): no Move Left or Move Right there, dragging reorders.
-/// "Share Space…" is left out: it publishes the space through Arc's servers. Search Engine is
-/// Cra's (#306).
+/// Share Space… stands before Export, as in Arc, which published the space on arc.net; Cra's link
+/// carries it (FolderShareLink.space), so it is there once the space has a web page pinned. Search Engine is Cra's (#306).
 public enum SpaceMenuLayout {
     public enum Item: Equatable, Sendable {
         case changeIcon, rename, editTheme, setProfile, defaultContainer, searchEngine
         case newFolder, liveFolders
-        case export
+        case share, export
         case manageSpaces, hideSpaceHeader, showSpaceHeader
         case delete
     }
@@ -27,15 +27,15 @@ public enum SpaceMenuLayout {
     /// one toggle), and from the list and the top bar (`.header`) Change Space Icon… goes, as no icon
     /// is on screen there for its popover to point at; the dock's icon and a Library card's are, so
     /// their menus keep it. An incognito window's space (#413) has no profile to set (its pages all
-    /// load in one off-the-record context), no Live Folders, no Export (its tabs never move into a
+    /// load in one off-the-record context), no Live Folders, no Share Space…, no Export (its tabs never move into a
     /// saved space) and none of what the window's Spaces menu turns off there: Manage Spaces…, Hide
     /// Space Header, Delete Space. A card's menu in the Spaces manager (`.library`) leaves out Manage
     /// Spaces…, the page it is already on, and with more than one space the separator that only that
     /// row needs, as Arc 1.176.0's does (30 Nov 2026).
     /// Default Container ▸ (Discussion #1749, not in Arc) follows Set Profile in a space that offers containers (`containers`:
-    /// on Default, with at least one container).
+    /// on Default, with at least one container). Share Space… is in a space with something to share (`shares`).
     public static func sections(spaceCount: Int, incognito: Bool = false, headerHidden: Bool = false,
-                                from origin: Origin = .header, containers: Bool = false) -> [[Item]] {
+                                from origin: Origin = .header, containers: Bool = false, shares: Bool = false) -> [[Item]] {
         if incognito { return [[.changeIcon, .rename, .editTheme, .searchEngine], [.newFolder]] }
         let look: [Item] = [.changeIcon, .rename, .editTheme, .setProfile] + (containers ? [.defaultContainer] : []) + [.searchEngine]
         var spaces: [Item] = origin == .library ? [] : [.manageSpaces]
@@ -43,7 +43,7 @@ public enum SpaceMenuLayout {
         return [
             headerHidden && origin == .header ? look.filter { $0 != .changeIcon } : look,
             [.newFolder, .liveFolders],
-            [.export],
+            shares ? [.share, .export] : [.export],
             spaces,
             [.delete],
         ].filter { !$0.isEmpty }

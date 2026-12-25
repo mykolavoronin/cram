@@ -2,7 +2,7 @@
 import Foundation
 import Testing
 
-/// Add Right Split and Add Bottom Split: the new pane opens right beside the focused one, where a page dropped on
+/// Add Left, Right, Top and Bottom Split: the new pane opens right beside the focused one, where a page dropped on
 /// that edge of it would go.
 struct SplitBesideTests {
     let a = UUID(), b = UUID(), c = UUID()
@@ -39,6 +39,21 @@ struct SplitBesideTests {
         for i in 0...1 { #expect(beside(i, .right, ids, lines: lines) == .insert(.init(index: 2, orientation: .horizontal))) }
         #expect(beside(2, .right, ids, lines: lines) == .insert(.init(index: 3, orientation: .horizontal)))
         #expect(beside(1, .bottom, ids, lines: lines) == .stack(.init(index: 1, after: true)))
+    }
+
+    /// Add Left Split and Add Top Split, as Arc's command bar has them: the same places on the pane's other side.
+    @Test func leftAndTopGoBeforeTheFocusedPane() {
+        #expect(beside(0, .left, [a]) == .insert(.init(index: 0, orientation: .horizontal)))
+        #expect(beside(0, .top, [a], stacking: false) == .insert(.init(index: 0, orientation: .vertical)))
+        #expect(beside(1, .left, [a, b]) == .insert(.init(index: 1, orientation: .horizontal)))
+        #expect(beside(1, .top, [a, b], .vertical) == .insert(.init(index: 1, orientation: .vertical)))
+        #expect(beside(1, .top, [a, b]) == .stack(.init(index: 1, after: false)))
+        #expect(beside(0, .left, [a, b], .vertical) == .stack(.init(index: 0, after: false)))
+        #expect(beside(1, .top, [a, b], stacking: false) == nil)
+        #expect(beside(0, .left, [a, b], limit: 2) == nil)
+        let ids = [a, c, b], lines = [[a, c], [b]]
+        for i in 0...1 { #expect(beside(i, .left, ids, lines: lines) == .insert(.init(index: 0, orientation: .horizontal))) }
+        #expect(beside(2, .left, ids, lines: lines) == .insert(.init(index: 2, orientation: .horizontal)))
     }
 
     @Test func aFullSplitOrNoPaneTakesNone() {

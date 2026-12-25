@@ -1184,6 +1184,15 @@ final class SuggestionEngine {
                             store.ranking.commandUsage[id] ?? 0))
             }
         }
+        // Arc's New Google Meet, New Linear Issue, New FigJam File and New Repl (QuickCreateCommand).
+        for c in QuickCreateCommand.offered(typed: q, incognito: incognito) {
+            let s = nameScore(c.name, triggers: c.triggers)
+            guard s > 0 else { continue }
+            out.append((Suggestion(id: "cmd:\(c.id)", kind: .command(c.id), title: c.name, subtitle: L10n.tr("Command"),
+                                   url: nil, faviconKey: nil, symbol: c.symbol, trailing: nil, score: s - QuickCreateCommand.behindOwnCommands,
+                                   startsName: s >= Self.startsNameScore),
+                        store.ranking.commandUsage[c.id] ?? 0))
+        }
         // Either engine for the page in front (#1203): the Site Control Center's Safari's Engine switch.
         if let title = safariEngineCommand() {
             let s = nameScore(title, triggers: SafariEngineCommand.triggers)
