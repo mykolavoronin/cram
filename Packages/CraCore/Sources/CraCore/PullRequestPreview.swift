@@ -61,6 +61,28 @@ public struct PullRequestChecksCache {
     }
 }
 
+/// Where reviews stand, for a source whose lists don't say (GitHub). A review doesn't change the head commit but
+/// does change the pull request's date, so each date is asked for once; the last answer shows until the next is in.
+public struct PullRequestReviewCache {
+    public typealias Review = LiveFolderPluginItem.Details.Review
+    private struct Entry { var asked: Date?; var review: Review? }
+    private var entries: [String: Entry] = [:]
+    public init() {}
+    /// Whether to ask: never when the item brought its own state.
+    public mutating func begin(_ item: LiveFolderPluginItem) -> Bool {
+        guard item.details?.review == nil else { return false }
+        if let entry = entries[item.url], entry.asked == item.updatedAt { return false }
+        entries[item.url] = Entry(asked: item.updatedAt, review: entries[item.url]?.review)
+        return true
+    }
+    /// An answer for an older date than the last one asked for is dropped.
+    public mutating func finish(_ item: LiveFolderPluginItem, review: Review?) {
+        guard entries[item.url]?.asked == item.updatedAt else { return }
+        entries[item.url]?.review = review
+    }
+    public func review(for item: LiveFolderPluginItem) -> Review? { item.details?.review ?? entries[item.url]?.review }
+}
+
 public enum PullRequestPreview {
     public struct Label: Equatable {
         public var name: String
@@ -73,12 +95,27 @@ public enum PullRequestPreview {
         public var passed: Int
         public var total: Int
     }
+    public struct Review: Equatable {
+        public enum Tone { case approved, changesRequested, waiting }
+        public var tone: Tone
+        public var title: String
+
+        init(_ review: LiveFolderPluginItem.Details.Review) {
+            switch review {
+            case .approved: tone = .approved; title = L10n.tr("Approved")
+            case .changesRequested: tone = .changesRequested; title = L10n.tr("Changes requested")
+            case .required: tone = .waiting; title = L10n.tr("Review required")
+            case .awaitingYou: tone = .waiting; title = L10n.tr("Awaiting your review")
+            }
+        }
+    }
     public struct Card: Equatable {
         public var repo: String
         public var number: String
         public var title: String
         public var author: String?
         public var draft: Bool
+        public var review: Review?
         public var age: String?
         public var checks: Checks?
         public var failing: [String]
@@ -88,24 +125,28 @@ public enum PullRequestPreview {
         public var labels: [Label]
         public var extraLabels: Int
         public func showsStatusRow(reservingChecks: Bool) -> Bool {
-            reservingChecks || draft || checks != nil || commentCount != nil || tasks != nil
+            reservingChecks || draft || review != nil || checks != nil || commentCount != nil || tasks != nil
         }
     }
 
+    /// "owner/repo #3" of a pull request page on GitHub or Bitbucket.
     public static func identity(for url: String) -> String? {
-        guard let u = URLComponents(string: url), u.scheme == "https", u.host?.lowercased() == "github.com",
+        guard let u = URLComponents(string: url), u.scheme == "https",
+              let route = ["github.com": "pull", "bitbucket.org": "pull-requests"][u.host?.lowercased() ?? ""],
               u.user == nil, u.password == nil, u.port == nil else { return nil }
         let parts = u.path.split(separator: "/", omittingEmptySubsequences: false)
-        guard parts.count >= 5, !parts[1].isEmpty, !parts[2].isEmpty, parts[3] == "pull",
+        guard parts.count >= 5, !parts[1].isEmpty, !parts[2].isEmpty, parts[3] == route,
               !parts[4].isEmpty, parts[4].allSatisfy({ $0.isASCII && $0.isNumber }) else { return nil }
         return "\(parts[1])/\(parts[2]) #\(parts[4])"
     }
 
-    public static func card(item: LiveFolderPluginItem, checks: PullRequestChecks?, now: Date) -> Card {
+    public static func card(item: LiveFolderPluginItem, checks: PullRequestChecks?,
+                            review: LiveFolderPluginItem.Details.Review? = nil, now: Date) -> Card {
         let identity = identity(for: item.url)?.components(separatedBy: " #") ?? []
         let labels = item.details?.labels ?? []
         var card = Card(repo: identity.first ?? "", number: identity.last ?? "", title: item.title,
                         author: item.subtitle.flatMap { $0.isEmpty ? nil : $0 }, draft: item.details?.draft == true,
+                        review: (item.details?.review ?? review).map(Review.init),
                         age: item.updatedAt.map { age(seconds: max(0, now.timeIntervalSince($0))) },
                         failing: [], extraFailing: 0,
                         commentCount: item.details?.commentCount.flatMap { $0 > 0 ? $0 : nil }, tasks: item.details?.tasks,

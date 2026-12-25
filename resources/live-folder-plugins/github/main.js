@@ -208,8 +208,10 @@ function refresh(input) {
     }
     if (failure) throw failure;
     const viewer = pages.find(page => page.viewer)?.viewer;
-    const items = new Map();
+    const items = new Map(), requested = new Set(), authored = new Set();
     for (const page of pages) for (const item of page.items) {
+        if (page.filter === "review") requested.add(item.url);
+        if (page.filter === "authored") authored.add(item.url);
         if (!item.subtitle && page.filter === "authored") item.subtitle = viewer ?? null;
         const previous = items.get(item.url);
         if (previous) {
@@ -220,6 +222,8 @@ function refresh(input) {
             previous.details ??= item.details;
         } else items.set(item.url, item);
     }
+    // A review asked of you by name is yours to give; where the others stand is `review`'s to look up.
+    for (const item of items.values()) if (requested.has(item.url) && !authored.has(item.url)) item.details = {...item.details, review: "awaitingYou"};
     const ssoRequired = input.settings?.signInRequired !== "false";
     const sso = ssoRequired ? pages.flatMap(page => page.sso) : [];
     if (ssoRequired && pages.length && !pages.some(page => page.ssoKnown)) sso.push(...pageSSO());
@@ -275,8 +279,37 @@ function parseChecks(html) {
     }
     return checks.passed + checks.failed + checks.pending + checks.skipped ? {checks} : {};
 }
+// What a commit's checks popover on GitHub reads: check runs and commit statuses (a Vercel deployment) in one
+// list. Icons are the popover's own; one it doesn't know, or a list shorter than its summary, is no answer.
+function commitChecks(url, revision) {
+    if (typeof revision !== "string" || !/^[0-9a-f]{40}$/i.test(revision)) return {};
+    try {
+        const response = cra.session.fetch(url.replace(/\/pull\/\d+$/, "/commit/" + revision + "/status-details"), {headers: {
+            Accept: "application/json", "X-Requested-With": "XMLHttpRequest", "GitHub-Verified-Fetch": "true"
+        }});
+        if (response.status < 200 || response.status >= 300 || !/\/status-details$/.test(response.url)) return {};
+        const root = JSON.parse(response.body);
+        if (!Array.isArray(root?.checkRuns) || !root.checkRuns.length) return {};
+        const total = /^\s*\d+\s*\/\s*(\d+)/.exec(root.checksStatusSummary ?? "")?.[1];
+        if (total != null && Number(total) !== root.checkRuns.length) return {};
+        const states = {
+            check: "passed", x: "failed", alert: "failed", stop: "failed", "dot-fill": "pending", clock: "pending",
+            skip: "skipped", "square-fill": "skipped", "issue-reopened": "pending"
+        };
+        const checks = {passed: 0, failed: 0, pending: 0, skipped: 0, failing: []};
+        for (const run of root.checkRuns) {
+            if (!Object.prototype.hasOwnProperty.call(states, run?.icon) || typeof run.name !== "string" || !run.name.trim()) return {};
+            const state = states[run.icon];
+            checks[state]++;
+            if (state === "failed" && checks.failing.length < 3) checks.failing.push(run.name.trim());
+        }
+        return {checks};
+    } catch (_) { return {}; }
+}
 function checks(input) {
     if (typeof input.url !== "string" || !/^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/\d+$/.test(input.url)) return {};
+    const commit = commitChecks(input.url, input.revision);
+    if (commit.checks) return commit;
     try {
         const response = cra.session.fetch(input.url + "/checks", {headers: {
             Accept: "application/json", "X-Requested-With": "XMLHttpRequest", "GitHub-Verified-Fetch": "true"
@@ -289,13 +322,29 @@ function checks(input) {
         return parseChecks(html);
     } catch (_) { return {}; }
 }
+// The pull request lists carry no review state, so each state is a search (GitHub's own `review:` terms), asked on
+// hover until one lists this pull request. Starting at the day it last changed puts it on the first page.
+function review(input) {
+    const path = /^https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/pull\/\d+$/.exec(input.url ?? "")?.[1];
+    if (!path) return {};
+    const since = Number.isFinite(input.updatedAt) ? " updated:>=" + new Date(input.updatedAt * 1000).toISOString().slice(0, 10) + " sort:updated-asc"
+        : " sort:updated-desc";
+    const states = {approved: "approved", changes_requested: "changesRequested", required: "required"};
+    try {
+        for (const [term, state] of Object.entries(states)) {
+            const page = read("https://github.com/pulls?q=" + encodeURIComponent("is:pr is:open repo:" + path + " review:" + term + since));
+            if (page.items.some(item => item.url.toLowerCase() === input.url.toLowerCase())) return {review: state};
+        }
+    } catch (_) {}
+    return {};
+}
 return {
     migrate(input) {
         const bits = input.filter?.attributes?.rawValue ?? input.filter?.attributes ?? 7;
         return {settings: {}, filters: ["authored", "review", "teamReview"].filter((_, i) => bits & [1, 2, 4][i]),
             state: input.enterprise ? {enterprise: input.enterprise} : {}};
     },
-    describe() { return presentation; }, refresh, checks,
+    describe() { return presentation; }, refresh, checks, review,
     signIn(input) {
         return {title: "Sign In to GitHub…", warning: "Sign back in to GitHub.",
             emptyText: "Pull requests from you and your team will show up here automatically",

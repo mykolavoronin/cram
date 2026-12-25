@@ -11,6 +11,8 @@ enum LiveFolderProviderTests {
         let gitlab = try LiveFolderPluginPackage(directory: URL(fileURLWithPath: "resources/live-folder-plugins/gitlab"))
         try gitHub(github, executable: executable)
         try gitHubPreview(github, executable: executable)
+        try gitHubReviews(github, executable: executable)
+        try gitHubCommitChecks(github, executable: executable)
         try gitHubOpenOnly(github, executable: executable)
         try gitHubOpenOnlyEdges(github, executable: executable)
         try gitHubMergedSinceLastRefresh(github, executable: executable)
@@ -20,12 +22,16 @@ enum LiveFolderProviderTests {
         try gitLab(gitlab, executable: executable)
         let azure = try LiveFolderPluginPackage(directory: URL(fileURLWithPath: "resources/live-folder-plugins/azure-devops"))
         try azureDevOps(azure, executable: executable)
+        let bitbucket = try LiveFolderPluginPackage(directory: URL(fileURLWithPath: "resources/live-folder-plugins/bitbucket"))
+        try bitbucketFolder(bitbucket, executable: executable)
+        try bitbucketAccess(bitbucket, executable: executable)
+        try bitbucketChecks(bitbucket, executable: executable)
         let rss = try LiveFolderPluginPackage(directory: URL(fileURLWithPath: "resources/live-folder-plugins/rss"))
         try rssFeed(rss, executable: executable)
         let documents = try LiveFolderPluginPackage(directory: URL(fileURLWithPath: "resources/live-folder-plugins/documents"))
         try documentsFolder(documents, executable: executable)
         try documentsNotion(documents, executable: executable)
-        print("Bundled providers: GitHub, GitLab, Azure DevOps, RSS and Documents cases passed")
+        print("Bundled providers: GitHub, GitLab, Azure DevOps, Bitbucket, RSS and Documents cases passed")
     }
 
     // MARK: Helpers
@@ -70,6 +76,80 @@ enum LiveFolderProviderTests {
     }
 
     // MARK: GitHub
+
+    /// The card's review state. A request made of you by name comes with the refresh; the rest is a search per
+    /// state when the card shows, since GitHub's list carries none, and a refresh asks nothing more for it.
+    private static func gitHubReviews(_ github: LiveFolderPluginPackage, executable: URL) throws {
+        func pulls(_ numbers: [Int]) -> String {
+            let rows = numbers.map { #"{"number":\#($0),"title":"PR \#($0)","permalink":"https://github.com/Team/app/pull/\#($0)","isDraft":false}"# }
+            return #"{"payload":{"pullsDashboardSurfaceContentRoute":{"results":["# + rows.joined(separator: ",") + "]}}}"
+        }
+        let folder = try refresh(github, executable: executable, origins: ["https://github.com"], filters: ["authored", "review", "teamReview"]) { request in
+            check(!request.url.contains("%20review%3A"), "a refresh looks up no review states")
+            let body = request.url.contains("author%3A%40me") ? pulls([1]) : request.url.contains("user-review-requested") ? pulls([2]) : pulls([2, 3])
+            return LiveFolderPluginResponse(status: 200, url: request.url, body: request.headers?["Accept"] == "application/json" ? body : "<html></html>")
+        }.get()
+        check(folder.items.map { $0.details?.review } == [nil, .awaitingYou, nil], "only a review asked of you by name is yours to give")
+
+        func review(_ listed: [String: [Int]], url: String = "https://github.com/team/app/pull/3", updatedAt: Double? = 1_795_510_800,
+                    status: Int = 200) throws -> (state: String?, queries: [String]) {
+            var queries: [String] = []
+            var input: [String: Any] = ["url": url]
+            input["updatedAt"] = updatedAt
+            let result = json(try invoke(github, "review", input: input, origins: ["https://github.com"], executable: executable) { request in
+                let q = URLComponents(string: request.url)!.queryItems!.first!.value!
+                queries.append(q)
+                let state = q.components(separatedBy: " review:")[1].components(separatedBy: " ")[0]
+                return LiveFolderPluginResponse(status: status, url: request.url, body: pulls(listed[state] ?? []))
+            })
+            return (result["review"] as? String, queries)
+        }
+        let base = "is:pr is:open repo:team/app review:", since = " updated:>=2026-11-24 sort:updated-asc"
+        let approved = try review(["approved": [1, 3]])
+        check(approved.state == "approved" && approved.queries == [base + "approved" + since], "found at once, from the day it last changed: \(approved)")
+        check(try review(["approved": [1], "changes_requested": [3]]).state == "changesRequested", "changes requested")
+        let required = try review(["approved": [30], "required": [3]])
+        check(required.state == "required" && required.queries.count == 3, "a review the repository requires")
+        check(try review([:]).state == nil, "in none of them, no state")
+        check(try review(["approved": [3]], updatedAt: nil).queries == [base + "approved sort:updated-desc"], "no date known, newest first")
+        let refused = try review(["approved": [3]], status: 429)
+        check(refused.state == nil && refused.queries.count == 1, "a refused search is no state, and the last one")
+        check(try review([:], url: "https://github.com/team/app/pull/3/files").queries.isEmpty, "only a pull request's own address")
+    }
+
+    /// With the head commit known, checks come from its status details, which hold commit statuses (a Vercel
+    /// deployment) beside check runs; an answer the plugin can't read whole falls back to the checks page.
+    private static func gitHubCommitChecks(_ github: LiveFolderPluginPackage, executable: URL) throws {
+        let fixtures = "Tests/Fixtures/LiveFolders/"
+        let details = try String(contentsOfFile: fixtures + "github-status-details.json", encoding: .utf8)
+        let page = try String(contentsOfFile: fixtures + "github-checks-passed.json", encoding: .utf8)
+        let url = "https://github.com/example/widget/pull/3", head = String(repeating: "a", count: 40)
+        func read(_ body: String, status: Int = 200, finalURL: String? = nil, revision: String? = nil) throws -> (urls: [String], checks: [String: Any]?) {
+            var urls: [String] = []
+            let result = try invoke(github, "checks", input: ["url": url, "revision": revision ?? head], origins: ["https://github.com"],
+                                    executable: executable) { request in
+                urls.append(request.url)
+                if request.url == url + "/checks" { return LiveFolderPluginResponse(status: 200, url: request.url, body: page) }
+                return LiveFolderPluginResponse(status: status, url: finalURL ?? request.url, body: body)
+            }
+            return (urls, json(result)["checks"] as? [String: Any])
+        }
+        let commit = "https://github.com/example/widget/commit/" + head + "/status-details"
+        let whole = try read(details)
+        check(whole.urls == [commit], "one GET for the head commit")
+        check(whole.checks?["passed"] as? Int == 2 && whole.checks?["failed"] as? Int == 2 && whole.checks?["pending"] as? Int == 2
+              && whole.checks?["skipped"] as? Int == 2, "check runs and commit statuses are counted together")
+        check(whole.checks?["failing"] as? [String] == ["Vercel – widget", "CI / Lint"], "a failed deployment is named")
+        for (name, answer) in [("an unknown icon", try read(details.replacingOccurrences(of: #""dot-fill""#, with: #""toString""#))),
+                               ("a list shorter than its summary", try read(details.replacingOccurrences(of: "4 / 8", with: "4 / 9"))),
+                               ("no checks", try read(#"{"checkRuns":[],"checksHeaderState":"PENDING","checksStatusSummary":"0 / 0 checks OK"}"#)),
+                               ("a page", try read("<html></html>")), ("a missing commit", try read("", status: 404)),
+                               ("a sign-in", try read(details, finalURL: "https://github.com/login"))] {
+            check(answer.urls == [commit, url + "/checks"] && answer.checks?["passed"] as? Int == 2 && answer.checks?["failed"] as? Int == 0,
+                  "\(name) falls back to the checks page")
+        }
+        check(try read(details, revision: "../../x").urls == [url + "/checks"], "only a whole commit hash is asked for")
+    }
 
     private static func gitHubPreview(_ github: LiveFolderPluginPackage, executable: URL) throws {
         func fixture(_ name: String) throws -> String {
@@ -752,6 +832,147 @@ enum LiveFolderProviderTests {
     }
 
     // MARK: Azure DevOps
+
+    // MARK: Bitbucket
+
+    private static let bitbucketMe = "{11111111-1111-1111-1111-111111111111}"
+    private static let bitbucketOther = "{22222222-2222-2222-2222-222222222222}"
+    private static let bitbucketAPI = "https://bitbucket.org/!api/2.0"
+
+    private static func bitbucketPull(_ id: Int, _ repository: String, by author: String = bitbucketOther, day: Int = 1,
+                                      reviews: [(String, String?)] = []) -> [String: Any] {
+        ["id": id, "title": "PR \(id)", "state": "OPEN", "draft": id == 1, "comment_count": id,
+         "created_on": "2026-11-0\(day)T12:00:00.123456+00:00", "updated_on": "2026-11-09T12:00:00.123456+00:00",
+         "author": ["uuid": author, "display_name": author == bitbucketMe ? "Alex" : "Sam", "nickname": "nick"],
+         "destination": ["repository": ["full_name": repository]], "source": ["commit": ["hash": "31b8ff8dad0a"]],
+         "participants": reviews.map { ["user": ["uuid": $0.0], "role": "REVIEWER", "approved": $0.1 == "approved",
+                                        "state": $0.1 as Any? ?? NSNull()] as [String: Any] }]
+    }
+
+    private static func bitbucketPage(_ values: [[String: Any]], next: String? = nil) -> String {
+        var page: [String: Any] = ["values": values]
+        page["next"] = next
+        return String(data: try! JSONSerialization.data(withJSONObject: page), encoding: .utf8)!
+    }
+
+    /// Two workspaces: your pull requests from each, and review requests from the repositories pushed to last.
+    private static func bitbucketAnswer(_ request: LiveFolderPluginRequest, authored: [String: [[String: Any]]] = [:],
+                                        review: [String: [[String: Any]]] = [:], refused: [String] = [], refusal: Int = 403) -> LiveFolderPluginResponse {
+        func answer(_ body: String, _ status: Int = 200) -> LiveFolderPluginResponse {
+            LiveFolderPluginResponse(status: status, url: request.url, body: body)
+        }
+        let path = String(URLComponents(string: request.url)!.path.dropFirst("/!api/2.0".count))
+        if path == "/user" { return answer(#"{"uuid":"\#(bitbucketMe)"}"#) }
+        if path == "/user/workspaces" { return answer(bitbucketPage(["acme", "beta"].map { ["workspace": ["slug": $0]] })) }
+        if refused.contains(where: { path.hasPrefix("/workspaces/\($0)/") || path.hasPrefix("/repositories/\($0)") }) { return answer("{}", refusal) }
+        let parts = path.split(separator: "/").map(String.init)
+        if parts[0] == "workspaces" { return answer(bitbucketPage(authored[parts[1]] ?? [])) }
+        if parts.count == 2 {
+            return answer(bitbucketPage(review.keys.filter { $0.hasPrefix(parts[1] + "/") }.sorted()
+                .map { ["full_name": $0, "updated_on": "2026-11-09T12:00:00+00:00"] }))
+        }
+        return answer(bitbucketPage(review[parts[1] + "/" + parts[2]] ?? []))
+    }
+
+    private static func bitbucketFolder(_ bitbucket: LiveFolderPluginPackage, executable: URL) throws {
+        let origins = ["https://bitbucket.org"], page = "https://bitbucket.org/"
+        let presentation = try JSONDecoder().decode(LiveFolderPluginPresentation.self,
+            from: invoke(bitbucket, "describe", input: [:], origins: [], executable: executable))
+        try presentation.validate()
+        check(presentation.setup == nil && presentation.filters.filter(\.enabledByDefault).map(\.id) == ["authored", "review"],
+              "no address to enter, both filters on")
+        let authored = ["acme": [bitbucketPull(1, "acme/app", by: bitbucketMe, day: 2, reviews: [(bitbucketOther, "approved")]),
+                                 bitbucketPull(2, "acme/app", by: bitbucketMe, day: 1, reviews: [(bitbucketOther, "changes_requested"), ("{3}", "approved")])],
+                        "beta": [bitbucketPull(3, "beta/lib", by: bitbucketMe, day: 5)]]
+        let review = ["acme/app": [bitbucketPull(4, "acme/app", day: 4, reviews: [(bitbucketMe, nil), (bitbucketOther, "approved")]),
+                                   bitbucketPull(5, "acme/app", reviews: [(bitbucketMe, "approved")]),
+                                   bitbucketPull(1, "acme/app", by: bitbucketMe, reviews: [(bitbucketMe, nil)])], "beta/lib": []]
+        var asked: [URLComponents] = []
+        let snapshot = try refresh(bitbucket, executable: executable, origins: origins, filters: ["authored", "review"]) { request in
+            asked.append(URLComponents(string: request.url)!)
+            return bitbucketAnswer(request, authored: authored, review: review)
+        }.get()
+        check(snapshot.items.map(\.url) == [(3, "beta/lib"), (4, "acme/app"), (1, "acme/app"), (2, "acme/app")].map { page + "\($0.1)/pull-requests/\($0.0)" },
+              "yours and the ones waiting for you, newest first; reviewed ones leave: \(snapshot.items.map(\.url))")
+        check(snapshot.items.map { $0.details?.review } == [nil, .awaitingYou, .approved, .changesRequested], "where each review stands")
+        let first = snapshot.items[2]
+        check(first.group == "acme/app" && first.subtitle == "Alex" && first.revision == "31b8ff8dad0a" && first.createdAt != nil && first.updatedAt != nil
+              && first.details?.draft == true && first.details?.commentCount == 1, "repository, author, head, dates, draft and comments")
+        let mine = asked.first { $0.path.hasPrefix("/!api/2.0/workspaces/acme/pullrequests/") }
+        check(mine?.path.hasSuffix(bitbucketMe) == true && mine?.queryItems?.first { $0.name == "state" }?.value == "OPEN", "your open ones, per workspace")
+        let waiting = asked.first { $0.path == "/!api/2.0/repositories/acme/app/pullrequests" }
+        check(waiting?.queryItems?.first { $0.name == "q" }?.value == #"state="OPEN" AND reviewers.uuid="\#(bitbucketMe)""#, "open ones that name you a reviewer")
+
+        // At most 20 repositories are asked, but one already in the folder always is: its rows never flicker out.
+        let many = Dictionary(uniqueKeysWithValues: (10..<40).map { ("acme/r\($0)", [[String: Any]]()) })
+        var repositories: [String] = []
+        _ = try refresh(bitbucket, executable: executable, origins: origins, filters: ["review"], groups: ["acme/old", "gone/x"]) { request in
+            let path = URLComponents(string: request.url)!.path
+            if path.hasSuffix("/pullrequests") { repositories.append(path) }
+            check(!path.contains("/workspaces/acme/"), "Created by Me is off")
+            return bitbucketAnswer(request, review: many)
+        }.get()
+        check(repositories.count == 21 && repositories.last == "/!api/2.0/repositories/acme/old/pullrequests", "20 recent repositories and the folder's own")
+
+        // A full page names the next one.
+        let next = bitbucketAPI + "/workspaces/acme/pullrequests/x?page=2"
+        let paged = try refresh(bitbucket, executable: executable, origins: origins, filters: ["authored"]) { request in
+            if request.url == next { return LiveFolderPluginResponse(status: 200, url: request.url, body: bitbucketPage([bitbucketPull(8, "acme/app", by: bitbucketMe)])) }
+            if request.url.contains("/workspaces/acme/") {
+                return LiveFolderPluginResponse(status: 200, url: request.url, body: bitbucketPage([bitbucketPull(7, "acme/app", by: bitbucketMe)], next: next))
+            }
+            return bitbucketAnswer(request)
+        }.get()
+        check(paged.items.count == 2, "paging follows Bitbucket's next address")
+
+        let signIn = json(try invoke(bitbucket, "signIn", input: ["settings": [:], "state": [:]], origins: [], executable: executable))
+        check(signIn["url"] as? String == "https://bitbucket.org/account/signin/", "sign in at Bitbucket")
+        for (url, previous, refreshes) in [(page + "acme/app/pull-requests/9", page + "acme/app/pull-requests/new?source=fix", true),
+                                           (page + "acme/app/pull-requests/9/diff", page + "acme/app/pull-requests/8", false),
+                                           (page + "acme/app/pull-requests/9", page + "acme/other/pull-requests/new", false)] {
+            let changed = json(try invoke(bitbucket, "pageChanged", input: ["url": url, "previousURL": previous, "settings": [:], "state": [:]],
+                                          origins: [], executable: executable))
+            check(changed["refreshAfter"] as? [Int] == (refreshes ? [5, 45] : []) && changed["checkSignIn"] as? Bool == true, "page \(url)")
+        }
+    }
+
+    /// A refusal is never an empty folder: signed out asks to sign in, one refused workspace keeps its rows.
+    private static func bitbucketAccess(_ bitbucket: LiveFolderPluginPackage, executable: URL) throws {
+        func read(groups: [String] = [], respond: @escaping Respond) throws -> Result<LiveFolderPluginSnapshot, Failure> {
+            try refresh(bitbucket, executable: executable, origins: ["https://bitbucket.org"], filters: ["authored", "review"], groups: groups, respond: respond)
+        }
+        for (status, expected) in [(0, "network"), (401, "notSignedIn"), (429, "rateLimited"), (403, "unexpectedPage"), (405, "unexpectedPage"), (500, "unexpectedPage")] {
+            check(code(try read { LiveFolderPluginResponse(status: status, url: $0.url, body: "") }) == expected, "status \(status)")
+        }
+        check(code(try read { _ in LiveFolderPluginResponse(status: 200, url: "https://bitbucket.org/account/signin/", body: "{}") }) == "notSignedIn", "sent to sign in")
+        check(code(try read { LiveFolderPluginResponse(status: 200, url: $0.url, body: "<html></html>") }) == "unexpectedPage", "a page is no answer")
+        let refused = try read(groups: ["acme/app", "beta/lib"]) { bitbucketAnswer($0, authored: ["beta": [bitbucketPull(3, "beta/lib", by: bitbucketMe)]], refused: ["acme"]) }.get()
+        check(refused.items.count == 1 && refused.preservedGroups == ["acme/app"], "a refused workspace keeps the rows it had")
+        let gone = try read(groups: ["acme/app"]) { bitbucketAnswer($0, refused: ["acme"], refusal: 404) }.get()
+        check(gone.items.isEmpty && gone.preservedGroups.isEmpty, "one that is gone doesn't")
+        for wrong in [["id": 1], bitbucketPull(1, "noslash"), bitbucketPull(0, "acme/app")] as [[String: Any]] {
+            check(code(try read { bitbucketAnswer($0, authored: ["acme": [wrong]]) }) == "unexpectedPage", "an unreadable pull request")
+        }
+        check((try? read { bitbucketAnswer($0) }.get().items.isEmpty) == true, "no pull requests is an empty folder")
+    }
+
+    private static func bitbucketChecks(_ bitbucket: LiveFolderPluginPackage, executable: URL) throws {
+        func read(_ values: [[String: Any]], url: String = "https://bitbucket.org/acme/app/pull-requests/4", status: Int = 200) throws -> [String: Any]? {
+            json(try invoke(bitbucket, "checks", input: ["url": url], origins: ["https://bitbucket.org"], executable: executable) { request in
+                check(request.url.hasPrefix(bitbucketAPI + "/repositories/acme/app/pullrequests/4/statuses?"), "the pull request's statuses")
+                return LiveFolderPluginResponse(status: status, url: request.url, body: bitbucketPage(values))
+            })["checks"] as? [String: Any]
+        }
+        func build(_ key: String, _ state: String, hour: Int = 1) -> [String: Any] {
+            ["key": key, "name": "Build \(key)", "state": state, "updated_on": "2026-11-09T0\(hour):00:00+00:00"]
+        }
+        let checks = try read([build("a", "SUCCESSFUL", hour: 3), build("a", "FAILED"), build("b", "FAILED"), build("c", "STOPPED"), build("d", "INPROGRESS")])
+        check(checks?["passed"] as? Int == 1 && checks?["failed"] as? Int == 2 && checks?["pending"] as? Int == 1 && checks?["skipped"] as? Int == 0,
+              "a rerun replaces the older status, a stopped build is not a pass")
+        check(checks?["failing"] as? [String] == ["Build b", "Build c"], "failed builds are named")
+        check(try read([]) == nil && read([build("a", "NEW")]) == nil && read([build("a", "FAILED")], status: 403) == nil, "nothing readable is no checks")
+        check(try read([], url: "https://bitbucket.org/acme/app/pull-requests/4/diff") == nil, "only a pull request's own address")
+    }
 
     /// Azure DevOps pull requests through the space's own session (#542): yours and the ones still
     /// waiting for your vote, across the organization, never an empty folder on a sign-in page.

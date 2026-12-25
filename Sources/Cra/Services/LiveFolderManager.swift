@@ -42,6 +42,7 @@ final class LiveFolderManager {
     @ObservationIgnored private var signInChecks: [UUID: DispatchWorkItem] = [:]
 
     @ObservationIgnored private var checksCaches: [String: PullRequestChecksCache] = [:]
+    @ObservationIgnored private var reviewCaches: [String: PullRequestReviewCache] = [:]
 
     private struct RefreshKey: Hashable {
         var pluginID: String
@@ -81,36 +82,52 @@ extension LiveFolderManager {
         return checksCaches[profile]?.reservesSlot(for: .init(item)) ?? true
     }
 
-    /// Best effort, entirely separate from refresh: no folder state or error is written.
-    func fetchChecks(for item: LiveFolderPluginItem, tab: UUID) {
+    func review(for item: LiveFolderPluginItem, tab: UUID) -> LiveFolderPluginItem.Details.Review? {
+        let profile = store?.profilePath(item: tab) ?? ""
+        return reviewCaches[profile]?.review(for: item) ?? item.details?.review
+    }
+
+    /// What the card asks for when it shows. Best effort, entirely separate from refresh: no folder state or error is written.
+    func fetchPreview(for item: LiveFolderPluginItem, tab: UUID) {
         guard let store, let folder = store.liveFolder(containing: tab), let configuration = folder.liveFolder?.plugin,
               let context = store.liveRequestContext(folder.id),
               LiveFolderPluginStore.shared.isEnabled(configuration.id),
               let entry = LiveFolderPluginStore.shared.entries[configuration.id] else { return }
         let profile = store.profilePath(item: tab)
         let scope = profile ?? ""
-        let key = PullRequestChecksCache.Key(item)
-        if checksCaches[scope] == nil { checksCaches[scope] = PullRequestChecksCache() }
-        guard checksCaches[scope]!.begin(key) else { return }
-        Task {
-            var checks: PullRequestChecks?
-            do {
-                struct Input: Encodable {
-                    var url: String
-                    var revision: String?
-                    var settings: [String: String]
-                    var state: [String: String]
-                }
-                struct Output: Decodable { var checks: PullRequestChecks? }
-                let input = Input(url: item.url, revision: item.revision, settings: configuration.settings, state: configuration.state)
-                let data = try await LiveFolderPluginStore.shared.invoke(entry.package, method: "checks", input: JSONEncoder().encode(input),
-                    origins: LiveFolderPluginStore.shared.origins(configuration, entry.package), profile: profile,
-                    isCurrent: { store.liveRequestContext(folder.id) == context })
-                checks = try JSONDecoder().decode(Output.self, from: data).checks
-            } catch { checks = nil }
-            checksCaches[scope]?.finish(key, checks: checks)
-            CraLog.note("pull request checks: \(checks == nil ? "empty" : "loaded")")
-            NotificationCenter.default.post(name: Self.checksChanged, object: nil)
+        struct Input: Encodable {
+            var url: String
+            var revision: String?
+            var updatedAt: Double?
+            var settings: [String: String]
+            var state: [String: String]
+        }
+        let input = Input(url: item.url, revision: item.revision, updatedAt: item.updatedAt?.timeIntervalSince1970,
+                          settings: configuration.settings, state: configuration.state)
+        /// One of the plug-in's optional hover methods; throws when it has none.
+        func ask<Output: Decodable>(_ method: String) async throws -> Output {
+            let data = try await LiveFolderPluginStore.shared.invoke(entry.package, method: method, input: JSONEncoder().encode(input),
+                origins: LiveFolderPluginStore.shared.origins(configuration, entry.package), profile: profile,
+                isCurrent: { store.liveRequestContext(folder.id) == context })
+            return try JSONDecoder().decode(Output.self, from: data)
+        }
+        if checksCaches[scope, default: PullRequestChecksCache()].begin(.init(item)) {
+            struct Output: Decodable { var checks: PullRequestChecks? }
+            Task {
+                let answer: Output? = try? await ask("checks")
+                let checks = answer?.checks
+                checksCaches[scope]?.finish(.init(item), checks: checks)
+                CraLog.note("pull request checks: \(checks == nil ? "empty" : "loaded")")
+                NotificationCenter.default.post(name: Self.checksChanged, object: nil)
+            }
+        }
+        if reviewCaches[scope, default: PullRequestReviewCache()].begin(item) {
+            struct Output: Decodable { var review: LiveFolderPluginItem.Details.Review? }
+            Task {
+                let answer: Output? = try? await ask("review")
+                reviewCaches[scope]?.finish(item, review: answer?.review)
+                NotificationCenter.default.post(name: Self.checksChanged, object: nil)
+            }
         }
     }
 

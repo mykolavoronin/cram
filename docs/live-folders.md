@@ -187,7 +187,7 @@ Confirmed item keys: `itemType`, `id`, `number`, `permalink`, `repoNameWithOwner
 `isDraft`, `isReadByCurrentUser`, `commentCount`, `labels [{color, description, globalId, id,
 name, nameHtml}]`, `taskListItemCount`, `completeTaskListItemCount`, `headSha`,
 `commitHeadShaChannel`, `mergeQueueUrl`, `closedAt`, `mergedAt`, `createdAt`, `updatedAt`.
-Dates are ISO 8601 with an offset. No checks or review keys exist in this payload.
+Dates are ISO 8601 with an offset. No checks or review keys exist in this payload (see Review state below).
 The plugin keeps the draft, comments, up to ten labels, nonzero task totals, updated date and
 40-hex head SHA; the first known details win when filters overlap. The private capture is
 not a fixture; the dashboard fixture uses made-up data and these keys only.
@@ -213,6 +213,38 @@ entry per app/workflow section and name. An unreadable section header falls back
 check-name deduplication. Skipped checks count as done: the card shows
 `(passed + skipped) / (passed + skipped + failed + pending)`, like GitHub's card.
 
-Known limit: commit statuses (for example, a Vercel deployment status) are absent from
-`/checks`, so the card can count one fewer than GitHub when a PR has them.
-There is no review state, row glyph, prefetch, polling, POST, token or API-host request.
+Commit statuses (a Vercel deployment, for example) are absent from `/checks`. Since 25 Dec 2026 the card first asks
+`GET https://github.com/<owner>/<repo>/commit/<head sha>/status-details` with the same headers: what GitHub's own
+checks popover on a commit reads, check runs and commit statuses in one list. Its shape: `{checkRuns, checksHeaderState,
+checksStatusSummary}`, "0 / 0 checks OK" with none (seen signed out on mykolavoronin/cram). The fields of a `checkRuns`
+entry (`name`, `icon`, `pending`, `additionalContext`, `description`, `targetUrl`) and its icons (`check`, `dot-fill`,
+`clock`, `stop`, `issue-reopened`, `square-fill`, `skip`, `alert`, anything else drawn as ✕) come from GitHub's script,
+not from a recorded answer, so the fixture is made up. An empty list, an unknown icon or a list shorter than its summary
+falls back to `/checks`, which then can still count one fewer than GitHub.
+
+## Review state (25 Dec 2026)
+
+Arc's cache holds `reviewStatus` and `isAwaitingMyReview`; the card shows one of **Approved**, **Changes requested**,
+**Review required** and **Awaiting your review**.
+- GitHub: a pull request from the Review Requests search is awaiting your review, with no request more. For the others the
+  plugin's `review` method runs when the card shows: `/pulls?q=is:pr is:open repo:<owner/repo> review:<state>` for
+  `approved`, `changes_requested` and `required` until one lists it, from the day it last changed so it is on the first
+  page. Asked once per `updatedAt`, as a review changes that and not the head commit. A refresh makes no request for it.
+- Bitbucket: read off each pull request's `participants`, in the refresh.
+- Not verified: GitHub's searches and status details signed in, on a pull request with reviews and a deployment.
+
+## Bitbucket live folders (25 Dec 2026)
+
+Dia has a `BitbucketLiveFolderDataSource`; what it asks wasn't read. Cra's folder uses Bitbucket Cloud's documented REST
+API 2.0 at `https://bitbucket.org/!api/2.0`, the address Bitbucket's own pages use, with the profile's session and no token.
+- **Created by Me**: `/user`, `/user/workspaces`, then `/workspaces/<slug>/pullrequests/<your uuid>?state=OPEN` for each
+  workspace. (Atlassian removed the call that covered all workspaces on 14 Apr 2026.)
+- **Review Requests**: Bitbucket documents no list of these. The plugin asks the 20 repositories last pushed to, among those
+  you are a member of, and every repository already in the folder (at most 40), for
+  `state="OPEN" AND reviewers.uuid="<you>"`. Once you approve or request changes the pull request leaves, as Arc's do.
+  So a request in a repository that 20 others were pushed to since is missed until it is pushed to again. Bitbucket's own
+  dashboard has one internal call for it, which isn't documented and wasn't used.
+- A workspace or repository that answers 403 keeps the rows it had, one that answers 404 has none; a captcha page is "unexpected response".
+- Checks on hover: `/repositories/<repo>/pullrequests/<id>/statuses`, the newest per `key`; a stopped build counts as failed.
+- Verified signed out on the public atlassianlabs/atlascode: the author, reviewer and status calls with these fields.
+  Not verified: `/user`, `/user/workspaces` and `role=member` with a signed-in session.

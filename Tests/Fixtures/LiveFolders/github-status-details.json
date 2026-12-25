@@ -1,0 +1,70 @@
+{
+  "checkRuns": [
+    {
+      "name": "Vercel – widget",
+      "icon": "x",
+      "pending": false,
+      "additionalContext": "",
+      "description": "Made up",
+      "targetUrl": "https://example.com/"
+    },
+    {
+      "name": "Vercel Preview Comments",
+      "icon": "check",
+      "pending": false,
+      "additionalContext": "",
+      "description": "Made up",
+      "targetUrl": "https://example.com/"
+    },
+    {
+      "name": "CI / Build",
+      "icon": "check",
+      "pending": false,
+      "additionalContext": "(push)",
+      "description": "Made up",
+      "targetUrl": "https://example.com/"
+    },
+    {
+      "name": "CI / Lint",
+      "icon": "stop",
+      "pending": false,
+      "additionalContext": "(push)",
+      "description": "Made up",
+      "targetUrl": "https://example.com/"
+    },
+    {
+      "name": "CI / Test",
+      "icon": "dot-fill",
+      "pending": true,
+      "additionalContext": "(push)",
+      "description": "Made up",
+      "targetUrl": "https://example.com/"
+    },
+    {
+      "name": "CI / Deploy",
+      "icon": "clock",
+      "pending": true,
+      "additionalContext": "",
+      "description": "Made up",
+      "targetUrl": "https://example.com/"
+    },
+    {
+      "name": "CI / Docs",
+      "icon": "skip",
+      "pending": false,
+      "additionalContext": "",
+      "description": "Made up",
+      "targetUrl": "https://example.com/"
+    },
+    {
+      "name": "CodeQL",
+      "icon": "square-fill",
+      "pending": false,
+      "additionalContext": "",
+      "description": "Made up",
+      "targetUrl": "https://example.com/"
+    }
+  ],
+  "checksHeaderState": "SOME_FAILED",
+  "checksStatusSummary": "4 / 8 checks OK"
+}
