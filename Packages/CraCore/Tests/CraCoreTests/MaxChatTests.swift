@@ -181,7 +181,7 @@ struct MaxChatRunTests {
     }
 
     private func cli(_ tool: Tool) -> MaxCLI {
-        let cli = MaxCLI(directories: { [tool.folder.path, "/usr/bin", "/bin"] }, home: tool.folder.path)
+        let cli = MaxCLI(directories: { [tool.folder.path, "/usr/bin", "/bin"] }, timeout: 300, home: tool.folder.path)
         cli.refresh()
         return cli
     }
@@ -190,26 +190,39 @@ struct MaxChatRunTests {
         #"echo '{"type":"stream_event","event":{"index":0,"delta":{"type":"text_delta","text":"\#(text)"}}}'"#
     }
 
-    @Test func theAnswerComesBeforeTheToolIsDone() async throws {
-        let cli = cli(try Tool("claude", "cat > /dev/null; \(Self.delta("One"))\nsleep 1\n\(Self.delta(" two"))\necho '{\"type\":\"result\",\"is_error\":false}'\nexec sleep 30"))
-        var texts: [MaxChat.Event] = [], first: Date?
-        let started = Date()
+    /// The tool writes its second piece only once the first has arrived here, then never quits by itself. No clock: the
+    /// suite runs beside thousands of others.
+    @Test(.timeLimit(.minutes(5))) func theAnswerComesBeforeTheToolIsDone() async throws {
+        let tool = try Tool("claude", """
+        here=$(dirname "$0"); echo $$ > "$here/pid"; cat > /dev/null
+        \(Self.delta("One"))
+        while [ ! -e "$here/heard" ]; do sleep 0.05; done
+        \(Self.delta(" two"))
+        echo '{"type":"result","is_error":false}'
+        exec sleep 600
+        """)
+        let cli = cli(tool)
+        var texts: [MaxChat.Event] = []
         for try await event in cli.chat([.init(.person, String(repeating: "x", count: 100_000))], engine: .claude) {
-            if first == nil { first = Date() }
             texts.append(event)
+            try Data().write(to: tool.folder.appendingPathComponent("heard"))
         }
         #expect(texts == [.text("One"), .text(" two")])
-        #expect(Date().timeIntervalSince(try #require(first)) > 0.5, "the first words did not wait for the last")
-        #expect(Date().timeIntervalSince(started) < 15, "a tool that lingers after its answer holds nobody up")
+        try await gone(tool)
     }
 
-    @Test func stoppingStopsTheTool() async throws {
-        let tool = try Tool("claude", "cat > /dev/null; echo $$ > \"$(dirname \"$0\")/pid\"; \(Self.delta("One"))\nexec sleep 30")
+    /// Waits for the tool's process to end; the test's time limit says when it never does.
+    private func gone(_ tool: Tool) async throws {
+        let text = try String(contentsOf: tool.folder.appendingPathComponent("pid"), encoding: .utf8)
+        let pid = try #require(Int32(text.trimmingCharacters(in: .whitespacesAndNewlines)))
+        while kill(pid, 0) == 0 { try await Task.sleep(for: .milliseconds(50)) }
+    }
+
+    @Test(.timeLimit(.minutes(5))) func stoppingStopsTheTool() async throws {
+        let tool = try Tool("claude", "cat > /dev/null; echo $$ > \"$(dirname \"$0\")/pid\"; \(Self.delta("One"))\nexec sleep 600")
         let cli = cli(tool)
         for try await _ in cli.chat([.init(.person, "Hi")], engine: .claude) { break }
-        let pid = try #require(Int32(String(contentsOf: tool.folder.appendingPathComponent("pid"), encoding: .utf8).trimmingCharacters(in: .whitespacesAndNewlines)))
-        for _ in 0..<100 where kill(pid, 0) == 0 { try await Task.sleep(for: .milliseconds(100)) }
-        #expect(kill(pid, 0) != 0)
+        try await gone(tool)
     }
 
     @Test func aToolThatFailsSaysWhy() async throws {
