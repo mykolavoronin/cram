@@ -347,7 +347,7 @@ extension MainWindowController {
         }
         let button = parent.convertToScreen(anchor.convert(anchor.bounds, to: nil))
         let screen = parent.screen?.visibleFrame ?? button.insetBy(dx: -1000, dy: -1000)
-        let frame = AddPaneMenu.frame(button: button, height: menu.frame.height, screen: screen)
+        let frame = AddPaneMenu.frame(button: button, height: menu.frame.height, screen: screen, window: parent.frame)
         menu.arrowX = min(max(0, button.midX - frame.minX), frame.width)
         menu.onMore = { [weak self, weak menu, weak anchor] place in
             guard let self, let menu, let anchor else { return }
@@ -407,7 +407,7 @@ extension MainWindowController {
     /// `url` is asked for only once there is room, so a full split makes no easel.
     private func addPane(_ url: () -> String) {
         guard let current = selectedTabID else { return }
-        guard store.paneTabIDs(for: current).count < store.splitPaneLimit else { return showToast(L10n.tr("Cannot Add New Pane")) }
+        guard store.takesPane(current) else { return showToast(L10n.tr("Cannot Add New Pane")) }
         guard store.addEmptyPane(nextTo: current, placement: .end, url: url(), window: windowID) != nil else { return }
         refresh()
     }

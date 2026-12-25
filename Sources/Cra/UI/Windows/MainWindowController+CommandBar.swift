@@ -635,7 +635,7 @@ extension MainWindowController {
                 return true
             }
         }
-        guard store.paneTabIDs(for: current).count < store.splitPaneLimit else {
+        guard store.takesPane(current) else {
             showToast(L10n.tr("Cannot Add New Pane"))
             return true
         }

@@ -4,42 +4,52 @@ import QuartzCore
 import SwiftUI
 
 /// The pictures of shrunk panes (MinimizedPanes): what each looked like as it left the screen, for as long as Cra runs. After a
-/// launch a pane has none, and its button shows the site's icon on a blank page until it is opened.
+/// launch a pane has none, and its button shows a blank page under the site's icon until it is opened.
 @MainActor
 enum PanePictures {
+    private static var pages: [UUID: NSImage] = [:]
     private static var buttons: [UUID: NSImage] = [:]
 
-    static func keep(_ picture: NSImage?, of id: UUID) { buttons[id] = picture.map { small($0) } }
-
-    static func button(_ id: UUID) -> NSImage {
-        if let kept = buttons[id] { return kept }
-        let app = NSApp.delegate as? AppDelegate
-        let tab = app?.store.item(id)?.tab
-        let icon = tab.flatMap { SpaceListView.nativeGlyph($0) ?? app?.favicons.image(forKey: $0.iconKey) }
-        let blank = small(nil, icon: icon)
-        // Kept once the site's icon is on hand; asked for again until then.
-        if icon != nil { buttons[id] = blank }
-        return blank
+    static func keep(_ picture: NSImage?, of id: UUID) {
+        pages[id] = picture
+        buttons[id] = nil
     }
 
-    /// `picture` fills the button from its top, as a page is read; `icon` stands in the middle of a blank one.
-    private static func small(_ picture: NSImage?, icon: NSImage? = nil) -> NSImage {
-        NSImage(size: PanePicture.size, flipped: false) { rect in
-            let edge = NSBezierPath(cgPath: RoundedRectangle(cornerRadius: PanePicture.radius).path(in: rect.insetBy(dx: 0.5, dy: 0.5)).cgPath)
+    /// The pane as it was last seen: its page now, or as it was folded. nil since the launch.
+    static func page(_ id: UUID) -> NSImage? {
+        (NSApp.delegate as? AppDelegate)?.runtime(for: id)?.snapshot ?? pages[id]
+    }
+
+    /// The button's picture, the same image until it changes.
+    static func button(_ id: UUID) -> NSImage {
+        if let kept = buttons[id] { return kept }
+        let icon = TabIcons.icon(id)
+        let image = draw(pages[id], icon: icon)
+        // Kept once the site's icon is on hand; asked for again until then.
+        if icon != nil { buttons[id] = image }
+        return image
+    }
+
+    /// `picture` fills the page from its top, as a page is read, with `icon` on a small card over its corner.
+    private static func draw(_ picture: NSImage?, icon: NSImage?) -> NSImage {
+        NSImage(size: PanePicture.button, flipped: false) { rect in
+            let page = NSRect(x: rect.maxX - PanePicture.size.width, y: rect.minY, width: PanePicture.size.width, height: PanePicture.size.height)
+            let edge = NSBezierPath(cgPath: RoundedRectangle(cornerRadius: PanePicture.radius).path(in: page.insetBy(dx: 0.5, dy: 0.5)).cgPath)
             NSGraphicsContext.saveGraphicsState()
             edge.addClip()
             NSColor.white.setFill()
-            rect.fill()
+            page.fill()
             if let picture, picture.size.width > 0, picture.size.height > 0 {
-                let scale = max(rect.width / picture.size.width, rect.height / picture.size.height)
+                let scale = max(page.width / picture.size.width, page.height / picture.size.height)
                 let size = NSSize(width: picture.size.width * scale, height: picture.size.height * scale)
-                picture.draw(in: NSRect(x: rect.midX - size.width / 2, y: rect.maxY - size.height, width: size.width, height: size.height))
-            } else if let icon {
-                icon.draw(in: NSRect(x: rect.midX - 7, y: rect.midY - 7, width: 14, height: 14))
+                picture.draw(in: NSRect(x: page.midX - size.width / 2, y: page.maxY - size.height, width: size.width, height: size.height))
             }
             NSGraphicsContext.restoreGraphicsState()
             NSColor.black.withAlphaComponent(PanePicture.edge).setStroke()
             edge.stroke()
+            if let icon {
+                TabIcons.drawCard(icon, in: NSRect(x: rect.minX, y: rect.maxY - PanePicture.badge, width: PanePicture.badge, height: PanePicture.badge))
+            }
             return true
         }
     }
@@ -145,7 +155,7 @@ extension MainWindowController {
         CraLog.note("restore pane: \(store.item(id)?.displayTitle ?? "?")")
         shell.layoutSubtreeIfNeeded()
         guard !ReduceMotion.isOn, let from, let window, let to = paneFrameOnScreen(id) else { return }
-        PaneFlight.launch(PanePictures.button(id), over: window, from: from, to: to, radii: (PanePicture.radius, Design.Radius.menu), fades: true)
+        PaneFlight.launch(PanePictures.page(id) ?? PanePictures.button(id), over: window, from: from, to: to, radii: (PanePicture.radius, Design.Radius.menu), fades: true)
     }
 
     private func paneFrameOnScreen(_ id: UUID) -> NSRect? {

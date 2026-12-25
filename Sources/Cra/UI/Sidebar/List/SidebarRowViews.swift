@@ -1222,6 +1222,10 @@ struct DropDecor: Equatable {
     var badge: Badge?
     /// The empty half of a split preview, or nil outside a split target.
     var splitLeading: Bool?
+    /// On cards, the tab or split a resting drag goes into (SidebarAddSlot).
+    var addSlot = false
+    /// On cards, the gap under that row, which says so: how far in its level is.
+    var addHint: CGFloat?
     /// On cards, a closed folder that takes the drop: its box grows down over Dia's gap by this much (SidebarDragGap).
     var growBox: CGFloat = 0
     /// A drag rests here and opens the row (SidebarSpring), and no other mark above shows it.
@@ -1317,6 +1321,7 @@ class SidebarRowView: NSView {
     private(set) var decor = DropDecor()
     private var badgeView: DropBadgeView?
     private var combineView: CombineDropPreview?
+    private var addSlotView: AddSlotView?
     private var press: (event: NSEvent, point: NSPoint)?
     /// The hover/selection fill. Arc 1.170 draws it 36 pt tall on the 41 pt row pitch, so two
     /// filled rows keep a 5 pt gap (GitHub #10: Cra filled all 40 pt and rows touched).
@@ -1519,7 +1524,9 @@ class SidebarRowView: NSView {
 
     func refreshBackground() {
         var fill = baseFill()
-        if decor.splitLeading != nil { fill = .clear } else if decor.badge != nil || decor.springLit, fill == .clear { fill = colors.selectedFill }
+        if decor.splitLeading != nil { fill = .clear } else if decor.addSlot {
+            fill = colors.selectedFill.withAlphaComponent(colors.selectedFill.alphaComponent * SidebarAddSlot.rowFill)
+        } else if decor.badge != nil || decor.springLit, fill == .clear { fill = colors.selectedFill }
         let level = decor.splitLeading == nil && decor.badge == nil && !decor.springLit ? (decor.growBox > 0 ? boxDepth : boxLevel()) : nil
         if level != nil || boxed {
             CATransaction.begin()
@@ -1969,9 +1976,10 @@ class SidebarRowView: NSView {
         let old = decor
         decor = d
         if d.growBox != old.growBox { growBox(sliding: animated) }
-        let alpha: CGFloat = d.splitLeading != nil ? 0 : (d.dimmed ? 0.4 : 1)
-        for v in subviews where v !== combineView && v !== selectionGlass?.background {
-            animated ? (v.animator().alphaValue = alpha) : (v.alphaValue = alpha)
+        let alpha: CGFloat = d.splitLeading != nil || d.addSlot ? 0 : (d.dimmed ? 0.4 : 1)
+        for v in subviews where v !== combineView && v !== selectionGlass?.background && !(v is AddSlotView) {
+            // The slot's row draws its own icon and name, at once: two of them would show in a fade.
+            animated && !d.addSlot && !old.addSlot ? (v.animator().alphaValue = alpha) : (v.alphaValue = alpha)
         }
         if let badge = d.badge {
             let v = badgeView ?? DropBadgeView()
@@ -2001,6 +2009,15 @@ class SidebarRowView: NSView {
         } else {
             combineView?.removeFromSuperview()
             combineView = nil
+        }
+        if d.addSlot != old.addSlot {
+            addSlotView?.leave()
+            addSlotView = d.addSlot ? list?.addSlotView(for: self) : nil
+            if let v = addSlotView {
+                v.frame = fillRect
+                v.autoresizingMask = [.width, .height]
+                addSubview(v)
+            }
         }
         refreshBackground()
     }
@@ -3729,6 +3746,8 @@ struct SplitRowModel: Equatable {
     var cells: [Cell]
     /// Arc's Change Icon… on a split (#600): its emoji or glyph, shown where the pane count goes.
     var icon: NSImage? = nil
+    /// The color picked in the tab's card, drawn as a tab's (tabColor).
+    var color: GroupColor? = nil
     /// Below 1, a renamed split's icon (or count) and name are drawn faded: none of its pages is loaded (#2549).
     var fade: Double = 1
 
@@ -3865,6 +3884,11 @@ final class SplitRowView: SidebarRowView, NSTextFieldDelegate, ArcTooltipTarget 
 
     override func baseFill() -> NSColor {
         guard let m = model else { return .clear }
+        if let color = m.color {
+            let tint = NSColor(displayP3: color.swatch(dark: colors.isDark))
+            return m.highlighted ? colors.selectedFill.blended(withFraction: 0.3, of: tint) ?? colors.selectedFill
+                : tint.withAlphaComponent(isHovered ? 0.32 : 0.2)
+        }
         return m.highlighted ? colors.selectedFill : (isHovered ? colors.hoverFill : .clear)
     }
 
