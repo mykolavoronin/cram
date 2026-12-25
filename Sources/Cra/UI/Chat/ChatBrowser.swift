@@ -111,6 +111,7 @@ extension ChatBrowser {
     /// A chat's address gets its page, any other what it had (NoteBrowser.register, called first).
     static func register() {
         SuggestionEngine.chatAnswers = { ChatModel.canAnswer }
+        TabCardController.relatedPages = { await MainWindowController.relatedPages($0) }
         let isOther = PageEngines.isNativePage, other = PageEngines.nativePage
         PageEngines.isNativePage = { Chat.id(fromURL: $0) != nil || isOther?($0) ?? false }
         PageEngines.nativePage = { frame, url, delegate, incognito, profilePath in

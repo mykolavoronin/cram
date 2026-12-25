@@ -22,6 +22,7 @@ final class ChatView: NSView {
     private var waiting: ChatWaitingRow?
     private var title: String
     private var shownPages: String?
+    private var shownIcons: [NSImage] = []
     private var link: CADisplayLink?
     private var lastFrame: CFTimeInterval = 0
     /// Reading along: the page follows the answer down until the person scrolls away.
@@ -53,6 +54,7 @@ final class ChatView: NSView {
         composer.onSend = { [weak self] in self?.ask($0) }
         composer.onStop = { [weak self] in self?.session.stop() }
         composer.onHeight = { [weak self] in self?.needsLayout = true }
+        composer.onOpenPages = { [weak self] chip in self?.main?.showTabCard(from: chip) }
         composer.onDropPages = { [weak self] in self?.session.setReads(.nothing) }
         composer.makeMenu = { [weak self] in self?.makeMenu() ?? NSMenu() }
         session.watch(self)
@@ -248,10 +250,13 @@ final class ChatView: NSView {
 
     /// The window's tabs changed: the page beside the chat may be another one now.
     func refreshPages() {
-        let label = ChatPages.label(tabs)
-        guard label != shownPages else { return }
+        let tabs = tabs
+        guard ChatPages.label(tabs) != shownPages || icons(tabs) != shownIcons else { return }
         refresh()
     }
+
+    /// The icons of the first few pages that go along, for the chip.
+    private func icons(_ tabs: [ChatPages.Tab]) -> [NSImage] { tabs.prefix(TabPill.icons).compactMap { TabIcons.icon($0.id) } }
 
     /// Everything that depends on the page beside the chat and on the tools: the chip, the greeting and what it offers.
     func refresh() {
@@ -264,7 +269,8 @@ final class ChatView: NSView {
             onAppearanceChange()
         }
         shownPages = ChatPages.label(tabs)
-        composer.show(pages: shownPages, answering: session.isAnswering,
+        shownIcons = icons(tabs)
+        composer.show(pages: shownPages, icons: shownIcons, answering: session.isAnswering,
                       placeholder: tabs.count == 1 ? L10n.tr("Ask about this page…") : L10n.tr("Ask anything…"), accent: accent)
         let offers: [(String, () -> Void)]
         if !rows.isEmpty {
