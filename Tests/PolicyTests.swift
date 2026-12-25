@@ -1,4 +1,5 @@
 import AppKit
+import CoreSpotlight
 import ImageIO
 
 @MainActor
@@ -8,6 +9,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func application(_ application: NSApplication, open urls: [URL]) {
         openedURLs.append(contentsOf: urls)
     }
+
+    private(set) var spotlightTargets: [SpotlightEntry.Target] = []
+    func openFromSpotlight(_ target: SpotlightEntry.Target) { spotlightTargets.append(target) }
 }
 
 /// App policies tested without browser windows or Chromium.
@@ -31,6 +35,8 @@ enum PolicyTests {
         try libraryFileCopy()
         liveScheduler()
         try webHandoff()
+        spotlightPick()
+        try servicesMenu()
         try defaultBrowserPicker()
         try openWithPDF()
         try iPhoneDefaultBrowser()
@@ -127,6 +133,37 @@ enum PolicyTests {
             expect(resume(web) == true, "continue a handed-off web page")
         }
         expect(receiver.openedURLs == urls, "only the accepted pages reach normal URL opening, once each and intact")
+    }
+
+    /// A tab or space picked in Spotlight comes back as its entry's identifier.
+    @MainActor
+    private static func spotlightPick() {
+        let app = NSApplication.shared
+        let receiver = AppDelegate()
+        let delegate: NSApplicationDelegate = receiver
+        func pick(_ identifier: Any?) -> Bool? {
+            let activity = NSUserActivity(activityType: CSSearchableItemActionType)
+            activity.userInfo = identifier.map { [CSSearchableItemActivityIdentifier: $0] }
+            return delegate.application?(app, continue: activity, restorationHandler: { _ in })
+        }
+        let tab = SpotlightEntry.Target.tab(UUID()), space = SpotlightEntry.Target.space(UUID())
+        expect(delegate.application?(app, willContinueUserActivityWithType: CSSearchableItemActionType) == true, "accept a Spotlight pick")
+        expect(pick(tab.identifier) == true && pick(space.identifier) == true, "a picked entry is continued")
+        expect(pick(nil) == false && pick("nonsense") == false, "anything else isn't")
+        expect(receiver.spotlightTargets == [tab, space] && receiver.openedURLs.isEmpty, "each pick opens its own tab or space")
+    }
+
+    /// Cra's rows in other apps' Services menu name methods the app has (AppDelegate+Services), on the app's own port.
+    private static func servicesMenu() throws {
+        let plist = try Data(contentsOf: URL(fileURLWithPath: "resources/Info.plist"))
+        let info = try PropertyListSerialization.propertyList(from: plist, format: nil) as? [String: Any]
+        let services = info?["NSServices"] as? [[String: Any]] ?? []
+        expect(services.compactMap { ($0["NSMenuItem"] as? [String: String])?["default"] } == ["Search with Cra", "Open in Cra"], "both rows")
+        expect(services.allSatisfy { $0["NSPortName"] as? String == info?["CFBundleExecutable"] as? String }, "sent to Cra")
+        let source = try String(contentsOfFile: "Sources/Cra/App/AppDelegate+Services.swift", encoding: .utf8)
+        for message in services.compactMap({ $0["NSMessage"] as? String }) {
+            expect(source.contains("@objc func \(message)(_ pasteboard: NSPasteboard, userData: String?, error:"), "\(message) is there to answer")
+        }
     }
 
     // promise: #452

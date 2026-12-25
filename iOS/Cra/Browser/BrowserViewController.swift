@@ -2431,6 +2431,7 @@ final class BrowserViewController: UIViewController, SearchSheetDelegate, WebPag
             return
         }
         let activity = userActivity ?? NSUserActivity(activityType: NSUserActivityTypeBrowsingWeb)
+        activity.title = HandoffPage.title(page.webView.title ?? "", of: url)
         activity.webpageURL = url
         userActivity = activity
         activity.becomeCurrent()

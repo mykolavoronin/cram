@@ -6,10 +6,14 @@ import AppKit
 /// pages go is HandoffPage's call. Pages handed to Cra come in through AppDelegate+Handoff (#254).
 @MainActor
 final class HandoffPublisher {
-    struct Page { let address: String; let offTheRecord: Bool }
+    struct Page { let address: String; let title: String; let offTheRecord: Bool }
+    /// What the activity carries: the page, and its title for macOS's own lists (a Quick Note's Add Link).
+    private struct Offer: Equatable { let url: URL; let title: String }
 
     /// What the iPhone is offered now, nil for nothing; cra://debug?handoff logs it.
-    private(set) var offered: URL?
+    var offered: URL? { current?.url }
+    var offeredTitle: String? { current?.title }
+    private var current: Offer?
     private var activity: NSUserActivity?
     private let page: @MainActor () -> Page?
 
@@ -20,28 +24,31 @@ final class HandoffPublisher {
     }
 
     func start() {
-        observeChanges(of: { [weak self] in self?.current() }) { [weak self] url in self?.offer(url ?? nil) }
+        observeChanges(of: { [weak self] in self?.look() }) { [weak self] offer in self?.offer(offer ?? nil) }
         NotificationCenter.default.addObserver(forName: NSWindow.didBecomeKeyNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.refresh() }
         }
     }
 
-    func refresh() { offer(current()) }
+    func refresh() { offer(look()) }
 
-    private func current() -> URL? {
-        page().flatMap { HandoffPage.url(for: $0.address, offTheRecord: $0.offTheRecord) }
+    private func look() -> Offer? {
+        page().flatMap { page in
+            HandoffPage.url(for: page.address, offTheRecord: page.offTheRecord).map { Offer(url: $0, title: HandoffPage.title(page.title, of: $0)) }
+        }
     }
 
-    private func offer(_ url: URL?) {
-        guard url != offered else { return }
-        offered = url
-        guard let url else {
+    private func offer(_ offer: Offer?) {
+        guard offer != current else { return }
+        current = offer
+        guard let offer else {
             activity?.invalidate()
             activity = nil
             return
         }
         let activity = self.activity ?? NSUserActivity(activityType: NSUserActivityTypeBrowsingWeb)
-        activity.webpageURL = url
+        activity.title = offer.title
+        activity.webpageURL = offer.url
         activity.becomeCurrent()
         self.activity = activity
     }

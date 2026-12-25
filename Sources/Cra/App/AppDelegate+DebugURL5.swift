@@ -1,5 +1,6 @@
 import AppKit
 import Carbon.HIToolbox
+import CoreSpotlight
 import CraEngine
 import SwiftUI
 
@@ -151,6 +152,30 @@ extension AppDelegate {
         if let label = dict["sync"] { CraLog.note("sync \(label): \(composition.sync.readout())"); return true }
         // handoff=<label>: the page Handoff offers the user's iPhone now (#745).
         if let label = dict["handoff"] { CraLog.note("handoff \(label): \(handoff.offered?.absoluteString ?? "none")"); return true }
+        // handoffTitle=<label>: the title that goes with it (a Quick Note's Add Link).
+        if let label = dict["handoffTitle"] { CraLog.note("handoff title \(label): \(handoff.offeredTitle ?? "none")"); return true }
+        // spotlight=<label>: what Spotlight is given now; spotlightOpen=<title>: that entry picked there.
+        if let label = dict["spotlight"] {
+            spotlight?.update()
+            CraLog.note("spotlight \(label): \(spotlight?.readout ?? "off")")
+            return true
+        }
+        if let title = dict["spotlightOpen"] {
+            let activity = NSUserActivity(activityType: CSSearchableItemActionType)
+            activity.userInfo = [CSSearchableItemActivityIdentifier: spotlight?.indexed.first { $0.title == title }?.target.identifier ?? ""]
+            CraLog.note("spotlight open: \(application(NSApp, continue: activity) { _ in })")
+            return true
+        }
+        // service=search|open&text=…: a row of the Services menu, with that text selected in the other app.
+        if let service = dict["service"] {
+            let pasteboard = NSPasteboard.withUniqueName()
+            pasteboard.setString(dict["text"] ?? "", forType: .string)
+            var error: NSString = ""
+            if service == "open" { openInCra(pasteboard, userData: nil, error: &error) } else { searchWithCra(pasteboard, userData: nil, error: &error) }
+            CraLog.note("service \(service): \(error.length == 0 ? "ok" : error as String)")
+            pasteboard.releaseGlobally()
+            return true
+        }
         if let label = dict["dockTile"] {
             let readout = AppIconManager.shared.dockTileReadout()
             CraLog.note("dock tile \(label): \(readout)")
