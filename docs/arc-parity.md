@@ -273,6 +273,10 @@ a recording of Dia): nothing pinned has no name and no room, a drop above the fi
 name folds its tabs down to the open one. Clear comes beside "Recents" with the pointer on that row. Settings ▸ Design ▸
 Sidebar ▸ "Name the sidebar’s sections" off brings Arc's line back (`SidebarSections`).
 
+A dashed place after one to three favorites asks for the next (Elena, 25 Dec 2026, as Dia): a tab dropped there or a click with
+one open fills it, the fourth favorite or its card's Dismiss takes it away. With none, Arc's empty card asks
+(`FavoritesInvite`, scenario favorites-invite).
+
 Cra's own, beyond Arc's "Clear unselected Today tabs" (PR #1612, Victor 13 Dec 2026): once Clear has taken every other Today
 tab, the next Clear (↓ Clear or ⇧⌘K) takes the selected tab too, after its page's "Leave site?" if it asks; never one playing sound,
 shown in another window or sharing a split or group (`TodayClear.remainingSelected`). Each Clear is one ⌘Z: the background tabs

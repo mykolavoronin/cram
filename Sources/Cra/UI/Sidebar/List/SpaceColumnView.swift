@@ -1076,6 +1076,21 @@ final class FavoritesGridView: NSView {
         return "tiles=0"
     }
 
+    /// Scenarios (cra://debug?favoritesInvite=): the shown grid's place that asks for one more (FavoritesInvite), "at=<n>",
+    /// how many tiles stand before it in its row, or "none". `press` clicks it or its card's Dismiss first.
+    static func debugInvite(ui: SidebarUIState, press: String?) -> String? {
+        for g in all.allObjects where g.ui === ui {
+            guard g.window?.isVisible == true, !g.isHiddenOrHasHiddenAncestor else { continue }
+            guard !g.invite.isHidden else { return "none" }
+            let f = g.invite.frame
+            let before = g.tiles.values.filter { abs($0.frame.minY - f.minY) < 0.5 && $0.frame.maxX <= f.minX + 0.5 }.count
+            let same = g.tiles.values.allSatisfy { abs($0.frame.width - f.width) < 0.5 && abs($0.frame.height - f.height) < 0.5 }
+            if press == "tile" { g.invite.onPress() } else if press == "dismiss" { g.invite.onDismiss() }
+            return "at=\(before) size=\(same ? "tile" : "other")"
+        }
+        return nil
+    }
+
     /// Scenarios (cra://debug?favoritesLastRow=, Discussions #1456): the shown favorites' last row as drawn,
     /// "tiles=<n> tile=<w>x<h>" with its leftmost tile's size, or "tiles=0" when no shown grid has a tile.
     static func debugLastRow(ui: SidebarUIState) -> String? {
@@ -1118,6 +1133,8 @@ final class FavoritesGridView: NSView {
     private var order: [UUID] = []
     private let strip = FavoritesDropStrip()
     private let card = FavoritesEmptyCard()
+    /// The dashed place after the last tile that asks for one more (FavoritesInvite).
+    private let invite = FavoritesInviteTile()
     private var extensionButtons: [String: ToolbarGlyphButton] = [:]
     private var extensionPins: [Pin] = []
     private var extensionAppearance: PinAppearance?
@@ -1191,6 +1208,13 @@ final class FavoritesGridView: NSView {
             return self.favicons.image(forKey: tab?.tab?.iconKey)
         }
         card.isHidden = true
+        invite.onDismiss = card.onDismiss
+        invite.onPress = { [weak self] in
+            guard let self, let id = self.store.selectedTabID(in: self.spaceID, window: self.ui.windowID), self.strip.accepts(id) else { return }
+            self.store.addToFavorites(id, in: self.spaceID)
+        }
+        invite.isHidden = true
+        addSubview(invite)
         addSubview(strip)
         addSubview(card)
         addSubview(notesHost)
@@ -1356,7 +1380,8 @@ final class FavoritesGridView: NSView {
         let showsCard = FavoritesEmptyCardDrop.shows(hasFavorites: !ids.isEmpty, standalone: standalone, closed: closed,
                                                      draggedOverName: nameDragged)
         // Arc drops the card and moves the list up in one frame, like a first tile coming in.
-        let countChanged = ids.count != order.count || showsCard == card.isHidden
+        let invites = !Self.keepsNoInvite && FavoritesInvite.shows(favorites: ids.count, standalone: standalone, dismissed: closed)
+        let countChanged = ids.count != order.count || showsCard == card.isHidden || invites == invite.isHidden
         for (id, t) in tiles where !ids.contains(id) {
             t.removeFromSuperview()
             tiles[id] = nil
@@ -1375,7 +1400,8 @@ final class FavoritesGridView: NSView {
         }
         showNotes(playing)
         order = ids
-        if let palette { strip.palette = palette; card.palette = palette }
+        if let palette { strip.palette = palette; card.palette = palette; invite.palette = palette }
+        invite.isHidden = !invites
         strip.hasFavorites = !ids.isEmpty
         // The card takes the strip's drops while it shows.
         strip.isHidden = showsCard
@@ -1529,7 +1555,12 @@ final class FavoritesGridView: NSView {
     /// The tiles that keep a place of their own: all but the one being dragged over the grid.
     private func restingOrder(_ drop: Drop?) -> [UUID] { drop.map { d in order.filter { $0 != d.id } } ?? order }
 
-    private func slotCount(_ drop: Drop?) -> Int { restingOrder(drop).count + (drop == nil ? 0 : 1) }
+    private func slotCount(_ drop: Drop?) -> Int {
+        FavoritesInvite.places(resting: restingOrder(drop).count, dragging: drop != nil, bringsNew: drop.map { !order.contains($0.id) } ?? false,
+                               invites: !invite.isHidden)
+    }
+    /// Scenarios written with the tiles alone keep them so (scripts/scenario.sh).
+    private static let keepsNoInvite = ProcessInfo.processInfo.environment["CRA_TEST_KEEP_LINE"] == "1"
 
     func height(forWidth w: CGFloat) -> CGFloat {
         let top = extensionGrid(forWidth: w).favoritesOffset
@@ -1578,6 +1609,9 @@ final class FavoritesGridView: NSView {
     /// along, and a favorite being dragged waits, hidden, in the open slot.
     private func placeTiles(_ grid: FavoritesLayout, top: CGFloat, animated: Bool) {
         let open = drop?.slot
+        // A tab brought in takes the invite's place.
+        invite.frame = grid.frame(at: max(0, grid.count - 1)).offsetBy(dx: 0, dy: top)
+        invite.alphaValue = drop.map { order.contains($0.id) } ?? true ? 1 : 0
         for (i, id) in restingOrder(drop).enumerated() {
             guard let t = tiles[id] else { continue }
             let f = grid.frame(at: FavoritesLayout.slot(ofTile: i, opening: open)).offsetBy(dx: 0, dy: top)
@@ -1627,8 +1661,9 @@ final class FavoritesGridView: NSView {
         let p = convert(info.draggingLocation, from: nil)
         // The pinned extensions over the tiles take nothing.
         guard p.y >= top - FavoritesLayout.gap / 2 else { return nil }
-        let grid = FavoritesLayout(count: order.filter { $0 != id }.count + 1, width: w, size: SidebarDensitySetting.current)
-        return Drop(id: id, slot: grid.slot(at: CGPoint(x: p.x, y: p.y - top)))
+        let resting = order.filter { $0 != id }.count
+        let grid = FavoritesLayout(count: slotCount(Drop(id: id, slot: 0)), width: w, size: SidebarDensitySetting.current)
+        return Drop(id: id, slot: min(resting, grid.slot(at: CGPoint(x: p.x, y: p.y - top))))
     }
 
     private func dragOperation(_ info: NSDraggingInfo) -> NSDragOperation {
