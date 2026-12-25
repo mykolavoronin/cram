@@ -29,6 +29,12 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
             // A link from another app opens to its page, not under the search sheet (#2119).
             browser.launchedWithLink = opened != nil
         }
+        // The Mac's page, picked from the app switcher or the Dock, opens Cra on it. `-CraHandoff` stands in for it, for a test.
+        if let url = connectionOptions.userActivities.lazy.compactMap(Self.handedOver).first ?? LaunchOptions.handoff {
+            browser.loadViewIfNeeded()
+            browser.open(url.absoluteString)
+            browser.launchedWithLink = true
+        }
         if let action = (connectionOptions.shortcutItem?.type ?? LaunchOptions.value("CraShortcut")).flatMap(LaunchAction.init(shortcutType:)) {
             LaunchAction.pending = action
         }
@@ -51,6 +57,16 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
             return
         }
         browser?.open(url.absoluteString)
+    }
+
+    /// A page handed over from the Mac, or from another iPhone or iPad, while the app is running.
+    func scene(_ scene: UIScene, continue userActivity: NSUserActivity) {
+        guard let url = Self.handedOver(userActivity) else { return }
+        browser?.open(url.absoluteString)
+    }
+
+    private static func handedOver(_ activity: NSUserActivity) -> URL? {
+        HandoffPage.received(activityType: activity.activityType, webpage: activity.webpageURL)
     }
 
     func sceneDidEnterBackground(_ scene: UIScene) {
@@ -91,6 +107,10 @@ enum LaunchOptions {
     static var openURL: String? { LaunchOptions.value("CraOpenURL") }
     /// `-CraOpenLink <address>`: launches as another app's link does ("open in default browser"), not as a test's start page.
     static var openLink: URL? { LaunchOptions.value("CraOpenLink").flatMap(URL.init(string:)) }
+    /// `-CraHandoff <address>`: launches as a page handed over from the Mac does.
+    static var handoff: URL? {
+        LaunchOptions.value("CraHandoff").flatMap { HandoffPage.received(activityType: NSUserActivityTypeBrowsingWeb, webpage: URL(string: $0)) }
+    }
     static var typedText: String? { LaunchOptions.value("CraType") }
     static var skipsSearch: Bool { LaunchOptions.value("CraSearch") == "NO" }
     /// `-CraOpenTo spaces` (or `search`): App Settings ▸ Open To for this launch, for a test.

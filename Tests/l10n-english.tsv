@@ -131,7 +131,10 @@ iOS/Cra/Theme/FidgetLogoView.swift	Cra	a product name
 iOS/CraWidgets/CraWidgets.swift	Cra	a product name
 iOS/CraWidgets/CraWidgets.swift	Open Cra	NOT COVERED: the widgets don't link CraCore (#2063), so they have no tables
 iOS/CraWidgets/CraWidgets.swift	Opens Cra listening for what to search for.	NOT COVERED: the widgets don't link CraCore (#2063), so they have no tables
+iOS/CraWidgets/CraWidgets.swift	Opens Cra ready to search, or searches for what you give it.	NOT COVERED: the widgets don't link CraCore (#2063), so they have no tables
+iOS/CraWidgets/CraWidgets.swift	Opens Cra ready to search.	NOT COVERED: the widgets don't link CraCore (#2063), so they have no tables
 iOS/CraWidgets/CraWidgets.swift	Search	NOT COVERED: the widgets don't link CraCore (#2063), so they have no tables
+iOS/CraWidgets/CraWidgets.swift	Search for	NOT COVERED: the widgets don't link CraCore (#2063), so they have no tables
 iOS/CraWidgets/CraWidgets.swift	Spaces	NOT COVERED: the widgets don't link CraCore (#2063), so they have no tables
 iOS/CraWidgets/CraWidgets.swift	Voice	NOT COVERED: the widgets don't link CraCore (#2063), so they have no tables
 iOS/CraWidgets/CraWidgets.swift	Voice Search	NOT COVERED: the widgets don't link CraCore (#2063), so they have no tables

@@ -39,7 +39,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     private var startUpPages: ExtensionStartUpPages?
     /// The front window's page offered to the user's iPhone through Handoff (#745).
     lazy var handoff = HandoffPublisher { [weak self] in self?.handoffPage() }
+    /// "Continue with this page from your iPhone?" (AppDelegate+Continuity).
+    lazy var continuity = makeContinuity()
+    var continuityWasOn: Bool?
+    var continuityMonitor: Any?
     private var pendingURLs: [String] = []
+    /// Picked in Spotlight before Cra was up.
+    private var pendingSpotlight: SpotlightEntry.Target?
+    private(set) var spotlight: SpotlightIndexer?
     var settingsWindow: NSWindow?
     var settingsController: SettingsWindowController?
     private var isRelaunching = false
@@ -355,6 +362,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         installSideButtonKeyMonitor()
         installCommandFileWatcher()
         handoff.start()
+        startContinuity()
         MCPServer.shared.start(app: self)
         composition.startPeriodicWork(autoArchived: { [weak self] in self?.noteAutoArchived($0) }) { [weak self] in self?.sleepIdleTabs() }
         composition.sync.keybindingsChanged = { [weak self] in self?.bindings.reloadOverrides() }
@@ -407,6 +415,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             self.bookmarksMirror = mirror
             if self.bookmarksEngineReady { mirror.engineReady() }
             LiveFolderManager.shared.start(store: self.store)
+            self.spotlight = SpotlightIndexer(store: self.store)
             self.store.whenSecondaryLoaded { [weak self] in
                 guard let self else { return }
                 // Saved page histories of tabs that are gone (PageHistory, #273).
@@ -583,6 +592,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         let urls = pendingURLs
         pendingURLs = []
         for u in urls { openExternalURL(u) }
+        if let target = pendingSpotlight {
+            pendingSpotlight = nil
+            openFromSpotlight(target)
+        }
+        // Search with Cra and Open in Cra: macOS sends their text only now, with a window to open it in.
+        NSApp.servicesProvider = self
         Perf.phase("windowsShown")
     }
 
@@ -1187,6 +1202,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         showAutoArchiveNotice(becameActive: true)
         // Sync's poller looks every 5 minutes behind other apps, and once now (#2224).
         composition.sync.appBecame(active: true)
+        if bootstrapped { continuity.appBecame(active: true) }
         // Read now: a press on a Picture in Picture window brings Cra forward with the pointer down (#1275).
         let pointerDown = NSEvent.pressedMouseButtons != 0
         DispatchQueue.main.async { [self] in raiseBrowserWindowOnAnotherSpace(pointerDown: pointerDown) }
@@ -1240,6 +1256,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 
     func applicationDidResignActive(_ notification: Notification) {
         composition.sync.appBecame(active: false)
+        if bootstrapped { continuity.appBecame(active: false) }
         store.flushSavesAsync()
         PageHistoryStore.shared.flushAllAsync()
     }
@@ -1355,6 +1372,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         for u in urls {
             if bootstrapped { openExternalURL(u.absoluteString) } else { pendingURLs.append(u.absoluteString) }
         }
+    }
+
+    /// A tab or space picked in Spotlight: shown in the normal window in use. One that is gone since only brings Cra up.
+    func openFromSpotlight(_ target: SpotlightEntry.Target) {
+        guard bootstrapped else { pendingSpotlight = target; return }
+        CraLog.note("spotlight: opened a \(target.identifier.prefix { $0 != "." })")
+        let window: MainWindowController
+        switch target {
+        case .tab(let id):
+            let space = store.spaceID(ofItem: id).flatMap(openableSpace)
+            window = space.map(useNormalWindow(forSpace:)) ?? useNormalWindow()
+            if space != nil { store.selectTab(id, window: window.windowID) }
+        case .space(let id):
+            let space = openableSpace(id)
+            window = space.map(useNormalWindow(forSpace:)) ?? useNormalWindow()
+            if let space { store.focusSpace(space, window: window.windowID) }
+        }
+        window.showWindow(nil)
+        if !HitchMonitor.background { NSApp.activate(ignoringOtherApps: true) }
     }
 
     /// The Dock icon clicked, or Cra opened again by a launcher (Raycast, Spotlight, `open -a`): the window with the
@@ -3128,12 +3164,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     }
 
     /// The page Handoff offers: a Little Window's or Peek's while it is in front, else the active window's selected tab.
-    private func handoffPage() -> HandoffPublisher.Page? {
+    func handoffPage() -> HandoffPublisher.Page? {
         if let little = keyLittleWindow {
-            return .init(address: little.state.url, offTheRecord: little.browser?.isIncognito ?? false)
+            return .init(address: little.state.url, title: little.state.title, offTheRecord: little.browser?.isIncognito ?? false)
         }
         guard let main else { return nil }
-        return .init(address: main.selectedTab?.tab?.url ?? "", offTheRecord: main.isIncognito)
+        return .init(address: main.selectedTab?.tab?.url ?? "", title: main.selectedTab?.displayTitle ?? "", offTheRecord: main.isIncognito)
     }
 
     /// ⌃⌘ and an arrow (SplitPaneFocus) while a split shows and the shortcut prefers Cra: runs it, before the page's view

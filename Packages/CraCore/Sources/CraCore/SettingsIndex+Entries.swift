@@ -19,6 +19,7 @@ extension SettingsIndex {
         SettingsEntry(tab: .sync, section: "Sync", title: "Stop Syncing", detail: "", marked: false),
         SettingsEntry(tab: .sync, section: "Sync", title: "Use a Folder…", detail: "", marked: false),
         SettingsEntry(tab: .sync, section: "Sync", title: "Details…", detail: "", marked: false),
+        SettingsEntry(tab: .sync, section: "Sync", title: "Continue from your other devices", detail: "When you move to another device, Cra there asks whether to open the page you just had here.", marked: true),
         SettingsEntry(tab: .sync, section: "Sync", title: "Export…", detail: "", marked: false),
         SettingsEntry(tab: .sync, section: "Sync", title: "Import…", detail: "", marked: false),
         SettingsEntry(tab: .sync, section: "Sync", title: "Sync passwords and history", detail: "Encrypted on this Mac with a sync code. Passwords from your other Mac appear the next time you open Cra.", marked: true),

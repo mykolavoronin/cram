@@ -24,7 +24,7 @@ xcrun swiftc "${swift_flags[@]}" "${CRACORE[@]}" Sources/Cra/Perf/Perf.swift \
   Sources/Cra/Services/Import/*.swift \
   Sources/Cra/Services/SidebarStore.swift Sources/Cra/Services/SidebarIntegrity.swift Sources/Cra/Services/Persistence.swift \
   Sources/Cra/Services/SettingsSyncService.swift Sources/Cra/Services/SyncLibrary.swift Sources/Cra/Services/SyncVault.swift Sources/Cra/Services/SyncedLogins.swift Sources/Cra/Services/CloudSyncMirror.swift Sources/Cra/Services/CloudSyncTransport.swift \
-  Sources/Cra/Services/EaselFolder.swift Sources/Cra/Services/BundleDirectory.swift \
+  Sources/Cra/Services/EaselFolder.swift Sources/Cra/Services/BundleDirectory.swift Sources/Cra/Services/TabContinuity.swift \
   Sources/Cra/Services/FaviconCache.swift Sources/Cra/Services/SafeStorage.swift Sources/Cra/App/EngineFramework.swift \
   Sources/Cra/Services/CraLog.swift Sources/Cra/Services/Scheduler.swift \
   Sources/Cra/App/AppComposition.swift Sources/Cra/App/FeatureFlags.swift \
@@ -35,7 +35,7 @@ xcrun swiftc "${swift_flags[@]}" "${CRACORE[@]}" Sources/Cra/Perf/Perf.swift \
   Sources/Cra/Services/Import/*.swift \
   Sources/Cra/Services/SidebarStore.swift Sources/Cra/Services/SidebarIntegrity.swift Sources/Cra/Services/Persistence.swift \
   Sources/Cra/Services/SettingsSyncService.swift Sources/Cra/Services/SyncLibrary.swift Sources/Cra/Services/SyncVault.swift Sources/Cra/Services/SyncedLogins.swift Sources/Cra/Services/CloudSyncMirror.swift Sources/Cra/Services/CloudSyncTransport.swift \
-  Sources/Cra/Services/EaselFolder.swift Sources/Cra/Services/BundleDirectory.swift \
+  Sources/Cra/Services/EaselFolder.swift Sources/Cra/Services/BundleDirectory.swift Sources/Cra/Services/TabContinuity.swift \
   Sources/Cra/Services/FaviconCache.swift Sources/Cra/Services/SafeStorage.swift Sources/Cra/App/EngineFramework.swift \
   Sources/Cra/Services/CraLog.swift Sources/Cra/Services/Scheduler.swift \
   Sources/Cra/App/AppComposition.swift Sources/Cra/App/FeatureFlags.swift \

@@ -629,7 +629,8 @@ extension SettingsSyncService {
         error = nil
         // The phone's handled requests stay: sync turned on again must not pin what was unpinned here since. So does
         // "Sync through CloudKit", a choice about this Mac rather than about this sync.
-        state = State(devices: state.devices, phonePins: state.phonePins, cloudKit: state.cloudKit)
+        state = State(devices: state.devices, phonePins: state.phonePins, cloudKit: state.cloudKit,
+                      continueTabs: state.continueTabs)
         stateFile.saveNow(state)
         history = SyncHistory()
         historyFile.saveNow(history)
@@ -1809,6 +1810,15 @@ extension SettingsSyncService {
         easelReads += result.reads
         // A picture landed in, or couldn't be read from, an easel's own folder, which the listing's date doesn't cover.
         localEaselsMade?.folderModified = nil
+    }
+
+    /// Settings ▸ Sync ▸ "Continue from your other devices" (TabContinuity), a choice about this Mac.
+    var asksToContinue: Bool {
+        get { state.asksToContinue }
+        set {
+            state.asksToContinue = newValue
+            stateFile.save(state)
+        }
     }
 
     // MARK: Pins from the iPhone (PhonePins)
