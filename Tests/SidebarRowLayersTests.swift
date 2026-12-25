@@ -218,7 +218,9 @@ private func testSplitPreviewUsesRowFill() {
 @MainActor
 private func testARowTakesADraggedTabInASlot() {
     let colors = SidebarColors(darkPalette(), glow: .full)
-    let row = makeRowHost(colors: colors, rowY: 200).row
+    // The row holds its list weakly, and the list makes the slot.
+    let host = makeRowHost(colors: colors, rowY: 200), row = host.row
+    defer { withExtendedLifetime(host) {} }
     row.applyDecor(DropDecor(addSlot: true), animated: false)
     let slot = row.subviews.compactMap { $0 as? AddSlotView }.first
     expect(slot?.frame == row.fillRect, "the slot's view keeps the tab's vertical margins")

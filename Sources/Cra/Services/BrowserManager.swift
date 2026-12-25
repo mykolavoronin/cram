@@ -2382,7 +2382,9 @@ final class BrowserManager: NSObject, @preconcurrency CraBrowserDelegate, WebKit
             return
         case .skip(let seconds): return seekMedia(id, by: seconds, to: nil)
         case .seek(let seconds): return seekMedia(id, by: 0, to: seconds)
-        case .refreshMedia: return refreshMediaInfo(id, asked: true)
+        case .refreshMedia: return refreshMediaInfo(id)
+        // A hover card asks for the song itself, whichever player is chosen (AppCardReader).
+        case .readMedia: return refreshMediaInfo(id, asked: true)
         case .call(let button):
             // The page's own handler (Meet's mute and camera), as Arc's call buttons run it; the card
             // follows what the page then tells its media session (browserDidChangeMediaSessionCall).
