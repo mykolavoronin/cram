@@ -363,6 +363,14 @@ extension KeyBindingRegistry {
             KeyAction(id: "openPasswords", name: L10n.key("Open Passwords"), section: .none, shortcuts: [Shortcut("p", cmdOpt)],
                       triggers: ["passwords", "manage passwords", "password manager", "saved passwords", "logins", "keychain"],
                       symbol: "key.fill"),
+            // Apple's Passwords app (ApplePasswords): macOS's panel for the field with the keys, and the app itself.
+            KeyAction(id: "fillFromApplePasswords", name: L10n.key("Fill from Apple Passwords…"), section: .none, shortcuts: [],
+                      triggers: ["autofill password", "fill password", "apple passwords", "icloud passwords", "icloud keychain"],
+                      symbol: "key.fill"),
+            KeyAction(id: "openApplePasswords", name: L10n.key("Open Apple Passwords"), section: .none, shortcuts: [],
+                      triggers: ["apple passwords", "passwords app", "icloud passwords"], symbol: "key.fill"),
+            KeyAction(id: "setUpVerificationCode", name: L10n.key("Set Up Verification Code from QR Code…"), section: .none, shortcuts: [],
+                      triggers: ["two-factor", "2fa", "verification code", "qr code", "authenticator"], symbol: "qrcode.viewfinder"),
             // Arc: View ▸ Developer ▸ "Turn on/off Developer Mode for this site" (⌃D).
             KeyAction(id: "toggleDeveloperMode", name: L10n.key("Toggle Developer Mode for this Site"), section: .view, shortcuts: [Shortcut("d", .control)], triggers: ["developer mode", "dev mode"]),
             KeyAction(id: "resetZoom", name: L10n.key("Zoom to Actual Size"), section: .view, shortcuts: [Shortcut("0", cmd)], triggers: ["reset zoom"]),

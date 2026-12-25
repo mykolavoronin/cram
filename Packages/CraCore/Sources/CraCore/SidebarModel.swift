@@ -941,6 +941,9 @@ public struct AppSettings: Codable, Equatable {
     /// GitHub #1311: pages are translated by Chromium's Google Translate instead of on the Mac (OnDeviceTranslation).
     /// Off by default, so page text stays on the Mac.
     public var translateWithGoogle: Bool = false
+    /// Privacy ▸ "Passwords key in sign-in fields" (not in Arc): a key at the end of the sign-in field with the keys, which
+    /// opens macOS's Passwords panel (ApplePasswords).
+    public var passwordsKey: Bool = true
     /// Tabs ▸ "Always keep these sites active" (GitHub #458), Arc's list at arc://settings/performance:
     /// their pages are never closed by the clock or frozen, and go last when the Mac is short of memory.
     /// For every profile: Cra's settings are one file.
@@ -1669,6 +1672,7 @@ extension AppSettings {
         tabSleepOnMemoryPressure = try c.decodeIfPresent(Bool.self, forKey: .tabSleepOnMemoryPressure) ?? false
         tabSleepAtCriticalMemory = (try? c.decodeIfPresent(Bool.self, forKey: .tabSleepAtCriticalMemory)) ?? true
         translateWithGoogle = (try? c.decodeIfPresent(Bool.self, forKey: .translateWithGoogle)) ?? false
+        passwordsKey = (try? c.decodeIfPresent(Bool.self, forKey: .passwordsKey)) ?? true
         adBlocker = (try? c.decodeIfPresent(AdBlocker.self, forKey: .adBlocker)) ?? .cra
         keepActiveSites = (try? c.decodeIfPresent([KeepActiveSite].self, forKey: .keepActiveSites)) ?? []
         httpsOnly = try c.decodeIfPresent(Bool.self, forKey: .httpsOnly) ?? false

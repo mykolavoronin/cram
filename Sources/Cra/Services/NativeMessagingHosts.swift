@@ -48,6 +48,7 @@ enum NativeMessagingHosts {
         // control Cra is off, or only some profiles are open to agents (KnownNativeHosts.leftOut).
         let localAgents = Self.localAgents
         let skipped = excluded.union(KnownNativeHosts.leftOut(localAgents: localAgents))
+            .union(ApplePasswords.leftOut(hasEntitlement: PasskeyAccessService.hasEntitlement))
         let folders = OtherBrowserData.nativeMessagingFolders(browsers, imported: imported, system: systemFolders)
         for dir in folders.map({ URL(fileURLWithPath: $0, isDirectory: true) }) {
             for name in (try? fm.contentsOfDirectory(atPath: dir.path)) ?? [] where name.hasSuffix(".json") && !skipped.contains(name) {

@@ -290,6 +290,12 @@ any of them (Touch ID and iCloud Keychain passkeys, the iCloud container, CloudK
 through CloudKit) or whose profile expires within 30 days; `CRA_SKIP_ENTITLEMENTS="<why>"` releases
 anyway (and skips `build.sh`'s CloudKit check too).
 
+The same managed entitlement opens Apple's iCloud Passwords extension: macOS starts its helper only for a browser on
+Apple's own list or one with the entitlement, and kills it in any other. A build without the entitlement doesn't link the
+helper's manifest (CraCore `ApplePasswords`). macOS's Passwords panel (Edit ▸ AutoFill ▸ Passwords…, the key in sign-in
+fields, Fill from Apple Passwords…) needs no entitlement. macOS offers it in a page's password field only to an
+app LaunchServices knows as a browser, so not in scripts/dev.sh's CraDev, which claims no http links.
+
 ## iCloud sync
 
 Settings ▸ General ▸ Sync keeps the sidebar, the settings and the shortcuts the same on the
