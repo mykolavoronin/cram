@@ -570,18 +570,20 @@ struct SpaceSymbolGrid: View {
 /// mockup). Not "Suggested": that is the scope menu's default, with its star, in the same tab.
 private struct AppleIntelligenceSymbolsHeader: View {
     let asking: Bool
+    /// What Settings ▸ Max runs on.
+    private var title: String { MaxCLI.shared.isOn ? MaxCLI.shared.engine.title : L10n.tr("Apple Intelligence") }
 
     var body: some View {
         HStack(spacing: 4) {
             Image(systemName: "sparkles").font(.system(size: 10, weight: .semibold)).foregroundStyle(.purple)
-            Text(L10n.tr("Apple Intelligence")).font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary)
+            Text(title).font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary)
             if asking { ProgressView().controlSize(.mini) }
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 4)
         .frame(height: 22)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel(asking ? L10n.tr("Apple Intelligence, loading") : L10n.tr("Apple Intelligence"))
+        .accessibilityLabel(asking ? (MaxCLI.shared.isOn ? L10n.tr("\(title), loading") : L10n.tr("Apple Intelligence, loading")) : title)
     }
 }
 

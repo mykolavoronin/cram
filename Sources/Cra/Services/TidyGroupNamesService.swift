@@ -125,6 +125,10 @@ final class TidyGroupNamesService {
 @MainActor
 enum TidyGroupNamesModel {
     static func respond(instructions: String, prompt: String) async throws -> String {
+        if MaxCLI.shared.isOn {
+            return try await MaxCLI.shared.ask(MaxCLIAnswer.GroupName.self, instructions: instructions, prompt: prompt,
+                                               schema: MaxCLIAnswer.GroupName.schema).name
+        }
         #if canImport(FoundationModels)
         if #available(macOS 26.0, *) {
             try Task.checkCancellation()

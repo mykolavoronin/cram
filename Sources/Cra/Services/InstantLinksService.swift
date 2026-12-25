@@ -79,7 +79,7 @@ extension InstantLinksService {
     /// The model's first answer after launch took 7.7 s, a warm one 2.1: the bar opening loads it. The
     /// session is kept until the next run uses it.
     func prewarm(_ store: SidebarStore) {
-        guard isAvailable(store), !TidyTabsService.fakeModel else { return }
+        guard isAvailable(store), !TidyTabsService.fakeModel, !MaxCLI.shared.isOn else { return }
         #if canImport(FoundationModels)
         if #available(macOS 26.0, *), warmSession == nil {
             let session = LanguageModelSession(instructions: InstantLinks.instructions())
@@ -206,6 +206,17 @@ extension InstantLinksService {
             try? await Task.sleep(for: .seconds(1.6))
             if Self.modelFailsOnPurpose { return fallbackPlan(for: phrase, failure: "test") }
             return InstantLinks.plainPlan(for: phrase)
+        }
+        if MaxCLI.shared.isOn {
+            do {
+                let a = try await MaxCLI.shared.ask(MaxCLIAnswer.Searches.self, instructions: InstantLinks.instructions(),
+                                                    prompt: phrase, schema: MaxCLIAnswer.Searches.schema)
+                let searches = a.searches.prefix(4).map { InstantLinks.Search(query: $0.query, count: min(max($0.count, 1), 10)) }
+                return InstantLinks.plan(title: a.title, format: InstantLinks.Format(rawValue: a.format) ?? .tab, searches: searches, phrase: phrase)
+            } catch {
+                if Task.isCancelled { return nil }
+                return fallbackPlan(for: phrase, failure: (error as? MaxCLIError ?? .failed).rawValue)
+            }
         }
         #if canImport(FoundationModels)
         if #available(macOS 26.0, *) {

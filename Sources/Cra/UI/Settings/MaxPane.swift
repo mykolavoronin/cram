@@ -6,10 +6,13 @@ import SwiftUI
 /// data goes. Cra's features run on the Mac's own Apple Intelligence model, so that line says
 /// the model sends nothing (and, with Instant Links on, that its searches go to the search engine).
 /// While Apple Intelligence can't run, "Enable Max" says why and how to turn it on (#1964).
+/// "Runs on", Cram's own row, gives Max's requests to an installed AI command-line tool instead (MaxCLI); the line under
+/// the card then says what leaves the Mac.
 struct MaxPane: View {
     let nav: SettingsNavigation
     @Environment(SidebarStore.self) private var store
     private var service: TidyTabsService { TidyTabsService.shared }
+    private var cli: MaxCLI { MaxCLI.shared }
     private var notifier: PageWatchNotifier { PageWatchNotifier.shared }
     /// Max's mark in Arc's tile: Apple's, or sparkles before macOS 15.1.
     static var glyph: String { SettingsTab.ai.symbol }
@@ -34,7 +37,7 @@ struct MaxPane: View {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(L10n.tr("Enable Max")).font(.system(size: 13))
                                     // Why the button and the switches below stay greyed, where they are pressed (#1964).
-                                    if let reason = MaxMasterSwitch.reason(service.status) {
+                                    if !cli.isOn, let reason = MaxMasterSwitch.reason(service.status) {
                                         Text(reason)
                                             .font(.system(size: 11)).foregroundStyle(.secondary)
                                             .fixedSize(horizontal: false, vertical: true)
@@ -68,6 +71,24 @@ struct MaxPane: View {
                             .tint(MaxMasterSwitch.isEmphasised(features) ? Color(.sRGB, red: 0.2, green: 0.22, blue: 0.98) : .gray)
                             .disabled(!available)
                         }
+                        SettingsCardDivider()
+                        SettingsCardRow {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(L10n.tr("Runs on")).font(.system(size: Design.TypeSize.body))
+                                if let detail = MaxMasterSwitch.engineDetail(cli.engine, installed: cli.isReady, anyInstalled: !cli.installed.isEmpty,
+                                                                             problem: cli.problem) {
+                                    Text(detail)
+                                        .font(.system(size: Design.TypeSize.caption)).foregroundStyle(.secondary)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                }
+                            }
+                        } trailing: {
+                            SettingsMenu("Runs on", selection: $store.settings.maxEngine,
+                                         values: MaxEngine.allCases.filter { $0 == .appleIntelligence || $0 == store.settings.maxEngine || cli.installed[$0] != nil }) {
+                                $0 == .appleIntelligence ? L10n.tr("Apple Intelligence") : $0.title
+                            }
+                        }
+                        .settingsSearchTarget("Runs on")
                     }
                     .padding(.top, 20)
                     SettingsFeatureCard {
@@ -165,7 +186,7 @@ struct MaxPane: View {
                     if store.settings.notifyMe, available {
                         NotifyMeWatchList().padding(.top, 14)
                     }
-            MaxFooter(status: service.status, instantLinks: store.settings.instantLinks, chatGPT: store.settings.chatGPTInCommandBar)
+            MaxFooter(status: service.status, engine: cli.engine, instantLinks: store.settings.instantLinks, chatGPT: store.settings.chatGPTInCommandBar)
                 .padding(.top, 14)
                 }
                 .padding(.horizontal, SettingsMetrics.paneInset)
@@ -178,6 +199,7 @@ struct MaxPane: View {
         // The window is kept when it closes, so the pane is still there then.
         .task(id: nav.isOpen) {
             while nav.isOpen, !Task.isCancelled {
+                cli.refresh()
                 service.refresh()
                 try? await Task.sleep(for: .seconds(3))
             }
@@ -189,18 +211,19 @@ struct MaxPane: View {
 /// System Settings ▸ Apple Intelligence & Siri, stand under "Enable Max" instead (#1964).
 private struct MaxFooter: View {
     let status: TidyTabsService.Status
+    let engine: MaxEngine
     let instantLinks: Bool
     let chatGPT: Bool
 
     var body: some View {
         VStack(spacing: 3) {
-            if let footnote = MaxMasterSwitch.footnote(status) {
+            if let footnote = engine == .appleIntelligence ? MaxMasterSwitch.footnote(status) : MaxMasterSwitch.engineFootnote(engine) {
                 Text(footnote)
                     .font(.system(size: 12)).foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            // The searches Instant Links makes are the one thing that leaves the Mac.
+            // With Apple Intelligence the searches Instant Links makes are the one thing that leaves the Mac.
             if status == .available, instantLinks {
                 Text(L10n.tr("Instant Links sends what it searches for to your search engine, as a search would."))
                     .font(.system(size: 12)).foregroundStyle(.secondary)

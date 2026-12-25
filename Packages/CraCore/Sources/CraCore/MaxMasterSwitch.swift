@@ -28,4 +28,34 @@ public enum MaxMasterSwitch {
     public static func footnote(_ status: AppleIntelligenceStatus) -> String? {
         status == .available ? status.explanation : nil
     }
+
+    // MARK: With an AI command-line tool (MaxEngine)
+
+    /// What the "Runs on" row says under its name: why the picked tool can't answer, or which tools could be picked.
+    public static func engineDetail(_ engine: MaxEngine, installed: Bool, anyInstalled: Bool, problem: MaxCLIError?) -> String? {
+        guard engine != .appleIntelligence else {
+            return anyInstalled ? nil : L10n.tr("Install Claude Code, Codex or Gemini CLI to use it here.")
+        }
+        return self.problem(engine, installed ? problem : .notInstalled)
+    }
+
+    /// One sentence for a tool's failure, nil without one.
+    public static func problem(_ engine: MaxEngine, _ problem: MaxCLIError?) -> String? {
+        let name = engine.title
+        switch problem {
+        case nil: return nil
+        case .notInstalled: return L10n.tr("\(name) wasn’t found on this Mac.")
+        case .signedOut: return L10n.tr("\(name) is signed out. Sign in to it in Terminal.")
+        case .usageLimit: return L10n.tr("\(name) has reached its usage limit.")
+        case .outdated: return L10n.tr("This version of \(name) is too old. Update it in Terminal.")
+        case .timedOut: return L10n.tr("\(name) took too long to answer.")
+        case .failed: return L10n.tr("\(name) couldn’t answer the last request.")
+        }
+    }
+
+    /// The line under the features card while a tool answers: what leaves the Mac, and where to.
+    public static func engineFootnote(_ engine: MaxEngine) -> String {
+        let name = engine.title
+        return L10n.tr("Runs on \(name) with your account. Page text, tab titles and file names Max works with are sent to its provider.")
+    }
 }

@@ -6,6 +6,8 @@ cd "$(dirname "$0")/.."
 TEST_DIR="$(mktemp -d "${TMPDIR:-/tmp}/cra-tidy-titles-model.XXXXXX")"
 trap 'rm -rf "$TEST_DIR"' EXIT
 xcrun swiftc -swift-version 5 -parse-as-library ${CRA_TEST_SWIFTC_FLAGS:-} \
+  Packages/CraCore/Sources/CraCore/MaxEngine.swift Packages/CraCore/Sources/CraCore/MaxCLI.swift Packages/CraCore/Sources/CraCore/MaxCLIAnswers.swift \
+  Packages/CraCore/Sources/CraCore/MaxCLIProcess.swift Packages/CraCore/Sources/CraCore/ProcessExit.swift \
   Packages/CraCore/Sources/CraCore/TidyTitles.swift Sources/Cra/Services/TidyTitlesModel.swift Sources/Cra/Services/LanguageModelFailure.swift \
   Sources/Cra/UI/Sidebar/List/TidyTitleLayout.swift \
   Tests/TidyTitlesModelTests.swift -o "$TEST_DIR/tidy-titles-model-tests"
