@@ -1,7 +1,7 @@
 # Autopilot, schedules and saved prompts
 
 Cram's own, after [Dia's](https://www.diabrowser.com) Autopilot, schedules and Skills; Arc had none of them. Off until it is
-turned on in Settings ▸ Max, and Max ▸ "Runs on" has to name an AI command-line tool (Claude Code, Codex, Gemini CLI). Turn On All
+turned on in Settings ▸ Max, which first says that it acts as you on signed-in sites, and Max ▸ "Runs on" has to name an AI command-line tool (Claude Code, Codex, Gemini CLI). Turn On All
 leaves it alone.
 
 - **Autopilot…** in the command bar opens a panel under the site controls' button. It works in the tab in front, or in a new one.
