@@ -3764,6 +3764,8 @@ struct SplitRowModel: Equatable {
     var cells: [Cell]
     /// Arc's Change Icon… on a split (#600): its emoji or glyph, shown where the pane count goes.
     var icon: NSImage? = nil
+    /// That icon is the split's things on leaning cards (TabStack), larger than a favicon.
+    var stacked = false
     /// The color picked in the tab's card, drawn as a tab's (tabColor).
     var color: GroupColor? = nil
     /// Below 1, a renamed split's icon (or count) and name are drawn faded: none of its pages is loaded (#2549).
@@ -3975,7 +3977,9 @@ final class SplitRowView: SidebarRowView, NSTextFieldDelegate, ArcTooltipTarget 
             let h = bounds.height
             var x = CraMetrics.rowLeading + CGFloat(m.depth) * CraMetrics.indent
             countBadge.frame = NSRect(x: x, y: (h - CraMetrics.favicon) / 2, width: CraMetrics.favicon, height: CraMetrics.favicon)
-            iconView.frame = countBadge.frame
+            iconView.frame = m.stacked
+                ? NSRect(origin: NSPoint(x: countBadge.frame.midX - TabStack.front.x - TabStack.lead, y: countBadge.frame.midY - TabStack.front.y), size: TabStack.size)
+                : countBadge.frame
             x += CraMetrics.favicon + CraMetrics.titleGap
             let right = button?.minX ?? bounds.width - 6
             let th = titleLabel.intrinsicContentSize.height
@@ -4079,6 +4083,7 @@ final class SplitRowView: SidebarRowView, NSTextFieldDelegate, ArcTooltipTarget 
     // Arc shows the split's menu over any pane; each pane's own items are a submenu in it.
     override func contextMenu(at point: NSPoint) -> NSMenu? {
         guard let m = model, let list else { return nil }
+        TabHoverCardController.shared.cancel(self)
         return SidebarMenus.split(m, list: list)
     }
 
@@ -6022,8 +6027,8 @@ final class PinPlaceholderRowView: SidebarRowView {
     }
 }
 
-private extension NSColor {
-    /// The colour with its alpha scaled, for a faded row (UnloadedTabFade); 1 returns it as it is.
+extension NSColor {
+    /// The colour with its alpha scaled, for a faded row (UnloadedTabFade) or a quiet bar (PaneBar.ink); 1 returns it as it is.
     func multipliedAlpha(_ f: Double) -> NSColor { f >= 1 ? self : withAlphaComponent(alphaComponent * f) }
 }
 

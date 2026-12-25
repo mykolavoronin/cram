@@ -93,6 +93,40 @@ final class AppCardChatRow: NSView {
         setAccessibilityLabel([chat.name, chat.line, chat.count].filter { !$0.isEmpty }.joined(separator: ", "))
     }
 
+    /// One of a tab's things: its icon, its name over its site. One folded away is a little fainter.
+    init(part: TabContent, icon: NSImage?, frame: CGRect, tones: TabHoverCardTones, action: @escaping () -> Void) {
+        self.action = action
+        hoverFill = TabHoverCardController.color(tones.buttonFill).cgColor
+        super.init(frame: frame)
+        wantsLayer = true
+        layer?.cornerRadius = AppCardMetrics.chatCorner
+        layer?.cornerCurve = .continuous
+        let pad = AppCardMetrics.chatPad, side = AppCardMetrics.partIcon, small = icon ?? SidebarSymbols.image("globe", size: 12)
+        let picture = NSImageView(frame: NSRect(x: pad, y: (frame.height - side) / 2, width: side, height: side))
+        picture.imageScaling = .scaleProportionallyDown
+        picture.image = NSImage(size: NSSize(width: side, height: side), flipped: false) { rect in
+            TabIcons.drawCard(small, in: rect)
+            return true
+        }
+        picture.setAccessibilityElement(false)
+        addSubview(picture)
+        let x = picture.frame.maxX + pad - SidebarText.inset
+        let gap = AppCardMetrics.chatName * 0.65
+        for (string, size, weight, ink, midY) in [(part.title, AppCardMetrics.chatName, NSFont.Weight.medium, tones.title, frame.height / 2 + gap),
+                                                  (part.subtitle, AppCardMetrics.chatLine, .regular, tones.site, frame.height / 2 - gap)] {
+            let label = NSTextField.sidebarLabel(size: size, weight: weight)
+            label.stringValue = string
+            label.textColor = TabHoverCardController.color(ink)
+            let h = ceil(label.intrinsicContentSize.height)
+            label.frame = NSRect(x: x, y: midY - h / 2, width: max(0, frame.width - x - pad), height: h)
+            addSubview(label)
+        }
+        if !part.onScreen { subviews.forEach { $0.alphaValue = AppCardMetrics.foldedPart } }
+        addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self))
+        setAccessibilityRole(.button)
+        setAccessibilityLabel([part.title, part.subtitle].joined(separator: ", "))
+    }
+
     required init?(coder: NSCoder) { fatalError() }
     override func hitTest(_ point: NSPoint) -> NSView? { super.hitTest(point) == nil ? nil : self }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }

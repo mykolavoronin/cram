@@ -55,13 +55,17 @@ enum PanePictures {
     }
 }
 
-/// A pane's picture on its way between its place in the split and the bar, over everything in the window.
+/// A pane on its way into its picture beside Add, or out of it: paper that bends (PaneGenie), over everything in the
+/// window. Every frame is worked out ahead, so the page laying itself out at its new size can't make it stutter.
 @MainActor
 enum PaneFlight {
-    private static var flights: [NSPanel] = []
+    private struct Flight { let panel: NSPanel; let landing: NSView? }
+    private static var flights: [Flight] = []
 
-    /// `from` and `to` in screen points. `fades`: the picture dissolves into the pane it becomes.
-    static func launch(_ picture: NSImage, over window: NSWindow, from: NSRect, to: NSRect, radii: (from: CGFloat, to: CGFloat), fades: Bool) {
+    /// `pane` and `picture` in screen points. `opens`: out of the picture, into the pane. `landing` stays out of sight
+    /// until the paper has arrived on it. One still on its way in this window lands at once.
+    static func launch(_ paper: CGImage, over window: NSWindow, pane: NSRect, picture: NSRect, opens: Bool, landing: NSView?) {
+        end(over: window)
         let frame = window.frame
         let panel = NSPanel(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         panel.isOpaque = false
@@ -72,61 +76,76 @@ enum PaneFlight {
         let view = NSView(frame: NSRect(origin: .zero, size: frame.size))
         view.wantsLayer = true
         panel.contentView = view
+
+        let genie = PaneGenie(pane: pane.offsetBy(dx: -frame.minX, dy: -frame.minY), picture: picture.offsetBy(dx: -frame.minX, dy: -frame.minY))
+        let sheet = CALayer()
+        sheet.frame = view.bounds
+        // The paper has gone when it lands.
+        sheet.opacity = 0
+        view.layer?.addSublayer(sheet)
+        let times = (0...PaneGenie.frames).map { frame -> Double in
+            let way = Double(frame) / Double(PaneGenie.frames)
+            return opens ? 1 - way : way
+        }
+        func play(_ values: [Any], _ keyPath: String, on layer: CALayer) {
+            let animation = CAKeyframeAnimation(keyPath: keyPath)
+            animation.values = values
+            // Each frame stands until the next: the way between two bent strips is not a straight one.
+            animation.calculationMode = .discrete
+            animation.keyTimes = (0...values.count).map { NSNumber(value: Double($0) / Double(values.count)) }
+            animation.duration = PaneGenie.duration
+            layer.add(animation, forKey: keyPath)
+        }
+        let flight = Flight(panel: panel, landing: landing)
+        flights.append(flight)
         window.addChildWindow(panel, ordered: .above)
-
-        let page = CALayer()
-        page.contents = picture
-        page.contentsGravity = .resizeAspectFill
-        page.contentsScale = window.backingScaleFactor
-        page.backgroundColor = .white
-        page.masksToBounds = true
-        page.cornerCurve = .continuous
-        func place(_ rect: NSRect) -> (bounds: CGRect, position: CGPoint) {
-            (CGRect(origin: .zero, size: rect.size), CGPoint(x: rect.midX - frame.minX, y: rect.midY - frame.minY))
-        }
-        let start = place(from), end = place(to)
-        page.bounds = end.bounds
-        page.position = end.position
-        page.cornerRadius = radii.to
-        page.opacity = fades ? 0 : 1
-        view.layer?.addSublayer(page)
-
-        func fly(_ keyPath: String, _ from: Any, _ to: Any) {
-            let move = CASpringAnimation(keyPath: keyPath, spring: Design.Motion.settle)
-            move.fromValue = from
-            move.toValue = to
-            move.duration = PanePicture.flight
-            page.add(move, forKey: keyPath)
-        }
-        flights.append(panel)
         CATransaction.begin()
-        CATransaction.setCompletionBlock {
-            MainActor.assumeIsolated {
-                window.removeChildWindow(panel)
-                panel.orderOut(nil)
-                flights.removeAll { $0 === panel }
-            }
+        CATransaction.setCompletionBlock { MainActor.assumeIsolated { close(flight) } }
+        for index in 0..<PaneGenie.strips {
+            let depths = PaneGenie.depths(strip: index), height = Double(paper.height)
+            let top = (depths.lowerBound * height).rounded(), bottom = (depths.upperBound * height).rounded()
+            guard bottom > top, let cut = paper.cropping(to: CGRect(x: 0, y: top, width: Double(paper.width), height: bottom - top)) else { continue }
+            let strip = CALayer()
+            strip.contents = cut
+            strip.contentsGravity = .resize
+            strip.minificationFilter = .trilinear
+            strip.bounds = CGRect(origin: .zero, size: genie.size(strip: index))
+            strip.position = .zero
+            // Smooth sides, and no seams between one strip and the next.
+            strip.allowsEdgeAntialiasing = true
+            strip.edgeAntialiasingMask = [.layerLeftEdge, .layerRightEdge]
+            sheet.addSublayer(strip)
+            play(times.map { NSValue(caTransform3D: transform(genie.projection(strip: index, time: $0))) }, "transform", on: strip)
         }
-        fly("bounds", NSValue(rect: start.bounds), NSValue(rect: end.bounds))
-        fly("position", NSValue(point: start.position), NSValue(point: end.position))
-        fly("cornerRadius", radii.from, radii.to)
-        if fades {
-            let fade = CAKeyframeAnimation(keyPath: "opacity")
-            fade.values = [1, 1, 0]
-            fade.keyTimes = [0, 0.6, 1]
-            fade.duration = PanePicture.flight
-            page.add(fade, forKey: "opacity")
-        }
+        play(times.map { PaneGenie.opacity(time: $0) }, "opacity", on: sheet)
         CATransaction.commit()
-    }
-
-    /// `view` stays out of sight until the picture lands on it.
-    static func hide(_ view: NSView) {
+        guard let landing else { return }
         let away = CAKeyframeAnimation(keyPath: "opacity")
         away.values = [0, 0, 1]
         away.keyTimes = [0, 0.85, 1]
-        away.duration = PanePicture.flight
-        view.layer?.add(away, forKey: "landing")
+        away.duration = PaneGenie.duration
+        landing.layer?.add(away, forKey: "landing")
+    }
+
+    /// A strip's layer turns about its middle, which lies at its parent's origin.
+    private static func transform(_ p: PaneGenie.Projection) -> CATransform3D {
+        var t = CATransform3DIdentity
+        (t.m11, t.m21, t.m41) = (p.a, p.b, p.c)
+        (t.m22, t.m42) = (p.e, p.f)
+        t.m24 = p.d
+        return t
+    }
+
+    private static func end(over window: NSWindow) {
+        flights.filter { $0.panel.parent === window }.forEach(close)
+    }
+
+    private static func close(_ flight: Flight) {
+        guard flights.contains(where: { $0.panel === flight.panel }) else { return }
+        flights.removeAll { $0.panel === flight.panel }
+        flight.landing?.layer?.removeAnimation(forKey: "landing")
+        flight.panel.parent?.removeChildWindow(flight.panel)
+        flight.panel.orderOut(nil)
     }
 }
 
@@ -137,25 +156,57 @@ extension MainWindowController {
         photograph(id) { [weak self] picture in
             guard let self, let selected = self.selectedTabID else { return }
             let from = self.paneFrameOnScreen(id)
+            let paper = ReduceMotion.isOn ? nil : self.paper(picture, of: id)
             PanePictures.keep(picture, of: id)
             guard self.store.minimizePane(id, selected: selected, window: self.windowID) else { return }
             self.refresh()
             CraLog.note("minimize pane: \(self.store.item(id)?.displayTitle ?? "?")")
-            guard !ReduceMotion.isOn, let picture, let from, let window = self.window, let to = self.shell.picture(of: id) else { return }
-            PaneFlight.launch(picture, over: window, from: from, to: to.frame, radii: (Design.Radius.menu, PanePicture.radius), fades: false)
-            PaneFlight.hide(to.view)
+            guard let paper, let from, let window = self.window, let to = self.shell.picture(of: id) else { return }
+            PaneFlight.launch(paper, over: window, pane: from, picture: to.frame, opens: false, landing: to.view)
         }
     }
 
-    /// A click on the picture: the pane is back in its place, open, the picture growing into it.
+    /// A click on the picture: the pane is back in its place, open, the picture unfolding into it.
     func restoreSplitPane(_ id: UUID) {
         let from = shell.picture(of: id)?.frame
         store.selectTab(id, window: windowID)
         refresh()
         CraLog.note("restore pane: \(store.item(id)?.displayTitle ?? "?")")
         shell.layoutSubtreeIfNeeded()
-        guard !ReduceMotion.isOn, let from, let window, let to = paneFrameOnScreen(id) else { return }
-        PaneFlight.launch(PanePictures.page(id) ?? PanePictures.button(id), over: window, from: from, to: to, radii: (PanePicture.radius, Design.Radius.menu), fades: true)
+        guard !ReduceMotion.isOn, let from, let window, let to = paneFrameOnScreen(id), let paper = paper(PanePictures.page(id), of: id) else { return }
+        PaneFlight.launch(paper, over: window, pane: to, picture: from, opens: true, landing: shell.card(for: id))
+    }
+
+    /// The whole pane as a picture, `page` under its bar and its corners round, for the flight.
+    private func paper(_ page: NSImage?, of id: UUID) -> CGImage? {
+        guard let card = shell.card(for: id), card.bounds.width > 1, card.bounds.height > 1 else { return nil }
+        let size = card.bounds.size, scale = card.window?.backingScaleFactor ?? 2
+        guard let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(size.width * scale), pixelsHigh: Int(size.height * scale),
+                                         bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB,
+                                         bytesPerRow: 0, bitsPerPixel: 0) else { return nil }
+        rep.size = size
+        let bar = card.toolbarHost, barHeight = card.barInset
+        var barPicture: NSBitmapImageRep?
+        if barHeight > 0, bar.bounds.width > 0, let picture = bar.bitmapImageRepForCachingDisplay(in: bar.bounds) {
+            bar.cacheDisplay(in: bar.bounds, to: picture)
+            barPicture = picture
+        }
+        NSGraphicsContext.saveGraphicsState()
+        defer { NSGraphicsContext.restoreGraphicsState() }
+        NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
+        let whole = NSRect(origin: .zero, size: size)
+        NSBezierPath(cgPath: RoundedRectangle(cornerRadius: card.cornerRadius).path(in: whole).cgPath).addClip()
+        (card.pageColor.map { NSColor(hex: $0) } ?? .white).setFill()
+        whole.fill()
+        if let page, page.size.width > 0 {
+            let height = size.width * page.size.height / page.size.width
+            page.draw(in: NSRect(x: 0, y: size.height - barHeight - height, width: size.width, height: height))
+        }
+        let barPlace = NSRect(x: 0, y: size.height - barHeight, width: size.width, height: barHeight)
+        (card.toolbarColor.map { NSColor(hex: $0) } ?? .white).setFill()
+        barPlace.fill()
+        barPicture?.draw(in: barPlace)
+        return rep.cgImage
     }
 
     private func paneFrameOnScreen(_ id: UUID) -> NSRect? {

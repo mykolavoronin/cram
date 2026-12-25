@@ -997,18 +997,20 @@ final class SpaceListView: NSView, NSDraggingSource {
                     return .init(id: c.id, title: title, icon: img, flipIcon: flip, fade: fade)
                 }
                 let selected = row.selected
-                // With things folded away it reads as one tab: what is in it stacked, and one name (not in Arc).
+                // With the Add button on, or things folded away, it reads as one tab: what is in it stacked, and one name (not in Arc).
                 let folded = item.split?.minimized?.contains { id in children.contains { $0.id == id } } == true
+                let oneRow = TabStack.isOneRow(panes: children.count, folded: folded, addButton: store.settings.showAddButton)
+                let own = item.split.flatMap { SpaceMenuIcon.image(emoji: $0.emoji ?? "", symbol: $0.symbol) }
+                let stack = own == nil && oneRow ? TabIcons.rowStack(TabContents.stacked(store.tabContents(of: item.split?.focusTabID ?? children[0].id))) : nil
                 let offered = SplitName.offered(cells.map(\.title))
                 return .split(SplitRowModel(
                     id: item.id, depth: row.depth, today: !row.pinned,
                     // What is in it, offered to a split with no name yet (Arc offers "2 Tabs").
-                    title: item.title ?? (folded ? offered : nil), renameText: item.title ?? offered ?? L10n.plural("%lld Tabs", cells.count), editing: renaming == item.id,
+                    title: item.title ?? (oneRow ? offered : nil), renameText: item.title ?? offered ?? L10n.plural("%lld Tabs", cells.count), editing: renaming == item.id,
                     selected: selected, highlighted: selected && !placeholder, glassOpacity: selected ? glassOpacity : nil,
                     focusRing: focusID.map { f in children.contains { $0.id == f } } ?? false,
                     cells: cells,
-                    icon: item.split.flatMap { SpaceMenuIcon.image(emoji: $0.emoji ?? "", symbol: $0.symbol) }
-                        ?? (folded ? TabIcons.stack(TabContents.stacked(store.tabContents(of: item.split?.focusTabID ?? children[0].id))) : nil),
+                    icon: own ?? stack, stacked: stack != nil,
                     color: item.split?.color,
                     fade: fade.name))
             default:
@@ -3019,7 +3021,7 @@ final class SpaceListView: NSView, NSDraggingSource {
     /// Dia's card beside a resting tab (Settings ▸ Tabs ▸ "Tab card on hover", CraCore TabHoverCard): any tab row, the
     /// open one too, unless the row gets a Previews card. Called after tabPreviewHover, which sets previewRow.
     private func tabHoverCard(_ row: SidebarRowView?) {
-        let tab = (row as? TabRowView).flatMap { tabHoverCardOpens($0) ? $0 : nil }
+        let tab = (row as? any TabHoverCardHost).flatMap { $0.cardOpens ? $0 : nil }
         TabHoverCardController.shared.hover(tab, list: self)
     }
 
@@ -3034,6 +3036,14 @@ final class SpaceListView: NSView, NSDraggingSource {
         return TabHoverCard.opens(setting: setting, row: TabHoverCard.Row(
             renaming: m.editing, dragging: ui.draggingID != nil, buttonDown: isButtonDown,
             scrolling: scrolling, picks: closeGroup(for: m.id).count, previewCard: tab === previewRow))
+    }
+
+    /// The same for a split on one row, whose card lists what is in it. A row of cells has them in sight.
+    func tabHoverCardOpens(_ split: SplitRowView) -> Bool {
+        let setting = store.settings.tabHoverCard
+        guard setting, let m = split.model, m.named else { return false }
+        return TabHoverCard.opens(setting: setting, row: TabHoverCard.Row(
+            renaming: m.editing, dragging: ui.draggingID != nil, buttonDown: isButtonDown, scrolling: scrolling))
     }
 
     /// A tab row's rename began or ended, as Rename Tab does from the keyboard while the pointer rests on the row, so the

@@ -164,6 +164,38 @@ public enum TabPill {
     }
 }
 
+/// A tab of several things as one sidebar row: its things' icons in the favicon's place, on leaning cards one behind the
+/// other, and one name (after Dia's, Elena's screenshots of 25 Dec 2026; Arc cuts the row into a cell per pane).
+public enum TabStack {
+    /// Whether a split of `panes` reads as one row: with the Add button on, or with something folded away. Else it is Arc's.
+    public static func isOneRow(panes: Int, folded: Bool, addButton: Bool) -> Bool {
+        panes > 1 && (folded || addButton)
+    }
+
+    /// Dia's front card is 17 pt with a 10 pt icon, the next show 5 pt past its right edge.
+    public static let card: CGFloat = 17, icon: CGFloat = 11
+    /// How far right of the front card each one's middle is.
+    public static let steps: [CGFloat] = [0, 3.5, 5.5]
+    /// Degrees, front card first, a positive one leaning left.
+    public static let lean: [Double] = [6, -7, -14]
+    /// Each card behind is this much smaller.
+    public static let shrink: CGFloat = 0.94
+    /// The picture's size, with room for the corners of leaning cards, and the front card's middle in it. That middle lies
+    /// `lead` before a favicon's, which leaves the cards behind room before the name; the names of all rows start in one line.
+    public static let size = CGSize(width: 32, height: 24), front = CGPoint(x: 12, y: 12), lead: CGFloat = 1.5
+
+    public struct Place: Equatable, Sendable {
+        public var center: CGPoint, side: CGFloat, lean: Double
+    }
+
+    /// The cards, front first.
+    public static func places(_ count: Int) -> [Place] {
+        (0..<min(max(0, count), TabPill.icons)).map {
+            Place(center: CGPoint(x: front.x + steps[$0], y: front.y), side: card * CGFloat(pow(Double(shrink), Double($0))), lean: lean[$0])
+        }
+    }
+}
+
 /// The card under the pill, on Dia's measures (Elena's pictures of 25 Dec 2026): 380 wide, rows 74 apart, pages 45 x 57.
 public enum TabCard {
     public static let width: CGFloat = 380, inset: CGFloat = 22, edge: CGFloat = 12

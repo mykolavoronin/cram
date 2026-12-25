@@ -6,6 +6,9 @@ import Foundation
 /// beside it shows the tab's full name and its site over a row of buttons for what its menu does most. Off, the row is Arc's: its ✕, and its name in a tip
 /// after `TabTooltip.delay`.
 public enum TabHoverCard {
+    /// The most things the card of a tab of several lists; the tab's own card has them all.
+    public static let partLimit = 6
+
     /// What the list is doing around the tab row under the pointer. The list reads it on every change of the hovered row,
     /// so it holds only what `opens` needs, and nothing that takes a lookup to find.
     public struct Row: Equatable, Sendable {
@@ -251,7 +254,7 @@ public struct TabHoverCardTones: Equatable, Sendable {
             glyphOff = Ink(RGB(0x9D / 255, 0x9D / 255, 0x9D / 255), 0.4)
             buttonHover = Ink(RGB(1, 1, 1), 0.08)
             buttonFill = Ink(RGB(1, 1, 1), 0.07)
-            shadow = 0.35
+            shadow = Design.Shadow.hoverCard.opacity
         } else {
             fill = Ink(RGB(0xFA / 255, 0xFA / 255, 0xFA / 255))
             ring = Ink(RGB(0, 0, 0), 0.1)
@@ -261,7 +264,7 @@ public struct TabHoverCardTones: Equatable, Sendable {
             glyphOff = Ink(RGB(0, 0, 0), 0.2)
             buttonHover = Ink(RGB(0, 0, 0), 0.06)
             buttonFill = Ink(RGB(0, 0, 0), 0.06)
-            shadow = 0.12
+            shadow = Design.Shadow.hoverCard.opacity
         }
     }
 }

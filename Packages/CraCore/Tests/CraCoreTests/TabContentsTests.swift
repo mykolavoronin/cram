@@ -10,6 +10,29 @@ struct TabContentsTests {
          (id: c, title: "Trip", address: "chat://\(c.uuidString)")]
     }
 
+    @Test func aTabOfSeveralThingsIsOneRow() {
+        #expect(TabStack.isOneRow(panes: 3, folded: false, addButton: true))
+        #expect(TabStack.isOneRow(panes: 2, folded: true, addButton: false))
+        // Arc's row, a cell for each pane.
+        #expect(!TabStack.isOneRow(panes: 3, folded: false, addButton: false))
+        #expect(!TabStack.isOneRow(panes: 1, folded: false, addButton: true))
+    }
+
+    @Test func itsIconsLieOneBehindTheOther() {
+        let places = TabStack.places(5)
+        #expect(places.count == TabPill.icons)
+        #expect(places[0].center == TabStack.front && places[0].side == TabStack.card)
+        #expect(places[1].center.x > places[0].center.x && places[1].side < places[0].side)
+        #expect(places[0].lean > 0 && places[1].lean < 0)
+        // Each card stays inside the picture, its corners too.
+        for place in places {
+            let turn = abs(place.lean) * .pi / 180, half = place.side / 2 * CGFloat(cos(turn) + sin(turn))
+            #expect(place.center.x - half >= 0 && place.center.x + half <= TabStack.size.width)
+            #expect(place.center.y - half >= 0 && place.center.y + half <= TabStack.size.height)
+        }
+        #expect(TabStack.places(0).isEmpty)
+    }
+
     @Test func eachPaneIsAThingOfItsKind() {
         let list = TabContents.list(panes, split: nil, selected: a)
         #expect(list.map(\.kind) == [.page, .note, .chat])
