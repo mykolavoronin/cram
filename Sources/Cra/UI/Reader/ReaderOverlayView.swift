@@ -7,7 +7,7 @@ import WebKit
 /// a policy that loads nothing but pictures; a clicked link leaves Reader and opens in the tab (⌘-click: a new tab
 /// behind). The Aa button holds the reading settings, one set for the whole app (ReaderSettings).
 @MainActor
-final class ReaderOverlayView: NSView, WKNavigationDelegate, WKUIDelegate {
+final class ReaderOverlayView: NSView, WKNavigationDelegate, WKUIDelegate, ReadsAloud {
     let tabID: UUID
     let article: ReaderArticle
     private(set) var settings: ReaderSettings
