@@ -317,8 +317,8 @@ loads in the tab in front (`LibraryCommandBarPick`, scenario command-bar-pick-cl
 been looked at.
 
 Cra's own, not in Arc (GitHub #971, after Dia, Victor 30 Nov 2026): Settings ▸ Tabs ▸ "Open folders on cards", off by
-default, puts an open folder and its rows on a rounded card in Dia 1.58.1's own colours (white 12 % on dark spaces,
-black 7 % on light ones, a 10 % hairline edge, no shadow, 10 pt corners, measured on a running Dia 30 Nov 2026); a folder
+default, puts an open folder and its rows on a rounded card in Dia 1.58.1's own colours (white 12 % on dark spaces, black 7 % on light
+ones, since 25 Dec 2026 Dia 1.59's 10 % and 5 % with a half-point edge at 15 %, `GroupColor.sidebarTones`, no shadow, 10 pt corners, measured on a running Dia 30 Nov 2026); a folder
 open inside it gets a card of its own that starts where its parent's rows start their fill, a level (20 pt) further in,
 and ends a pad inside it on the right, as Dia's group inside a group does (`SidebarFolderCards`). A Tidy Tabs group sits
 on a card too, its tabs one level in, behind the folder glyph; a click on its header opens or closes it as one on a
@@ -338,7 +338,8 @@ with no color of its own draws the nearest color around it and follows it, and a
 Dia; a second click on a group's own color removes it, which Dia has no way to do. Every swatch, box and name is
 measured on a running Dia 1.59 in a dark and a light appearance and drawn in Display P3, as Dia draws it: a box is the
 color's own tone laid over the space at its own share, about 15 % on a dark space and 12 to 19 % on a light one
-(`GroupColor.look`). Dia's look of a swatch under the pointer is not built. After the 8, Cra's own ring (Victor,
+(`GroupColor.look`). In the sidebar a colored card on a dark space takes two thirds of that share and its name is lightened
+until it reads, so no card outweighs the open tab (`GroupColor.sidebarTones`). Dia's look of a swatch under the pointer is not built. After the 8, Cra's own ring (Victor,
 Discussion #915) closes the menu and opens a picker beside the group: a Back button to the menu, a saturation and
 brightness square over a hue strip, the color's Display P3 hex, which takes one typed, More Colors… for the macOS color
 panel, and under Recent the last 3 custom colors picked, newest first, the group's own first and ringed

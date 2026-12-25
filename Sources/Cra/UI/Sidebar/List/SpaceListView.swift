@@ -1662,8 +1662,8 @@ final class SpaceListView: NSView, NSDraggingSource {
     }
 
     /// Dia 1.58.1's own colours for an open tab group (BoostBrowser_TabUI's asset catalog, measured on a running Dia
-    /// on 30 Nov 2026): TabGroupNeutralBackgroundEmphasized, white 12 % over a dark space and black 7 % over a light
-    /// one. The edge is Elena's Dia screenshots' (25 Dec 2026): half a point, black 15 % (white on a dark space). No shadow: Dia's card lies flat. A group's
+    /// on 30 Nov 2026): TabGroupNeutralBackgroundEmphasized, white 10 % over a dark space and black 5 % over a light
+    /// one (GroupColor.sidebarTones). The edge is Elena's Dia screenshots' (25 Dec 2026): half a point, black 15 % (white on a dark space). No shadow: Dia's card lies flat. A group's
     /// color fills it with its own tone instead. The fill is the color's box (GroupColor), neutral's too.
     static func paintCard(_ layer: CALayer, dark: Bool, color: GroupColor) {
         layer.backgroundColor = color.boxFill(dark: dark).cgColor
