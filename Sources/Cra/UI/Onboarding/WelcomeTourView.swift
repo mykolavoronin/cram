@@ -117,8 +117,9 @@ private enum TourPlace {
     static let recentsTitle: CGFloat = 136
     static let search = CGPoint(x: inset + side - 14, y: 21)
     static let clear = CGPoint(x: inset + side - 25, y: recentsTitle + 12)
-    static let panes = CGRect(x: inset + side + inset, y: inset, width: WelcomeWindow.demo.width - side - 3 * inset,
-                              height: WelcomeWindow.demo.height - 2 * inset)
+    static let panes = CGRect(x: inset + side + inset, y: WelcomeLook.demoMargin,
+                              width: WelcomeWindow.demo.width - side - 2 * inset - WelcomeLook.demoMargin,
+                              height: WelcomeWindow.demo.height - 2 * WelcomeLook.demoMargin)
     static let ask = CGPoint(x: panes.maxX - 25, y: panes.maxY - 27)
     static let pointerStart = CGPoint(x: 330, y: 350)
 
@@ -332,7 +333,7 @@ private struct TourPanes: View {
     let ask: () -> Void
 
     var body: some View {
-        let gap: CGFloat = 7
+        let gap = WelcomeLook.demoMargin
         let two = chapter == .chat || chapter == .together && tried
         let half = (TourPlace.panes.width - gap) / 2
         HStack(spacing: two ? gap : 0) {
@@ -346,7 +347,7 @@ private struct TourPanes: View {
     }
 
     private func pane(@ViewBuilder _ content: () -> some View) -> some View {
-        let shape = RoundedRectangle(cornerRadius: WelcomeLook.demoRowCorner, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: WelcomeLook.demoPaneCorner, style: .continuous)
         return content()
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .background(shape.fill(c.background))
@@ -365,7 +366,7 @@ private struct TourPanes: View {
     private var lisbon: some View {
         VStack(alignment: .leading, spacing: 12) {
             TourHouses().frame(height: 92)
-                .clipShape(RoundedRectangle(cornerRadius: Design.Radius.pageCard, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: Design.Radius.dialogButton, style: .continuous))
             words(L10n.tr("Three days in Lisbon"),
                   [L10n.tr("Alfama on foot, the tile museum, then the ferry to Cacilhas for dinner."), L10n.tr("Hotel check-in is from noon.")])
         }
@@ -440,15 +441,15 @@ private struct TourChat: View {
                 Button(action: ask) {
                     Image(systemName: "arrow.up").font(.system(size: WelcomeLook.demoSmall, weight: .bold)).foregroundStyle(c.primaryText)
                         .frame(width: 24, height: 24)
-                        .background(RoundedRectangle(cornerRadius: WelcomeLook.demoRowCorner, style: .continuous).fill(c.primaryFill))
+                        .background(RoundedRectangle(cornerRadius: Design.Radius.dialogButton, style: .continuous).fill(c.primaryFill))
                 }
                 .buttonStyle(.plain)
                 .disabled(tried)
                 .accessibilityLabel(L10n.tr("Ask"))
             }
             .padding(8)
-            .overlay(RoundedRectangle(cornerRadius: WelcomeLook.demoCorner, style: .continuous).strokeBorder(c.rowBorder, lineWidth: 1))
-            .modifier(Nudge(on: !tried, corner: WelcomeLook.demoCorner, colour: accent))
+            .overlay(RoundedRectangle(cornerRadius: WelcomeLook.demoRowCorner, style: .continuous).strokeBorder(c.rowBorder, lineWidth: 1))
+            .modifier(Nudge(on: !tried, corner: WelcomeLook.demoRowCorner, colour: accent))
         }
         .font(.system(size: WelcomeLook.demoText))
         .fixedSize(horizontal: false, vertical: false)

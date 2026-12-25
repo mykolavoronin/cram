@@ -154,13 +154,16 @@ public enum WelcomeLook {
     public static let ringWidth: CGFloat = 2
     public static let ringGap: CGFloat = 3
 
-    /// The small browser in the tour.
-    public static let demoCorner: CGFloat = 12
-    public static let demoRowCorner: CGFloat = 8
+    /// The small browser in the tour, with the app's own corners and text (Design; docs/design-system.md).
+    public static let demoCorner: CGFloat = Design.Radius.window
+    public static let demoPaneCorner: CGFloat = Design.Radius.pageCard
+    /// The panes' room inside the window, and between two of them.
+    public static let demoMargin: CGFloat = 5
+    public static let demoRowCorner: CGFloat = Design.Radius.tile
     public static let demoRow: CGFloat = 30
     public static let demoSide: CGFloat = 150
-    public static let demoText: CGFloat = 12.5
-    public static let demoSmall: CGFloat = 11
+    public static let demoText: CGFloat = Design.TypeSize.tooltip
+    public static let demoSmall: CGFloat = Design.TypeSize.caption
     public static let demoTitle: CGFloat = 20
     public static let demoBubble: CGFloat = 13
     public static let demoIcon: CGFloat = 9
