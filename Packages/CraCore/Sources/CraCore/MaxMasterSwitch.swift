@@ -57,6 +57,7 @@ public enum MaxMasterSwitch {
         case .signedOut: return L10n.tr("\(name) is signed out. Sign in to it in Terminal.")
         case .usageLimit: return L10n.tr("\(name) has reached its usage limit.")
         case .outdated: return L10n.tr("This version of \(name) is too old. Update it in Terminal.")
+        case .modelUnavailable: return L10n.tr("\(name) can’t use this model. Choose another one.")
         case .timedOut: return L10n.tr("\(name) took too long to answer.")
         case .failed: return L10n.tr("\(name) couldn’t answer the last request.")
         }
