@@ -27,7 +27,8 @@ extension MCPAgentInstaller {
 
     /// The development build adds itself as "cra-dev", next to the installed Cra.
     var entry: MCPServerEntry {
-        MCPServerEntry(name: Bundle.main.bundleIdentifier == "dk.kildahl.cra.dev" ? "cra-dev" : "cra",
+        MCPServerEntry(name: Bundle.main.object(forInfoDictionaryKey: "CraDataFolder") != nil ? "cram-test"
+                           : Bundle.main.bundleIdentifier == "dk.kildahl.cra.dev" ? "cra-dev" : "cra",
                        command: Bundle.main.executablePath ?? "",
                        args: ["--mcp", AppPaths.file("mcp.sock").path])
     }
