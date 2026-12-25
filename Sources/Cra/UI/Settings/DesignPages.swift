@@ -34,6 +34,11 @@ struct DesignAddressBarPage: View {
                 SettingsSwitchRow("Show the Reader button",
                                   detail: L10n.tr("A Reader button on article pages. \(KeyBindingRegistry.shared.action("readerMode")?.primary?.display ?? "⌥⌘R") opens Reader either way."),
                                   isOn: $store.settings.showReaderButton) { SettingsArt.readerButton }
+                SettingsCardDivider()
+                // Not in Arc, after Dia: off, Arc's Add Split View button is back.
+                SettingsSwitchRow("Show the Add button",
+                                  detail: "Adds a page, note, easel or open tab beside the page.",
+                                  isOn: $store.settings.showAddButton) { SettingsArt.addButton }
                 // Arc's Advanced ▸ "Show full URL when Toolbar is enabled", only while the toolbar is on.
                 if SettingsGate.toolbarFullURL.isOpen(gate) {
                     SettingsCardDivider()

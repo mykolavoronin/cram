@@ -2381,6 +2381,8 @@ final class BrowserManager: NSObject, @preconcurrency CraBrowserDelegate, WebKit
         case .skip(let seconds): return seekMedia(id, by: seconds, to: nil)
         case .seek(let seconds): return seekMedia(id, by: 0, to: seconds)
         case .refreshMedia: return refreshMediaInfo(id)
+        // A hover card asks for the song itself, whichever player is chosen (AppCardReader).
+        case .readMedia: return refreshMediaInfo(id, asked: true)
         case .call(let button):
             // The page's own handler (Meet's mute and camera), as Arc's call buttons run it; the card
             // follows what the page then tells its media session (browserDidChangeMediaSessionCall).
@@ -2589,8 +2591,9 @@ final class BrowserManager: NSObject, @preconcurrency CraBrowserDelegate, WebKit
 
     /// Reads the page's media session and playing media element in PageScript's isolated world (every engine),
     /// and starts loading the artwork the island shows through the page's own network (NowPlayingArtwork).
-    func refreshMediaInfo(_ id: UUID) {
-        guard readsMedia, let browser = runtimes[id]?.browser else { return }
+    /// `asked`: a card that shows the song wants it, whichever player is chosen.
+    func refreshMediaInfo(_ id: UUID, asked: Bool = false) {
+        guard readsMedia || asked, let browser = runtimes[id]?.browser else { return }
         browser.evaluate(inIsolatedWorld: PageScript.world, params: Self.evaluateParams(NowPlayingMedia.script, userGesture: false)) { [weak self] result, _ in
             DispatchQueue.main.async {
                 guard let self, let np = self.nowPlaying, np.entries.contains(where: { $0.id == id }) else { return }
@@ -2659,6 +2662,13 @@ final class BrowserManager: NSObject, @preconcurrency CraBrowserDelegate, WebKit
 
     static func jsonObjectString(_ object: [String: Any]) -> String {
         String(data: try! JSONSerialization.data(withJSONObject: object), encoding: .utf8)!
+    }
+
+    /// A script's answer from a page, in the isolated world; it isn't a click of the person's.
+    static func ask(_ browser: CraBrowser, _ js: String, then: @escaping (String?) -> Void) {
+        browser.evaluate(inIsolatedWorld: PageScript.world, params: evaluateParams(js, userGesture: false)) { result, _ in
+            DispatchQueue.main.async { then(stringResult(result)) }
+        }
     }
 
     private static func evaluateParams(_ js: String, userGesture: Bool) -> String {

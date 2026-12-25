@@ -89,6 +89,14 @@ final class CombineDropPreview: NSView {
     required init?(coder: NSCoder) { fatalError() }
 }
 
+final class AddSlotView: NSView {
+    private(set) var left = false
+    func leave() {
+        left = true
+        removeFromSuperview()
+    }
+}
+
 @MainActor
 final class FavoritePreviewCard {
     static let shared = FavoritePreviewCard()
@@ -127,6 +135,7 @@ final class SpaceListView {
     func placeGlowSpill(for row: SidebarRowView, fill: CGRect, corner: CGFloat, look: SelectedTabLook, strength: Double) { spill = strength }
     func hideGlowSpill(for row: SidebarRowView) { spill = nil }
     func debugGlowSpill(for row: SidebarRowView) -> Double? { spill.flatMap { $0 > 0 ? $0 : nil } }
+    func addSlotView(for row: SidebarRowView) -> AddSlotView? { AddSlotView(frame: .zero) }
     func takeSelectionGlass() -> SidebarControlGlass { SidebarControlGlass() }
     func returnSelectionGlass(_ glass: SidebarControlGlass) {}
     func depth(of key: RowKey) -> Int { 0 }
@@ -203,6 +212,23 @@ private func testSplitPreviewUsesRowFill() {
     expect(preview?.superview === row && preview?.leading == true, "crossing the middle moves the existing preview")
     row.applyDecor(DropDecor(), animated: false)
     expect(preview?.superview == nil, "leaving the target removes the preview")
+}
+
+/// On cards a row that a tab rests on takes it in a slot, over 60 % of the open tab's fill (SidebarAddSlot).
+@MainActor
+private func testARowTakesADraggedTabInASlot() {
+    let colors = SidebarColors(darkPalette(), glow: .full)
+    // The row holds its list weakly, and the list makes the slot.
+    let host = makeRowHost(colors: colors, rowY: 200), row = host.row
+    defer { withExtendedLifetime(host) {} }
+    row.applyDecor(DropDecor(addSlot: true), animated: false)
+    let slot = row.subviews.compactMap { $0 as? AddSlotView }.first
+    expect(slot?.frame == row.fillRect, "the slot's view keeps the tab's vertical margins")
+    let alpha = fillLayer(of: row).backgroundColor?.alpha ?? 0
+    expect(abs(alpha - colors.selectedFill.alphaComponent * SidebarAddSlot.rowFill) < 0.01, "the row lights up at 60 % of the open tab's fill")
+    row.applyDecor(DropDecor(), animated: false)
+    expect(slot?.left == true && slot?.superview == nil, "the slot leaves with the drag")
+    expect(fillLayer(of: row).backgroundColor?.alpha == 0, "and so does the light")
 }
 
 /// The row a drag rests on takes the light and blinks it twice before it opens (SidebarSpring, #2320).
@@ -544,6 +570,7 @@ struct SidebarRowLayersTests {
     static func main() {
         _ = NSApplication.shared
         testSplitPreviewUsesRowFill()
+        testARowTakesADraggedTabInASlot()
         testRestingDragLightsAndBlinksTheRow()
         testARowsIconsLeaveADraggedFileToTheList()
         testUnselectedRowAttachesNoShadowOrHairlineLayers()

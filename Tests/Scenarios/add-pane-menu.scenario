@@ -1,0 +1,24 @@
+# The toolbar's Add button (after Dia's; not in Arc) in Add Split View's place: its menu puts a new note beside the page,
+# and the setting brings Arc's button back.
+budget rss=900 stalls50=20
+seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true, "showToolbar": true}
+wait 2
+cra://debug?activate=1
+cra://open?url=${ORIGIN}/reader-article.html
+wait 2
+cra://debug?showAddButton=on
+wait 0.5
+cra://debug?toolbarItems=on
+expect-log toolbar items on: (.* )?siteControls add$
+cra://debug?addMenu=open
+expect-log add menu open: Page\|Note
+cra://debug?addMenu=Note
+expect-log add menu Note: picked$
+wait 1.5
+cra://debug?note=type:Beside&as=pane
+expect-log note pane: title=Beside text=Beside$
+cra://debug?showAddButton=off
+wait 0.5
+cra://action/newTab
+cra://dismiss
+reject-log fault:

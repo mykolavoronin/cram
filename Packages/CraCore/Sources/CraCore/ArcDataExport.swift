@@ -34,7 +34,7 @@ public enum ArcDataExport {
         func links(in id: UUID, current: Bool = false) -> [String] {
             children(id).flatMap { item -> [String] in
                 if item.isSplit { return links(in: item.id, current: current) }
-                guard let tab = item.tab, !item.isEmptyTab, Easel.id(fromURL: tab.url) == nil else { return [] }
+                guard let tab = item.tab, !item.isEmptyTab, Easel.id(fromURL: tab.url) == nil, Note.id(fromURL: tab.url) == nil else { return [] }
                 let url = current || tab.savedURL.isEmpty ? tab.url : tab.savedURL
                 return url.isEmpty ? [] : [url]
             }

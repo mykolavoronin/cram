@@ -280,6 +280,10 @@ extension KeyBindingRegistry {
             // Arc: File ▸ New Easel ⌃⇧E.
             KeyAction(id: "newEasel", name: L10n.key("New Easel"), section: .file, shortcuts: [Shortcut("e", [.control, .shift])],
                       triggers: ["easel", "whiteboard", "canvas", "draw"]),
+            // Arc's own New Note key, from before 1.172 took its Notes away; Dia has them again. No menu row: Arc's
+            // File menu is pinned (#279).
+            KeyAction(id: "newNote", name: L10n.key("New Note"), section: .none, shortcuts: [Shortcut("n", [.control, .shift])],
+                      triggers: ["note", "write", "checklist", "todo"], symbol: Note.symbol),
             KeyAction(id: "closeWindow", name: L10n.key("Close Window"), section: .file, shortcuts: [Shortcut("w", cmdShift)], inCommandBar: false),
             KeyAction(id: "closeTab", name: L10n.key("Close Tab"), section: .file, shortcuts: [Shortcut("w", cmd)], triggers: ["close", "archive tab"]),
             // Arc: File ▸ Share…, the system's share list for the page (#279).
@@ -399,6 +403,8 @@ extension KeyBindingRegistry {
             // Arc's Spaces menu (Arc 1.171 over AX): Edit Theme… and Rename Space, where Cra had one Edit Space… sheet. Edit
             // Theme… keeps that sheet's words, so "emoji" and "edit space" still find the way in.
             KeyAction(id: "editTheme", name: L10n.key("Edit Theme…"), section: .spaces, shortcuts: [], triggers: ["theme", "color", "emoji", "edit space"]),
+            // Not in Arc, after arc.net's theme control: nine colors and a knob for how much (SpaceColorDial).
+            KeyAction(id: "spaceColor", name: L10n.key("Space Color…"), section: .spaces, shortcuts: [], triggers: ["space color", "tint", "intensity"]),
             KeyAction(id: "renameSpace", name: L10n.key("Rename Space"), section: .spaces, shortcuts: [], triggers: ["rename space", "space name", "edit space"]),
             KeyAction(id: "changeProfile", name: L10n.key("Change Profile"), section: .spaces, shortcuts: [], triggers: ["profile", "change profile", "set profile"]),
             KeyAction(id: "deleteSpace", name: L10n.key("Delete Space…"), section: .spaces, shortcuts: [], triggers: ["delete space", "remove space"]),

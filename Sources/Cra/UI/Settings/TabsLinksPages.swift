@@ -152,6 +152,11 @@ struct BehaviorPage: View {
                     Button(L10n.tr("Air Traffic Control…")) { showsAirTrafficControl = true }
                 }
                 SettingsCardDivider()
+                // Not in Arc, after Dia's Link Rules (LinkRuleSuggestion): on by default.
+                SettingsToggleRow("Suggest rules when you move tabs",
+                                  detail: "Moving a site’s tab to another space offers to always open it there.",
+                                  isOn: $store.settings.suggestLinkRules)
+                SettingsCardDivider()
                 // Not in Arc (GitHub #1103): the sites a profile let open email and other links.
                 SettingsPlainRow("Websites that open links",
                                  detail: "Sites like Gmail that open email links instead of an app.") {

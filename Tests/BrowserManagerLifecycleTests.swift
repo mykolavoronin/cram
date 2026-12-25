@@ -4404,13 +4404,15 @@ enum BrowserManagerLifecycleTests {
         manager.nowPlaying = np
         let a = store.createTab(url: "https://example.test/music").id, b = store.createTab(url: "https://example.test/b").id
         let ra = manager.ensureRuntime(for: a)!
-        _ = manager.ensureRuntime(for: b)
+        let rb = manager.ensureRuntime(for: b)!
         let mediaScript = "navigator.mediaSession ? navigator.mediaSession.metadata"
         ra.browser.isAudible = true
         manager.browser(ra.browser, didChangeAudible: true)
         manager.show(b, focus: false)
         manager.performNowPlaying(a, .refreshMedia)
         expect(!ra.browser.lastIsolatedParams.contains(mediaScript), "Arc's cards never read the page's media session")
+        manager.performNowPlaying(b, .readMedia)
+        expect(rb.browser.lastIsolatedParams.contains(mediaScript), "a hover card asks its own tab for the song under Arc's cards too")
 
         store.settings.nowPlayingStyle = .island
         manager.performNowPlaying(a, .refreshMedia)

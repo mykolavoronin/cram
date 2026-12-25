@@ -861,6 +861,7 @@ extension AppDelegate {
         // rowEnds:1 logs how the row fades at its ends (#2320),
         // press:<pt> presses the pad that far right of its centre (#754), and
         // log "theme editor pad <n>: wheel=… key=…" (#632).
+        if let step = dict["spaceDial"] { main.debugSpaceDial(step); return true }
         if let step = dict["themeEditor"] {
             let parts = step.split(separator: ":").map(String.init)
             // themeEditor=at:<y>: opened by a click <y> pt below the window's top (#942).

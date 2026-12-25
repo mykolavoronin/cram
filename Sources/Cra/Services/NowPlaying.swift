@@ -39,7 +39,7 @@ final class NowPlaying {
     /// `skip` moves the media by seconds (negative: back), `seek` puts it at seconds from the start, and
     /// `refreshMedia` reads the page's media session again (the island player).
     /// `call` runs one of the call's buttons through the page's media session handler (#1054).
-    enum Action { case togglePlayback, previous, next, toggleMute, dismiss, show, pictureInPicture, setVolume(Double), skip(Double), seek(Double), refreshMedia, call(PlayerCall.Button) }
+    enum Action { case togglePlayback, previous, next, toggleMute, dismiss, show, pictureInPicture, setVolume(Double), skip(Double), seek(Double), refreshMedia, readMedia, call(PlayerCall.Button) }
 
     var entries: [Entry] = [] { didSet { settleCards() } }
     /// Tabs in the window's panes, and tabs whose video is in Picture in Picture: no card.

@@ -10,6 +10,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
     unowned let app: AppDelegate
     /// Back and Forward's history menu (#416).
     let backForwardMenu = SidebarCreationMenuController()
+    let tabCard = TabCardController()
     var store: SidebarStore { app.store }
     let sidebarUI = SidebarUIState()
     let sidebarActions = SidebarActions()
@@ -413,7 +414,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
             guard let self else { return }
             self.pageWindowsFollowLive = false
             if let sel = self.selectedTabID, let split = self.store.splitContaining(sel) {
-                self.store.setSplitWidthFactors(split.id, factors.mapValues { Double($0) })
+                let shown = factors.mapValues { Double($0) }
+                self.store.setSplitWidthFactors(split.id, split.split?.widthFactors(resized: shown, panes: self.store.paneTabIDs(for: sel)) ?? shown)
             }
         }
         shell.onStacksResizeEnded = { [weak self] stacks in
@@ -933,6 +935,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
             peek.browser?.goForward()
             peek.focusPage()
         }
+        sidebarActions.showAddMenu = { [weak self] anchor in self?.showAddMenu(from: anchor) }
         sidebarActions.showBackForwardMenu = { [weak self] tab, direction, anchor in
             self?.showBackForwardMenu(tab: tab, direction: direction, anchor: anchor)
         }
@@ -970,6 +973,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
         sidebarActions.changeSpaceIcon = { [weak self] s, anchor in self?.showSpaceIconPicker(space: s, anchor: anchor) }
         sidebarActions.renameSpace = { [weak self] s in self?.showRenameSpaceDialog(space: s) }
         sidebarActions.editSpaceTheme = { [weak self] s in self?.showSpaceStyleEditor(space: s) }
+        sidebarActions.spaceColor = { [weak self] s in self?.showSpaceColorDial(space: s, click: StyleEditorPanel.clickPoint()) }
         sidebarActions.editSpaceThemeBeside = { [weak self] s, card, brush in self?.showSpaceStyleEditor(space: s, beside: card, opener: brush) }
         sidebarActions.pageEngine = { [weak self] id in
             guard let self, let tab = store.item(id)?.tab else { return nil }
@@ -1067,6 +1071,9 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
         }
         sidebarActions.toggleReader = { [weak self] id in self?.toggleReader(id) }
         sidebarActions.closePane = { [weak self] id in self?.closeSplitPane(id) }
+        sidebarActions.minimizePane = { [weak self] id in self?.minimizeSplitPane(id) }
+        sidebarActions.restorePane = { [weak self] id in self?.restoreSplitPane(id) }
+        sidebarActions.showTabCard = { [weak self] view in self?.showTabCard(from: view) }
         sidebarActions.separatePane = { [weak self] id in self?.separatePane(id) }
         sidebarActions.applySplitLayout = { [weak self] preset, id in self?.applySplitLayout(preset, main: id) }
         sidebarActions.swapPanes = { [weak self] a, b in self?.swapSplitPanes(a, b) }
@@ -1197,6 +1204,10 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
             ExtensionSidePanelController.route(request, tab: tab, app: app)
         }
         browsers.nowPlaying = sidebarUI.nowPlaying
+        sidebarUI.askPage = { [weak self] id, script, done in
+            guard let browser = self?.app.runtime(for: id)?.browser else { return done(nil) }
+            BrowserManager.ask(browser, script, then: done)
+        }
         sidebarUI.nowPlaying.perform = { [weak self] id, action in
             guard let self else { return }
             switch action {
@@ -1384,7 +1395,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
     /// one, with the command bar ready to fill it.
     func addSplitPane() {
         guard let current = selectedTabID else { openCommandBar(.newTab); return }
-        if store.paneTabIDs(for: current).count >= store.splitPaneLimit {
+        if !store.takesPane(current) {
             showToast(L10n.tr("Cannot Add New Pane"))
             return
         }
@@ -1447,7 +1458,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
     func openTabInSplit(_ id: UUID) {
         guard let current = selectedTabID, current != id, store.item(current)?.isEmptyTab == false else { return }
         if store.paneTabIDs(for: current).contains(id) { store.selectTab(id, window: windowID); return }
-        guard store.paneTabIDs(for: current).count < store.splitPaneLimit else { showToast(L10n.tr("Cannot Add New Pane")); return }
+        guard store.takesPane(current) else { showToast(L10n.tr("Cannot Add New Pane")); return }
         let split = store.splitContaining(current).map { sp in store.addToSplit(sp.id, tabID: id, at: nil); return store.item(sp.id) }
             ?? store.createSplit(with: [current, id], at: current)
         store.selectTab(split.flatMap { store.paneID(for: id, in: $0) } ?? id, window: windowID)
@@ -1519,7 +1530,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
 
     func cycleSplitPane(_ delta: Int) {
         guard let current = selectedTabID else { return }
-        let panes = store.paneTabIDs(for: current)
+        let panes = store.shownPaneTabIDs(for: current)
         guard panes.count > 1, let idx = panes.firstIndex(of: current) else { return }
         let n = panes.count
         store.selectTab(panes[((idx + delta) % n + n) % n])
