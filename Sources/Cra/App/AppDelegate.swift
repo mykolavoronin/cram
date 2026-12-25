@@ -3654,6 +3654,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             let window = useNormalWindow()
             openExtensionPage(page, window: window.windowID, profile: profile, singleton: true)
             window.showWindow(nil)
+        case "fillFromApplePasswords": fillFromApplePasswords()
+        case "openApplePasswords": openApplePasswords()
+        case "setUpVerificationCode": setUpVerificationCode()
         case "clearSiteData": main.currentBrowser?.clearSiteDataAndReload(.siteData)
         // View ▸ Stop Loading while an agent's pill is up in the window: its Take Over (AgentPill).
         case "stop": if !main.takeOverFromAgent() { main.currentBrowser?.stopLoading() }

@@ -1385,6 +1385,16 @@ extension AppDelegate {
             }
             return true
         }
+        // passwordsKey=<label>: the key in the front page's sign-in field (debugPasswordsKey).
+        if let label = dict["passwordsKey"] {
+            debugPasswordsKey(label)
+            return true
+        }
+        // passwordsKeyPress=<label>: a press of that key where it offers Apple's extension (debugPressPasswordsKey).
+        if let label = dict["passwordsKeyPress"] {
+            debugPressPasswordsKey(label)
+            return true
+        }
         // webAppLaunch=<label>: how many browser windows are on screen, and whether a web app's launch holds them
         // back (#2072).
         if let label = dict["webAppLaunch"] {
