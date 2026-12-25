@@ -198,6 +198,10 @@ public struct AutopilotPolicy: Equatable, Sendable {
     /// A page a run or a schedule can start on.
     public static func canStart(on url: String) -> Bool { isWeb(url) }
 
+    /// Which of a tab's panes a saved prompt starts on, by their addresses with the focused pane's first: that one, or with the
+    /// focus in a chat, a note or an empty pane the web page beside it. Nil when there is none.
+    public static func startPage(of panes: [String]) -> Int? { panes.firstIndex(where: canStart) }
+
     static func isWeb(_ url: String) -> Bool {
         guard let u = URL(string: url), let scheme = u.scheme?.lowercased(), u.host()?.isEmpty == false else { return false }
         return scheme == "http" || scheme == "https"

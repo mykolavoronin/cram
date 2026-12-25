@@ -20,6 +20,8 @@ expect-log autopilot off: on=0 active=0 asks=0 question="" schedules=0 prompts=0
 
 # On: it opens a part of the page and types by itself, then asks before Send. No is no.
 cra://debug?autopilot=setting:on
+# In another app until a result is opened below: what ends meanwhile is news.
+cra://debug?autopilot=looking:off
 cra://debug?autopilot=open&label=on
 expect-log autopilot page on: title="Put Autopilot to work" offers=0 card=0 problem=0 picture=1
 cra://debug?autopilot=write:click Show more ; fill Name = Ada ; click Send message ; done Finished here
@@ -69,7 +71,7 @@ cra://debug?autopilot=write:fill Password = hunter2 ; done Looked
 cra://debug?autopilot=settled&label=password
 expect-log autopilot password run: outcome=done problem=none answer="Looked" steps=0 allowed=0
 
-# Stop ends a run while it asks.
+# Stop ends a run while it asks. The focus is in the last task's chat, so the prompt starts on the page beside it.
 cra://debug?autopilot=runPrompt
 cra://debug?autopilot=settled&label=stopping
 expect-log autopilot stopping: on=1 active=1 asks=1
@@ -89,6 +91,7 @@ expect-log autopilot scheduled run: outcome=done problem=none answer="Read it" s
 # The task has a pinned tab: a dot and the answer under its name until it is opened, then when it runs next.
 cra://debug?autopilot=repeatTab&label=news
 expect-log autopilot repeat news: tab=1 pinned=1 dot=1 mark=news line="Read it" page=0
+cra://debug?autopilot=looking:on
 cra://debug?autopilot=openRepeat
 wait 1
 cra://debug?autopilot=repeatTab&label=opened
