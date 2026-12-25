@@ -10,6 +10,8 @@ final class AutopilotWindow {
     private var panel: NSPanel?
     private let state = AutopilotWindowState()
     var isVisible: Bool { panel?.isVisible == true }
+    /// A schedule is being written.
+    var isScheduling: Bool { state.schedule != nil }
 
     func show(run: UUID? = nil) {
         if let run {

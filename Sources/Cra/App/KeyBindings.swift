@@ -304,6 +304,8 @@ extension KeyBindingRegistry {
             // results has a menu item in Window as well: one nobody can find is one nobody can stop.
             KeyAction(id: AutopilotCommand.start, name: L10n.key("Autopilot…"), section: .none, shortcuts: [],
                       triggers: ["agent", "do this for me", "fill form", "ai task"], symbol: AutopilotCommand.symbol),
+            KeyAction(id: AutopilotCommand.schedule, name: L10n.key("New Scheduled Task…"), section: .none, shortcuts: [],
+                      triggers: ["schedule", "every day", "every week", "recurring"], symbol: "calendar.badge.plus"),
             KeyAction(id: AutopilotCommand.tasks, name: L10n.key("Autopilot Tasks"), section: .window, shortcuts: [],
                       triggers: ["schedule", "scheduled tasks", "saved prompts", "automation"], symbol: "calendar.badge.clock"),
             KeyAction(id: "print", name: L10n.key("Print"), section: .file, shortcuts: [Shortcut("p", cmd)]),

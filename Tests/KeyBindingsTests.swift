@@ -209,6 +209,8 @@ enum KeyBindingsTests {
     @MainActor
     static func autopilotCommands(_ registry: KeyBindingRegistry) {
         expect(registry.action(AutopilotCommand.start)?.inCommandBar == true, "Autopilot has its command")
+        let schedule = registry.action(AutopilotCommand.schedule)
+        expect(schedule?.inCommandBar == true && schedule?.triggers.contains("schedule") == true, "a new schedule has its command")
         let tasks = registry.action(AutopilotCommand.tasks)
         expect(tasks?.section == .window && tasks?.triggers.contains("schedule") == true, "Autopilot Tasks is in Window, found by schedule")
     }

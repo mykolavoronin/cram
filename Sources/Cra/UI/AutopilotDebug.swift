@@ -15,6 +15,7 @@ enum AutopilotDebug {
 ///   daily:<url>|<script>   a daily schedule at 0:00; runSchedule is Run Now on every schedule; removeSchedules drops them
 ///   save:<script>    a saved prompt named "Fixture prompt"; runPrompt runs it as the command bar does
 ///   stop             Stop on every run
+///   newSchedule      New Scheduled Task…, as from the command bar
 ///   window           the Autopilot Tasks window
 ///   settled          waits until nothing runs or a question is open, then state
 ///   state            "autopilot <label>: on= active= asks= question= schedules= prompts= runs= unread= told=", then the latest run:
@@ -37,11 +38,12 @@ extension MainWindowController {
         case "removeSchedules": service.library.schedules.forEach { service.removeSchedule($0.id) }
         case "runPrompt": service.library.prompts.first.map { runSavedPrompt($0.id) }
         case "stop": service.stopAll()
+        case "newSchedule": scheduleAutopilot()
         case "window": AutopilotWindow.shared.show()
         case "settled": settle(service, label: label, tries: 300)
         case "state":
             let library = service.library
-            CraLog.note("autopilot \(label): on=\(service.isOn ? 1 : 0) active=\(service.active.count) asks=\(service.asks.count) question=\"\(service.asks.first?.title ?? "")\" schedules=\(library.schedules.count) prompts=\(library.prompts.count) runs=\(library.runs.count) unread=\(library.unread) told=\(AutopilotDebug.ended.count) window=\(AutopilotWindow.shared.isVisible ? 1 : 0)")
+            CraLog.note("autopilot \(label): on=\(service.isOn ? 1 : 0) active=\(service.active.count) asks=\(service.asks.count) question=\"\(service.asks.first?.title ?? "")\" schedules=\(library.schedules.count) prompts=\(library.prompts.count) runs=\(library.runs.count) unread=\(library.unread) told=\(AutopilotDebug.ended.count) window=\(AutopilotWindow.shared.isVisible ? 1 : 0) scheduling=\(AutopilotWindow.shared.isScheduling ? 1 : 0)")
             if let run = library.runs.last {
                 CraLog.note("autopilot \(label) run: outcome=\(run.outcome?.rawValue ?? "none") problem=\(run.problem?.rawValue ?? "none") answer=\"\(run.answer)\" steps=\(run.steps.count) allowed=\(run.approvedSteps.count)")
             }

@@ -453,6 +453,7 @@ enum ShortcutDescriptions {
         "print": L10n.key("Print the page."),
         "installApp": L10n.key("Make the page an app of its own, with its own window and Dock icon."),
         "autopilot": L10n.key("Describe a task and have an AI tool do it in the tab, step by step."),
+        "autopilotSchedule": L10n.key("Have an AI tool do a task once, every day or every week."),
         "autopilotTasks": L10n.key("See scheduled tasks, saved prompts, what is running and every result."),
         "notifyMe": L10n.key("Have Cra check the page now and then, and tell you when what you described shows up."),
         "copyURL": L10n.key("Copy the page’s URL."),

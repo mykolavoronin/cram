@@ -71,4 +71,9 @@ expect-log autopilot scheduled run: outcome=done problem=none answer="Read it" s
 cra://debug?autopilot=removeSchedules
 cra://debug?autopilot=window
 cra://debug?autopilot=state&label=window
-expect-log autopilot window: .* schedules=0 .* window=1
+expect-log autopilot window: .* schedules=0 .* window=1 scheduling=0
+
+# New Scheduled Task… opens an empty schedule there.
+cra://debug?autopilot=newSchedule
+cra://debug?autopilot=state&label=new
+expect-log autopilot new: .* window=1 scheduling=1

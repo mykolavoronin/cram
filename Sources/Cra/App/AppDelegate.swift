@@ -3595,6 +3595,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         case "installApp": main.installPageAsApp()
         case PageWatchCommand.id: main.showNotifyMe()
         case AutopilotCommand.start: main.showAutopilot()
+        case AutopilotCommand.schedule: main.scheduleAutopilot()
         case AutopilotCommand.tasks: AutopilotWindow.shared.show()
         case let id where AutopilotCommand.prompt(in: id) != nil: AutopilotCommand.prompt(in: id).map(main.runSavedPrompt)
         case "captureFullPage": main.captureFullPage()

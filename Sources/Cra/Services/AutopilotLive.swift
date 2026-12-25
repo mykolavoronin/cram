@@ -149,6 +149,12 @@ extension MainWindowController {
         DispatchQueue.main.async { [weak self] in self?.presentAutopilot() }
     }
 
+    /// New Scheduled Task…: an empty schedule to fill in. It takes nothing from the page in front.
+    func scheduleAutopilot() {
+        guard AutopilotService.shared.isReady else { return app.showAutopilotSettings() }
+        AutopilotWindow.shared.edit(AutopilotScheduleDraft(space: isIncognito ? nil : focusedSpaceID))
+    }
+
     private func presentAutopilot() {
         guard let window, let content = window.contentView else { return }
         let start = autopilotStart
