@@ -266,7 +266,12 @@ with a provisioning profile, the way Chrome, Arc and Dia ship:
 | `keychain-access-groups` = `<team>.dk.kildahl.cra.webauthn` | Chromium's Touch ID passkeys, stored in Cra's keychain group. `engine/chromium/patches/webauthn-keychain-access-group.patch` derives the group from the app's `application-identifier` (Chromium's branding has no team ID). |
 | `com.apple.developer.web-browser.public-key-credential` | iCloud Keychain passkeys (Passwords app), through Chromium's own iCloud Keychain code. Managed: Apple must approve it. |
 
-One-time setup, as the Account Holder:
+One-time setup, as the Account Holder of an **organization's** Apple Developer account (Apple's page for the entitlement
+says so; an individual membership isn't enough). A fork needs its own: Apple grants it to one team's App ID, so
+`dk.kildahl.cra`'s approval doesn't carry over. Apple asks that the app names `http` and `https` in its Info.plist, offers a
+URL field, search or bookmarks at launch, and shows the pages people go to. See
+https://developer.apple.com/documentation/bundleresources/entitlements/com.apple.developer.web-browser.public-key-credential
+
 
 1. Request the entitlement for `dk.kildahl.cra` at
    https://developer.apple.com/contact/request/macos-browsers-passkeys/ (Account Holder
@@ -292,7 +297,9 @@ anyway (and skips `build.sh`'s CloudKit check too).
 
 The same managed entitlement opens Apple's iCloud Passwords extension: macOS starts its helper only for a browser on
 Apple's own list or one with the entitlement, and kills it in any other. A build without the entitlement doesn't link the
-helper's manifest (CraCore `ApplePasswords`). macOS's Passwords panel (Edit ▸ AutoFill ▸ Passwords…, the key in sign-in
+helper's manifest (CraCore `ApplePasswords`). A build with it needs no switch: the key in sign-in fields offers the extension
+once, opens its Web Store page and then its setup page (the 6-digit code), and goes where the extension is on, as that has
+its own list. macOS's Passwords panel (Edit ▸ AutoFill ▸ Passwords…, the key in sign-in
 fields, Fill from Apple Passwords…) needs no entitlement. macOS offers it in a page's password field only to an
 app LaunchServices knows as a browser, so not in scripts/dev.sh's CraDev, which claims no http links.
 

@@ -669,6 +669,9 @@ built release app with a test profile. Note anything that fails in the release's
     sidebar renames should show no code suggestions. Use a test account and keep codes out of recordings.
   - #188: the iCloud Passwords extension (Chrome Web Store) connects to the Passwords app: it asks for the
     6-digit code, then fills a saved password. Needs the user's iCloud account.
+    In a profile without it, the key at the end of a sign-in field offers it: Get Extension opens its Web Store page, its
+    setup page opens by itself once it is added and asks for the code (not a blank page), and the key is gone from sign-in
+    fields. Check whether it offers to save a new login. Needs the signed build.
   - Apple Passwords, in a scripts/build.sh app (macOS fills password fields only in an app it knows as a browser, which
     scripts/dev.sh's CraDev isn't): click a site's password field, then the key at its end. macOS's Passwords panel opens;
     a login picked there with Touch ID fills the field, and Esc leaves it as it was. Fill from Apple Passwords… in the
