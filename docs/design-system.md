@@ -66,6 +66,21 @@ file that loses one prompts `scripts/lint.py --update-baseline`. The baseline on
    what appears or lands (a tab just opened). What is laid out frame by frame, or can be turned around on the way, uses
    `Design.Spring`'s `value(at:velocity:)`, as `SidebarTravel` does.
 
+## Chromium's own pages
+
+`ChromiumPageLook` (CraCore) gives what Chromium draws as a web page Cram's paper, corners, type and the space's colour:
+chrome://settings, extensions, history, downloads, bookmarks, passwords and flags, the "can't be reached" pages and the
+connection warnings. `PageStyle` puts it on built-in pages; `FilterPageScripts` runs the error pages' at document start.
+Its values are the tokens above, so they follow them. Two differ on purpose: secondary text is 64 % ink, not 50 %,
+because these pages explain things in it, and the space's colour is darkened or lightened until it reads at 4.5:1.
+
+Rules: words, warning icons, buttons and their order stay Chromium's. Safe Browsing's red page is left alone. The
+scripts check the document's own scheme, so no site gets the look. Scenario `chromium-pages-look`.
+
+What Chromium draws outside a page can't be reached this way and needs an engine patch: the autofill lists, the date and
+time pickers, the PDF viewer, print preview, the USB, HID, serial and Bluetooth choosers, the Cast dialog, "Sign in with"
+(FedCM), the payment sheet, the security key dialog, the HTTP sign-in dialog and "Page Unresponsive".
+
 ## Known inconsistencies (audit, 21 Dec 2026)
 
 Same role, different values, and no Arc measurement behind the difference. Each fix changes what is

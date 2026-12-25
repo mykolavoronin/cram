@@ -537,6 +537,7 @@ enum BrowserManagerLifecycleTests {
         linkPreviewClearsCase()
         themeDataCase()
         adoptedStyleCase()
+        builtInLookCase()
         adoptBatchOrderCase()
         pageStyleRefreshCase()
         await canvasFallbackAfterBoostOffCase()
@@ -3013,6 +3014,29 @@ enum BrowserManagerLifecycleTests {
         expect(browser.scripts.map(boostBody).filter { $0 == "window.boosted = 1" }.count == 1, "and doesn't run the boost's script again")
         expect(browser.lastIsolatedParams.contains("__craArcTheme") && !browser.lastIsolatedParams.contains("--arc-palette-title"),
                "the tab's space gives no theme data here, so what the Little Window's gave is taken back")
+    }
+
+    /// Chromium's own pages come in Cram's look with their space's colour (ChromiumPageLook), plain without one; a site
+    /// never gets it.
+    @MainActor
+    private static func builtInLookCase() {
+        let store = SidebarStore()
+        let manager = BrowserManager(store: store, favicons: FaviconCache(), container: NSView())
+        defer { manager.closeAll() }
+        let id = store.createTab(url: "https://example.test/").id
+        let browser = manager.ensureRuntime(for: id)!.browser
+        func looks() -> [String] { browser.isolatedParams.filter { $0.contains("builtInLook(") } }
+        browser.navigate(to: "https://example.test/")
+        manager.browser(browser, didChangeCommittedLoad: true)
+        expect(looks().isEmpty, "a site's page doesn't get the look of Chromium's own")
+        store.pageAccents[id] = "#5B5BD6"
+        browser.navigate(to: "chrome://settings/")
+        manager.browser(browser, didChangeCommittedLoad: true)
+        expect(looks().count == 1 && looks().last?.contains("#5B5BD6") == true, "Chromium's settings take the space's colour")
+        store.pageAccents[id] = nil
+        browser.navigate(to: "chrome://history/")
+        manager.browser(browser, didChangeCommittedLoad: true)
+        expect(looks().count == 2 && looks().last?.contains("plain") == true, "and stay plain where the space gives none")
     }
 
     // promise: #2320
