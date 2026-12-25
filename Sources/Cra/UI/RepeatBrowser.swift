@@ -170,7 +170,7 @@ final class RepeatPageView: NSView {
     private func applyColors() { layer?.backgroundColor = NSColor(hex: paper).cgColor }
 
     func readIfSeen() {
-        guard let schedule, NSApp.isActive, window?.isVisible == true, !isHiddenOrHasHiddenAncestor else { return }
+        guard let schedule, AutopilotDebug.isActive, window?.isVisible == true, !isHiddenOrHasHiddenAncestor else { return }
         AutopilotService.shared.readAll(of: schedule)
     }
 

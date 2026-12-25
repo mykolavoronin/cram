@@ -1,14 +1,18 @@
 import AppKit
 
-/// What Autopilot told the person since launch, for scenarios: they can't see a notification or a toast.
+/// For scenarios: what Autopilot told the person since launch, since they can't see a notification or a toast.
 @MainActor
 enum AutopilotDebug {
     static var ended: [AutopilotRun] = []
+    /// Whether the person counts as being in Cram, whatever app is in front (autopilot=looking:on|off); nil asks the Mac.
+    static var looking: Bool?
+    static var isActive: Bool { looking ?? NSApp.isActive }
 }
 
 /// `cra://debug?autopilot=<step>&label=<label>`: Autopilot for scenarios (Tests/Scenarios/autopilot.scenario), with
 /// `AutopilotScript` in the AI tool's place.
 ///   setting:on|off   Settings ▸ Max ▸ Autopilot
+///   looking:on|off   the person is in Cram, or in another app: what they see end isn't news
 ///   open             Autopilot…, the new task's page beside the front tab, then "autopilot page <label>: title= offers= card= problem= picture=" or none
 ///   newRepeat        New Repeating Task…, then the same line
 ///   page             that line for the page on screen
@@ -68,6 +72,7 @@ extension MainWindowController {
             }
         default:
             if let on = rest("setting:") { store.settings.autopilot = on == "on" }
+            else if let on = rest("looking:") { AutopilotDebug.looking = on == "on" }
             else if let task = rest("write:") { startPage?.debugSend(task) }
             else if let words = rest("words:") { answer(.words(words)) }
             else if let task = rest("save:") { service.keep(SavedPrompt(name: "Fixture prompt", prompt: task)) }
