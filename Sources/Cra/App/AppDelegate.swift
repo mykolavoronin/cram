@@ -1102,6 +1102,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             DarkWebsitesSetting.apply(store: store)
             // …and loses Chrome's "Sync history" card, which opens a Google 404 page in Cra (#1344).
             ChromeSyncPromoSetting.apply(store: store)
+            // …and its own dialogs the space's colour.
+            ChromiumThemeSetting.observe(store: store)
             // …and has Arc's site searches in its keywords, once (#2563).
             SiteSearchSeeding.apply(store: store)
             // …and the sidebar in every profile's Chrome bookmarks.
@@ -3758,7 +3760,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         case "copyAppInfo":
             copy(appInfo())
             main.showToast(L10n.tr("Copied Cra Info!"))  // Arc's `basicInfoCopied` toast, "Copied Arc Info!"
-        case "print": main.currentBrowser?.print()
+        case "print": PrintWindow.open(main)
         case "capturePage": main.capturePage()
         case ChatGPTCommandBar.actionID: main.newChatGPTMessage()
         case "find": main.showFindBarForCommand()

@@ -730,24 +730,16 @@ private struct BoostEditorView: View {
     }
 
     private func rename() {
-        let alert = NSAlert()
-        alert.messageText = L10n.tr("Rename this Boost")
-        let field = NSTextField(string: model.boost.name)
-        field.frame = NSRect(x: 0, y: 0, width: 220, height: 24)
-        alert.accessoryView = field
-        alert.addButton(withTitle: L10n.tr("Rename"))
-        alert.addButton(withTitle: L10n.tr("Cancel"))
-        if alert.runModal() == .alertFirstButtonReturn, !field.stringValue.isEmpty { model.change { $0.name = field.stringValue } }
+        let dialog = AppDialog(title: L10n.tr("Rename this Boost"), actions: [DialogAction(L10n.tr("Rename")), .cancel],
+                               input: model.boost.name, requiresInput: true, icon: .none)
+        guard dialog.runModal() == .alertFirstButtonReturn, let name = dialog.input, !name.isEmpty else { return }
+        model.change { $0.name = name }
     }
 
     private func delete() {
-        let alert = NSAlert()
-        alert.messageText = L10n.tr("Delete this Boost?")
-        alert.informativeText = L10n.tr("Its changes to \(model.boost.host) go away.")
-        alert.addButton(withTitle: L10n.tr("Delete"))
-        alert.addButton(withTitle: L10n.tr("Cancel"))
-        alert.buttons.first?.hasDestructiveAction = true
-        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        let dialog = AppDialog(title: L10n.tr("Delete this Boost?"), message: L10n.tr("Its changes to \(model.boost.host) go away."),
+                               actions: [DialogAction(L10n.tr("Delete"), role: .destructive), .cancel])
+        guard dialog.runModal() == .alertFirstButtonReturn else { return }
         BoostStore.shared.delete(model.boost.id)
         model.onClose()
     }

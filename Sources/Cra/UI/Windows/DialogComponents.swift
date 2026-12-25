@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 /// Arc's dialog card (measured against Arc 1.172.1's Quit and Delete Space sheets, 7 Nov 2026: #161C2F).
-/// The profile dialogs and Edit Pinned URL still draw on it in both appearances; AppDialog's sheets take
+/// The card over a page moved to another window (PageStandInCard) draws on it in both appearances; every sheet takes
 /// `DialogPalette` for the app's appearance (#990).
 enum DialogTheme {
     static let card = Color(DialogPalette.dark.card)
@@ -348,11 +348,18 @@ final class DialogPanel: NSPanel, SidebarAskedSheet {
     static func present<Content: View>(over parent: NSWindow, _ content: (@escaping () -> Void) -> Content) -> Bool {
         guard host(for: parent).attachedSheet == nil else { return false }
         var panel: DialogPanel?
-        let window = DialogPanel(over: parent, content: content { panel?.close() })
+        let window = DialogPanel(over: parent, content: content { panel?.close() }.environment(\.dialogPalette, .app))
         panel = window
         window.onDismiss = { panel = nil }
         window.show()
         return true
+    }
+}
+
+extension DialogPalette {
+    /// The colours of a sheet opened now: dark in Dark mode, light in Light (#990).
+    @MainActor static var app: DialogPalette {
+        DialogPalette(dark: NSApp.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) != .aqua)
     }
 }
 

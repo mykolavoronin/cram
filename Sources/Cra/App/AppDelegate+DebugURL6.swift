@@ -1054,6 +1054,23 @@ extension AppDelegate {
             CraLog.note("verification sheet: field=\(debugFillVerificationSheet(code) ? 1 : 0)")
             return true
         }
+        // printWindow=<label>[&pages=][&landscape=1][&scale=][&copies=][&press=print|more|cancel]: changes the print window
+        // (⌘P) as its controls do, then says what it shows; `press` ends it.
+        if let label = dict["printWindow"] {
+            guard let model = PrintWindow.model else { CraLog.note("print window \(label): closed"); return true }
+            if let pages = dict["pages"] { model.job.pages = pages }
+            if let landscape = dict["landscape"] { model.job.landscape = landscape == "1" }
+            if let scale = dict["scale"].flatMap(Int.init) { model.job.scale = scale }
+            if let copies = dict["copies"].flatMap(Int.init) { model.job.copies = copies }
+            CraLog.note("print window \(label): \(model.readout)")
+            switch dict["press"] {
+            case "print": model.finish(.print)
+            case "more": model.finish(.moreOptions)
+            case "cancel": model.finish(.cancel)
+            default: break
+            }
+            return true
+        }
         // answerDialog=<button>: presses that button of the open dialog sheet and logs its title and
         // what the button copied (#356: the share warning before a link is copied).
         if let button = dict["answerDialog"] {

@@ -18,6 +18,8 @@ enum EaselHooks {
     static var live: ((Easel.Capture, String?) -> EaselLive?)?
     /// Arc's "Replace this screenshot with the live website?" on that window; true for Show Live Website.
     static var askLive: ((NSWindow, @escaping (Bool) -> Void) -> Void)?
+    /// Asks for a picture's description, starting from the one it has; nil for Cancel.
+    static var askAltText: ((NSWindow, String, @escaping (String?) -> Void) -> Void)?
 }
 
 /// A capture's live page, as the canvas sees it.
@@ -1322,18 +1324,8 @@ final class EaselSheetView: NSView, NSTextFieldDelegate, NSMenuItemValidation, N
     /// Arc's Add Alt Text… / Edit Alt Text…: a picture's description for VoiceOver.
     func editAltText(_ id: UUID) {
         guard let window, let i = document.items.firstIndex(where: { $0.id == id }) else { return }
-        let alert = NSAlert()
-        alert.messageText = L10n.tr("Alt Text")
-        alert.informativeText = L10n.tr("Describe this image for people who can't see it.")
-        let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 280, height: 24))
-        field.stringValue = document.items[i].altText ?? ""
-        alert.accessoryView = field
-        alert.addButton(withTitle: L10n.tr("Save"))
-        alert.addButton(withTitle: L10n.tr("Cancel"))
-        alert.window.initialFirstResponder = field
-        alert.beginSheetModal(for: window) { [weak self] response in
-            guard response == .alertFirstButtonReturn, let self, let i = self.document.items.firstIndex(where: { $0.id == id }) else { return }
-            let text = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        EaselHooks.askAltText?(window, document.items[i].altText ?? "") { [weak self] text in
+            guard let text, let self, let i = self.document.items.firstIndex(where: { $0.id == id }) else { return }
             self.commit(L10n.tr("Edit Alt Text")) { $0.items[i].altText = text.isEmpty ? nil : text }
         }
     }
