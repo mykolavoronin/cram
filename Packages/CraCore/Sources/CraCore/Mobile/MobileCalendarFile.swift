@@ -207,7 +207,7 @@ public enum MobileCalendarFile {
         } else if start.isAllDay {
             end = day(after: start.date, by: 1, in: start.zone)
         }
-        guard end >= start.date else { return nil }
+        guard end.isAtOrAfter(start.date) else { return nil }
         // The file's all-day end is the day after the last.
         if start.isAllDay { end = max(start.date, day(after: end, by: -1, in: start.zone)) }
         var recurrence: Recurrence?
