@@ -1289,7 +1289,8 @@ Duplicate pressed over AX, StorableSidebar.json read after each.
   at 683,150 put the menu window at 684,144): Change Space Icon…, Rename Space…, Edit Theme Color…, Set Profile ▸
   (profiles, ✓ on the space's, then New Profile…) | New Folder, Live Folders ▸ (GitHub ✓ when present) |
   Share Space…, Export “<name>” into Folder ▸ (every space, its own disabled) | Manage Spaces… | Delete Space.
-  The header keeps its hover look while the menu is open. Cra leaves out Share Space… (Arc's servers).
+  The header keeps its hover look while the menu is open. Cra's Share Space… is there once a web page
+  is pinned, and its link carries the pinned part itself (`FolderShareLink.space`).
 - [O] Rename Space…: the name turns into a selected text field and the ••• into a grey "Done" (10 pt semibold,
   `Sidebar space header done button`, 32×26). Cra addition (X request, 27 Nov): a double-click on the name
   (past the icon box) opens the same field, kept (Victor, 4 Dec) though Arc 1.176.0's double-click there only

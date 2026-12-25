@@ -40,6 +40,18 @@ struct FolderShareLinkTests {
         #expect(FolderShareLink.folder(from: link) == folder)
     }
 
+    /// Share Space…: the pinned part under the space's name, in a link the folder page opens; a space with no web page
+    /// pinned has no link, so its menu has no Share Space….
+    @Test func sharesASpacesPinnedPart() throws {
+        let (trip, tree) = sidebar()
+        let pinned = UUID()
+        let shared = FolderShareLink.space(title: " Travel ", pinned: pinned) { $0 == pinned ? [trip] : tree[$0] ?? [] }
+        #expect(shared == FolderShareLink.Folder(title: "Travel", items: [.folder(title: "Trip", items: expected.items)]))
+        #expect(FolderShareLink.folder(from: try #require(FolderShareLink.url(for: shared))) == shared)
+        #expect(FolderShareLink.space(title: "", pinned: pinned) { _ in [] }.title == "Space")
+        #expect(FolderShareLink.url(for: FolderShareLink.space(title: "Travel", pinned: pinned) { _ in [] }) == nil)
+    }
+
     /// A link made by this version. If this fails, links people already sent stop opening.
     static let versionOneLink = "https://crabrowser.app/folder#XY7NCoMwEIRfRfYcDBZiIVBaEMTeeuit9BB0awQ1wWxLQfLutQpBcpyfb5gZOpCPGQgklH3XanIJmaQwFketWhyBwXvJNJF1kvPX1knxqwbbI3eoplqfyZyKWwWebUuVIewjUv-9wIXqoGxYi4h9xC9CpPmRZYdU5Cu8-21ME99crIDWVoN_srV7bVC5oO5TZxfyAzLzPw"
 

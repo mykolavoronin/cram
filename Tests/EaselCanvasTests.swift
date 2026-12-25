@@ -111,6 +111,7 @@ enum EaselCanvasTests {
         doubleClickStartsText()
         sizePillLikeArc()
         endlessCanvas()
+        commandArrowsGoToTheEnds()
         pinchStaysCentred()
         captureEditor()
         captureText()
@@ -212,6 +213,31 @@ enum EaselCanvasTests {
         canvas.zoomLevel = 0
         precondition(scroll.magnification == 1, "Actual Size goes back to 1×")
         print("Easel canvas: endless down and to the right, from the title, zooms (#580, #2308)")
+    }
+
+    /// ⌘↓ shows the lowest item, not the far end of the endless canvas, and ⌘↑ goes back to the title (Arc, Jan 2023).
+    @MainActor
+    static func commandArrowsGoToTheEnds() {
+        let low = Easel.Item(kind: .rectangle, frame: .init(x: 200, y: 3000, width: 100, height: 100))
+        let canvas = EaselCanvasView(document: Easel(items: [low]))
+        let window = NSWindow(contentRect: NSRect(x: -10000, y: -10000, width: 900, height: 700), styleMask: [.titled], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = canvas
+        canvas.layoutSubtreeIfNeeded()
+        defer { window.close() }
+        let sheet = canvas.sheetView
+        func arrow(_ code: UInt16, _ flags: NSEvent.ModifierFlags = .command) {
+            sheet.keyDown(with: NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: flags, timestamp: 1,
+                                                 windowNumber: window.windowNumber, context: nil, characters: "", charactersIgnoringModifiers: "",
+                                                 isARepeat: false, keyCode: code)!)
+        }
+        arrow(125)
+        precondition(abs(sheet.visibleRect.maxY - 3140) < 1, "⌘↓ shows the lowest item: \(sheet.visibleRect)")
+        arrow(126, [.command, .option])
+        precondition(abs(sheet.visibleRect.maxY - 3140) < 1, "⌥⌘↑ is another key: \(sheet.visibleRect)")
+        arrow(126)
+        precondition(sheet.visibleRect.minY == 0, "⌘↑ goes back to the title: \(sheet.visibleRect)")
+        print("Easel canvas: ⌘↑ and ⌘↓ go to its ends")
     }
 
     // promise: #2307

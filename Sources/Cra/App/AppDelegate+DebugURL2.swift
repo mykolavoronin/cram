@@ -295,8 +295,8 @@ extension AppDelegate {
             return true
         }
         // easelTileHover=1|0: the pointer over Library ▸ Easels' first tile, or gone; cra.log says
-        // how large it is drawn and how bright its backing is. easelTile=open|delete: a click on that
-        // tile (its Peek), or its menu's Delete (answered with answerDialog=Delete).
+        // how large it is drawn and how bright its backing is. easelTile=open|export|delete: a click on that
+        // tile (its Peek), its menu's Export All Easels… or its Delete (answered with answerDialog=Delete).
         if dict["easelTileHover"] != nil || dict["easelTile"] != nil {
             func first(in view: NSView) -> EaselTile? {
                 if let tile = view as? EaselTile, !tile.isHiddenOrHasHiddenAncestor { return tile }

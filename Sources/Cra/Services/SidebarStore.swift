@@ -1271,7 +1271,8 @@ extension SidebarStore {
 
     /// Keyboard navigation follows the rows this window draws. Cycling visits each pane of a
     /// visible split; a numbered shortcut counts its row once and opens the focused pane.
-    func shortcutTabs(in spaceID: UUID, window: UUID? = nil, onePerSplit: Bool = false, upTo limit: Int = .max) -> [UUID] {
+    func shortcutTabs(in spaceID: UUID, window: UUID? = nil, onePerSplit: Bool = false, favorites: Bool = true,
+                      upTo limit: Int = .max) -> [UUID] {
         guard let space = spaces[spaceID], limit > 0 else { return [] }
         var tabs: [UUID] = []
         func walk(_ ids: [UUID]) {
@@ -1294,7 +1295,7 @@ extension SidebarStore {
                 }
             }
         }
-        walk(items[space.favoritesContainerID]?.children ?? [])
+        if favorites { walk(items[space.favoritesContainerID]?.children ?? []) }
         if tabs.count < limit {
             if isPinnedCollapsed(spaceID) { walk(listedPinnedItems(in: space, window: window).map(\.id)) }
             else { walk(items[space.pinnedContainerID]?.children ?? []) }
@@ -1311,8 +1312,9 @@ extension SidebarStore {
         return targets.count + 1
     }
 
+    /// What ⌘1…⌘9 open, in order (Settings ▸ Tabs & Links ▸ Behavior ▸ "Leave Favorites out of ⌘1 to ⌘9").
     func numberedTabs(in spaceID: UUID, window: UUID? = nil) -> [UUID] {
-        shortcutTabs(in: spaceID, window: window, onePerSplit: true)
+        shortcutTabs(in: spaceID, window: window, onePerSplit: true, favorites: !settings.numbersSkipFavorites)
     }
 
     /// The pane a split opens on: the one focused last, else its first.
