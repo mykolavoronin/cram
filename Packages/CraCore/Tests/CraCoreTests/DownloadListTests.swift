@@ -57,6 +57,19 @@ struct DownloadListTests {
         #expect(rows.map(\.name) == ["a", "b", "d"])
     }
 
+    /// Every window asks for the tray at each report of a running download, and each asked the disk about every download
+    /// listed (up to 200). Only the newest are looked for, past the ones whose file is gone.
+    @Test func trayLooksForNoMoreFilesThanItShows() {
+        let entries = (0..<200).map { entry("\($0)", at: Double($0)) }
+        var asked = 0
+        let rows = DownloadList.tray(entries: entries, live: [live(1, "big.dmg", at: 500)], limit: 4) {
+            asked += 1
+            return $0 != "/Downloads/198"
+        }
+        #expect(rows.map(\.name) == ["196", "197", "199", "big.dmg"])
+        #expect(asked == 4)
+    }
+
     /// A download that stopped receiving doesn't keep the bin over the sidebar's buttons: two sat
     /// at "0 bytes" with no file name, and the bin stayed for good. Chromium reporting it again,
     /// unchanged, doesn't count as moving.

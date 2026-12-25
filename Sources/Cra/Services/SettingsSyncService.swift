@@ -2334,12 +2334,22 @@ extension SettingsSyncService {
     /// The Archive through CloudKit (ArchiveSync, #2166): what left this Mac's Archive since the last round is noted, the
     /// zone's record is merged in (entries this Mac lacks, unless the tab is open here; entries the other Mac took out),
     /// and this Mac's record goes up when it differs from the zone's. Another Mac sent first: the next round merges theirs.
+    ///
+    /// Nothing changed since a round left both the same: nothing is read (ArchiveSync.Rest). The record is read and written
+    /// off the main thread, which is also Chromium's UI thread.
     private func syncArchive(_ cloud: CloudSyncMirror) async throws {
         store.waitForSecondaryLoad()
+        if let rest = cloud.archiveRest,
+           rest.holds(record: cloud.archiveHash, archive: store.archiveVersion, now: clock.now) { return }
+        cloud.archiveRest = nil
+        let data = cloud.remoteArchive()
+        let remote = await Task.detached(priority: .utility) { data.flatMap(ArchiveSync.decode) }.value
+        guard self.cloud === cloud else { return }
+        // From here to the payload nothing waits, so the archive doesn't change in between.
         let now = clock.now
         var open: [ArchivedItem] = []
         var gone = ArchiveSync.gone(seen: cloud.archiveLocal.seen, after: store.archive, known: cloud.archiveLocal.goneByID, now: now)
-        if let data = cloud.remoteArchive(), let remote = ArchiveSync.decode(data) {
+        if let remote {
             let here = Set(remote.entries.map(\.id).filter { store.items[$0] != nil })
             let merged = ArchiveSync.merge(local: store.archive, gone: gone, remote: remote, inSidebar: here, now: now)
             gone = merged.gone
@@ -2351,13 +2361,19 @@ extension SettingsSyncService {
         }
         try cloud.rememberArchive(ArchiveSync.Local(archive: store.archive, gone: gone, now: now))
         let payload = ArchiveSync.payload(archive: store.archive, gone: gone, open: open, now: now)
+        let version = store.archiveVersion
         // Nothing archived and nothing taken out: no record until there is (a Mac that never archived sends none).
-        guard !payload.entries.isEmpty || !payload.gone.isEmpty || cloud.remoteArchive() != nil else { return }
-        do {
-            if try await cloud.sendArchive(ArchiveSync.encode(payload)) { CraLog.note("sync: Archive sent to iCloud") }
-        } catch CloudSyncTransportError.changedOnServer {
-            cloudAgain = true
+        if !payload.entries.isEmpty || !payload.gone.isEmpty || data != nil {
+            let bytes = await Task.detached(priority: .utility) { ArchiveSync.encode(payload) }.value
+            guard self.cloud === cloud else { return }
+            do {
+                if try await cloud.sendArchive(bytes) { CraLog.note("sync: Archive sent to iCloud") }
+            } catch CloudSyncTransportError.changedOnServer {
+                cloudAgain = true
+                return
+            }
         }
+        cloud.archiveRest = ArchiveSync.Rest(record: cloud.archiveHash, archive: version, open: open, since: now)
     }
 
     /// Shows why CloudKit rounds stopped under the switch (`error`), or takes the line away (nil) once a round went
