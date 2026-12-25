@@ -154,6 +154,18 @@ jobs:
           if-no-files-found: ignore
           overwrite: true
 
+      # What the web features and snapshots logged, so a failure's cause can be read without another build.
+      - name: Upload what the scenarios logged
+        if: ${{ failure() && matrix.arch == 'arm64' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: scenarios-${{ env.CRA_VERSION }}
+          path: |
+            build/scenarios/*.out
+            build/scenarios/*/*.log
+            build/scenarios/*/snapshots
+          if-no-files-found: ignore
+
       - name: Upload artifacts
         uses: actions/upload-artifact@v7
         with:
