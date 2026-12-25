@@ -46,6 +46,9 @@ final class PaneToolbarView: NSView {
         var blockedPopups = 0
         /// Reader's button (#1202).
         var reader = ToolbarComposition.ReaderButton.none
+        /// Dia's Add, in the space's accent (AddButtonLook).
+        var addButton = false
+        var addFill = "#808080"
         var fill = NSColor.clear
         /// The page's site refreshes ignoring the cache: ↻ has its second head (#942).
         var reloadIgnoresCache = false
@@ -101,6 +104,7 @@ final class PaneToolbarView: NSView {
     /// Left group, then trailing items, as laid out.
     private var left: [ToolbarGlyphButton] = []
     private var right: [NSView] = []
+    private let addPill = ToolbarAddPill()
     private let urlButton = ToolbarURLButton()
     private let placeholderLabel = NSTextField.sidebarLabel(size: 13, weight: ToolbarComposition.placeholderIsMedium ? .medium : .regular)
     private let hairline = NSView()
@@ -164,7 +168,8 @@ final class PaneToolbarView: NSView {
         }
         editVeil.wantsLayer = true
         editVeil.layer?.backgroundColor = NSColor.white.withAlphaComponent(0.09).cgColor
-        for v in [hairline, editVeil, devDivider, devSecondDivider, devTrailingDivider, urlButton, placeholderLabel] as [NSView] {
+        addPill.action = { [weak self] in _ = self?.pressAdd() }
+        for v in [hairline, editVeil, devDivider, devSecondDivider, devTrailingDivider, urlButton, placeholderLabel, addPill] as [NSView] {
             v.isHidden = true
             addSubview(v)
         }
@@ -257,8 +262,8 @@ final class PaneToolbarView: NSView {
             // Arc shows the host only unless "Show Full URL" is on (#88); then the whole address, scheme included (#2000).
             let address = ToolbarAddressText.make(url: t.url, host: m.host, showsFullURL: store.settings.toolbarShowsFullURL)
             (m.lead, m.host, m.path) = (address.lead, address.host, address.path)
-            // An easel's bar shows its name (Arc 1.172.1).
-            if Easel.id(fromURL: t.url) != nil { m.lead = ""; m.host = item.displayTitle; m.path = "" }
+            // An easel's bar shows its name (Arc 1.172.1), a note's likewise.
+            if Easel.id(fromURL: t.url) != nil || Note.id(fromURL: t.url) != nil { m.lead = ""; m.host = item.displayTitle; m.path = "" }
         }
         m.protectedMedia = m.tabID.flatMap { ui.navState(for: $0).protectedMedia }
         m.compass = SafariEngineNotice.showsCompass(service: m.protectedMedia, webEngine: PageEngines.defaultEngine) ? m.protectedMedia : nil
@@ -266,6 +271,8 @@ final class PaneToolbarView: NSView {
         m.blockedPopups = m.tabID.map { ui.navState(for: $0).blockedPopups } ?? 0
         // Only with Settings ▸ General ▸ "Show the Reader button" on (#1253).
         m.reader = (m.tabID.map { ui.navState(for: $0).reader } ?? .none).shown(store.settings.showReaderButton)
+        m.addButton = store.settings.showAddButton
+        m.addFill = store.focusedSpace(window: ui.windowID).theme.accentSource(systemDark: SystemAppearance.shared.isDark)
         let extensions = ExtensionStore.shared
         let profile = item.map { store.profileDirectoryName(item: $0.id) }
             ?? store.profileDirectoryName(space: store.focusedSpaceID(window: ui.windowID))
@@ -573,7 +580,7 @@ final class PaneToolbarView: NSView {
                                      focusedPane: m.focusedPane,
                                      hovered: m.hovered, canGoBack: m.canGoBack, canGoForward: m.canGoForward, isLoading: m.isLoading,
                                      pinnedExtensions: m.pinned.map(\.id), translatable: m.translation?.offersTranslation == true,
-                                     blockedPopups: m.blockedPopups > 0, reader: m.reader)
+                                     blockedPopups: m.blockedPopups > 0, reader: m.reader, addButton: m.addButton)
         // The no-tab bar and an empty pane show navigation that does nothing (Arc greys it out).
         let wide = m.kind == .noTab || m.kind == .emptyPane
         // Arc's 32 pt page toolbar draws all three navigation glyphs at 14 pt. Keep #1400 on the empty bar.
@@ -694,6 +701,11 @@ final class PaneToolbarView: NSView {
                              iconSize: CGFloat(SiteControlsGlyph.box)) {
                     if let pane = $0.paneTabID { $0.actions.paneExtensionsMenu(pane) } else { $0.actions.showExtensionsMenu() }
                 }
+            case .add where !m.inSplit:
+                addPill.show(fill: m.addFill)
+                return addPill
+            case .add:
+                return glyph("add", "plus", help: L10n.tr("Add"), width: rightBox, iconSize: 14, weight: .medium) { _ = $0.pressAdd() }
             case .addSplit, .splitOptions:
                 let options = item == .splitOptions
                 let help = options ? L10n.tr("Split View Options") : L10n.tr("Add Split View (⌃⇧=)")
@@ -721,6 +733,7 @@ final class PaneToolbarView: NSView {
             b.removeFromSuperview()
             buttons[k] = nil
         }
+        addPill.isHidden = !r.contains { $0 === addPill }
         devDivider.isHidden = !r.contains { $0 === devDivider }
         devSecondDivider.isHidden = !r.contains { $0 === devSecondDivider }
         devTrailingDivider.isHidden = devDivider.isHidden || r.last === buttons["inspect"]
@@ -786,13 +799,14 @@ final class PaneToolbarView: NSView {
         }
         // A narrow bar keeps the address (ToolbarRoom, Arc's …HasRoom): the pins go from the front,
         // then ↻, then the sliders. The Extensions menu still has the pins; ⌘R still reloads.
-        let widthOf = { (v: NSView) in (v as? ToolbarGlyphButton)?.width ?? 26 }
+        let widthOf = { (v: NSView) in (v as? ToolbarGlyphButton)?.width ?? (v as? ToolbarAddPill)?.width ?? 26 }
         let pins = trailing.filter { v in m.pinned.contains { buttons["ext:" + $0.id] === v } }
         let reload = left.first { $0 === buttons["reload"] }
         let settings = trailing.first { $0 === buttons["extensions"] }
         // The gap after a box (to its right) when the next one along is a box too.
         let isBox = { (v: NSView) in
-            m.kind != .developer && (pins.contains { $0 === v } || v === settings || v === self.buttons["split"] || v === self.buttons["splitOptions"])
+            m.kind != .developer && (pins.contains { $0 === v } || v === settings || v === self.buttons["split"] || v === self.buttons["splitOptions"]
+                || v === self.addPill || v === self.buttons["add"])
         }
         let gapAfter = { (items: [NSView], i: Int) -> CGFloat in
             i + 1 < items.count && isBox(items[i]) && isBox(items[i + 1]) ? PaneToolbarView.rightGap : 0
@@ -894,6 +908,14 @@ final class PaneToolbarView: NSView {
     }
 
     // MARK: Actions
+
+    /// The Add button's menu, hung from it; false while the bar shows none.
+    func pressAdd() -> Bool {
+        guard let button: NSView = addPill.isHidden ? buttons["add"] : addPill else { return false }
+        if let id = paneTabID { actions.focusPane(id) }
+        actions.showAddMenu(button)
+        return true
+    }
 
     private func navigate(_ what: String) {
         if let id = paneTabID { actions.paneNavigate(id, what); return }

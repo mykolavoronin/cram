@@ -373,6 +373,8 @@ final class SidebarActions {
     var moveBlankWindow: (UUID) -> Void = { _ in }
     var goBack: () -> Void = {}
     var goForward: () -> Void = {}
+    /// The toolbar's Add button: its menu hung from the button (AddPaneMenu).
+    var showAddMenu: (NSView) -> Void = { _ in }
     /// Right-click (or hold) Back or Forward: the tab's history that way, hung under the button
     /// (#416). The tab is a split pane's, or nil for the one in front.
     var showBackForwardMenu: (UUID?, BackForwardMenu.Direction, NSView) -> Void = { _, _, _ in }

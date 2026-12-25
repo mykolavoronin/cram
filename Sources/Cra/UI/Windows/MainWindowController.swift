@@ -933,6 +933,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
             peek.browser?.goForward()
             peek.focusPage()
         }
+        sidebarActions.showAddMenu = { [weak self] anchor in self?.showAddMenu(from: anchor) }
         sidebarActions.showBackForwardMenu = { [weak self] tab, direction, anchor in
             self?.showBackForwardMenu(tab: tab, direction: direction, anchor: anchor)
         }

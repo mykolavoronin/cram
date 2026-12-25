@@ -115,6 +115,14 @@ extension AppDelegate {
             }
             return true
         }
+        // note=<step>&as=<label>: a step in the open note (NoteEditorView.debug); cra.log says "note <label>: title=… text=…".
+        if let step = dict["note"] {
+            let said = (main.currentBrowser as? NoteBrowser)?.editorView.debug(step) ?? "not open"
+            CraLog.note("note \(dict["as"] ?? step): \(said)")
+            return true
+        }
+        // addMenu=open|<row's title>: the bar's Add button pressed, or a row of its open menu; cra.log says the rows.
+        if let step = dict["addMenu"] { CraLog.note("add menu \(step): \(main.debugAddMenu(step))"); return true }
         // captureToEasel=1: the page's screenshot, then the capture menu's New Easel.
         if let how = dict["captureToEasel"] { main.debugCaptureToEasel(send: how == "send"); return true }
         // easelLive=<s>: the open easel's first capture shows the live website; <s> seconds later

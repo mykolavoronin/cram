@@ -913,8 +913,7 @@ final class SpaceListView: NSView, NSDraggingSource {
                 let pickLook = SidebarRowPicks.look(picked: picks.contains(item.id), open: selected && !placeholder, picking: !picks.isEmpty)
                 let navigatedAway = pinned && tab.url != tab.savedURL && !tab.savedURL.isEmpty
                 // An easel's row has an easel glyph, not a favicon (Arc's EaselCellView).
-                let (img, flip) = Easel.id(fromURL: tab.url) != nil && tab.customIconKey == nil
-                    ? (Self.easelGlyph, false) : icon(tab.iconKey)
+                let (img, flip) = Self.nativeGlyph(tab).map { ($0, false) } ?? icon(tab.iconKey)
                 if !self.favicons.hasOwnImage(forKey: tab.iconKey) {
                     // A tab that never loaded here, or shows only its host's icon (#909): its site's icon, the rows on screen before those near it
                     // and those of spaces paged out of view.
@@ -1048,6 +1047,16 @@ final class SpaceListView: NSView, NSDraggingSource {
     /// group it heads, so cra://debug?groupIcons= can tell the picture the group draws.
     static let easelGlyph = NSImage(systemSymbolName: "pencil.and.scribble", accessibilityDescription: L10n.tr("Easel"))
 
+    /// A note's, likewise.
+    static let noteGlyph = NSImage(systemSymbolName: Note.symbol, accessibilityDescription: L10n.tr("Note"))
+
+    /// The glyph of a tab that shows an easel or a note, unless an icon was picked for it; nil for a page.
+    static func nativeGlyph(_ tab: TabData) -> NSImage? {
+        guard tab.customIconKey == nil else { return nil }
+        if Easel.id(fromURL: tab.url) != nil { return easelGlyph }
+        return Note.id(fromURL: tab.url) != nil ? noteGlyph : nil
+    }
+
     /// The icon of the extension that made `group`, in the style picked for its toolbar button (GroupIcon).
     static func makerIcon(_ extensionID: String, group: UUID, store: SidebarStore) -> NSImage? {
         ExtensionStore.shared.groupIcon(extensionID, inProfile: store.profileDirectoryName(item: group))
@@ -1074,6 +1083,7 @@ final class SpaceListView: NSView, NSDraggingSource {
                                            into: favicons)
             }
         case .easel: return (shown, Self.easelGlyph, false)
+        case .note: return (shown, Self.noteGlyph, false)
         case .folder, .empty: return (shown, nil, false)
         }
         guard let image = favicons.image(forKey: key) else { return (shown, nil, false) }

@@ -1,0 +1,122 @@
+import CoreGraphics
+import Foundation
+
+/// The menu under the toolbar's Add button (not in Arc, after Dia's): what can open beside the page in front. A new
+/// page, note or easel, then the notes written last, then the space's open tabs.
+public enum AddPaneMenu {
+    public enum Item: Equatable, Sendable {
+        case page, newNote, newEasel, note(UUID), tab(UUID)
+        /// Autopilot's commands, in the app only once they are registered under these ids.
+        case schedule, autopilot
+
+        public var actionID: String? {
+            switch self {
+            case .schedule: "autopilotSchedule"
+            case .autopilot: "autopilot"
+            default: nil
+            }
+        }
+    }
+
+    public struct Row: Equatable, Sendable {
+        public var item: Item
+        public var title: String
+        public init(_ item: Item, _ title: String) { (self.item, self.title) = (item, title) }
+    }
+
+    public struct Section: Equatable, Sendable {
+        /// nil over the tiles.
+        public var heading: String?
+        public var rows: [Row]
+        public init(_ heading: String?, _ rows: [Row]) { (self.heading, self.rows) = (heading, rows) }
+    }
+
+    public typealias Entry = (id: UUID, title: String, url: String)
+
+    public static let noteLimit = 3, tabLimit = 6
+
+    /// `tabs`: the space's tabs in sidebar order; `panes`: those showing now. A note open in a tab is listed as that
+    /// tab. No note or easel is made in an incognito window, as it would stay on the Mac.
+    public static func sections(tabs: [Entry], panes: Set<UUID>, notes: [(id: UUID, title: String)], incognito: Bool,
+                                hasAction: (String) -> Bool = { _ in false }) -> [Section] {
+        var new = [Row(.page, L10n.tr("Web Page"))]
+        if !incognito {
+            new += [Row(.newNote, L10n.tr("Note")), Row(.newEasel, L10n.tr("Easel"))]
+            new += [Row(.schedule, L10n.tr("Schedule")), Row(.autopilot, L10n.tr("Autopilot"))]
+                .filter { $0.item.actionID.map(hasAction) ?? false }
+        }
+        let open = Set(tabs.compactMap { Note.id(fromURL: $0.url) })
+        let recent = incognito ? [] : notes.filter { !open.contains($0.id) }.prefix(noteLimit).map { Row(.note($0.id), $0.title) }
+        let others = tabs.filter { !panes.contains($0.id) && !$0.url.isEmpty }.prefix(tabLimit).map { Row(.tab($0.id), $0.title) }
+        return [Section(nil, new), Section(L10n.tr("Recent Notes"), Array(recent)), Section(L10n.tr("Open Tabs"), Array(others))]
+            .filter { !$0.rows.isEmpty }
+    }
+
+    // MARK: Layout, in points
+
+    /// What is new stands in tiles, four to a row; notes and open tabs are rows under a heading each. Dia's Add,
+    /// measured on Elena's recording of 25 Dec 2026: tiles 84 by 76, shade corners 8, the pill 57 by 24.
+    public static let tile = CGSize(width: 78, height: 74), columns = 4
+    public static let rowHeight: CGFloat = 32, headingHeight: CGFloat = 26, inset: CGFloat = 10
+    public static let width: CGFloat = 2 * inset + CGFloat(columns) * tile.width
+    /// Above and below the rule over a heading.
+    public static let gap: CGFloat = 6
+    /// From the button's bottom edge to the menu.
+    public static let drop: CGFloat = 6
+    /// Under the pointer a tile's picture leans and grows this much, in this time.
+    public static let lean: Double = 4, growth: Double = 1.08, leanDuration: Double = 0.12
+
+    public struct Layout: Equatable, Sendable {
+        /// Each item's frame, the tiles first, y down from the menu's top.
+        public var items: [CGRect] = []
+        /// Each heading's frame and the rule over it.
+        public var headings: [CGRect] = [], rules: [CGFloat] = []
+        public var height: CGFloat = 0
+
+        public init(counts: [Int]) {
+            var y = inset
+            for (section, count) in counts.enumerated() {
+                if section == 0 {
+                    for n in 0..<count {
+                        items.append(CGRect(x: inset + CGFloat(n % columns) * tile.width, y: y + CGFloat(n / columns) * tile.height,
+                                            width: tile.width, height: tile.height))
+                    }
+                    y += CGFloat((count + columns - 1) / columns) * tile.height
+                } else {
+                    y += gap
+                    rules.append(y)
+                    y += 1 + gap
+                    headings.append(CGRect(x: inset, y: y, width: width - 2 * inset, height: headingHeight))
+                    y += headingHeight
+                    for _ in 0..<count {
+                        items.append(CGRect(x: inset, y: y, width: width - 2 * inset, height: rowHeight))
+                        y += rowHeight
+                    }
+                }
+            }
+            height = y + inset
+        }
+
+        /// The item an arrow key goes to from `item` (nil: none is picked yet): along the tiles with ← →, down and up
+        /// a tile row or a row at a time, stopping at either end.
+        public func step(from item: Int?, dx: Int, dy: Int) -> Int? {
+            guard !items.isEmpty else { return nil }
+            guard let item, items.indices.contains(item) else { return dx + dy < 0 ? items.count - 1 : 0 }
+            if dy == 0 {
+                let next = item + dx
+                return items.indices.contains(next) && items[next].minY == items[item].minY ? next : item
+            }
+            let from = items[item]
+            // The nearest line that way, and on it the item nearest above or below.
+            let beyond = items.indices.filter { dy > 0 ? items[$0].minY > from.minY : items[$0].minY < from.minY }
+            guard let line = beyond.map({ items[$0].minY }).min(by: { abs($0 - from.minY) < abs($1 - from.minY) }) else { return item }
+            return beyond.filter { items[$0].minY == line }.min { abs(items[$0].midX - from.midX) < abs(items[$1].midX - from.midX) }
+        }
+    }
+
+    /// The menu's frame on screen (y up): under the button, right edges level, inside the screen.
+    public static func frame(button: CGRect, height: CGFloat, screen: CGRect) -> CGRect {
+        let x = max(screen.minX + inset, min(button.maxX, screen.maxX - inset) - width)
+        return CGRect(x: x, y: max(screen.minY + inset, button.minY - drop - height), width: width, height: height)
+    }
+}

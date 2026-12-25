@@ -1546,6 +1546,12 @@ final class ShellView: NSView {
         return "toolbar items \(label): " + ((paneCards.first?.toolbarHost as? PaneToolbarView)?.debugRightItems ?? "no bar")
     }
 
+    /// Scenarios: the first bar that has an Add button, that button pressed; false without one.
+    func debugPressAdd() -> Bool {
+        layoutSubtreeIfNeeded()
+        return paneCards.contains { ($0.toolbarHost as? PaneToolbarView)?.pressAdd() == true }
+    }
+
     /// Scenarios (#1742): the first pane's site controls button, "toolbar site controls <label>: cra.siteControls 18x18".
     func toolbarSiteControlsReadout(_ label: String) -> String {
         layoutSubtreeIfNeeded()

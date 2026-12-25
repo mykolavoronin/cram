@@ -1105,6 +1105,9 @@ public struct AppSettings: Codable, Equatable {
     /// Mac: Reader's button in the toolbar, after the Extensions button, and in the sidebar's URL field
     /// (`ToolbarComposition.ReaderButton.shown`). ⌥⌘R, View ▸ Show Reader and the command bar open Reader either way.
     public var showReaderButton: Bool = false
+    /// Settings ▸ Design ▸ "Show the Add button" (not in Arc; Dia's, Elena 25 Dec 2026): Add at the toolbar's end puts a
+    /// page, note, easel or open tab beside the page (`AddPaneMenu`). Off, Arc's Add Split View button is there.
+    public var showAddButton: Bool = true
     /// Settings ▸ Tabs ▸ Space header (not in Arc; SherpaScott on Discord, 30 Nov 2026): off, no space shows its
     /// header, with any number of spaces (SpaceHeaderVisibility). On by default.
     public var showSpaceHeader: Bool = true
@@ -1712,6 +1715,7 @@ extension AppSettings {
         editAddressInPlace = try c.decodeIfPresent(Bool.self, forKey: .editAddressInPlace) ?? false
         suggestionsUnderToolbarAddress = try c.decodeIfPresent(Bool.self, forKey: .suggestionsUnderToolbarAddress) ?? false
         showReaderButton = try c.decodeIfPresent(Bool.self, forKey: .showReaderButton) ?? false
+        showAddButton = try c.decodeIfPresent(Bool.self, forKey: .showAddButton) ?? true
         showSpaceHeaderOnSingleSpace = try c.decodeIfPresent(Bool.self, forKey: .showSpaceHeaderOnSingleSpace) ?? true
         showSpaceHeader = (try? c.decodeIfPresent(Bool.self, forKey: .showSpaceHeader)) ?? true
         sharedFavorites = try c.decodeIfPresent(Bool.self, forKey: .sharedFavorites) ?? false
