@@ -207,6 +207,12 @@ extension MainWindowController {
                     self.perform(ExtensionLaunch.fallback(e), anchor: anchor, corner: corner, style: style, triggerFrame: actualTrigger)
                 }
             }
+        case .runWebKitAction:
+            guard let browser, let window else { return }
+            let point = corner ?? anchor ?? NSPoint(x: window.frame.maxX - 16, y: window.frame.maxY - CraMetrics.toolbarHeight)
+            if !WebKitExtensionPages.run(id, on: browser, from: point, in: window), let e = available.first(where: { $0.id == id }), e.popupPath != nil {
+                perform(ExtensionLaunch.fallback(e), anchor: anchor, corner: corner, style: style, triggerFrame: actualTrigger)
+            }
         case let fallback: perform(fallback, anchor: anchor, corner: corner, style: style, triggerFrame: actualTrigger)
         }
     }
@@ -240,7 +246,8 @@ extension MainWindowController {
         let profile = profileDirectoryName, incognito = pageIsIncognito
         return ExtensionStore.shared.entries.filter { $0.isInstalled(inProfile: profile) }.map {
             ExtensionLaunch.Extension(id: $0.extensionID, popupPath: $0.popupPath, optionsPath: $0.optionsPath,
-                                      enabled: $0.isEnabled(inProfile: profile, incognito: incognito))
+                                      enabled: $0.isEnabled(inProfile: profile, incognito: incognito),
+                                      webKitRuns: WebKitExtensionPages.runs($0.extensionID))
         }
     }
 
@@ -283,7 +290,7 @@ extension MainWindowController {
     /// the extension.
     private func perform(_ launch: ExtensionLaunch, anchor: NSPoint?, corner: NSPoint?, style: ExtensionPopupStyle, triggerFrame: NSRect?) {
         switch launch {
-        case .nothing, .runAction: break
+        case .nothing, .runAction, .runWebKitAction: break
         case .popupWindow(let url):
             guard let window else { return }
             CraLog.note("extension popup page in its own window")

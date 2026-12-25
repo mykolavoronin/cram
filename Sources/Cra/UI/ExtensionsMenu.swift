@@ -79,7 +79,8 @@ final class ExtensionsMenu: NSObject, NSMenuDelegate, NSMenuItemValidation {
     static func actionMenu(for e: ExtensionStore.Entry, profile: String, pinned: Bool = true, open: @escaping (String) -> Void) -> NSMenu {
         let id = e.extensionID
         let menu = NSMenu(title: e.name)
-        let rows = ExtensionActionMenu.rows(name: e.name, hasOptions: e.optionsPath != nil, fromWebStore: e.managedByChrome, pinned: pinned)
+        let rows = ExtensionActionMenu.rows(name: e.name, hasOptions: e.optionsPath != nil, fromWebStore: e.managedByChrome, pinned: pinned,
+                                            runsInSafariEngine: WebKitExtensionPages.isSupported ? WebKitExtensionPages.choices.runs(id) : nil)
         for row in rows {
             switch row {
             case .separator: menu.addItem(.separator())
@@ -103,6 +104,10 @@ final class ExtensionsMenu: NSObject, NSMenuDelegate, NSMenuItemValidation {
                 menu.addItem(.separator())
             case .remove:
                 menu.addItem(BlockMenuItem(title: row.title) { Self.confirmRemove(e, profile: profile) })
+            case .safariEngine(let on):
+                let item = BlockMenuItem(title: row.title) { WebKitExtensionPages.choose(!on, for: id) }
+                item.state = on ? .on : .off
+                menu.addItem(item)
             case .options:
                 if let path = e.optionsPath { menu.addItem(BlockMenuItem(title: row.title) { open(ExtensionActionMenu.optionsPage(id: id, path: path)) }) }
             case .unpin:
@@ -326,8 +331,10 @@ extension ExtensionStore {
         return runs ? (help, true) : (Self.offOnProtectedMedia(service), false)
     }
 
-    /// Whether the extension does something on a WebKit page: only its popup opens there (ExtensionLaunch).
+    /// Whether the extension does something on a WebKit page: it runs there (WebKitExtensionPages), or its popup opens
+    /// (ExtensionLaunch).
     static func runsOnWebKitPage(_ e: Entry) -> Bool {
-        ExtensionLaunch.runsOnWebKitPage(.init(id: e.extensionID, popupPath: e.popupPath, optionsPath: e.optionsPath))
+        ExtensionLaunch.runsOnWebKitPage(.init(id: e.extensionID, popupPath: e.popupPath, optionsPath: e.optionsPath,
+                                                webKitRuns: WebKitExtensionPages.runs(e.extensionID)))
     }
 }
