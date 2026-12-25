@@ -8,7 +8,7 @@
 #                                     without mouse or keyboard input
 #   scripts/test-update.sh again      reopen the old version without rebuilding
 #   scripts/test-update.sh stop       quit CraTest and stop the feed server
-# Signing the update uses the "cra" key in the login keychain (see docs/release.md).
+# Signing the update uses the "cram" key in the login keychain (see docs/cram-releases.md).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 ROOT="$PWD"

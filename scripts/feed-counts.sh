@@ -7,7 +7,8 @@
 # check, and the daily-users estimate (docs/release.md, "Channels") adds the recorded counts back.
 set -euo pipefail
 TAG="${1:?usage: scripts/feed-counts.sh <release tag>}"
-REPO="${CRA_REPO:-crabrowser/cra}"
+source "$(dirname "$0")/release-config.sh"
+REPO="$CRA_REPO"
 NOW="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 gh api "repos/$REPO/releases/tags/$TAG" | python3 -c '
 import json, sys
