@@ -647,6 +647,9 @@ extension AppDelegate {
             main.readerEvaluate(js) { CraLog.note("reader eval \(label): \($0)") }
             return true
         }
+        // listen=<label>[&do=skip|stop|<speed>]: Reader reading aloud (ReaderListening), after a block skipped, the end or
+        // a new speed, "listen <label>: reading block=1/8 speed=1 buttons=4".
+        if let label = dict["listen"] { CraLog.note("listen \(label): \(main.listenReadout(doing: dict["do"]))"); return true }
         // readerMenu=<label>: the Aa menu's themes with the settings in use, "reader menu <label>: … cut=…".
         if let label = dict["readerMenu"] {
             let menu = ReaderSettingsController(settings: store.settings.reader) { _ in }
