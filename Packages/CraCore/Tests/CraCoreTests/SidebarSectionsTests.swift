@@ -57,6 +57,23 @@ struct SidebarSectionsTests {
         #expect(UsageStats.reportedSettings.contains("sidebarSectionNames"))
     }
 
+    /// Elena's recording of Dia, 25 Dec 2026, 18.50: the + stays beside the folded name, the pointer anywhere.
+    @Test func foldedRecentsKeepsItsPlus() {
+        #expect(SidebarSections.plusShows(named: true, folded: true, onSpacesCard: false))
+        #expect(!SidebarSections.plusShows(named: true, folded: false, onSpacesCard: false))
+        #expect(!SidebarSections.plusShows(named: false, folded: true, onSpacesCard: false))
+        #expect(!SidebarSections.plusShows(named: true, folded: true, onSpacesCard: true))
+    }
+
+    /// "Pinned" folds with its own arrow, so the space's header needn't show.
+    @Test func pinnedFoldsUnderItsNameWithoutTheHeader() {
+        let hidden = SpaceHeaderVisibility(showSpaceHeader: false, showOnSingleSpace: true, spaceCount: 2)
+        #expect(hidden.canCollapsePinned(standalone: false, named: true))
+        #expect(hidden.pinnedCollapsed(stored: true, standalone: false, named: true))
+        #expect(!hidden.pinnedCollapsed(stored: false, standalone: false, named: true))
+        #expect(!hidden.pinnedCollapsed(stored: true, standalone: false))
+    }
+
     @Test func foldedRecentsHasNoNewTabRow() {
         #expect(SidebarSections.newTabHasRow(folded: false, barOpen: false))
         #expect(!SidebarSections.newTabHasRow(folded: true, barOpen: false))

@@ -32,13 +32,15 @@ public struct SpaceHeaderVisibility: Equatable, Sendable {
 
     /// Whether a space's pinned tabs and folders show collapsed, `stored` being the collapse the header's chevron last
     /// set (#1715). The chevron is the only toggle on screen, so while the header is hidden they show, and they come
-    /// back collapsed with it: hiding the header after collapsing them left nothing to expand them with.
-    public func pinnedCollapsed(stored: Bool, standalone: Bool) -> Bool {
-        stored && !hidesHeader(standalone: standalone)
+    /// back collapsed with it: hiding the header after collapsing them left nothing to expand them with. `named`: "Pinned"
+    /// stands over them with an arrow of its own (SidebarSections), which needs no header.
+    public func pinnedCollapsed(stored: Bool, standalone: Bool, named: Bool = false) -> Bool {
+        stored && canCollapsePinned(standalone: standalone, named: named)
     }
 
-    /// Whether Collapse Pinned Tabs (View menu, command bar) can act: only with the header there to show it (#1715).
-    public func canCollapsePinned(standalone: Bool) -> Bool { !hidesHeader(standalone: standalone) }
+    /// Whether Collapse Pinned Tabs (View menu, command bar) can act: only with the header or the name "Pinned" there to show
+    /// it (#1715).
+    public func canCollapsePinned(standalone: Bool, named: Bool = false) -> Bool { named || !hidesHeader(standalone: standalone) }
 
     /// The space icons at the bottom of the sidebar are hidden: only in Arc's single-space mode.
     public func hidesSpaceIcons(standalone: Bool) -> Bool {

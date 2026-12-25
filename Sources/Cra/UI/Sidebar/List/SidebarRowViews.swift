@@ -4914,7 +4914,7 @@ final class PinnedNameRowView: SidebarRowView {
     override func accessibilityPerformPress() -> Bool { toggle() }
 
     @discardableResult
-    private func toggle() -> Bool {
+    func toggle() -> Bool {
         guard folds, let list else { return false }
         list.store.togglePinnedCollapsed(list.spaceID)
         return true
@@ -5068,7 +5068,7 @@ final class DividerRowView: SidebarRowView {
             fadeKept(b, in: show, stillShown: { [weak self] in self?.clearReveal.buttonsOpaque == true }, beforeShow: { b.readKeys() },
                      gone: { [weak self] in self?.clearReveal.fadedOut() })
         }
-        let showPlus = named && folded && isHovered && !onCard
+        let showPlus = SidebarSections.plusShows(named: named, folded: folded, onSpacesCard: onCard)
         if showPlus, plusButton == nil {
             let b = SidebarGlyphButton(symbol: "plus", size: 20, height: 20, iconSize: 11, help: L10n.tr("New Tab"), colors: colors) { [weak list] in
                 list?.actions.openCommandBar(.newTab)

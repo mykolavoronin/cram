@@ -23,6 +23,10 @@ public enum SidebarSections {
     /// (Elena's recording of Dia, 25 Dec 2026, 33.9 s); ⌘T's bar still lights the row while it is open.
     public static func newTabHasRow(folded: Bool, barOpen: Bool) -> Bool { !folded || barOpen }
 
+    /// Whether that + shows: as long as Recents is folded, wherever the pointer is, where Clear waits for it (Elena's
+    /// recording of Dia, 25 Dec 2026, 18.50). Not on a Library ▸ Spaces card, which has no New Tab.
+    public static func plusShows(named: Bool, folded: Bool, onSpacesCard: Bool) -> Bool { named && folded && !onSpacesCard }
+
     /// Room for a name: its own line, and more above it when a list ends there.
     public static let height: CGFloat = 28
     public static let heightAfterList: CGFloat = 36

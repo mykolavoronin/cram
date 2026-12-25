@@ -1266,8 +1266,10 @@ extension AppDelegate {
             return true
         }
         // sections=<label>: "sections <label>: pinned=shown|none recents=shown|none|line rows=<title>,…", the names over the
-        // shown space's lists and what is pinned (SidebarSections). click=recents: first a click on that name, which folds it.
+        // shown space's lists and what is pinned (SidebarSections). click=recents|pinned: first a click on that
+        // name, which folds it.
         if let label = dict["sections"] {
+            if dict["click"] == "pinned" { SpaceListView.debugFoldPinned(ui: main.sidebarUI) }
             if dict["click"] == "recents" { SpaceListView.debugFoldRecents(ui: main.sidebarUI) }
             CraLog.note("sections \(label): \(SpaceListView.debugSections(ui: main.sidebarUI))")
             return true

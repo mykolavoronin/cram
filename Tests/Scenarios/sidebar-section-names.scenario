@@ -52,8 +52,18 @@ cra://debug?groupRows=folded
 expect-log group rows folded: none$
 # New goes with them, to a + beside Clear.
 cra://debug?sections=plus
-expect-log sections plus: pinned=none recents=shown new=(plus|none) rows=none$
+expect-log sections plus: pinned=none recents=shown new=plus rows=none$
 cra://debug?sections=opened&click=recents
 wait 0.6
 cra://debug?groupRows=opened
 expect-log group rows opened: Work d0, Notes d1, Four d2, Trip d0, Three d1, Two d0, One d0$
+# "Pinned" folds the same way (Elena, 25 Dec 2026, as Dia): the open tab stays under it, and folds away once another is picked.
+cra://debug?selectTab=n=2
+cra://action/pinTab
+until-log cra://debug?sections=pinned sections pinned: pinned=shown recents=shown new=row rows=Two$
+cra://debug?sections=pinfold&click=pinned
+until-log cra://debug?groupRows=pinopen group rows pinopen: Two d0, Work d0, Notes d1, Four d2, Trip d0, Three d1, One d0$
+cra://debug?selectTab=n=1
+until-log cra://debug?groupRows=pinaway group rows pinaway: Work d0, Notes d1, Four d2, Trip d0, Three d1, One d0$
+cra://debug?sections=pinback&click=pinned
+until-log cra://debug?groupRows=pinback group rows pinback: Two d0, Work d0, Notes d1, Four d2, Trip d0, Three d1, One d0$

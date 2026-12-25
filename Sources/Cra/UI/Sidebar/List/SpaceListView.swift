@@ -1025,7 +1025,7 @@ final class SpaceListView: NSView, NSDraggingSource {
         // Each child's stored index in one pass, not a firstIndex(of:) per row (#618).
         let pinnedIndex = SidebarChildOrder.indexes(pinnedKids)
         let todayKids = store.item(space.todayContainerID)?.children ?? []
-        let names = SidebarSections.names(on: store.settings.sidebarSectionNames && !Self.keepsArcLine, pinned: !pinnedKids.isEmpty,
+        let names = SidebarSections.names(on: store.namesSections, pinned: !pinnedKids.isEmpty,
                                           recents: !todayKids.isEmpty, blank: blank)
         if names.pinned {
             var row = Row(key: .pinnedName, content: .pinnedName(folded: store.isPinnedCollapsed(spaceID), folds: store.canCollapsePinned(spaceID)))
@@ -3818,8 +3818,6 @@ final class SpaceListView: NSView, NSDraggingSource {
 
     /// "Recents" is over Today's rows, as laid out last (SidebarSections).
     private var sectionsNamed = false
-    /// Scenarios written with Arc's line between the lists keep it (scripts/scenario.sh).
-    private static let keepsArcLine = ProcessInfo.processInfo.environment["CRA_TEST_KEEP_LINE"] == "1"
 
     /// Scenarios (cra://debug?sections=<label>): the names over the shown lists as drawn, and what is pinned:
     /// "pinned=shown|none recents=shown|none|line rows=<title>,…".
@@ -3830,6 +3828,10 @@ final class SpaceListView: NSView, NSDraggingSource {
         return "pinned=\((l.views[.pinnedName] as? PinnedNameRowView) == nil ? "none" : "shown") recents=\(divider?.debugName ?? "none") "
             + "new=\(l.rows.contains { $0.key == .newTab } ? "row" : divider?.debugPlus == true ? "plus" : "none") "
             + "rows=\(rows.isEmpty ? "none" : rows.joined(separator: ","))"
+    }
+
+    static func debugFoldPinned(ui: SidebarUIState) {
+        (shownList(ui: ui)?.views[.pinnedName] as? PinnedNameRowView)?.toggle()
     }
 
     static func debugFoldRecents(ui: SidebarUIState) {

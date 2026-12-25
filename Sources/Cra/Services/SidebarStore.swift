@@ -1285,15 +1285,17 @@ extension SidebarStore {
     }
 
     /// The top-level pinned rows a space's list draws. Collapsed, only the pinned row of the open
-    /// tab stays, and the one last open after a favorite or a Today tab is picked (PinnedPeek).
+    /// tab stays, and, as in Arc, the one last open after a favorite or a Today tab is picked (PinnedPeek). Under the name
+    /// "Pinned" it folds as Recents does, as in Dia: the open tab stays in sight, and folds away once another is picked.
     func listedPinnedItems(in space: Space, window: UUID? = nil) -> [SidebarItem] {
         guard isPinnedCollapsed(space.id) else { return children(of: space.pinnedContainerID) }
+        let named = namesSections
         let wid = self.window(window).id
         let openID = selectedTabID(in: space.id, window: wid).flatMap { pinnedRow(of: $0, in: space.id) }
         func path(_ id: UUID) -> [UUID] { folderChain(of: id) + [id] }
-        let open = openID.flatMap { droppedOpen[wid]?[space.id] == $0 ? nil : path($0) }
+        let open = openID.flatMap { !named && droppedOpen[wid]?[space.id] == $0 ? nil : path($0) }
         // A peek can have moved out of Pinned or become a pane since it was last shown.
-        let peek = pinnedPeeks[wid]?[space.id].flatMap { pinnedRow(of: $0, in: space.id) == $0 ? path($0) : nil }
+        let peek = named ? nil : pinnedPeeks[wid]?[space.id].flatMap { pinnedRow(of: $0, in: space.id) == $0 ? path($0) : nil }
         return PinnedPeek.listed(open: open, peek: peek, root: space.pinnedContainerID) { items[$0]?.children ?? [] }
             .compactMap { items[$0] }
     }
@@ -3663,16 +3665,22 @@ extension SidebarStore {
     func isPinnedCollapsed(_ spaceID: UUID) -> Bool {
         items.observe(spaceID)
         return SpaceHeaderVisibility(settings, spaceCount: spaceOrder.count)
-            .pinnedCollapsed(stored: _prefs.collapsedPinnedSpaces.contains(spaceID), standalone: isStandalone(space: spaceID))
+            .pinnedCollapsed(stored: _prefs.collapsedPinnedSpaces.contains(spaceID), standalone: isStandalone(space: spaceID),
+                             named: namesSections)
     }
 
-    /// Whether Collapse Pinned Tabs can act on the space: not while its header is hidden (#1715).
+    /// "Pinned" and "Recents" stand over the lists (SidebarSections). Scenarios written with Arc's line between them keep it
+    /// (scripts/scenario.sh).
+    var namesSections: Bool { settings.sidebarSectionNames && !Self.keepsArcLine }
+    private static let keepsArcLine = ProcessInfo.processInfo.environment["CRA_TEST_KEEP_LINE"] == "1"
+
+    /// Whether Collapse Pinned Tabs can act on the space: not while its header is hidden and "Pinned" has no name (#1715).
     func canCollapsePinned(_ spaceID: UUID) -> Bool {
-        SpaceHeaderVisibility(settings, spaceCount: spaceOrder.count).canCollapsePinned(standalone: isStandalone(space: spaceID))
+        SpaceHeaderVisibility(settings, spaceCount: spaceOrder.count).canCollapsePinned(standalone: isStandalone(space: spaceID), named: namesSections)
     }
 
     func togglePinnedCollapsed(_ spaceID: UUID) {
-        // With the header hidden the pinned tabs show whatever is stored: a collapse now would only wait, unseen (#1715).
+        // With neither the header nor the name the pinned tabs show whatever is stored: a collapse now would only wait, unseen (#1715).
         guard canCollapsePinned(spaceID) else { return }
         for w in droppedOpen.keys { droppedOpen[w]?[spaceID] = nil }
         guard prefs.collapsedPinnedSpaces.remove(spaceID) == nil else { return }
@@ -3687,11 +3695,11 @@ extension SidebarStore {
     /// "Recents" is folded (a click on it, SidebarSections). Only while the names show: nothing else opens it again.
     func isRecentsFolded(_ spaceID: UUID) -> Bool {
         items.observe(spaceID)
-        return settings.sidebarSectionNames && !isBlank(space: spaceID) && _prefs.collapsedRecentsSpaces.contains(spaceID)
+        return namesSections && !isBlank(space: spaceID) && _prefs.collapsedRecentsSpaces.contains(spaceID)
     }
 
     func toggleRecentsFolded(_ spaceID: UUID) {
-        guard settings.sidebarSectionNames, prefs.collapsedRecentsSpaces.remove(spaceID) == nil else { return }
+        guard namesSections, prefs.collapsedRecentsSpaces.remove(spaceID) == nil else { return }
         prefs.collapsedRecentsSpaces.insert(spaceID)
     }
 

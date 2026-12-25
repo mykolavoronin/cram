@@ -279,7 +279,8 @@ network (`PageWatch`, `PageWatchPolicy`, `PageWatchJudging`, `PageWatchStructure
 
 "Pinned" and "Recents" stand over the pinned and the other tabs, where Arc draws a line (Elena, 25 Dec 2026, as Dia; measured on
 a recording of Dia): nothing pinned has no name and no room, a drop above the first tab under "Recents" pins, and a click on a
-name folds its tabs down to the open one, New Tab with them, which is then a + beside Clear. Clear comes beside "Recents" with the pointer on that row. Settings ▸ Design ▸
+name folds its tabs down to the open one, New Tab with them, which is then a + that stays beside "Recents". Another tab picked, the one before folds away too, in Pinned as in Recents; the
+favorites are a block of their own and never fold. Clear comes beside "Recents" with the pointer on that row. Settings ▸ Design ▸
 Sidebar ▸ "Name the sidebar’s sections" off brings Arc's line back (`SidebarSections`).
 
 A dashed place after one to three favorites asks for the next (Elena, 25 Dec 2026, as Dia): a tab dropped there or a click with

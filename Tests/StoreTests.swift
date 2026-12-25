@@ -156,6 +156,7 @@ enum StoreTests {
             { folderPeek() },
             { folderPeekAfterClosing() },
             { collapsedPinnedPeek() },
+            { foldedPinnedKeepsOnlyTheOpenTab() },
             { collapsedPinnedShowsWithoutTheHeader() },
             { foldersArePerWindow() },
             { closeSuccessor() },
@@ -5827,6 +5828,8 @@ enum StoreTests {
     @MainActor
     private static func collapsedPinnedShowsWithoutTheHeader() {
         let store = AppComposition(clock: ManualScheduler()).store
+        // Arc's list, with no names over its sections.
+        store.settings.sidebarSectionNames = false
         let space = store.focusedSpace
         let folder = store.createFolder(named: "Talents", in: space.pinnedContainerID)
         let pinned = store.createTab(url: "https://reddit.com/", pinned: true, select: false, parent: space.pinnedContainerID)
@@ -5857,6 +5860,8 @@ enum StoreTests {
     @MainActor
     private static func collapsedPinnedPeek() {
         let store = AppComposition(clock: ManualScheduler()).store
+        // Arc's list, with no names over its sections.
+        store.settings.sidebarSectionNames = false
         let space = store.focusedSpace
         let favorite = store.createTab(url: "https://youtube.com/", pinned: true, select: false, parent: space.favoritesContainerID)
         let reddit = store.createTab(url: "https://reddit.com/", pinned: true, select: false, parent: space.pinnedContainerID)
@@ -5886,6 +5891,40 @@ enum StoreTests {
         store.selectTab(today.id)
         _ = store.resetPinnedTab(reddit.id)
         expect(listed().isEmpty, "closing it (⌘W) takes it out")
+        expect(store.integrityProblems().isEmpty, "and the sidebar stays sound")
+    }
+
+    /// Under the name "Pinned" the pinned tabs fold as Recents' do (Elena, 25 Dec 2026, as Dia): the open one stays in sight,
+    /// also just pinned or with the space's header hidden, and folds away once another tab is picked. Favorites are a block
+    /// of their own.
+    @MainActor
+    private static func foldedPinnedKeepsOnlyTheOpenTab() {
+        let store = AppComposition(clock: ManualScheduler()).store
+        store.settings.sidebarSectionNames = true
+        let space = store.focusedSpace
+        let favorite = store.createTab(url: "https://youtube.com/", pinned: true, select: false, parent: space.favoritesContainerID)
+        let folder = store.createFolder(named: "Trips", in: space.pinnedContainerID)
+        let rome = store.createTab(url: "https://rome.example/", pinned: true, select: false, parent: folder.id)
+        let mail = store.createTab(url: "https://mail.example/", pinned: true, select: false, parent: space.pinnedContainerID)
+        let recent = store.createTab(url: "https://example.net/", select: true)
+        let listed = { store.listedPinnedItems(in: store.focusedSpace).map(\.id) }
+        store.settings.showSpaceHeader = false
+        store.togglePinnedCollapsed(space.id)
+        expect(store.isPinnedCollapsed(space.id) && listed().isEmpty, "the name folds them without the space's header")
+        expect(store.tabs(under: space.favoritesContainerID).map(\.id) == [favorite.id], "the favorites stay")
+        store.selectTab(mail.id)
+        expect(listed() == [mail.id], "the open tab stays under the arrow")
+        store.selectTab(rome.id)
+        expect(listed() == [rome.id], "one in a folder too, and the one before folds away")
+        for other in [favorite.id, recent.id] {
+            store.selectTab(mail.id)
+            store.selectTab(other)
+            expect(listed().isEmpty, "with another tab picked all of them are folded")
+        }
+        store.pinDropped([recent.id], in: space.id)
+        expect(listed() == [recent.id], "the open tab dropped on it stays in sight")
+        store.togglePinnedCollapsed(space.id)
+        expect(Set(listed()) == [folder.id, mail.id, recent.id], "and they all open again")
         expect(store.integrityProblems().isEmpty, "and the sidebar stays sound")
     }
 
@@ -11771,6 +11810,8 @@ enum StoreTests {
     @MainActor
     private static func collapsedShortcutTabs() {
         let store = AppComposition(clock: ManualScheduler()).store
+        // Arc's list, with no names over its sections.
+        store.settings.sidebarSectionNames = false
         let space = store.createSpace(title: "Shortcuts", emoji: "📁")
         let folder = store.createFolder(named: "Folder", in: space.pinnedContainerID, index: 0)
         let inside = store.createTab(url: "https://inside.example", in: space.id, parent: folder.id)
@@ -12036,6 +12077,8 @@ enum StoreTests {
     @MainActor
     private static func dropOnCollapsedSpaceNamePins() {
         let store = AppComposition(clock: ManualScheduler()).store
+        // Arc's list, with no names over its sections.
+        store.settings.sidebarSectionNames = false
         let sid = store.createSpace(title: "Pins", emoji: "📌").id
         let space = { store.space(sid)! }
         for p in ["p1", "p2"] { _ = store.createTab(url: "https://example.com/\(p)", in: sid, select: false, parent: space().pinnedContainerID) }
