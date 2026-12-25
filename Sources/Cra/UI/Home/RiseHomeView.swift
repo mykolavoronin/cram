@@ -697,32 +697,11 @@ final class RiseHomeView: HomeDesignView {
     private func siteSheet(title: String, detail: String, button: String, name: String, url: String,
                            done: @escaping (_ url: String, _ name: String) -> Void) {
         guard let window else { return }
-        let alert = NSAlert()
-        alert.messageText = title
-        alert.informativeText = detail
-        let form = NSView(frame: NSRect(x: 0, y: 0, width: 300, height: 60))
-        let nameField = NSTextField(frame: NSRect(x: 64, y: 32, width: 236, height: 22))
-        let urlField = NSTextField(frame: NSRect(x: 64, y: 2, width: 236, height: 22))
-        nameField.placeholderString = L10n.tr("Optional")
-        nameField.stringValue = name
-        urlField.placeholderString = "example.com"
-        urlField.stringValue = url
-        for (label, field) in [(L10n.tr("Name"), nameField), (L10n.tr("URL"), urlField)] {
-            let l = NSTextField(labelWithString: label)
-            l.alignment = .right
-            l.frame = NSRect(x: 0, y: field.frame.minY + 3, width: 56, height: 17)
-            form.addSubview(l)
-            form.addSubview(field)
-        }
-        nameField.nextKeyView = urlField
-        urlField.nextKeyView = nameField
-        alert.accessoryView = form
-        alert.addButton(withTitle: button)
-        alert.addButton(withTitle: L10n.tr("Cancel"))
-        alert.window.initialFirstResponder = url.isEmpty ? urlField : nameField
-        alert.beginSheetModal(for: window) { response in
-            guard response == .alertFirstButtonReturn else { return }
-            done(urlField.stringValue, nameField.stringValue)
+        let dialog = AppDialog(title: title, message: detail, actions: [DialogAction(button), .cancel], input: url, placeholder: "example.com",
+                               requiresInput: true, icon: .none, secondInput: name, secondPlaceholder: L10n.tr("Name"))
+        dialog.present(over: window) { [weak dialog] response in
+            guard response == .alertFirstButtonReturn, let dialog else { return }
+            done(dialog.input ?? "", dialog.secondInput ?? "")
         }
     }
 

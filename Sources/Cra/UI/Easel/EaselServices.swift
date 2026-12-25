@@ -19,6 +19,13 @@ extension EaselBrowser {
         EaselHooks.favicon = { [weak app] url in app?.favicons.image(for: url) }
         EaselHooks.live = { capture, profile in EaselLivePage(capture: capture, profilePath: profile) }
         EaselHooks.askLive = { window, done in AppDialog.easelLive().present(over: window) { done($0 == .alertFirstButtonReturn) } }
+        EaselHooks.askAltText = { window, text, done in
+            let dialog = AppDialog(title: L10n.tr("Alt Text"), message: L10n.tr("Describe this image for people who can't see it."),
+                                   actions: [DialogAction(L10n.tr("Save")), .cancel], input: text, icon: .none)
+            dialog.present(over: window) { [weak dialog] response in
+                done(response == .alertFirstButtonReturn ? (dialog?.input ?? "").trimmingCharacters(in: .whitespacesAndNewlines) : nil)
+            }
+        }
     }
 }
 

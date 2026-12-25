@@ -354,13 +354,11 @@ design-raw-radius	UI/Windows/AgentPill.swift	2
 design-raw-radius	UI/Windows/AppDialog.swift	5
 design-raw-radius	UI/Windows/CaptureOverlay.swift	4
 design-raw-radius	UI/Windows/DialogComponents.swift	1
-design-raw-radius	UI/Windows/EditPinnedURLDialog.swift	2
 design-raw-radius	UI/Windows/EssentialShortcutsWindow.swift	6
 design-raw-radius	UI/Windows/HeaderOverrideBanner.swift	2
 design-raw-radius	UI/Windows/LittleShellView.swift	2
 design-raw-radius	UI/Windows/LittleToolbarView.swift	5
 design-raw-radius	UI/Windows/MainWindowController+SpaceMenu.swift	1
-design-raw-radius	UI/Windows/NewProfileDialog.swift	1
 design-raw-radius	UI/Windows/PermissionPopover.swift	2
 design-raw-radius	UI/Windows/PermissionPromptView.swift	1
 design-raw-radius	UI/Windows/ProfileDialogs.swift	4
@@ -676,6 +674,7 @@ wait-before-readout	Tests/Scenarios/player-island-click.scenario	2
 wait-before-readout	Tests/Scenarios/player-space-handoff.scenario	2
 wait-before-readout	Tests/Scenarios/player-title-text-fades.scenario	1
 wait-before-readout	Tests/Scenarios/popup-tab-below-source.scenario	3
+wait-before-readout	Tests/Scenarios/print-window.scenario	1
 wait-before-readout	Tests/Scenarios/profile-data-folder-symlinked.scenario	1
 wait-before-readout	Tests/Scenarios/profile-search-engine.scenario	4
 wait-before-readout	Tests/Scenarios/rapid-tab-close.scenario	1

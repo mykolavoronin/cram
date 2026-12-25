@@ -1,0 +1,17 @@
+# Install Page as App… asks for the name on Cram's own dialog card, not in a macOS alert (Elena, 25 Dec 2026: one look for
+# everything). Cancel installs nothing.
+budget rss=800 stalls50=15
+seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true}
+cra://open?url=${PAGE}?n=install-sheet
+expect-log n=install-sheet HTTP
+wait 1
+cra://action/installApp
+wait 1.5
+cra://debug?dialogField=install
+expect-log dialog field install: Install Page as App input=\S.* selected=
+cra://debug?answerDialog=Cancel
+expect-log dialog Install Page as App answered Cancel
+wait 1
+cra://debug?dialogField=after
+expect-log dialog field after: no dialog
+reject-log fault:

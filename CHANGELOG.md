@@ -21,11 +21,13 @@ The first Cram. It is built on Cra, with its spaces, pinned tabs, favorites, com
 - **Listen to an article.** Reader reads the page aloud in one of your Mac's voices, at the speed you like. <!-- speaker.wave.2 -->
 - **Apple Passwords at hand.** A key in sign-in fields opens your Mac's Passwords panel. <!-- key -->
 - **Search everything open.** The search button in the sidebar, or ⇧⌘A, finds open and recently closed tabs, files, history and bookmarks. <!-- magnifyingglass -->
+- **A print window that shows the page.** ⌘P shows every page as it will come out and changes with you: which pages, paper, size, margins. Save it as a PDF from the same place. <!-- printer -->
 
 ### Better
 
 - Windows, tabs and the sidebar share one calm look, with rounder corners and softer shadows, and the sidebar opens, closes and takes drops in one smooth motion.
 - Settings, extensions, history and error pages match Cram, in your space's color.
+- Questions and small forms, from a new profile to a Boost's name, share one card that follows Light and Dark.
 - Help ▸ Release Notes shows what each version brought, inside Cram.
 - Spaces have drawn icons in their own color instead of emoji.
 - New tabs offer a chat, a note, a repeating task or a task before you type.

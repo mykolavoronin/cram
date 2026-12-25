@@ -3758,7 +3758,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         case "copyAppInfo":
             copy(appInfo())
             main.showToast(L10n.tr("Copied Cra Info!"))  // Arc's `basicInfoCopied` toast, "Copied Arc Info!"
-        case "print": main.currentBrowser?.print()
+        case "print": PrintWindow.open(main)
         case "capturePage": main.capturePage()
         case ChatGPTCommandBar.actionID: main.newChatGPTMessage()
         case "find": main.showFindBarForCommand()

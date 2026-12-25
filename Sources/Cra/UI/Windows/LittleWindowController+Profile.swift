@@ -309,7 +309,7 @@ extension LittleWindowController {
         case "jsConsole": runDevTools(.console)
         case "networkPanel": runDevTools(.network)
         case "inspectElement": runDevTools(.inspect)
-        case "print": browser?.print()
+        case "print": PrintWindow.open(self)
         // The rest of the page's commands run on this page, not on the browser window's tab (#333).
         case "share": PageCommands.share(self)
         case "copyURLQuote": PageCommands.copyURLAsQuote(self)

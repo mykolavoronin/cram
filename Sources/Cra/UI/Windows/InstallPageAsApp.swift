@@ -42,32 +42,12 @@ extension PageCommands {
 
     /// The sheet: the app's icon, its name to edit, Install and Cancel. `done` gets the cleaned name, or nil.
     private static func ask(name: String, icon: NSImage?, over window: NSWindow, done: @escaping (String?) -> Void) {
-        let alert = NSAlert()
-        alert.messageText = L10n.tr("Install Page as App")
-        alert.informativeText = L10n.tr("It opens in a window of its own, with its own icon in the Dock and in Applications ▸ Cra Apps.")
-        if let icon { alert.icon = icon }
-        let field = NSTextField(string: name)
-        field.frame = NSRect(x: 0, y: 0, width: 260, height: 22)
-        field.placeholderString = L10n.tr("Name")
-        alert.accessoryView = field
-        let install = alert.addButton(withTitle: L10n.tr("Install"))
-        alert.addButton(withTitle: L10n.tr("Cancel"))
-        alert.window.initialFirstResponder = field
-        let watcher = NameWatcher(button: install)
-        NotificationCenter.default.addObserver(watcher, selector: #selector(NameWatcher.changed(_:)),
-                                               name: NSControl.textDidChangeNotification, object: field)
-        alert.beginSheetModal(for: window) { response in
-            NotificationCenter.default.removeObserver(watcher)
-            done(response == .alertFirstButtonReturn ? WebAppName.cleaned(field.stringValue) : nil)
-        }
-    }
-
-    /// Install stays off while the name is empty.
-    private final class NameWatcher: NSObject {
-        let button: NSButton
-        init(button: NSButton) { self.button = button }
-        @objc func changed(_ note: Notification) {
-            button.isEnabled = (note.object as? NSTextField).flatMap { WebAppName.cleaned($0.stringValue) } != nil
+        let dialog = AppDialog(title: L10n.tr("Install Page as App"),
+                               message: L10n.tr("It opens in a window of its own, with its own icon in the Dock and in Applications ▸ Cra Apps."),
+                               actions: [DialogAction(L10n.tr("Install")), .cancel], input: name, placeholder: L10n.tr("Name"), requiresInput: true,
+                               icon: icon.map { .picture($0) } ?? .application)
+        dialog.present(over: window) { [weak dialog] response in
+            done(response == .alertFirstButtonReturn ? WebAppName.cleaned(dialog?.input ?? "") : nil)
         }
     }
 }
