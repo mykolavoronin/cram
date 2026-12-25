@@ -8,8 +8,12 @@ budget rss=900 stalls50=40
 cra://open?url=${ORIGIN}/link-hover.html
 expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
 
+# DevTools can take long to open on a busy Mac: the widths count from when their dock has narrowed the page.
+cra://debug?cdp=Runtime.evaluate&params={"expression":"window.full=innerWidth"}
+expect-log Cra cdp Runtime\.evaluate .*"value":\d+
 cra://action/devTools
-wait 6
+until-log cra://debug?cdp=Runtime.evaluate&params={"expression":"'narrowed-'+(innerWidth<window.full)"} "value":"narrowed-true"
+wait 4
 cra://debug?cdp=Runtime.evaluate&params={"expression":"mark()"}
 expect-log Cra cdp Runtime\.evaluate .*"value":\d+
 
@@ -27,5 +31,4 @@ wait 1
 cra://debug?cdp=Input.dispatchMouseEvent&params={"type":"mouseMoved","x":20,"y":300}
 wait 2
 
-cra://debug?cdp=Runtime.evaluate&params={"expression":"report()"}
-expect-log Cra cdp Runtime\.evaluate .*"value":"hovers3 steady"
+until-log cra://debug?cdp=Runtime.evaluate&params={"expression":"report()"} Cra cdp Runtime\.evaluate .*"value":"hovers3 steady"

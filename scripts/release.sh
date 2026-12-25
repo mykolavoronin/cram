@@ -43,6 +43,11 @@ trap 'rm -rf "$STABLE_DIR"' EXIT
 # Apple was still checking) is not built again: its notarization is picked up where it was.
 RESUME="${CRA_RESUME:-}"
 [ -n "$RESUME" ] || rm -rf build/dist
+# The snapshots need a Retina screen, which GitHub's Macs lack: Tests/release-tested/<version>.txt says they passed on
+# a Mac with one, on this very code.
+if [ -z "${CRA_SKIP_SNAPSHOTS:-}" ]; then
+  CRA_SKIP_SNAPSHOTS="$(python3 scripts/release-tested.py "$CRA_VERSION" snapshots)" || CRA_SKIP_SNAPSHOTS=""
+fi
 mkdir -p build/dist
 for ARCH in $ARCHS; do
   # build.sh's rule: the host CPU builds build/Cra.app, the other one build/<arch>/Cra.app.
@@ -135,11 +140,17 @@ for ARCH in $ARCHS; do
     if [ -z "${CRA_SKIP_WEB_FEATURES:-}" ]; then
       cp build/scenarios/web-features.txt "build/dist/web-features-$ARCH.txt"
       cat "build/dist/web-features-$ARCH.txt"
-      if [ "$(cat build/web-features/web-features.status 2>/dev/null)" != 0 ]; then
+      # The few that can't pass on GitHub's Macs may fail when that record names them; any other stops the release.
+      if [ "$(cat build/web-features/web-features.status 2>/dev/null)" != 0 ] &&
+         ! python3 scripts/release-tested.py "$CRA_VERSION" web-features "build/dist/web-features-$ARCH.txt" \
+           > build/web-features/accepted.txt; then
         tail -40 build/web-features/run.log >&2
         echo "Release stopped: a web feature is broken on this build (docs/web-features.md)." >&2
         echo "Fix it, or CRA_SKIP_WEB_FEATURES=\"<why>\" to release anyway and say so in the notes." >&2
         exit 1
+      fi
+      if [ -s build/web-features/accepted.txt ]; then
+        tee -a "build/dist/web-features-$ARCH.txt" < build/web-features/accepted.txt
       fi
     fi
     if [ -z "${CRA_SKIP_SNAPSHOTS:-}" ]; then

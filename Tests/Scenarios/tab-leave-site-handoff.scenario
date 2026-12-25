@@ -18,8 +18,7 @@ wait 1
 cra://debug?cdp=Input.dispatchMouseEvent&params={"type":"mousePressed","x":300,"y":400,"button":"left","clickCount":1}
 cra://debug?cdp=Input.dispatchMouseEvent&params={"type":"mouseReleased","x":300,"y":400,"button":"left","clickCount":1}
 cra://debug?closeRow=n=draft
-cra://debug?pageDialogs=before-cancel
-expect-log page dialog before-cancel: alert .*text=Leave site\?.*buttons=Cancel\|Leave
+until-log cra://debug?pageDialogs=before-cancel page dialog before-cancel: alert .*text=Leave site\?.*buttons=Cancel\|Leave
 cra://debug?browserWindows=asking-cancel
 expect-log browser windows asking-cancel: count=2$
 cra://debug?windowClose=cancel
@@ -44,8 +43,7 @@ wait 1
 cra://debug?cdp=Input.dispatchMouseEvent&params={"type":"mousePressed","x":300,"y":400,"button":"left","clickCount":1}
 cra://debug?cdp=Input.dispatchMouseEvent&params={"type":"mouseReleased","x":300,"y":400,"button":"left","clickCount":1}
 cra://debug?closeRow=n=draft
-cra://debug?pageDialogs=before-leave
-expect-log page dialog before-leave: alert .*text=Leave site\?.*buttons=Cancel\|Leave
+until-log cra://debug?pageDialogs=before-leave page dialog before-leave: alert .*text=Leave site\?.*buttons=Cancel\|Leave
 cra://debug?browserWindows=asking-leave
 expect-log browser windows asking-leave: count=2$
 cra://debug?windowClose=leave
