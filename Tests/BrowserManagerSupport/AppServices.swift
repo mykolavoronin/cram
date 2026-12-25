@@ -157,6 +157,8 @@ enum LinkTabPlacement { typealias Slot = SidebarStore.LinkSlot }
     }
     func profileDirectoryName(item: UUID) -> String { "Default" }
     func profileID(item: UUID) -> UUID? { nil }
+    /// The connected apps' watch on finished pages (ConnectedAppsLive); no case here connects one.
+    var siteVisited: (_ url: String, _ profile: UUID?) -> Void = { _, _ in }
     /// A tab's container (#1535): the harness's tabs are in none unless a case puts one in, so Delete browsing data
     /// clears Cra's history as before.
     var itemContainers: [UUID: TabContainer] = [:]
