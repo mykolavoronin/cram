@@ -14,7 +14,7 @@ import WebKit
 /// WebKit's own API. What WebKit can't do answers an error, and each caller already has a path
 /// for that (a page Chromium can't discard closes instead, for one).
 ///
-/// Not here: Chrome extensions (WebKit pages have none), Chromium's site settings and HTTPS-Only
+/// Not here: Chrome's extensions (WebKit runs copies of some, WebKitExtensionPages), Chromium's site settings and HTTPS-Only
 /// (Chromium's network stack), Chrome's DevTools (WebKit's Web Inspector opens instead). Ad
 /// blocking is WebKit's own content blocker, given Cra's lists (WebKitContentBlocking). Cookies
 /// are WebKit's own, per profile (WebKitStores): a service is signed into once more the first
@@ -91,6 +91,8 @@ final class WebKitBrowser: CraBrowser, WKNavigationDelegate, WKUIDelegate, WKDow
     private var messages: ScriptMessageProxy?
     /// The ad-blocking lists in the page now (WebKitContentBlocking).
     private var installedRules: [WKContentRuleList] = []
+    /// Cra's scripts in the page now (addUserScripts).
+    private var pageScripts: [WKUserScript] = []
     /// Held initial navigation while WebKitContentBlocking loads or compiles its first lists.
     private var awaitingInitialRules = false
     private var heldInteractionState: Data?
@@ -231,6 +233,8 @@ final class WebKitBrowser: CraBrowser, WKNavigationDelegate, WKUIDelegate, WKDow
         let configuration = given ?? WKWebViewConfiguration()
         if given == nil {
             configuration.websiteDataStore = WebKitStores.store(profilePath: profile, incognito: incognitoPage)
+            // Before the web view exists: it takes its extensions from here. A popup's copy has its opener's.
+            WebKitExtensionPages.attach(to: configuration, profilePath: profile, incognito: incognitoPage)
         }
         // A popup's configuration is its opener's copy: it gets its own scripts and handler.
         let content = WKUserContentController()
@@ -271,6 +275,7 @@ final class WebKitBrowser: CraBrowser, WKNavigationDelegate, WKUIDelegate, WKDow
         Self.live.add(self)
         applyPageAppearance()
         observe(web)
+        WebKitExtensionPages.opened(self, web)
         if audioMuted { setAudioMuted(true) }
         if Self.launchMediaGuard.suspendsNewPage(resuming: resume != nil, appIsActive: NSApp?.isActive ?? false) {
             mediaSuspended = true
@@ -282,20 +287,29 @@ final class WebKitBrowser: CraBrowser, WKNavigationDelegate, WKUIDelegate, WKDow
     /// The page world's script (PageScript's, with the filter lists' scriptlets, FilterPageScripts) and Cra's world's.
     @MainActor
     private func addUserScripts(to content: WKUserContentController) {
-        content.addUserScript(WKUserScript(source: PageScript.mediaSessionWrapper + FilterPageScripts.mainWorld, injectionTime: .atDocumentStart,
-                                           forMainFrameOnly: false, in: .page))
-        content.addUserScript(WKUserScript(source: PageScript.isolatedWorld + Self.isolatedAddOn, injectionTime: .atDocumentStart,
-                                           forMainFrameOnly: false, in: Self.world))
+        pageScripts = [
+            WKUserScript(source: PageScript.mediaSessionWrapper + FilterPageScripts.mainWorld, injectionTime: .atDocumentStart,
+                         forMainFrameOnly: false, in: .page),
+            WKUserScript(source: PageScript.isolatedWorld + Self.isolatedAddOn, injectionTime: .atDocumentStart,
+                         forMainFrameOnly: false, in: Self.world),
+        ]
         if let resumeScript {
-            content.addUserScript(WKUserScript(source: resumeScript, injectionTime: .atDocumentStart, forMainFrameOnly: true, in: Self.world))
+            pageScripts.append(WKUserScript(source: resumeScript, injectionTime: .atDocumentStart, forMainFrameOnly: true, in: Self.world))
         }
+        pageScripts.forEach(content.addUserScript)
     }
 
     /// The filter lists' scriptlets changed: the page's next document runs the new ones, as a Chromium page's does.
     func reinstallUserScripts() {
         MainActor.assumeIsolated {
             guard let content = webView?.configuration.userContentController, !closed else { return }
-            content.removeAllUserScripts()
+            // Only Cra's own: WebKit keeps the extensions' content scripts in the same list.
+            let remove = NSSelectorFromString("_removeUserScript:")
+            if content.responds(to: remove) {
+                pageScripts.forEach { content.perform(remove, with: $0) }
+            } else {
+                content.removeAllUserScripts()
+            }
             addUserScripts(to: content)
         }
     }
@@ -306,7 +320,7 @@ final class WebKitBrowser: CraBrowser, WKNavigationDelegate, WKUIDelegate, WKDow
             guard let content = webView?.configuration.userContentController, !closed else { return }
             let wanted = WebKitContentBlocking.shared.lists(for: url ?? webView?.url ?? URL(string: pendingURL))
             guard wanted.map(\.identifier) != installedRules.map(\.identifier) else { return }
-            content.removeAllContentRuleLists()
+            installedRules.forEach(content.remove)
             wanted.forEach(content.add)
             installedRules = wanted
         }
@@ -766,6 +780,7 @@ final class WebKitBrowser: CraBrowser, WKNavigationDelegate, WKUIDelegate, WKDow
     override func setFocused(_ focused: Bool) {
         MainActor.assumeIsolated {
             guard focused, let web = webView, let window = web.window else { return }
+            WebKitExtensionPages.activated(self)
             if window.firstResponder !== web { window.makeFirstResponder(web) }
         }
     }
@@ -1460,6 +1475,7 @@ final class WebKitBrowser: CraBrowser, WKNavigationDelegate, WKUIDelegate, WKDow
             audibleOff?.cancel()
             for (_, d) in downloads { d.progress?.invalidate() }
             if let web = webView {
+                WebKitExtensionPages.closed(self)
                 observations.forEach { $0.invalidate() }
                 observations = []
                 if observesPlayingAudio { web.removeObserver(self, forKeyPath: "_isPlayingAudio") }

@@ -110,7 +110,7 @@ extension SettingsIndex {
         SettingsEntry(tab: .tabs, page: .previews, section: "", title: "Outlook Mail", detail: "", marked: false),
         SettingsEntry(tab: .tabs, page: .previews, section: "", title: "Recent pages on Linear, Notion, and Figma", detail: "", marked: false),
         SettingsEntry(tab: .tabs, page: .previews, section: "", title: "Notion Calendar", detail: "", marked: false),
-        SettingsEntry(tab: .tabs, page: .previews, section: "", title: "GitHub Pull Requests", detail: "", marked: false),
+        SettingsEntry(tab: .tabs, page: .previews, section: "", title: "Pull Requests", detail: "", marked: false),
         SettingsEntry(tab: .tabs, page: .previews, section: "", title: "Show Previews", detail: "", marked: true),
         SettingsEntry(tab: .tabs, page: .behavior, section: "", title: "Reuse existing tabs", detail: "A link or address already open in this Space switches to its tab.", marked: true),
         SettingsEntry(tab: .tabs, page: .behavior, section: "", title: "Create Today headers manually", detail: "Right-click selected Today tabs ▸ New Header names a group.", marked: true),
