@@ -470,9 +470,10 @@ private final class LibraryRailButton: NSView {
         placeWash(animated: false)
         let box = LibraryRailTile.iconBox
         icon.frame = NSRect(x: (bounds.width - box) / 2, y: LibraryRailTile.iconTop(tileHeight: bounds.height, showsLabel: showsLabel, lines: name.lines), width: box, height: box)
-        // AppKit sets an 11 pt line half a point lower in its field than SwiftUI does in Arc's.
+        // AppKit sets an 11 pt line half a point lower in its field than SwiftUI does in Arc's. Two lines get a field with
+        // room under them: one a point too low for its text leaves the whole second line out.
         label.frame = NSRect(x: 0, y: LibraryRailTile.labelTop(tileHeight: bounds.height, lines: name.lines) - 0.5, width: bounds.width,
-                             height: LibraryRailTile.labelLine * CGFloat(name.lines) + 1)
+                             height: name.lines > 1 ? 32 : 14)
     }
 
     override func updateTrackingAreas() {
@@ -498,9 +499,12 @@ private final class LibraryRailButton: NSView {
 
     /// For cra://debug?libraryRail: what the tile shows.
     var readout: String {
-        // The size the whole name needs at the label's width: more than its frame has means some of it is cut off.
-        let needs = label.cell?.cellSize(forBounds: NSRect(x: 0, y: 0, width: label.frame.width, height: 1000)) ?? .zero
-        let whole = needs.width <= label.frame.width + 0.5 && needs.height <= label.frame.height + 2
+        // The whole name set in the label's width, on as many lines as it takes: any more room than the label has, and
+        // some of it is cut off. The label itself can't tell, since it never counts a line it leaves out.
+        let needs = (label.stringValue as NSString).boundingRect(
+            with: NSSize(width: label.frame.width - 2 * SidebarText.inset, height: 1000), options: [.usesLineFragmentOrigin],
+            attributes: [.font: label.font ?? .systemFont(ofSize: name.size, weight: .bold)])
+        let whole = needs.width <= label.frame.width - 2 * SidebarText.inset + 0.5 && needs.height <= label.frame.height + (name.lines > 1 ? 0 : 2)
         func hex(_ c: NSColor?) -> String {
             guard let c = c?.usingColorSpace(.sRGB) else { return "none" }
             return String(format: "%02X%02X%02X/%.3f", Int((c.redComponent * 255).rounded()), Int((c.greenComponent * 255).rounded()),
