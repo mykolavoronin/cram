@@ -125,7 +125,7 @@ public enum ArchiveSync {
 
         public func holds(record: String?, archive: Int, now: Date) -> Bool {
             // A clock set back ends it too.
-            record == self.record && archive == self.archive && now >= since && now.timeIntervalSince(since) < Self.longest
+            record == self.record && archive == self.archive && now.isAtOrAfter(since) && now.timeIntervalSince(since) < Self.longest
         }
     }
 

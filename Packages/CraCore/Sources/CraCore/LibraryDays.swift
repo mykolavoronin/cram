@@ -14,7 +14,7 @@ public enum LibraryDays {
         for item in items {
             let at = item[keyPath: date]
             // DateInterval.contains takes its end too, which is the next day's midnight.
-            if let day, at >= day.start, at < day.end {
+            if let day, at.isAtOrAfter(day.start), at < day.end {
                 groups[place].1.append(item)
                 continue
             }
