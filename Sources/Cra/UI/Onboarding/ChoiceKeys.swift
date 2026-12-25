@@ -109,10 +109,10 @@ struct KeyCap: View {
             case .space: Text(L10n.tr("space"))
             }
         }
-        .font(.system(size: WelcomeLook.keyText, weight: .medium))
+        .font(.system(size: key == .enter ? WelcomeLook.keyGlyph : WelcomeLook.keyText, weight: .medium))
         .foregroundStyle(ink)
         .padding(.horizontal, 6)
-        .frame(minWidth: 22, minHeight: 20)
+        .frame(minWidth: WelcomeLook.keySize.width, minHeight: WelcomeLook.keySize.height)
         .background(RoundedRectangle(cornerRadius: WelcomeLook.keyCorner, style: .continuous).fill(ink.opacity(WelcomeLook.keyFill)))
         .accessibilityHidden(true)
     }
@@ -136,9 +136,37 @@ private struct ComesIn: ViewModifier {
     }
 }
 
+/// The ring that spreads from Continue once its step is there; none with Reduce Motion on.
+struct ReadyRing: View {
+    let ink: Color
+    let corner: CGFloat
+    @State private var out = false
+
+    var body: some View {
+        if !ReduceMotion.isOn {
+            RoundedRectangle(cornerRadius: corner + (out ? WelcomeLook.readyRing : 0), style: .continuous)
+                .strokeBorder(ink, lineWidth: WelcomeLook.ringWidth)
+                .padding(out ? -WelcomeLook.readyRing : 0)
+                .opacity(out ? 0 : WelcomeLook.readyRingStrength)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+                .onAppear {
+                    withAnimation(.easeOut(duration: WelcomeLook.readyRingEvery).repeatForever(autoreverses: false)) { out = true }
+                }
+        }
+    }
+}
+
+private struct GetsReadyKey: EnvironmentKey { static let defaultValue = false }
 private struct WordsWaitKey: EnvironmentKey { static let defaultValue: Double = 0 }
 
 extension EnvironmentValues {
+    /// The welcome window: Continue gets ready as its step arrives. The import alone has it ready at once.
+    var getsReady: Bool {
+        get { self[GetsReadyKey.self] }
+        set { self[GetsReadyKey.self] = newValue }
+    }
+
     /// How long a step's words wait for the picture to draw aside.
     var wordsWait: Double {
         get { self[WordsWaitKey.self] }

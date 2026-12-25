@@ -146,9 +146,17 @@ public enum WelcomeLook {
     /// A step's part starts this far to the right, one after the other.
     public static let partShift: CGFloat = 16
     public static let partStagger: Double = 0.055
-    /// A key drawn on a button: its corner, text and strength over the button's own text colour.
-    public static let keyCorner: CGFloat = 6
+    /// A key drawn on a button: its size, corner, text and strength over the button's own text colour. The size and the way
+    /// Continue gets ready are Twofold's, so the two apps' first launches feel alike.
+    public static let keySize = CGSize(width: 26, height: 24)
+    public static let keyCorner: CGFloat = 7
+    public static let keyGlyph: CGFloat = 14
     public static let keyText: CGFloat = 11
+    /// Continue is pale while its step arrives, then fills in, and a ring spreads from it now and then.
+    public static let ready: Double = 0.35
+    public static let readyRing: CGFloat = 14
+    public static let readyRingEvery: Double = 2.8
+    public static let readyRingStrength: Double = 0.3
     public static let keyFill: Double = 0.14
     /// The ring round the choice the arrows are on, and its distance.
     public static let ringWidth: CGFloat = 2
