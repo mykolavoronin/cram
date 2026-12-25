@@ -2773,8 +2773,8 @@ final class FavoriteTileView: NSView, ArcTooltipTarget, NSDraggingSource {
         }
         let clear = m.clearGlass && glassStyle != nil
         let openCell = m.cells.first { $0.id == m.openCell } ?? m.cells.first
-        // Without glass, the open tile's rim takes the icon's own colours, each side its own, over Arc's rim in the main one,
-        // and on a light space a wash of them inside: Dia's.
+        // Without glass, the open tile's rim takes a little of the icon's own colours, each side its own, over Arc's rim in
+        // the main one: Dia's. No wash inside, which made the tile too colourful.
         let colourful = m.selected && glassStyle == nil && m.tileColor == nil && !monochrome && !m.logoOutline && !agentRim
         let art = (clear || colourful) && m.selected ? openCell?.icon.map(ClearTileIconArt.of) : nil
         if clear && !agentRim {
@@ -2791,7 +2791,7 @@ final class FavoriteTileView: NSView, ArcTooltipTarget, NSDraggingSource {
         updateInnerRim(glassOpacity: glassOpacity)
         updateClearSelection(art, on: (clear && m.selected) || (colourful && art?.blurred != nil), ring: !agentRim, dark: dark)
         clearRing?.opacity = clear ? 1 : Float(TabLook.ringOpacity)
-        if colourful && dark { clearWash?.isHidden = true; clearSheen?.isHidden = true } else { clearWash?.isHidden = false; clearSheen?.isHidden = false }
+        if colourful { clearWash?.removeFromSuperlayer(); clearWash = nil; clearSheen?.isHidden = dark } else { clearSheen?.isHidden = false }
         // Arc's soft shadow under the open tile (#1237), down whichever way the layer is flipped; under clear glass the
         // glass's own tight shadow under every tile.
         let shadow: FavoriteTileShadow? = clear
