@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// The field at a chat's foot: a + with everything that can be set, the page that goes along, the question, and Send, which is
+/// The field at a chat's foot: the page that goes along, the question, a + with everything that can be set, and Send, which is
 /// Stop while an answer is written.
 @MainActor
 final class ChatComposer: NSView, NSTextViewDelegate {
@@ -25,7 +25,6 @@ final class ChatComposer: NSView, NSTextViewDelegate {
         wantsLayer = true
         layer?.cornerRadius = ChatLook.fieldRadius
         layer?.cornerCurve = .continuous
-        layer?.borderWidth = 1
         field.delegate = self
         field.onReturn = { [weak self] in self?.submit() }
         scroll.drawsBackground = false
@@ -96,7 +95,7 @@ final class ChatComposer: NSView, NSTextViewDelegate {
 
     private var chipSpace: CGFloat { pages == nil ? 0 : ChatLook.chipHeight + 4 }
 
-    private func fieldWidth(_ width: CGFloat) -> CGFloat { max(40, width - 2 * (ChatLook.fieldInset + ChatLook.buttonSide + 6)) }
+    private func fieldWidth(_ width: CGFloat) -> CGFloat { max(40, width - ChatLook.textInset - 2 * ChatLook.buttonSide - 2 * ChatLook.buttonGap - ChatLook.fieldInset) }
 
     func height(width: CGFloat) -> CGFloat {
         let line = field.lineHeight, text = min(field.height(width: fieldWidth(width)), line * CGFloat(ChatLook.fieldLines))
@@ -108,11 +107,11 @@ final class ChatComposer: NSView, NSTextViewDelegate {
         let inset = ChatLook.fieldInset, side = ChatLook.buttonSide
         let foot = bounds.height - inset - side
         chip.frame = NSRect(x: inset, y: inset, width: min(chip.width, bounds.width - 2 * inset), height: ChatLook.chipHeight)
-        plus.frame = NSRect(x: inset, y: foot, width: side, height: side)
         send.frame = NSRect(x: bounds.width - inset - side, y: foot, width: side, height: side)
+        plus.frame = NSRect(x: send.frame.minX - ChatLook.buttonGap - side, y: foot, width: side, height: side)
         let pad = (Self.rowHeight - field.lineHeight) / 2
         let width = fieldWidth(bounds.width)
-        scroll.frame = NSRect(x: plus.frame.maxX + 6, y: chipSpace + pad, width: width, height: max(0, bounds.height - chipSpace - 2 * pad))
+        scroll.frame = NSRect(x: ChatLook.textInset, y: chipSpace + pad, width: width, height: max(0, bounds.height - chipSpace - 2 * pad))
         field.setFrameSize(NSSize(width: width, height: max(scroll.frame.height, field.height(width: width))))
     }
 
@@ -122,9 +121,8 @@ final class ChatComposer: NSView, NSTextViewDelegate {
     }
 
     private func applyColors() {
-        let light = !NoteEditorView.dark, line = Design.Ink.separator(light: light), hover = Design.Ink.glyphHover(light: light)
-        layer?.backgroundColor = NSColor(hex: NoteEditorView.paper).cgColor
-        layer?.borderColor = NSColor(white: line.white, alpha: line.alpha).cgColor
+        let light = !NoteEditorView.dark, hover = Design.Ink.glyphHover(light: light)
+        layer?.backgroundColor = ChatInk.raised.cgColor
         layer?.setCardShadow()
         plus.configure(symbol: "plus", image: nil, help: L10n.tr("Pages, Model and Thinking"), enabled: true, width: ChatLook.buttonSide,
                        iconSize: Design.TypeSize.rowTitle, tint: .secondaryLabelColor, hover: NSColor(white: hover.white, alpha: hover.alpha))

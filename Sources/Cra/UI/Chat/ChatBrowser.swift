@@ -81,7 +81,7 @@ final class ChatBrowser: CraBrowser, NativePage {
         MainActor.assumeIsolated { if focused { view.focus() } }
     }
     override func probeBackgroundColor() {
-        let paper = MainActor.assumeIsolated { NoteEditorView.paper }
+        let paper = MainActor.assumeIsolated { view.paper }
         delegate?.browser?(self, didReportBackgroundColor: paper)
         delegate?.browser(self, didReportThemeColor: paper)
     }

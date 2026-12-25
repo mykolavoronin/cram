@@ -40,7 +40,7 @@ final class ChatSession {
 
     /// Asks `text` with the pages in `tabs`. False when it says nothing, or an answer is still being written.
     func ask(_ text: String, tabs: [ChatPages.Tab], engine: MaxEngine, settings: AppSettings) -> Bool {
-        guard !isAnswering, chat.ask(text, pages: tabs.map { $0.title.isEmpty ? $0.url : $0.title }) else { return false }
+        guard !isAnswering, chat.ask(text, pages: tabs.map { $0.title.isEmpty ? $0.url : $0.title }, at: Date()) else { return false }
         ChatFiles.save(chat)
         answer(tabs: tabs, engine: engine, settings: settings)
         return true
@@ -177,6 +177,8 @@ enum ChatPageReader {
     }
 
     private static func text(of tab: ChatPages.Tab) async -> AskOnPagePrompt.Page? {
+        // A note is a file of the person's own; it needs no tab awake.
+        if let note = Note.id(fromURL: tab.url) { return .init(url: tab.url, title: tab.title, text: NoteFiles.load(note)) }
         guard let app = NSApp.delegate as? AppDelegate, !app.store.isIncognito(item: tab.id),
               let browser = app.mainWindows.lazy.compactMap({ $0.browsers.runtime(for: tab.id) }).first(where: { !$0.discarded })?.browser,
               browser.isCreated, !browser.isClosed, !browser.isIncognito else { return nil }
