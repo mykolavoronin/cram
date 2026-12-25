@@ -56,4 +56,10 @@ struct SidebarSectionsTests {
         #expect(try !JSONDecoder().decode(AppSettings.self, from: JSONEncoder().encode(off)).sidebarSectionNames)
         #expect(UsageStats.reportedSettings.contains("sidebarSectionNames"))
     }
+
+    @Test func foldedRecentsHasNoNewTabRow() {
+        #expect(SidebarSections.newTabHasRow(folded: false, barOpen: false))
+        #expect(!SidebarSections.newTabHasRow(folded: true, barOpen: false))
+        #expect(SidebarSections.newTabHasRow(folded: true, barOpen: true))
+    }
 }

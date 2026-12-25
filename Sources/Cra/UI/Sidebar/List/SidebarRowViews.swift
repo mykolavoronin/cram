@@ -4688,13 +4688,29 @@ enum SidebarSectionName {
 /// A section's name with Dia's chevron after it, which shows under the pointer and while the section is folded.
 final class SidebarSectionNameView: NSView {
     private let name: NSTextField
-    private let chevron = NSImageView()
+    /// Points down over open rows and turns to the right as they fold.
+    private let chevron = NSView()
+    private let mark = CAShapeLayer()
+    private var folded: Bool?
 
     init(_ text: String) {
         name = SidebarSectionName.label(text)
         super.init(frame: .zero)
-        chevron.imageScaling = .scaleNone
+        chevron.wantsLayer = true
         chevron.alphaValue = 0
+        mark.bounds = CGRect(x: 0, y: 0, width: 12, height: 12)
+        mark.position = CGPoint(x: 6, y: 6)
+        // Pointing right, which reads the same whichever way the layer's y runs.
+        let p = CGMutablePath()
+        p.move(to: CGPoint(x: 4.25, y: 2.5))
+        p.addLine(to: CGPoint(x: 7.75, y: 6))
+        p.addLine(to: CGPoint(x: 4.25, y: 9.5))
+        mark.path = p
+        mark.fillColor = nil
+        mark.lineWidth = 1.25
+        mark.lineCap = .round
+        mark.lineJoin = .round
+        chevron.layer?.addSublayer(mark)
         addSubview(name)
         addSubview(chevron)
     }
@@ -4707,8 +4723,27 @@ final class SidebarSectionNameView: NSView {
 
     func show(color: NSColor, folded: Bool, chevron shown: Bool) {
         name.textColor = color
-        chevron.image = SidebarSymbols.image(folded ? "chevron.right" : "chevron.down", size: 8, weight: .bold)
-        chevron.contentTintColor = color
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        mark.strokeColor = color.cgColor
+        if self.folded != folded {
+            // The turn goes with the rows' move, on their curve.
+            // `chevron` isn't flipped, so its layers' y runs up: down is a quarter turn back.
+            let turn: CGFloat = folded ? 0 : -.pi / 2
+            let from = mark.presentation()?.value(forKeyPath: "transform.rotation.z") ?? mark.value(forKeyPath: "transform.rotation.z")
+            mark.setValue(turn, forKeyPath: "transform.rotation.z")
+            if self.folded != nil, window != nil, !ReduceMotion.isOn {
+                let a = CABasicAnimation(keyPath: "transform.rotation.z")
+                a.fromValue = from
+                a.toValue = turn
+                a.duration = SidebarListMotion.duration
+                let c = SidebarListMotion.curve
+                a.timingFunction = CAMediaTimingFunction(controlPoints: Float(c.0), Float(c.1), Float(c.2), Float(c.3))
+                mark.add(a, forKey: "turn")
+            }
+            self.folded = folded
+        }
+        CATransaction.commit()
         let alpha: CGFloat = shown ? 1 : 0
         guard chevron.alphaValue != alpha else { return }
         NSAnimationContext.runAnimationGroup { ctx in
@@ -4759,7 +4794,7 @@ final class PinnedNameRowView: SidebarRowView {
     override func hoverChanged() { refresh() }
 
     private func refresh() {
-        name.show(color: colors.sectionTitle, folded: folded, chevron: folds && (isHovered || folded))
+        name.show(color: folds && isHovered ? colors.textSecondary : colors.sectionTitle, folded: folded, chevron: folds && (isHovered || folded))
         needsLayout = true
     }
 
@@ -4798,6 +4833,11 @@ final class DividerRowView: SidebarRowView {
     private var clearReveal = SidebarHoverReveal()
     /// Clear while the line makes room for it: shown, or still fading out.
     private var clear: ClearButton? { clearReveal.covered ? clearButton : nil }
+    /// New Tab while Recents is folded and its row is away, right of Clear; kept the same way.
+    private var plusButton: SidebarGlyphButton?
+    private var plusReveal = SidebarHoverReveal()
+    /// cra://debug?sections=: the + is out.
+    var debugPlus: Bool { plusReveal.buttonsOpaque }
     /// Kept the same way: made the first time Tidy shows, then only faded and hidden.
     private var tidyButton: TidyButton?
     private var tidyReveal = SidebarHoverReveal()
@@ -4906,7 +4946,7 @@ final class DividerRowView: SidebarRowView {
         // The squiggle stands in for the line while Tidy works.
         line.alphaValue = hasToday && !named && !squiggle.isShowing ? 1 : 0
         name.isHidden = !named
-        name.show(color: colors.sectionTitle, folded: folded, chevron: isHovered || folded)
+        name.show(color: isHovered ? colors.textSecondary : colors.sectionTitle, folded: folded, chevron: isHovered || folded)
         // Beside "Recents", Clear comes with the pointer on that row, as Dia's does, not anywhere in the sidebar.
         let inSidebar = !named && list?.ui.pointerInSidebar == true, onCard = list?.showsNewTab == false
         let show = TodayClear.buttonShown(todayHasRows: hasToday, pointerInSidebar: inSidebar, pointerOnLine: isHovered,
@@ -4925,6 +4965,21 @@ final class DividerRowView: SidebarRowView {
             fadeKept(b, in: show, stillShown: { [weak self] in self?.clearReveal.buttonsOpaque == true }, beforeShow: { b.readKeys() },
                      gone: { [weak self] in self?.clearReveal.fadedOut() })
         }
+        let showPlus = named && folded && isHovered && !onCard
+        if showPlus, plusButton == nil {
+            let b = SidebarGlyphButton(symbol: "plus", size: 20, height: 20, iconSize: 11, help: L10n.tr("New Tab"), colors: colors) { [weak list] in
+                list?.actions.openCommandBar(.newTab)
+            }
+            b.alphaValue = 0
+            addSubview(b)
+            plusButton = b
+        }
+        if let b = plusButton, showPlus != plusReveal.buttonsOpaque {
+            plusReveal.show(showPlus)
+            fadeKept(b, in: showPlus, stillShown: { [weak self] in self?.plusReveal.buttonsOpaque == true },
+                     gone: { [weak self] in self?.plusReveal.fadedOut() })
+        }
+        plusButton?.colors = colors
         // A Spaces card shows Clear whenever its Today has tabs, and Tidy only while it sorts (Arc).
         let showTidy = tidy != .none && TodayClear.buttonShown(todayHasRows: hasToday, pointerInSidebar: inSidebar,
                                                                pointerOnLine: isHovered, tidying: tidy == .running,
@@ -4979,10 +5034,18 @@ final class DividerRowView: SidebarRowView {
         super.layout()
         // Arc 1.177: the full line begins and ends 18 pt in. "Clear" also leaves about 18 pt after its ink.
         var right = bounds.width - 18
+        // Clear makes room for the +, whose glyph ends where the word did.
+        var end = bounds.width - 16
+        if let plus = plusButton, plusReveal.covered {
+            plus.frame = backingAlignedRect(NSRect(x: bounds.width - 13 - plus.size.width, y: middle - plus.size.height / 2,
+                                                   width: plus.size.width, height: plus.size.height), options: .alignAllEdgesNearest)
+            end = plus.frame.minX - 2
+            right = plus.frame.minX
+        }
         if let clear {
             let s = clear.fittingSize
             // Text fields inset the word; align the frame to backing pixels even while the sidebar is dragged.
-            clear.frame = backingAlignedRect(NSRect(x: bounds.width - 16 - s.width, y: middle - s.height / 2, width: s.width,
+            clear.frame = backingAlignedRect(NSRect(x: end - s.width, y: middle - s.height / 2, width: s.width,
                                                     height: s.height), options: .alignAllEdgesNearest)
             right = clear.leadingInkX - 10
             if let tidy = tidyButton, tidyReveal.covered {

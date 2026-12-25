@@ -1026,8 +1026,9 @@ final class SpaceListView: NSView, NSDraggingSource {
         out.append(Row(key: .divider, content: .divider(hasToday: !todayKids.isEmpty && !blank, tidy: tidy, named: names.recents,
                                                                 after: !pinnedKids.isEmpty, folded: names.recents && store.isRecentsFolded(spaceID))))
         let newTab = Content.newTab(active: placeholder, glassOpacity: placeholder ? glassOpacity : nil)
+        let hasNewTab = showsNewTab && SidebarSections.newTabHasRow(folded: names.recents && store.isRecentsFolded(spaceID), barOpen: placeholder)
         let atTop = store.settings.newTabButtonAtTop
-        if atTop && showsNewTab { out.append(Row(key: .newTab, content: newTab)) }
+        if atTop && hasNewTab { out.append(Row(key: .newTab, content: newTab)) }
         // Instant Links' "Searching the web for you…" (#407): transient, at the top of Today.
         for r in InstantLinksService.shared.pending(in: spaceID) {
             out.append(Row(key: .instantLinks(r.id), content: .instantLinks(InstantLinksRowModel(id: r.id, failed: r.failed, current: r.current))))
@@ -1039,7 +1040,7 @@ final class SpaceListView: NSView, NSDraggingSource {
         for (index, item) in SidebarChildOrder.listed(todayKids, lookup: store.item) where listedToday?.contains(item.id) != false {
             add(item, depth: 0, pinned: false, parent: space.todayContainerID, index: index)
         }
-        if !atTop && showsNewTab { out.append(Row(key: .newTab, content: newTab)) }
+        if !atTop && hasNewTab { out.append(Row(key: .newTab, content: newTab)) }
         return Built(rows: out, pinnedCount: pinnedCount, palette: palette,
                      highlightPinned: section == .pinned && !pinnedItems.isEmpty, highlightToday: section == .today,
                      line: gapping ? nil : drop?.line, folderCards: store.settings.folderCards, model: model,
@@ -3659,6 +3660,7 @@ final class SpaceListView: NSView, NSDraggingSource {
         let divider = l.views[.divider] as? DividerRowView
         let rows = l.store.children(of: space.pinnedContainerID).map(\.displayTitle)
         return "pinned=\((l.views[.pinnedName] as? PinnedNameRowView) == nil ? "none" : "shown") recents=\(divider?.debugName ?? "none") "
+            + "new=\(l.rows.contains { $0.key == .newTab } ? "row" : divider?.debugPlus == true ? "plus" : "none") "
             + "rows=\(rows.isEmpty ? "none" : rows.joined(separator: ","))"
     }
 
