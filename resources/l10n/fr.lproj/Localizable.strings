@@ -1314,7 +1314,7 @@
 "Open a new tab at the end of the current tab’s group or folder." = "Ouvrir un onglet à la fin du groupe ou du dossier de l’onglet actuel.";  // Sources/Cra/UI/Settings/ShortcutsPane.swift:517
 "Return a pinned tab to its original URL." = "Revenir à l’adresse d’origine de l’onglet épinglé.";  // Sources/Cra/UI/Settings/ShortcutsPane.swift:518
 "Close the open tab’s page to free memory. The tab stays, and loads again when you open it." = "Libérer la mémoire de la page. L’onglet reste en place et se recharge à la réouverture.";  // Sources/Cra/UI/Settings/ShortcutsPane.swift:519
-"Mute or unmute the tab." = "Couper ou réactiver le son de l’onglet";  // Sources/Cra/UI/Settings/ShortcutsPane.swift:520
+"Mute or unmute the tab." = "Couper ou réactiver le son de l’onglet.";  // Sources/Cra/UI/Settings/ShortcutsPane.swift:520
 "Pause the audio and video playing in every window, space and profile. Sleeping tabs stay asleep, and nothing starts playing again by itself." = "Mettre en pause le son et les vidéos dans tous les espaces, fenêtres et profils. Les onglets en veille le restent et la lecture ne reprend pas seule.";  // Sources/Cra/UI/Settings/ShortcutsPane.swift:521
 "Go back a page." = "Revenir à la page précédente.";  // Sources/Cra/UI/Settings/ShortcutsPane.swift:522
 "Go forward a page." = "Passer à la page suivante.";  // Sources/Cra/UI/Settings/ShortcutsPane.swift:523
@@ -1681,7 +1681,7 @@
 "Couldn’t Install %@" = "Impossible d’installer %@";  // Sources/Cra/UI/Windows/InstallPageAsApp.swift:31
 "Installed %@" = "Installation de %@ terminée";  // Sources/Cra/UI/Windows/InstallPageAsApp.swift:31
 "Install Page as App" = "Installer la page comme application";  // Sources/Cra/UI/Windows/InstallPageAsApp.swift:46
-"It opens in a window of its own, with its own icon in the Dock and in Applications ▸ Cra Apps." = "Le site s’ouvre dans sa propre fenêtre et dispose de sa propre icône dans le Dock et dans Applications ▸ Apps Cra.";  // Sources/Cra/UI/Windows/InstallPageAsApp.swift:47
+"It opens in a window of its own, with its own icon in the Dock and in Applications ▸ Cra Apps." = "Le site s’ouvre dans sa propre fenêtre et dispose de sa propre icône dans le Dock et dans Applications ▸ Cra Apps.";  // Sources/Cra/UI/Windows/InstallPageAsApp.swift:47
 "Return to Agent" = "Rendre la main à l’agent";  // Sources/Cra/UI/Windows/LittleShellView.swift:749
 "Return (Not Waiting)" = "Rendre la main (agent hors attente)";  // Sources/Cra/UI/Windows/LittleShellView.swift:878
 "Open this page in %@ as a tab (⌘O)" = "Ouvrir cette page dans un onglet de %@ (⌘O)";  // Sources/Cra/UI/Windows/LittleToolbarView.swift:192
@@ -2795,7 +2795,7 @@
 "Open Source Licenses" = "Licences open source";  // iOS/Cra/Settings/SettingsViews.swift:402
 "Custom Search Engine" = "Moteur de recherche personnalisé";  // iOS/Cra/Settings/SettingsViews.swift:412
 "The search page's address with %%s where the search goes, such as https://search.brave.com/search?q=%%s" = "Adresse de la page de recherche avec %%s à la place de la requête, par exemple https://search.brave.com/search?q=%%s";  // iOS/Cra/Settings/SettingsViews.swift:423
-"Paste the private session link from kagi.com ▸ Settings ▸ Account. Kagi searches then come back signed in." = "Collez le lien de session privé depuis les réglages de votre compte sur kagi.com. Vos recherches se feront avec votre compte Kagi.";  // iOS/Cra/Settings/SettingsViews.swift:439
+"Paste the private session link from kagi.com ▸ Settings ▸ Account. Kagi searches then come back signed in." = "Collez le lien de session privée depuis les réglages de votre compte sur kagi.com. Vos recherches se feront avec votre compte Kagi.";  // iOS/Cra/Settings/SettingsViews.swift:439
 "Settings will apply to all websites unless overridden." = "Ces réglages s’appliquent à tous les sites, sauf si un site a ses propres réglages.";  // iOS/Cra/Settings/SettingsViews.swift:477
 "Block Lists" = "Listes de blocage";  // iOS/Cra/Settings/SettingsViews.swift:486
 "Default Site Settings" = "Réglages par défaut des sites";  // iOS/Cra/Settings/SettingsViews.swift:499

@@ -1059,7 +1059,7 @@
 "Synced %@" = "同期済み（%@）";
 "Not synced yet" = "まだ同期していません";
 "Waiting for your choice" = "選択を待っています";
-"Waiting for iCloud to download your other Mac’s sidebar…" = "同期データを確認しています…";
+"Waiting for iCloud to download your other Mac’s sidebar…" = "iCloudからほかのMacのサイドバーがダウンロードされるのを待っています…";
 "Sending to iCloud…" = "iCloudに送信中…";
 "Getting changes from iCloud…" = "iCloudから変更を受信中…";
 "Spaces, tabs, settings and shortcuts sync. Logins and history stay on each Mac." = "スペース、タブ、設定、ショートカットを同期します。ログイン情報と履歴は同期されず、それぞれのMacに残ります。";
@@ -1476,7 +1476,7 @@
 "Return a pinned tab to its original URL." = "固定したタブを、元のURLに戻します。";
 "Close the open tab’s page to free memory. The tab stays, and loads again when you open it." = "現在のタブのページを閉じて、メモリを解放します。タブは残り、次に開いたときに読み込み直します。";
 "Mute or unmute the tab." = "タブをミュートするか、ミュートを解除します。";
-"Pause the audio and video playing in every window, space and profile. Sleeping tabs stay asleep, and nothing starts playing again by itself." = "すべてのウインドウ、スペース、プロファイルで再生中のオーディオとビデオを一時停止します。スリープ中のタブはそのままで、自動的に再生が再開されることはありません。";
+"Pause the audio and video playing in every window, space and profile. Sleeping tabs stay asleep, and nothing starts playing again by itself." = "すべてのウインドウ、スペース、プロファイルで再生中のオーディオとビデオを一時停止します。休止中のタブはそのままで、自動的に再生が再開されることはありません。";
 "Go back a page." = "前のページに戻ります。";
 "Go forward a page." = "次のページに進みます。";
 "Open the browsing history of this space’s profile." = "このスペースのプロファイルの閲覧履歴を開きます。";

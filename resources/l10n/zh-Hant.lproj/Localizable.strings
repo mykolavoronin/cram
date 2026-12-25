@@ -95,7 +95,7 @@
 "Share…" = "分享…";
 "Capture…" = "擷取…";
 "Capture Full Page" = "擷取整個網頁";
-"Capture in Portrait Mode" = "以直向模式擷取";
+"Capture in Portrait Mode" = "擷取並加上背景";
 "Save Page As" = "另存網頁";
 "Install Page as App…" = "將網頁安裝為 App…";
 "Notify Me When This Page Changes…" = "當此網頁變更時通知我…";
@@ -159,7 +159,7 @@
 "Previous Recent Tab" = "上一個最近分頁";
 "Next Recent Tab in All Spaces" = "所有空間中的下一個最近分頁";
 "Previous Recent Tab in All Spaces" = "所有空間中的上一個最近分頁";
-"Clear Today" = "清除今日";
+"Clear Today" = "清除今天";
 "Add to Favorites" = "加入最愛";
 "Join Meeting" = "加入會議";
 "Rename Tab…" = "重新命名分頁…";
@@ -197,7 +197,7 @@
 "Clear Browsing Data…" = "清除瀏覽資料…";
 "Language Settings" = "語言設定";
 "Check for Updates…" = "檢查更新…";
-"Essential Keyboard Shortcuts" = "常用鍵盤快速鍵";
+"Essential Keyboard Shortcuts" = "常用鍵盤快捷鍵";
 "Release Notes" = "版本說明";
 "Reveal Cra Data" = "顯示 Cra 資料";
 "Copy Cra Info" = "拷貝 Cra 資訊";
@@ -217,7 +217,7 @@
 "Hide site names" = "隱藏網站名稱";
 "Clear…" = "清除…";
 "Clear the performance recording?" = "要清除效能記錄嗎？";
-"This session's numbers, the last 24 hours and saved freezes are deleted." = "這會刪除本次工作階段的數值、過去 24 小時的記錄，以及已儲存的停頓記錄。";
+"This session's numbers, the last 24 hours and saved freezes are deleted." = "這會刪除本次工作階段的數值、過去 24 小時的記錄，以及已儲存的凍結記錄。";
 "Clear" = "清除";
 "Your own icon" = "自訂圖示";
 "Open %@" = "開啟 %@";
@@ -298,7 +298,7 @@
 "%@ changed while Cra read it. Try again." = "Cra 讀取時「%@」已變更。請再試一次。";
 "Easels from %@ could not be saved on this Mac: %@" = "無法在這部 Mac 上儲存來自 %@ 的畫板：%@";
 "Cra quit unexpectedly" = "Cra 意外結束";
-"Part of Cra stopped unexpectedly" = "Cra 的部分元件未預期的停止";
+"Part of Cra stopped unexpectedly" = "Cra 的部分元件意外停止";
 "Send" = "傳送";
 "Show Report" = "顯示報告";
 "Don’t Send" = "不要傳送";
@@ -596,7 +596,7 @@
 "Bookmarks" = "書籤";
 "An HTML file" = "HTML 檔案";
 "Nothing to import" = "沒有可匯入的項目";
-"Not on this Mac" = "未安裝於此 Mac";
+"Not on this Mac" = "未安裝於這部 Mac";
 "Needs Full Disk Access" = "需要完整磁碟取用權";
 "%@ of %@ spaces" = "已選 %@/%@ 個空間";
 "A calmer way\nto browse" = "更從容的\n瀏覽方式";
@@ -822,7 +822,7 @@
 "Show Settings File in Finder" = "在 Finder 中顯示設定檔案";
 "Enable Max" = "啟用 Max";
 "Turn on Apple Intelligence in System Settings" = "在「系統設定」中開啟 Apple Intelligence";
-"Press the %@ icon to let your Sidebar organize itself whenever you have six or more Today Tabs." = "當你有六個以上今日分頁時，點按 %@ 圖示即可讓側邊欄自動整理。";
+"Press the %@ icon to let your Sidebar organize itself whenever you have six or more Today Tabs." = "當你有六個以上「今天」分頁時，點按 %@ 圖示即可讓側邊欄自動整理。";
 "Instant Links sends what it searches for to your search engine, as a search would." = "「即時連結」會如同一般搜尋，將搜尋字詞傳送至你的搜尋引擎。";
 "ChatGPT in the Command Bar sends what you ask to chatgpt.com, as opening the page would." = "在指令列使用 ChatGPT 會如同直接開啟網頁，將提問內容傳送至 chatgpt.com。";
 "Send a Message…" = "傳送訊息…";
@@ -1131,7 +1131,7 @@
 "In the Dock" = "已在 Dock 中";
 "Off while Cra stays in the menu bar, where ⌘Q leaves it." = "Cra 常駐於選單列時會關閉此項，此時按 ⌘Q 會保留在選單列。";
 "⌘Q asks “Quit Cra?” first." = "按 ⌘Q 時會先詢問「結束 Cra？」。";
-"⌘Q keeps Cra in the menu bar, so %@ opens at once." = "按 ⌘Q 會讓 Cra 常駐於選單列，以便隨時以 %@ 立即開啟。";
+"⌘Q keeps Cra in the menu bar, so %@ opens at once." = "按 ⌘Q 會讓 Cra 常駐於選單列，因此按下 %@ 即可立即開啟迷你視窗。";
 "More Settings…" = "更多設定…";
 "Power saving mode" = "省電模式";
 "These sites never go to sleep." = "這些網站永不進入休眠。";
@@ -1158,8 +1158,8 @@
 "Send links from other apps to the space you choose, by what their address contains." = "依據網址包含的內容，將其他 App 傳來的連結導向你指定的空間。";
 "Web engine" = "網頁引擎";
 "Agents" = "AI 代理";
-"Offers Take Over: the agent works in a page with no window" = "提供「接管」選項：代理在無視窗的網頁中運作";
-"Opens the page the agent works in" = "開啟代理正在運作的網頁";
+"Offers Take Over: the agent works in a page with no window" = "提供「接管」選項：AI 代理在無視窗的網頁中運作";
+"Opens the page the agent works in" = "開啟 AI 代理正在運作的網頁";
 "Downloads" = "下載項目";
 "Revert to original name" = "回復為原始名稱";
 "Download renamed to:, %@, %@" = "下載項目已重新命名為：%@（原名為 %@）";
@@ -1352,19 +1352,19 @@
 "Live Folders" = "即時檔案夾";
 /* Shortcuts actions & bundled Live Folder commands */
 "New ChatGPT Message" = "新增 ChatGPT 對話";
-"Open Little Window or Peek in…" = "在主視窗中開啟小視窗或快覽…";
+"Open Little Window or Peek in…" = "在空間中開啟迷你視窗或快覽…";
 "New Azure DevOps Live Folder" = "新增 Azure DevOps 即時檔案夾";
-"Add a folder that fills itself with your Azure DevOps pull requests." = "新增一個自動彙整你的 Azure DevOps 提取要求的檔案夾。";
+"Add a folder that fills itself with your Azure DevOps pull requests." = "新增一個自動彙整你的 Azure DevOps 拉取請求的檔案夾。";
 "New Documents Live Folder" = "新增文件即時檔案夾";
 "Add a folder that fills itself with the Google Docs, Sheets and Slides you opened lately." = "新增一個自動彙整你最近開啟的 Google 文件、試算表與簡報的檔案夾。";
 "New GitHub Live Folder" = "新增 GitHub 即時檔案夾";
-"Add a folder that fills itself with your open pull requests and review requests." = "新增一個自動彙整你的開放提取要求與審查要求的檔案夾。";
+"Add a folder that fills itself with your open pull requests and review requests." = "新增一個自動彙整你的開放拉取請求與審查請求的檔案夾。";
 "New GitLab Live Folder" = "新增 GitLab 即時檔案夾";
-"Add a folder that fills itself with your merge requests." = "新增一個自動彙整你的合併要求的檔案夾。";
+"Add a folder that fills itself with your merge requests." = "新增一個自動彙整你的合併請求的檔案夾。";
 "New Jira Live Folder" = "新增 Jira 即時檔案夾";
 "Add a folder that fills itself with your Jira issues." = "新增一個自動彙整你的 Jira 議題的檔案夾。";
 "New RSS Live Folder" = "新增 RSS 即時檔案夾";
-"Subscribe to an RSS or Atom feed as a live folder in your sidebar." = "訂閱 RSS 或 Atom 摘要，在側邊欄中以即時檔案夾顯示。";
+"Subscribe to an RSS or Atom feed as a live folder in your sidebar." = "訂閱 RSS 或 Atom 來源，並以即時檔案夾顯示於側邊欄。";
 "Hide Space Header" = "隱藏空間標題";
 "Show Space Header" = "顯示空間標題";
 "Delete Space" = "刪除空間";
@@ -1932,7 +1932,7 @@
 "Checking this page keeps taking too long, so it isn't being watched." = "檢查此網頁持續耗時過長，因此停止監看。";
 "Only web pages can be watched." = "只能監看網頁。";
 "Pages in an Incognito window can't be watched." = "無法監看無痕視窗中的網頁。";
-"Pages on this Mac or your local network can't be watched." = "無法監看這台 Mac 或區域網路上的網頁。";
+"Pages on this Mac or your local network can't be watched." = "無法監看這部 Mac 或區域網路上的網頁。";
 "Any change" = "任何變更";
 "Checked %@: now watching" = "已於%@檢查：開始監看";
 "Checked %@: no change" = "已於%@檢查：無變更";
@@ -1944,8 +1944,8 @@
 "Cra is already watching this page." = "Cra 已在監看此網頁。";
 "This copy can’t use the Mac’s passkeys. Cra from crabrowser.app can." = "此版本無法使用 Mac 的通行密鑰。從 crabrowser.app 下載的 Cra 才可使用。";
 "Set up a passkey app in System Settings ▸ AutoFill & Passwords." = "請在「系統設定」▸「自動填寫與密碼」中設定通行密鑰 App。";
-"Let websites use the passkeys saved on this Mac." = "允許網站使用儲存在這台 Mac 上的通行密鑰。";
-"Websites can use the passkeys saved on this Mac." = "網站可使用儲存在這台 Mac 上的通行密鑰。";
+"Let websites use the passkeys saved on this Mac." = "允許網站使用儲存在這部 Mac 上的通行密鑰。";
+"Websites can use the passkeys saved on this Mac." = "網站可使用儲存在這部 Mac 上的通行密鑰。";
 "Allow Cra in Privacy & Security ▸ Passkeys Access for Web Browsers." = "請在「隱私權與安全性」▸「網頁瀏覽器的通行密鑰取用權限」中允許 Cra。";
 "Save this password?" = "要儲存此密碼嗎？";
 "Save password for %@?" = "要儲存 %@ 的密碼嗎？";
@@ -2017,7 +2017,7 @@
 "%@ plays with Safari's engine" = "%@ 正使用 Safari 引擎播放";
 "a custom server" = "自訂伺服器";
 "Lookups go in plain text to the network’s resolver." = "查詢會以明文傳送至網路的解析器。";
-"No provider set, so pages can’t load. Choose one." = "尚未設定提供者，無法載入網頁。請選擇一個。";
+"No provider set, so pages can’t load. Choose one." = "尚未設定 DNS 服務商，無法載入網頁。請選擇一個。";
 "Encrypted through %@. If it’s down, pages don’t load." = "透過 %@ 加密。若該服務離線，網頁將無法載入。";
 "System DNS uses the network’s own resolver, encrypted when it can." = "系統 DNS 會使用網路本身的解析器，並在可用時進行加密。";
 "Encrypted through %@ when it answers, else the network’s resolver." = "在 %@ 有回應時透過它加密，否則改用網路的解析器。";
@@ -2229,7 +2229,7 @@
 "Open To" = "開啟時顯示";
 "Search, or your Mac's Spaces with New Tab in each" = "搜尋，或 Mac 的空間（各附新分頁）";
 "Send Tabs to Your Mac" = "將分頁傳送至 Mac";
-"Tabs you leave go to Today on your Mac" = "你離開的分頁會送往 Mac 的「今日」";
+"Tabs you leave go to Today on your Mac" = "你離開的分頁會送往 Mac 的「今天」";
 "Auto-Open Keyboard" = "自動開啟鍵盤";
 "Light-only sites turn dark in Dark Mode" = "深色模式下將僅限淺色的網站轉為深色";
 "Duo Layout" = "Duo 版面配置";
@@ -2423,7 +2423,7 @@
 "Unused Little Windows close after this long." = "閒置的迷你視窗會在此時間後自動關閉。";
 "⇧-click opens a link in a Peek over the page." = "按住 ⇧ 點按連結會在網頁上方以快覽開啟。";
 "Links to other sites from pinned tabs open in a Peek." = "從釘選分頁點按其他網站的連結時，會以快覽開啟。";
-"Today’s tabs open other sites’ links in a Peek too." = "今日分頁中的外部網站連結也會以快覽開啟。";
+"Today’s tabs open other sites’ links in a Peek too." = "「今天」分頁中的外部網站連結也會以快覽開啟。";
 "⌘-click Expand to open the page in the tab you peeked from." = "按住 ⌘ 點按「展開」，即可在你開啟快覽的原分頁中載入該網頁。";
 "The Peek’s toolbar slides in when the pointer reaches the top." = "指標移至頂端時，快覽工具列才會滑入顯示。";
 "Back on the page a Peek opened with closes the Peek." = "在快覽的起始頁執行返回即可關閉快覽。";
@@ -2683,8 +2683,8 @@
 "Title Case" = "單字首字母大寫";
 "Copy selector for this" = "拷貝此元素的選擇器";
 "Copy selector for related" = "拷貝相關元素的選擇器";
-"This .crx is in an older format (version %@) that Chrome no longer installs. Get a current build of the extension." = "此 .crx 使用舊格式（版本 %@），Chrome 已不再支援安裝。請取得該擴充功能的最新版本。";
-"That file isn't a Chrome extension package (.crx)." = "該檔案不是 Chrome 擴充功能套件 (.crx)。";
+"This .crx is in an older format (version %@) that Chrome no longer installs. Get a current build of the extension." = "此 .crx 使用舊格式（版本 %@），Chrome 已不再支援安裝。請取得該延伸功能的最新版本。";
+"That file isn't a Chrome extension package (.crx)." = "該檔案不是 Chrome 延伸功能套件 (.crx)。";
 "iCloud couldn't be reached. The next round tries again." = "無法連線至 iCloud。下次同步時會重試。";
 "Put %%s where the search words go, as in https://example.com/search?q=%%s" = "在搜尋字詞的位置填入 %%s，例如 https://example.com/search?q=%%s";
 "Type a web address that starts with https:// or http://" = "請輸入以 https:// 或 http:// 開頭的網址";
@@ -2705,7 +2705,7 @@
 "Overview" = "概覽";
 "Events" = "事件";
 "Record performance" = "記錄效能資料";
-"Cra measures itself on this Mac: freezes, CPU and memory per process, tab timings." = "Cra 會在此 Mac 上自行量測效能：畫面停頓、各程序的 CPU 與記憶體用量，以及分頁耗時。";
+"Cra measures itself on this Mac: freezes, CPU and memory per process, tab timings." = "Cra 會在這部 Mac 上自行量測效能：畫面凍結、各程序的 CPU 與記憶體用量，以及分頁耗時。";
 "Nothing leaves the Mac unless you export it with Help ▸ Export Diagnostics." = "除非你透過「輔助說明」▸「疑難排解」▸「匯出診斷資料…」手動匯出，否則所有資料皆只保留在這部 Mac 上。";
 "Findings" = "診斷發現";
 "Main thread" = "主執行緒";
@@ -2971,8 +2971,8 @@
 "Couldn't load the page %@" = "%@無法載入網頁";
 "The page asked to sign in %@" = "%@檢查時，網頁要求登入";
 "The page answered with an error %@" = "%@檢查時，網頁回傳錯誤";
-"The page led somewhere Cra doesn't watch %@" = "%@檢查時，網頁重新導向至 Cra 不監測的位置";
-"Couldn't judge a change %@" = "%@無法判斷頁面是否有所變動";
+"The page led somewhere Cra doesn't watch %@" = "%@檢查時，網頁導向 Cra 不會監看的網址";
+"Couldn't judge a change %@" = "%@無法判斷變更是否符合要求";
 "The check took too long %@" = "%@檢查逾時";
 "just now" = "剛剛";
 "show notifications" = "顯示通知";
@@ -3135,7 +3135,7 @@
 "Open All in New Tabs" = "全部在新分頁中開啟";
 "Open pinned tabs in Today" = "在「今天」中開啟釘選分頁";
 "Clicking a pinned tab opens its saved page in a new Today tab. The pin stays unchanged." = "點按釘選分頁時，會在新的「今天」分頁中開啟其儲存的網頁。釘選分頁維持不變。";
-"Cra didn’t find %@ on this Mac." = "未在此 Mac 上找到 %@。";
+"Cra didn’t find %@ on this Mac." = "未在這部 Mac 上找到 %@。";
 "Cra is in %@’s MCP settings." = "Cra 已加入 %@ 的 MCP 設定中。";
 "%@ has Cra at another location. Click to point it at this Cra." = "%@ 中記錄的 Cra 位於其他位置。點按即可更新為目前的 Cra。";
 "%@’s settings file isn’t one Cra can change safely. Copy the configuration and add it by hand." = "Cra 無法安全修改 %@ 的設定檔。請拷貝設定內容並手動加入。";
