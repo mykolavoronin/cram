@@ -126,4 +126,11 @@ struct TabContentsTests {
         #expect(AddPaneMenu.frame(button: pill, height: 300, screen: screen, window: window).minX == pill.minX)
         #expect(AddPaneMenu.frame(button: add, height: 300, screen: screen, window: window).maxX == add.maxX)
     }
+
+    /// Elena, 25 Dec 2026: "too much shadow", more like Dia and Arc. Thin lines carry the pill and a group's card.
+    @Test func thePillAndTheGroupCardHaveThinEdges() {
+        #expect(GroupCardEdge.width == 0.5 && GroupCardEdge.alpha == 0.15)
+        #expect(TabPill.line == 0.5 && TabPill.lineAlpha <= GroupCardEdge.alpha, "the line outside the pill is the fainter one")
+        #expect(TabPill.edgeAlpha(dark: true) < TabPill.edgeAlpha(dark: false))
+    }
 }

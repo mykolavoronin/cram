@@ -244,8 +244,14 @@ enum MaxCLIProcess {
 
         init(_ handle: FileHandle) {
             Thread.detachNewThread { [self] in
-                while let part = try? handle.read(upToCount: 65536), !part.isEmpty {
-                    lock.withLock { if data.count < Self.limit { data.append(part) } }
+                // read(2) hands over what is there. FileHandle waits for a full buffer or the end, and the end doesn't come while
+                // another process holds the pipe: an answer already printed was lost.
+                var buffer = [UInt8](repeating: 0, count: 65536)
+                reading: while true {
+                    let count = read(handle.fileDescriptor, &buffer, buffer.count)
+                    if count < 0, errno == EINTR { continue }
+                    guard count > 0 else { break reading }
+                    lock.withLock { if data.count < Self.limit { data.append(contentsOf: buffer[0..<count]) } }
                 }
                 done.signal()
             }

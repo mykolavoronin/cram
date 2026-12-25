@@ -68,6 +68,10 @@ final class SidebarUIState {
     /// The window's sidebar player (NowPlayingTrayView), fed by its BrowserManager.
     @ObservationIgnored let nowPlaying = NowPlaying()
 
+    /// Runs a script in a tab's page, in Cra's isolated world, and hands back the string it answers: nil for a tab with no
+    /// page. For what a hover card shows of the app in the tab (AppCardReader).
+    @ObservationIgnored var askPage: (UUID, String, @escaping (String?) -> Void) -> Void = { _, _, done in done(nil) }
+
     var canGoBack = false
 
     var canGoForward = false
