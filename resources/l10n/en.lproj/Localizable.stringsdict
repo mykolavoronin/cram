@@ -261,6 +261,22 @@
 			<string>%lld spaces</string>
 		</dict>
 	</dict>
+	<key>%lld snoozed tabs are back</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld snoozed tab is back</string>
+			<key>other</key>
+			<string>%lld snoozed tabs are back</string>
+		</dict>
+	</dict>
 	<key>%lld tabs</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>

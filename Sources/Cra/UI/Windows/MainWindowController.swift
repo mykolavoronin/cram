@@ -1233,6 +1233,11 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
                 self?.showNotifyMe(for: uuid)
             } else if id.hasPrefix("unloadTab:"), let uuid = UUID(uuidString: String(id.dropFirst(10))) {
                 self?.unloadTab(uuid)
+            } else if id.hasPrefix("snoozeTab:") {
+                let parts = id.split(separator: ":")
+                if parts.count == 3, let uuid = UUID(uuidString: String(parts[1])), let time = TimeInterval(parts[2]) {
+                    self?.snoozeTab(uuid, until: Date(timeIntervalSinceReferenceDate: time))
+                }
             } else if id.hasPrefix("muteTab:"), let uuid = UUID(uuidString: String(id.dropFirst(8))) {
                 let muted = self?.store.item(uuid)?.tab?.muted ?? false
                 self?.app.runtime(for: uuid)?.browser.setAudioMuted(muted)

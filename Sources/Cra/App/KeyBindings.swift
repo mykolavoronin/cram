@@ -349,6 +349,9 @@ extension KeyBindingRegistry {
             // ⌥⌘R, R for Reader: free in Cra and in Arc; ⇧⌘R is Force Refresh, as in Arc.
             KeyAction(id: "readerMode", name: L10n.key("Show Reader"), section: .view, shortcuts: [Shortcut("r", cmdOpt)],
                       triggers: ["reader", "reader mode", "reading mode", "reader view", "article", "read"], symbol: "doc.plaintext"),
+            // Not in Arc (Safari's Listen to Page): Reader reads the page's article aloud; again pauses it (ReaderListening).
+            KeyAction(id: "listenToPage", name: L10n.key("Listen to This Page"), section: .none, shortcuts: [],
+                      triggers: ["listen", "read aloud", "read to me", "speak", "text to speech"], symbol: "speaker.wave.2"),
             KeyAction(id: "stop", name: L10n.key("Stop Loading"), section: .view, shortcuts: [Shortcut(".", cmd)], inCommandBar: false),
             // Arc's View ▸ Exit (#1512): no menu row here, whose ⎋ would come before the page's; a Peek and the window's
             // full screen read its keys (ExitShortcut).
@@ -463,6 +466,9 @@ extension KeyBindingRegistry {
             // Not in Arc (Zen's Unload Tab; asked on X, Victor 5 Dec 2026): the open tab's page closes now (TabUnload).
             KeyAction(id: "unloadTab", name: L10n.key("Unload Tab"), section: .none, shortcuts: [],
                       triggers: ["unload", "sleep", "free memory", "discard"], symbol: "moon.zzz"),
+            // Not in Arc (SigmaOS's snooze): the open tab goes away until a time picked in a menu (TabSnooze).
+            KeyAction(id: "snoozeTab", name: L10n.key("Snooze Tab…"), section: .none, shortcuts: [],
+                      triggers: ["snooze", "remind me", "later", "tomorrow"], symbol: "clock"),
             // Not in Arc (#438): pauses what plays in every loaded page; also AppleScript's `pause media`.
             KeyAction(id: "pauseAllMedia", name: L10n.key("Pause All Media"), section: .none, shortcuts: [],
                       triggers: ["pause", "pause all", "stop music", "stop video", "media", "silence"], symbol: "pause.fill"),

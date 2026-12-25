@@ -51,8 +51,14 @@ final class SidebarStore {
             // An entry that leaves the archive (overflow, Remove, Clear, browsing data, auto-archive passes) takes its
             // "closed while unselected" mark with it (#1133).
             if !closedWhileUnselected.isEmpty { closedWhileUnselected.formIntersection(archive.lazy.map(\.id)) }
+            // A snoozed tab brought back early (⌘Z, the Library) or removed from the Archive isn't snoozed any more. Not
+            // while archive.json still loads: the Archive isn't whole yet.
+            if !snoozed.isEmpty, secondaryLoad == nil, !isLoadingInitialState { keepSnoozed(archived: Set(archive.lazy.map(\.id))) }
         }
     }
+
+    /// The snoozed tabs, away in the Archive until their time (SnoozedTabs, not in Arc).
+    private(set) var snoozed = SnoozedTabs()
 
     @ObservationIgnored private(set) var archiveVersion = 0
     @ObservationIgnored private(set) var historyVersion = 0
@@ -415,6 +421,7 @@ extension SidebarStore {
         profileFavorites = doc.profileFavorites ?? []
         spaceOrder = BlankWindow.spaceOrder(saved: doc.spaceOrder, spaces: doc.spaces)
         for it in doc.items { items[it.id] = it }
+        snoozed = Self.snoozedFile.load(or: { SnoozedTabs() })
         let loadedPrefs = prefsStore.load(or: { WindowPrefs() })
         prefs = loadedPrefs
         let rawSettings = settingsStore.load(or: { AppSettings() })
@@ -4357,12 +4364,15 @@ extension SidebarStore {
         touch()
     }
 
+    /// Clear Archive keeps the snoozed tabs: they are on their way back, not archived for good.
     func clearArchive() {
+        if !snoozed.isEmpty { waitForSecondaryLoad() }
         if let pending = secondaryLoad {
             pending.archiveCleared = true
             pending.archiveRemovedIDs.removeAll()
         }
-        archive.removeAll()
+        let away = snoozed.ids
+        archive.removeAll { !away.contains($0.id) }
         touch()
     }
 
@@ -5570,6 +5580,61 @@ extension SidebarStore {
         tabContainersChanged = true
         ProfileCleanup.schedule(c.directoryName)
         touch()
+    }
+}
+
+/// Snooze (TabSnooze in CraCore, not in Arc).
+extension SidebarStore {
+    /// This Mac's own, not synced: two Macs would both bring a tab back.
+    static var snoozedFile: JSONStore<SnoozedTabs> { JSONStore("snoozed-tabs.json") }
+
+    func canSnooze(_ id: UUID) -> Bool {
+        guard let it = items[id], let tab = it.tab else { return false }
+        return SnoozedTabs.canSnooze(pinned: isPinned(id), empty: it.isEmptyTab, incognito: isIncognito(item: id), liveItem: tab.liveItemURL != nil)
+    }
+
+    /// Sends a Today tab to the Archive until `date`. False when it can't be snoozed.
+    @discardableResult
+    func snoozeTab(_ id: UUID, until date: Date) -> Bool {
+        guard canSnooze(id) else { return false }
+        archiveTab(id, reason: .manual)
+        var next = snoozed
+        next.snooze(id, until: date)
+        setSnoozed(next)
+        return true
+    }
+
+    /// The tabs whose time has come, back at the top of their space's Today, unread and not selected. A space deleted
+    /// meanwhile gives them the one in front, as any restore. Returns them, the last one due last.
+    @discardableResult
+    func wakeSnoozedTabs() -> [SidebarItem] {
+        let due = snoozed.due(now: clock.now)
+        guard !due.isEmpty else { return [] }
+        waitForSecondaryLoad()
+        var back: [SidebarItem] = []
+        asOneChange {
+            for id in due where restoreArchived(id, select: false) != nil {
+                markUnread(id)
+                if let item = items[id] { back.append(item) }
+            }
+        }
+        // One that isn't in the Archive any more has nothing to bring back.
+        var next = snoozed
+        due.forEach { next.remove($0) }
+        setSnoozed(next)
+        return back
+    }
+
+    fileprivate func keepSnoozed(archived: Set<UUID>) {
+        var next = snoozed
+        next.keep(archived: archived)
+        setSnoozed(next)
+    }
+
+    private func setSnoozed(_ next: SnoozedTabs) {
+        guard next != snoozed else { return }
+        snoozed = next
+        _ = Self.snoozedFile.saveNow(next)
     }
 }
 
