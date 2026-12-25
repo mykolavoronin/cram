@@ -2861,6 +2861,9 @@ final class BrowserManager: NSObject, @preconcurrency CraBrowserDelegate, WebKit
                            themeCSS: { [store] in
                                // Arc's "Allow websites to get your theme data": the space's palette, in the scheme its pages see.
                                store.themeDataCSS(item: id, systemDark: NSApp?.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua)
+                           },
+                           accent: { [store] in
+                               store.pageAccent(item: id, systemDark: NSApp?.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua)
                            })
     }
 

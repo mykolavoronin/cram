@@ -1157,6 +1157,14 @@ extension SidebarStore {
         return ":root { " + ArcThemeData.declarations(palette: ArcThemeData.palette(theme: theme, dark: dark), gradient: theme.colors) + " }"
     }
 
+    func pageAccent(item id: UUID, systemDark: Bool) -> String? { pageAccent(space: spaceID(ofItem: id), systemDark: systemDark) }
+
+    /// The space's colour for Chromium's own pages (ChromiumPageLook), nil for an incognito one: they stay plain.
+    func pageAccent(space id: UUID?, systemDark: Bool) -> String? {
+        guard !isIncognito(space: id), let theme = id.flatMap({ spaces[$0]?.theme }) else { return nil }
+        return theme.accentSource(systemDark: systemDark)
+    }
+
     /// The space's header at the top of its list is hidden (SpaceHeaderVisibility): Settings ▸ Tabs ▸ Space header
     /// off, or Arc's single-space mode.
     func hidesSpaceHeader(_ id: UUID) -> Bool {
