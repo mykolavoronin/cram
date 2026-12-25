@@ -67,6 +67,15 @@ struct DesignSidebarPage: View {
                                                     values: SpaceHeaderChoice.allCases) { $0.title }
                                    })
                 SettingsCardDivider()
+                // Not in Arc past its own shapes: the space icons with softer corners (SpaceIconShape).
+                SettingsFeatureRow("Space icons",
+                                   detail: "Arc’s shapes, or the same icons with softer corners.",
+                                   picture: { SettingsArt.spaceIcons(store.settings.spaceIconShape) },
+                                   trailing: {
+                                       SettingsMenu("Space icons", selection: $store.settings.spaceIconShape,
+                                                    values: SpaceIconShape.allCases) { $0.title }
+                                   })
+                SettingsCardDivider()
                 // Ideas #366, not in Arc: the space's colours thin over a glass (SidebarGlass).
                 SettingsSwitchRow("Translucent sidebar",
                                   detail: "The sidebar and window turn to glass.",
@@ -122,11 +131,6 @@ struct DesignSidebarPage: View {
                 SettingsSwitchRow("Show the hidden sidebar without waiting",
                                   detail: "The hidden sidebar slides out without Arc’s short pause.",
                                   isOn: $store.settings.revealHiddenSidebarAtOnce) { SettingsArt.revealHiddenSidebarAtOnce }
-                SettingsCardDivider()
-                // Not in Arc: Arc 1.176.0 ignores a click on the page beside the open Library (LibraryClickBeside).
-                SettingsSwitchRow("Click beside the Library closes it",
-                                  detail: "Clicking the page beside the open Library closes it.",
-                                  isOn: $store.settings.libraryClickBesideCloses) { SettingsArt.libraryClickBeside }
             }
 
             SettingsHeader("Tabs").padding(.top, 20)

@@ -162,7 +162,7 @@ struct SidebarModelTests {
     @Test func freshSidebarHasOneSpaceWithItsContainers() throws {
         let doc = SidebarDocument.fresh()
         let space = try #require(doc.spaces.first)
-        #expect(doc.spaces.count == 1 && doc.spaceOrder == [space.id] && space.title == "Personal" && space.emoji == "🌱")
+        #expect(doc.spaces.count == 1 && doc.spaceOrder == [space.id] && space.title == "Personal" && space.icon == .symbol("leaf.fill"))
         #expect(Set(doc.items.map(\.id)) == [space.favoritesContainerID, space.pinnedContainerID, space.todayContainerID])
         #expect(doc.items.allSatisfy { $0.container?.spaceID == space.id })
         #expect(doc.version == 1 && doc.favoritesContainerID == nil && doc.profiles == nil)

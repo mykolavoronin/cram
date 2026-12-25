@@ -246,7 +246,7 @@ final class SpaceCreationView: NSView, NSTextFieldDelegate, NSPopoverDelegate {
             popover?.performClose(nil)
             self?.focusName()
         }
-        let picker = SpaceIconPicker(current: draft.icon.emoji, currentSymbol: draft.icon.symbol, currentImage: draft.icon.image,
+        let picker = SpaceIconPicker(current: draft.icon.emoji, currentSymbol: draft.icon.symbol, currentImage: draft.icon.image, opensOnIcons: true,
                                      onPick: { set(.emoji($0)) }, onPickSymbol: { set(.symbol($0)) },
                                      onPickImage: { set(.image($0)) }, onRemove: { set(.none) })
         let host = NSHostingController(rootView: picker)
@@ -433,8 +433,7 @@ final class SpaceCreationView: NSView, NSTextFieldDelegate, NSPopoverDelegate {
             image = SpaceMenuIcon.image(emoji: e, symbol: nil, size: side)
         case .symbol(let s):
             face = s
-            image = NSImage(systemSymbolName: s, accessibilityDescription: nil)?
-                .withSymbolConfiguration(.init(pointSize: side * 0.8, weight: .medium).applying(.init(hierarchicalColor: .black)))
+            image = SidebarSymbols.spaceImage(s, size: side * 0.8, weight: .medium).map { SpaceIconImage.inked($0, .black) }
         case .image(let d):
             face = "image"
             // In black like the symbol, when the space will draw it in the theme's ink.

@@ -151,7 +151,7 @@ enum YabImporter {
         guard let raw, !raw.isEmpty else { return ("", nil) }
         let isName = raw.unicodeScalars.allSatisfy { $0.isASCII && (CharacterSet.alphanumerics.contains($0) || $0 == ".") }
         guard isName else { return (raw, nil) }
-        return NSImage(systemSymbolName: raw, accessibilityDescription: nil) != nil ? ("", raw) : ("🗂️", nil)
+        return NSImage(systemSymbolName: raw, accessibilityDescription: nil) != nil ? ("", raw) : ("", ArcSpaceIcon.fallbackSymbol)
     }
 
     /// Yab's swatches in a light window (its Design.swift); "custom" uses the space's own colour.

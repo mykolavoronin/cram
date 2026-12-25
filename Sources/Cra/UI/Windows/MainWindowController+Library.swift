@@ -1297,7 +1297,7 @@ extension MainWindowController {
         commandBar.close()
         let origin = focusedSpaceID
         // Arc starts the page on the profile of the space it was opened from.
-        let draft = SpaceCreationDraft(theme: SpaceColorPresets.newSpaceTheme(),
+        let draft = SpaceCreationDraft(theme: SpaceColorPresets.newSpaceTheme(beside: store.orderedSpaces.map(\.theme)),
                                        profile: SpaceProfiles.forNewSpace(from: store.focusedSpace, profiles: store.profiles))
         creationOrigin = origin
         creationDone = created

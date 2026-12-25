@@ -21,11 +21,11 @@ enum ZenImporter {
         var spaces = spaceData.map { s -> ImportedSpace in
             let icon = s["icon"] as? String ?? ""
             // Zen's icon is an emoji or a chrome://…svg path.
-            let emoji = icon.isEmpty || icon.contains("/") ? "🗂️" : icon
-            return ImportedSpace(title: (s["name"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? "Space", emoji: emoji,
+            let emoji = icon.contains("/") ? "" : icon
+            return ImportedSpace(title: (s["name"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? "Space", emoji: emoji, symbol: emoji.isEmpty ? ArcSpaceIcon.fallbackSymbol : nil,
                                  theme: theme(s["theme"] as? [String: Any]))
         }
-        if spaces.isEmpty { spaces = [ImportedSpace(title: "Zen", emoji: "🗂️", theme: nil)] }
+        if spaces.isEmpty { spaces = [ImportedSpace(title: "Zen", emoji: "", symbol: ArcSpaceIcon.fallbackSymbol, theme: nil)] }
         let spaceIndex = Dictionary(spaceData.enumerated().compactMap { i, s in (s["uuid"] as? String).map { ($0, i) } },
                                     uniquingKeysWith: { a, _ in a })
 

@@ -603,6 +603,23 @@ extension SettingsArt {
 
     /// The space's name at the top and its icon at the bottom of the sidebar.
     /// Settings ▸ Tabs ▸ Space header: the space's name above its tabs, with several spaces' icons at the bottom.
+    static func spaceIcons(_ shape: SpaceIconShape) -> some View {
+        let t = ArtTint.sky
+        let rows = [["star.fill", "bolt.fill", "heart.fill"], ["square.grid.2x2.fill", "house.fill", "book.fill"]]
+        return ArtKeyed(key: shape) {
+            ArtCanvas(tint: t) {
+                VStack(spacing: 5) {
+                    ForEach(rows, id: \.self) { row in
+                        HStack(spacing: 6) {
+                            ForEach(row, id: \.self) { SpaceSymbolImage(name: $0, size: 11, shape: shape).foregroundStyle(t.ink) }
+                        }
+                    }
+                }
+                .frame(width: 88, height: 56)
+            }
+        }
+    }
+
     static var spaceHeaderAnySpaces: some View {
         let t = ArtTint.sky
         return ArtCanvas(tint: t) {

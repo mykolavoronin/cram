@@ -4412,7 +4412,7 @@ enum StoreTests {
     // promise: #252
     /// An Arc space with no `customInfo.iconType` (Remove Icon in Arc's picker) is a dot in Arc's
     /// dock, and imports with no icon so Cra's dock draws the same dot. It used to come over as 🗂️.
-    /// A space with an icon the importer can't read still gets 🗂️ rather than a dot (#252).
+    /// A space with an icon the importer can't read still gets a folder rather than a dot (#252).
     @MainActor
     private static func arcSpaceWithoutAnIconImportsAsADot() throws {
         let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("Fixtures/Arc/StorableSidebar.json")
@@ -4432,7 +4432,8 @@ enum StoreTests {
         sidebar["containers"] = containers
         root["sidebar"] = sidebar
         let plan = try ArcImporter.plan(sidebar: JSONSerialization.data(withJSONObject: root))
-        expect(plan.spaces.map(\.emoji) == ["", "🗂️"], "an icon-less Arc space comes over with no icon, an unreadable one as 🗂️ (#252)")
+        expect(plan.spaces.map { SpaceIcon(emoji: $0.emoji, symbol: $0.symbol) } == [.none, .symbol("folder.fill")],
+               "an icon-less Arc space comes over with no icon, an unreadable one as a folder (#252)")
 
         let store = AppComposition(clock: ManualScheduler()).store
         let ids = store.apply(plan, includeArchive: false, includeSettings: false).spaceIDs
@@ -4441,8 +4442,8 @@ enum StoreTests {
     }
 
     /// An Arc space with a glyph from the Icon tab of Arc's picker (`iconType.icon`, e.g. "star")
-    /// imports with the SF Symbol in the same slot of Cra's Icon tab, not 🗂️, so nobody picks it
-    /// again. A name Cra has no symbol for (Arc's "github") still gets 🗂️.
+    /// imports with the SF Symbol in the same slot of Cra's Icon tab, not a folder, so nobody picks it
+    /// again. A name Cra has no symbol for (Arc's "github") gets a folder.
     @MainActor
     private static func arcSpaceIconTabGlyphImports() throws {
         let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("Fixtures/Arc/StorableSidebar.json")
@@ -4465,7 +4466,7 @@ enum StoreTests {
         let store = AppComposition(clock: ManualScheduler()).store
         let ids = store.apply(plan, includeArchive: false, includeSettings: false).spaceIDs
         let icons = ids.map { store.space($0)?.icon }
-        expect(icons == [.symbol("star.fill"), .emoji("🗂️")], "Arc's Icon-tab star imports as Cra's star, an unknown glyph as 🗂️ (\(icons))")
+        expect(icons == [.symbol("star.fill"), .symbol("folder.fill")], "Arc's Icon-tab star imports as Cra's star, an unknown glyph as a folder (\(icons))")
         for id in ids { store.deleteSpace(id) }
     }
 

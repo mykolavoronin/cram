@@ -230,6 +230,8 @@ private final class SpaceManagerCard: NSView, NSTextFieldDelegate {
         self?.showMenu()
     }
     private var colors = SidebarColors()
+    /// The icon's own colour, the theme's (SpaceIconTone).
+    private var tone: NSColor?
     private let header = SpaceCardHover()
     private let iconBox = SpaceCardIconBox()
     private var renameField: NSTextField?
@@ -277,12 +279,13 @@ private final class SpaceManagerCard: NSView, NSTextFieldDelegate {
             title.stringValue = s.title
             background.palette = s.theme.palette
             colors = SidebarColors(s.theme.palette)
+            tone = NSColor(spaceIcon: s.theme, over: s.theme, lightInk: colors.isDark)
         } onChange: { [weak self] in
             Task { @MainActor in self?.sync() }
         }
         let ink = colors.isDark ? NSColor.white : .black
         title.textColor = colors.sectionTitle
-        symbol.contentTintColor = colors.textPrimary.withAlphaComponent(1)
+        symbol.contentTintColor = tone ?? colors.textPrimary.withAlphaComponent(1)
         header.fill = ink.withAlphaComponent(colors.isDark ? 0.1 : 0.06)
         iconBox.fill = colors.hoverFill
         iconBox.tint = ink.withAlphaComponent(0.3)
