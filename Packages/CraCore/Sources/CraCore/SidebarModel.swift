@@ -1069,6 +1069,9 @@ public struct AppSettings: Codable, Equatable {
     /// closed folder or group keeps every tab inside it whose page is loaded in sight, not only the open one
     /// (`FolderPeek.shown`). Off is Arc's.
     public var showLoadedTabsInClosedFolders: Bool = false
+    /// Settings ▸ Design ▸ "Name the sidebar’s sections" (Dia's; Elena, 25 Dec 2026), on by default: "Pinned" and
+    /// "Recents" over the lists (`SidebarSections`). Off, Arc's line is between them.
+    public var sidebarSectionNames: Bool = true
     /// Settings ▸ Advanced ▸ Command bar ▸ "Fill the command bar with the site’s color" (not in Arc,
     /// GitHub #457): while Tab's site search is on, the bar takes the site's colour
     /// (`ScopedSearchFill`). Off, the bar stays Arc's: the site only in the pill and a one-second wash.
@@ -1440,6 +1443,8 @@ public struct WindowPrefs: Codable, Equatable {
     public var expandedFolders: Set<UUID> = []
     public var collapsedTabGroups: Set<UUID> = []
     public var collapsedPinnedSpaces: Set<UUID> = []
+    /// The spaces whose "Recents" is folded (SidebarSections).
+    public var collapsedRecentsSpaces: Set<UUID> = []
     /// Arc's topAppsEmptyStateDismissedForProfiles: favorites containers whose empty-state card
     /// ("Drag to add Favorites") was closed with its ×. It stays closed.
     public var favoritesEmptyStateDismissed: Set<UUID> = []
@@ -1696,6 +1701,7 @@ extension AppSettings {
         loadPinnedTabsOnLaunch = try c.decodeIfPresent(Bool.self, forKey: .loadPinnedTabsOnLaunch) ?? false
         renamedPinnedTabsShowPage = try c.decodeIfPresent(Bool.self, forKey: .renamedPinnedTabsShowPage) ?? false
         showLoadedTabsInClosedFolders = try c.decodeIfPresent(Bool.self, forKey: .showLoadedTabsInClosedFolders) ?? false
+        sidebarSectionNames = try c.decodeIfPresent(Bool.self, forKey: .sidebarSectionNames) ?? true
         commandBarSiteColor = try c.decodeIfPresent(Bool.self, forKey: .commandBarSiteColor) ?? false
         if try c.decodeIfPresent(Bool.self, forKey: .siteSearchHistoryDefaultMigrated) == true {
             siteSearchHistory = try c.decodeIfPresent(Bool.self, forKey: .siteSearchHistory) ?? true
@@ -1786,6 +1792,7 @@ extension WindowPrefs {
         expandedFolders = try c.decodeIfPresent(Set<UUID>.self, forKey: .expandedFolders) ?? []
         collapsedTabGroups = try c.decodeIfPresent(Set<UUID>.self, forKey: .collapsedTabGroups) ?? []
         collapsedPinnedSpaces = try c.decodeIfPresent(Set<UUID>.self, forKey: .collapsedPinnedSpaces) ?? []
+        collapsedRecentsSpaces = try c.decodeIfPresent(Set<UUID>.self, forKey: .collapsedRecentsSpaces) ?? []
         favoritesEmptyStateDismissed = try c.decodeIfPresent(Set<UUID>.self, forKey: .favoritesEmptyStateDismissed) ?? []
         searchSuggestionsNoticeDismissed = try c.decodeIfPresent(Bool.self, forKey: .searchSuggestionsNoticeDismissed) ?? false
         peekedFolders = (try? c.decodeIfPresent([UUID: [UUID]].self, forKey: .peekedFolders)) ?? [:]

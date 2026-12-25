@@ -72,6 +72,7 @@ extension SettingsIndex {
         SettingsEntry(tab: .design, page: .sidebar, section: "Favorites", title: "Favorites per row", detail: "How many favorites sit side by side.", marked: true),
         SettingsEntry(tab: .design, page: .sidebar, section: "Favorites", title: "Stretch the last row of favorites", detail: "A short last row of favorites fills the width.", marked: true),
         SettingsEntry(tab: .design, page: .sidebar, section: "Favorites", title: "Fit more in a narrow sidebar", detail: "Smaller favorites and icons for a sidebar under 200 pt.", marked: true),
+        SettingsEntry(tab: .design, page: .sidebar, section: "Favorites", title: "Name the sidebar’s sections", detail: "“Pinned” and “Recents” above their tabs, instead of a line.", marked: true),
         SettingsEntry(tab: .design, page: .sidebar, section: "", title: "Folders", detail: "", marked: true),
         SettingsEntry(tab: .design, page: .sidebar, section: "Folders", title: "Open folders on cards", detail: "An open folder sits on a colored card, as in Dia.", marked: true, keywords: "Dia"),
         SettingsEntry(tab: .design, page: .sidebar, section: "Folders", title: "Site icons on folders", detail: "A folder shows its first tab’s site icon.", marked: true, keywords: "Dia"),

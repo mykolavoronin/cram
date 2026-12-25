@@ -1221,6 +1221,13 @@ extension AppDelegate {
             CraLog.note("drag drop \(label): \(SpaceListView.debugDropKept(ui: main.sidebarUI))")
             return true
         }
+        // sections=<label>: "sections <label>: pinned=shown|none recents=shown|none|line rows=<title>,…", the names over the
+        // shown space's lists and what is pinned (SidebarSections). click=recents: first a click on that name, which folds it.
+        if let label = dict["sections"] {
+            if dict["click"] == "recents" { SpaceListView.debugFoldRecents(ui: main.sidebarUI) }
+            CraLog.note("sections \(label): \(SpaceListView.debugSections(ui: main.sidebarUI))")
+            return true
+        }
         // dropLanding=<label>&drag=<id>&off=<x>,<y>: "drop landing <label>: travel <x>,<y>|grow|none", how the row comes into
         // its place let go that far off it (SidebarDropLanding).
         if let label = dict["dropLanding"] {

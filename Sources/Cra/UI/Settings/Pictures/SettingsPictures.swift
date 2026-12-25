@@ -61,6 +61,27 @@ extension SettingsArt {
         }
     }
 
+    /// A short name over the pinned tabs and one over the others, as Dia has them (SidebarSections).
+    static var sidebarSectionNames: some View {
+        let t = ArtTint.sky
+        func name(_ width: CGFloat) -> some View {
+            Capsule().fill(t.ink.opacity(0.55)).frame(width: width, height: 1.8)
+                .padding(.leading, 3).padding(.vertical, 1.5)
+                .frame(width: 46, alignment: .leading)
+        }
+        return ArtCanvas(tint: t) {
+            ArtSidebar(tint: t) {
+                name(13)
+                ArtTabRow(favicon: blue, title: 0.7, height: 8)
+                ArtTabRow(favicon: red, title: 0.5, height: 8)
+                name(16)
+                ArtTabRow(favicon: green, title: 0.8, selected: true, height: 8)
+                ArtTabRow(favicon: yellow, title: 0.55, height: 8)
+            }
+            .at(18, 3)
+        }
+    }
+
     /// Discussions #637: the tabs closer together, more of them in the same sidebar.
     /// GitHub #971, after Dia: an open folder and its tabs on Dia's card, closed rows flat around it.
     static var folderCards: some View {
