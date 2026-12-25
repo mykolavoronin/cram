@@ -91,7 +91,7 @@ struct AutopilotScheduleDraft: Equatable {
         if SavedPrompt.cleanPrompt(prompt).isEmpty { return L10n.tr("Say what Autopilot should do.") }
         if let address, !AutopilotPolicy.canStart(on: address) { return L10n.tr("That isn’t a web address.") }
         if repeats == .weekly, days.isEmpty { return L10n.tr("Pick at least one day.") }
-        if repeats == .once, at <= Date() { return L10n.tr("Pick a time that is still to come.") }
+        if repeats == .once, at.isAtOrBefore(Date()) { return L10n.tr("Pick a time that is still to come.") }
         return nil
     }
 

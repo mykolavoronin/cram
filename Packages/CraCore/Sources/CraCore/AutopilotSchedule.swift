@@ -146,7 +146,7 @@ public struct AutopilotSchedule: Codable, Equatable, Identifiable, Sendable {
     }
 
     public func due(now: Date) -> Due {
-        guard isOn, let nextAt, nextAt <= now else { return .notYet }
+        guard isOn, let nextAt, nextAt.isAtOrBefore(now) else { return .notYet }
         return now.timeIntervalSince(nextAt) <= Self.grace ? .run(nextAt) : .missed(nextAt)
     }
 
