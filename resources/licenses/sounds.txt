@@ -1,0 +1,5 @@
+Cram's sounds in resources/sounds
+
+Shaped from recordings their makers gave to the public domain (CC0 1.0): a latch, wood, paper and boxes from
+"100 CC0 metal and wood SFX", "100 CC0 SFX" and "100 CC0 SFX 2" (rubberduck) and "Various paper sound effects",
+all on https://opengameart.org. scripts/make-sounds.py makes them again from those files.

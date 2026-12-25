@@ -269,10 +269,13 @@ extension MainWindowController {
             // otherwise shows nothing (CloseSuccessor). The panes were just unloaded, so they
             // don't count.
             if wasSelected { store.selectTab(store.closeSuccessor(ofPinned: id, window: windowID), window: windowID) }
+            AppSounds.play(.tabClosed)
         } else if commandW {
             store.archiveTabClosedWithCommandW(id)
+            AppSounds.play(.tabClosed)
         } else {
             store.archiveTab(id, reason: .manual)
+            AppSounds.play(.tabClosed)
         }
     }
 
@@ -313,11 +316,13 @@ extension MainWindowController {
            askPagesBeforeClosing([last], then: { window in
                guard window.store.todayClearing(sid, playing: window.sidebarUI.audibleTabIDs, windowID: window.windowID) == [last] else { return }
                window.store.clearToday(sid, playing: window.sidebarUI.audibleTabIDs, windowID: window.windowID)
+               AppSounds.play(.tabClosed)
                if fromSidebar { window.focusChromeAfterSidebarClear() }
            }) { return }
         let takeOff = ClearFlights.prepare(tabs, ui: sidebarUI)
         store.clearToday(sid, playing: sidebarUI.audibleTabIDs, windowID: windowID)
         takeOff()
+        AppSounds.play(.todayCleared(rows: tabs.count))
         if fromSidebar { focusChromeAfterSidebarClear() }
     }
 
@@ -424,6 +429,7 @@ extension MainWindowController {
         let wasSelected = selectedTabID == id
         guard store.snoozeTab(id, until: date) else { return }
         CraLog.note("snooze: tab away")
+        AppSounds.play(.tabSnoozed)
         showToast(SnoozeTime.until(date, now: Date()), action: ShinyToast.Action(title: L10n.tr("Undo")) { [weak self] in
             guard let self, store.snoozed.date(id) != nil else { return }
             store.restoreArchived(id, select: wasSelected, inPlace: true)

@@ -1,0 +1,45 @@
+# Cram's own sounds (not in Arc): which file each action asks for. When they stay silent and which version of a sound plays
+# is AppSoundTests' (CraCore); this is the wiring. `quiet` is an action that stayed silent.
+budget rss=700 stalls50=15
+seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true, "autoArchiveEnabled": false, "showToolbar": false}
+
+cra://open?url=${PAGE}?n=pin
+expect-log n=pin HTTP
+cra://debug?sounds=opened
+expect-log sounds opened: *$
+cra://action/pinTab
+wait 1
+cra://debug?sounds=pinned
+expect-log sounds pinned: pin$
+
+# A closed tab, then two at once: one sound for the pair.
+cra://open?url=${PAGE}?n=a
+expect-log n=a HTTP
+cra://open?url=${PAGE}?n=b
+expect-log n=b HTTP
+cra://open?url=${PAGE}?n=c
+expect-log n=c HTTP
+cra://action/closeTab
+wait 1
+cra://action/closeTab
+cra://action/closeTab
+wait 1
+cra://debug?sounds=closed
+expect-log sounds closed: pin close-1 close-2 quiet$
+
+# Snoozing, and Clear with a tap for each tab that goes (the open one stays).
+cra://open?url=${PAGE}?n=d
+expect-log n=d HTTP
+cra://open?url=${PAGE}?n=e
+expect-log n=e HTTP
+cra://open?url=${PAGE}?n=f
+expect-log n=f HTTP
+cra://open?url=${PAGE}?n=g
+expect-log n=g HTTP
+cra://debug?snoozeTab=tomorrow
+wait 1
+cra://action/clearToday
+wait 1
+cra://debug?sounds=cleared
+expect-log sounds cleared: pin close-1 close-2 quiet snooze clear-2$
+reject-log fault:
