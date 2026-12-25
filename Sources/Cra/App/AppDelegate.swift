@@ -3946,8 +3946,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
                     TranslatedSitePrompts.reset(store: self.store)
                 },
                 essentialShortcuts: { [weak self] in self?.perform("essentialShortcuts") },
-                copyVersion: { [weak self] in self?.copyVersion() },
-                openApplePasswords: { [weak self] in self?.openApplePasswords() })
+                copyVersion: { [weak self] in self?.copyVersion() })
             let c = SettingsWindowController(store: store, bindings: bindings, sync: composition.sync, actions: actions)
             settingsController = c
             settingsWindow = c.window
