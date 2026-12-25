@@ -2729,7 +2729,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         case "unloadTab": return keyLittleWindow == nil && store.selectedTabID != nil
         case "snoozeTab": return keyLittleWindow == nil && store.selectedTabID.map(store.canSnooze) == true
         // Reader reads the window's selected tab; a Little Window in front has none of its own (#1202).
-        case "readerMode": return keyLittleWindow == nil && store.selectedTabID != nil
+        case "readerMode", "listenToPage": return keyLittleWindow == nil && store.selectedTabID != nil
         case "closeTab":
             // Arc shows Close Tab only while a tab is selected; ⌘W still closes the window (#279).
             item.isHidden = !FileMenu.shows("closeTab", tabSelected: store.selectedTabID != nil)
@@ -3754,6 +3754,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         case "clearToday": main.clearToday()
         case "pictureInPicture": main.currentBrowser?.requestPictureInPicture(automatic: false)
         case "readerMode": main.toggleReader()
+        case "listenToPage": main.listenToPage()
         case "nextTab": main.cycleTab(1)
         case "previousTab": main.cycleTab(-1)
         // ⌃Tab lists every space's recent tabs, as Arc 1.177's does, unless "⌃Tab stays in the current Space" (#1526).

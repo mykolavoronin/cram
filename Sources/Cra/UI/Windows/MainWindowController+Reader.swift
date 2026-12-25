@@ -7,7 +7,7 @@ extension MainWindowController {
     var readerShown: Bool { selectedTabID.flatMap { browsers.runtime(for: $0)?.reader } != nil }
 
     /// Reader over `id`'s page (the selected tab's for nil), or the page again if Reader shows.
-    func toggleReader(_ id: UUID? = nil) {
+    func toggleReader(_ id: UUID? = nil, opened: @escaping (ReaderOverlayView) -> Void = { _ in }) {
         guard let id = id ?? selectedTabID, let rt = browsers.runtime(for: id) else { return NSSound.beep() }
         if rt.reader != nil { return closeReader(id) }
         browsers.readArticle(id) { [weak self] article in
@@ -18,7 +18,15 @@ extension MainWindowController {
                 return
             }
             self.openReader(article, in: id)
+            (rt.reader as? ReaderOverlayView).map(opened)
         }
+    }
+
+    /// Listen to This Page (ReaderListening, not in Arc): Reader opens and reads the article aloud. With Reader open it plays
+    /// or pauses, as the speaker button does.
+    func listenToPage(_ id: UUID? = nil) {
+        if let reader = (id ?? selectedTabID).flatMap({ browsers.runtime(for: $0)?.reader as? ReaderOverlayView }) { return reader.toggleListening() }
+        toggleReader(id) { $0.toggleListening() }
     }
 
     private func openReader(_ article: ReaderArticle, in id: UUID) {
@@ -36,6 +44,7 @@ extension MainWindowController {
     func closeReader(_ id: UUID) {
         guard let rt = browsers.runtime(for: id), let reader = rt.reader as? ReaderOverlayView else { return }
         let hadKeys = reader.hasKeys
+        reader.stopListening()
         rt.reader = nil
         CraLog.note("reader closed")
         browserManagerDidUpdate(id)
@@ -91,6 +100,12 @@ extension MainWindowController {
         let shown = reader.superview is PaneCardView && reader.window === window ? 1 : 0
         return "offered=\(offered) open=1 shown=\(shown) keys=\(reader.hasKeys ? 1 : 0) title=\(reader.article.title) "
             + "chars=\(reader.article.text.count) settings=\(s.font.rawValue)/\(Int(s.shownSize))/\(s.width.rawValue)/\(s.theme.rawValue)"
+    }
+
+    /// cra://debug?listen=<label>&do=<step>.
+    func listenReadout(doing step: String?) -> String {
+        guard let reader = selectedTabID.flatMap({ browsers.runtime(for: $0)?.reader as? ReaderOverlayView }) else { return "no reader" }
+        return reader.listenForTest(step)
     }
 
     /// cra://debug?readerEval=<label>&js=<expression>: the expression's value in the selected tab's Reader page.

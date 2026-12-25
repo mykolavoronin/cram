@@ -123,6 +123,8 @@ final class TabRuntime {
     /// The page is playing sound or stopped less than 2 s ago, as Chrome's tab speaker has it: what the tab's
     /// speaker, tab sleeping and the player read.
     var isAudible: Bool { browser.isAudible || audibleHold.audible }
+    /// Its Reader is reading aloud: the tab stays awake, as one that plays does.
+    var isReadingAloud: Bool { (reader as? ReaderOverlayView)?.isReadingAloud == true }
     /// Immediate sound state for music notes; the speaker's audible state has a 2 s hold.
     var soundPlaying = false
     var videoPlaying = false
@@ -1221,7 +1223,7 @@ final class BrowserManager: NSObject, @preconcurrency CraBrowserDelegate, WebKit
             let b = rt.browser
             return RetainedPageBudget.Page(id: rt.tabID, discarded: rt.discarded, hiddenAt: rt.hiddenAt,
                                            visible: onScreenTabIDs.contains(rt.tabID),
-                                           busy: rt.isAudible || b.isInPictureInPicture || b.isCapturingMedia || b.isLoading || b.hasDevTools)
+                                           busy: rt.isAudible || rt.isReadingAloud || b.isInPictureInPicture || b.isCapturingMedia || b.isLoading || b.hasDevTools)
         }
         let ids = RetainedPageBudget.unloads(pages, budget: budget, limit: limit)
         guard !ids.isEmpty else { return 0 }
@@ -1540,7 +1542,7 @@ final class BrowserManager: NSObject, @preconcurrency CraBrowserDelegate, WebKit
         return TabSleepPolicy.hold(.init(discarded: rt.discarded, hiddenAt: rt.hiddenAt, audibleAt: rt.audibleAt,
                                          visible: onScreenTabIDs.contains(rt.tabID), created: b.isCreated, closed: b.isClosed,
                                          loading: b.isLoading, pictureInPicture: b.isInPictureInPicture,
-                                         capturing: b.isCapturingMedia, audible: rt.isAudible, devTools: b.hasDevTools),
+                                         capturing: b.isCapturingMedia, audible: rt.isAudible || rt.isReadingAloud, devTools: b.hasDevTools),
                                    before: cutoff)
     }
 

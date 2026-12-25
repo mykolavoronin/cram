@@ -462,6 +462,7 @@ enum ShortcutDescriptions {
         "toggleSidebar": L10n.key("Show or hide the sidebar."),
         "toggleToolbar": L10n.key("Show or hide the toolbar above the page."),
         "readerMode": L10n.key("Show the page’s article alone as clean text, or go back to the page."),
+        "listenToPage": L10n.key("Hear the page’s article read aloud in Reader, or pause it."),
         "toggleDarkWebsites": L10n.key("Turn Dark websites on or off: light sites drawn dark while websites are in dark mode."),
         "toggleDarkWebsiteForSite": L10n.key("Draw the current site dark, or keep it light as it draws itself."),
         "stop": L10n.key("Stop loading the page."),

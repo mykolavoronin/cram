@@ -337,6 +337,9 @@ extension KeyBindingRegistry {
             // ⌥⌘R, R for Reader: free in Cra and in Arc; ⇧⌘R is Force Refresh, as in Arc.
             KeyAction(id: "readerMode", name: L10n.key("Show Reader"), section: .view, shortcuts: [Shortcut("r", cmdOpt)],
                       triggers: ["reader", "reader mode", "reading mode", "reader view", "article", "read"], symbol: "doc.plaintext"),
+            // Not in Arc (Safari's Listen to Page): Reader reads the page's article aloud; again pauses it (ReaderListening).
+            KeyAction(id: "listenToPage", name: L10n.key("Listen to This Page"), section: .none, shortcuts: [],
+                      triggers: ["listen", "read aloud", "read to me", "speak", "text to speech"], symbol: "speaker.wave.2"),
             KeyAction(id: "stop", name: L10n.key("Stop Loading"), section: .view, shortcuts: [Shortcut(".", cmd)], inCommandBar: false),
             // Arc's View ▸ Exit (#1512): no menu row here, whose ⎋ would come before the page's; a Peek and the window's
             // full screen read its keys (ExitShortcut).

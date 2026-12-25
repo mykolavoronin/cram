@@ -59,6 +59,7 @@ extension BrowserManager {
         rt.readerScore = nil
         rt.readerProbePending = false
         guard rt.reader != nil else { return }
+        (rt.reader as? ReaderOverlayView)?.stopListening()
         rt.reader = nil
         CraLog.note("reader closed: the page changed")
         delegate?.browserManagerDidUpdate(id)

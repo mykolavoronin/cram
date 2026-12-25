@@ -88,6 +88,8 @@ public enum Design {
         /// The fade that stands in with Reduce Motion on for something that otherwise grows, slides or springs in or out.
         /// Cra's own, not measured.
         public static let fade: Double = 0.15
+        /// Something new taking its place: a spring's response and damping (Reader's speed button). Cram's own, not measured.
+        public static let settle: (response: Double, damping: Double) = (0.42, 0.86)
 
         /// What a movement lasts with Reduce Motion on: nothing. A fade of colour or opacity alone may keep its
         /// duration; anything that moves, scales or springs takes this, and what would then just appear fades (`fade`).
