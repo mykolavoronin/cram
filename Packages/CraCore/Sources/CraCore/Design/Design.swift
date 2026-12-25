@@ -89,6 +89,15 @@ public enum Design {
         /// Cra's own, not measured.
         public static let fade: Double = 0.15
 
+        /// The three springs everything new moves on. Cram's own, picked with Elena on the mockup of 25 Dec 2026, not measured;
+        /// a surface with a movement measured from Arc keeps Arc's.
+        /// Hover, press, a row lighting up: no bounce.
+        public static let quick = Spring(response: 0.22, damping: 1)
+        /// Something taking its place: the bar becoming the chat, a pane, a pane shrinking to its picture.
+        public static let settle = Spring(response: 0.42, damping: 0.86)
+        /// Something appearing: a tile, a menu, a note landing. Goes past its place once, a little.
+        public static let lively = Spring(response: 0.40, damping: 0.62)
+
         /// What a movement lasts with Reduce Motion on: nothing. A fade of colour or opacity alone may keep its
         /// duration; anything that moves, scales or springs takes this, and what would then just appear fades (`fade`).
         public static func moving(_ duration: Double, reduceMotion: Bool) -> Double { reduceMotion ? 0 : duration }
