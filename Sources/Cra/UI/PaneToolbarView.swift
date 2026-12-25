@@ -63,6 +63,10 @@ final class PaneToolbarView: NSView {
         var fgDim = NSColor.secondaryLabelColor
         var placeholder = NSColor.tertiaryLabelColor
         var closeTint = NSColor.secondaryLabelColor
+        /// The tab's pill keeps its ink in a pane that isn't in use: it speaks for the whole tab.
+        var pillInk = NSColor.labelColor
+        /// "…" stands for the pane's buttons at the end (PaneBar.foldsEnd).
+        var foldsEnd = false
         var hairline: NSColor?
         var dividerColor = NSColor.clear
         /// Icon hover fill: white 10 % on a dark bar, black 5 % on a light one, Arc's 242 on white (ToolbarColor.hover, #694);
@@ -190,6 +194,12 @@ final class PaneToolbarView: NSView {
     override func viewDidMoveToSuperview() {
         super.viewDidMoveToSuperview()
         (superview as? PaneCardView)?.developerBar = model.kind == .developer ? model.fill : nil
+    }
+
+    /// A bar that got narrow, or wide again, folds its end or brings it back.
+    override func setFrameSize(_ newSize: NSSize) {
+        super.setFrameSize(newSize)
+        if PaneBar.foldsEnd(width: newSize.width, inSplit: model.inSplit, addButton: model.addButton) != model.foldsEnd { sync() }
     }
 
     // Arc reveals an unfocused pane's controls while the pointer is over its bar (its
@@ -350,6 +360,14 @@ final class PaneToolbarView: NSView {
             m.stripes = true
         }
         m.closeTint = m.kind == .emptyPane ? NSColor(palette.textSecondary) : m.fgDim
+        m.pillInk = m.fg
+        let ink = PaneBar.ink(inSplit: m.inSplit, focused: m.focusedPane, hovered: m.hovered, addButton: m.addButton)
+        if ink < 1 {
+            m.fg = m.fg.multipliedAlpha(ink)
+            m.fgDim = m.fgDim.multipliedAlpha(ink)
+            m.closeTint = m.closeTint.multipliedAlpha(ink)
+        }
+        m.foldsEnd = PaneBar.foldsEnd(width: bounds.width, inSplit: m.inSplit, addButton: m.addButton)
         return m
     }
 
@@ -617,7 +635,7 @@ final class PaneToolbarView: NSView {
                                      hovered: m.hovered, canGoBack: m.canGoBack, canGoForward: m.canGoForward, isLoading: m.isLoading,
                                      pinnedExtensions: m.pinned.map(\.id), translatable: m.translation?.offersTranslation == true,
                                      blockedPopups: m.blockedPopups > 0, reader: m.reader, addButton: m.addButton, minimized: m.pictures.map(\.id),
-                                     tabPill: m.pill != nil, search: !SidebarTopBarView.keepsNoSearch)
+                                     tabPill: m.pill != nil, search: !SidebarTopBarView.keepsNoSearch, foldsEnd: m.foldsEnd)
         // The no-tab bar and an empty pane show navigation that does nothing (Arc greys it out).
         let wide = m.kind == .noTab || m.kind == .emptyPane
         // Arc's 32 pt page toolbar draws all three navigation glyphs at 14 pt. Keep #1400 on the empty bar.
@@ -757,8 +775,12 @@ final class PaneToolbarView: NSView {
                     if options { bar.showSplitMenu(from: bar.buttons["splitOptions"]) }
                     else { bar.actions.performAction("addSplitView") }
                 }
+            case .paneMenu:
+                return glyph("paneMenu", "ellipsis", help: L10n.tr("Split View Options"), width: rightBox, iconSize: 14, weight: .medium, tint: m.closeTint) {
+                    $0.showSplitMenu(from: $0.buttons["paneMenu"])
+                }
             case .tabPill:
-                if let pill = m.pill { tabPill.show(pill, ink: m.fg, hover: m.hover) }
+                if let pill = m.pill { tabPill.show(pill, ink: m.pillInk, hover: m.hover) }
                 return tabPill
             case .minimizePane:
                 let id = paneTabID
@@ -867,7 +889,7 @@ final class PaneToolbarView: NSView {
         let settings = trailing.first { $0 === buttons["extensions"] }
         // The gap after a box (to its right) when the next one along is a box too.
         let isBox = { (v: NSView) in
-            m.kind != .developer && (pins.contains { $0 === v } || v === settings || v === self.buttons["split"] || v === self.buttons["splitOptions"]
+            m.kind != .developer && (pins.contains { $0 === v } || v === settings || v === self.buttons["split"] || v === self.buttons["splitOptions"] || v === self.buttons["paneMenu"]
                 || v === self.addPill || v === self.buttons["add"]
                 || m.pictures.contains { self.buttons[PaneToolbarView.pictureKey($0.id)] === v })
         }
@@ -1110,6 +1132,10 @@ final class PaneToolbarView: NSView {
         ]
         for entry in items {
             guard let (title, shortcut, run) = entry else { menu.addItem(.separator()); continue }
+            // The − of a narrow bar, whose "…" opens this menu.
+            if shortcut == "closeSplitPane", model.foldsEnd {
+                menu.addItem(ToolbarMenuAction.item(L10n.tr("Shrink to a Picture"), { [weak self] in self?.actions.minimizePane(id) }))
+            }
             menu.addItem(ToolbarMenuAction.item(title, shortcut: shortcut, run))
         }
         return menu

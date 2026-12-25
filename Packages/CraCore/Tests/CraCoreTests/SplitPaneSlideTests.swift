@@ -19,6 +19,19 @@ struct SplitPaneSlideTests {
         #expect(!SplitPaneSlide.applies(from: [a], to: [b]))
     }
 
+    @Test func theOthersMakeRoomForAPaneThatComesOrGoes() {
+        #expect(SplitPaneSlide.applies(from: [a], to: [a, b], room: true))
+        #expect(SplitPaneSlide.applies(from: [a, b, c], to: [a, c], room: true))
+        #expect(SplitPaneSlide.applies(from: [a, b], to: [b, a], room: true))
+        // Another tab opened is no move.
+        #expect(!SplitPaneSlide.applies(from: [a, b], to: [a, c], room: true))
+        #expect(!SplitPaneSlide.applies(from: [a, b], to: [c], room: true))
+        #expect(!SplitPaneSlide.applies(from: [], to: [a], room: true))
+        #expect(!SplitPaneSlide.applies(from: [a], to: [a], room: true))
+        #expect(SplitPaneSlide.duration(from: [a, b], to: [b, a]) == SplitPaneLayout.Constants.dropSlotDuration)
+        #expect(SplitPaneSlide.duration(from: [a, b], to: [a]) == SplitPaneSlide.roomDuration)
+    }
+
     @Test func panesGoFromTheirOldPlaceToTheNewOneEasingOut() {
         var slide = SplitPaneSlide(from: [a: left, b: right], started: 10)
         #expect(slide.frame(of: a, to: right) == left)

@@ -1,0 +1,33 @@
+# A tab of several things is one row in the sidebar, its icons stacked and one name, and its card lists what is in it; a
+# click there opens that thing (after Dia's; not in Arc, whose row has a cell per pane and comes back with the button off).
+budget rss=1100 stalls50=20
+seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true, "showToolbar": true, "tabHoverCard": true}
+wait 2
+cra://debug?activate=1
+cra://open?url=${ORIGIN}/reader-article.html
+wait 2
+cra://debug?showAddButton=on
+wait 0.5
+cra://debug?addMenu=open
+cra://debug?addMenu=Note
+wait 1.5
+cra://debug?tabHoverCardSplit=row
+expect-log tab hover card row: one row, .* \+ .*
+wait 1
+cra://debug?tabHoverCard=list
+expect-log tab hover card list: .* parts=.*:on,.*:on$
+cra://debug?tabHoverCardChat=0
+expect-log tab hover card chat 0: 1$
+wait 0.5
+cra://debug?panePicture=minimize
+wait 1
+cra://debug?tabHoverCardSplit=folded
+wait 1
+cra://debug?tabHoverCard=folded
+expect-log tab hover card folded: .* parts=.*:folded
+cra://debug?showAddButton=off
+cra://debug?panePicture=restore
+wait 1
+cra://debug?tabHoverCardSplit=arc
+expect-log tab hover card arc: no split on one row$
+reject-log fault:

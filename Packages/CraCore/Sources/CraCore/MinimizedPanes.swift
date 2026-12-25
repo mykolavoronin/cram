@@ -56,8 +56,6 @@ public enum PanePicture {
     public static let inBar = 3
     /// The hairline round it, so a white page shows on a white bar.
     public static let edge: CGFloat = 0.18
-    /// The flight ends when the settle spring is within a point of its place.
-    public static let flight = 0.45
     /// How long a page may take to be photographed before the pane shrinks without it.
     public static let patience = 0.2
 }

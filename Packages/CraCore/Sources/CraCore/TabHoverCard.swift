@@ -6,6 +6,9 @@ import Foundation
 /// beside it shows the tab's full name and its site over a row of buttons for what its menu does most. Off, the row is Arc's: its ✕, and its name in a tip
 /// after `TabTooltip.delay`.
 public enum TabHoverCard {
+    /// The most things the card of a tab of several lists; the tab's own card has them all.
+    public static let partLimit = 6
+
     /// What the list is doing around the tab row under the pointer. The list reads it on every change of the hovered row,
     /// so it holds only what `opens` needs, and nothing that takes a lookup to find.
     public struct Row: Equatable, Sendable {

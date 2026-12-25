@@ -102,6 +102,8 @@ public struct ToolbarComposition: Equatable, Sendable {
         /// Dia's Add (`AppSettings.showAddButton`): a pill in Add Split View's place, a plain + in a split pane.
         case add
         case splitOptions
+        /// A narrow pane's "…": its split options, shrink and close in one menu (PaneBar.foldsEnd).
+        case paneMenu
         /// The tab's name and what it holds (TabPill), first in a tab of several things, with the Add button on.
         case tabPill
         /// Shrinks the pane to a picture beside Add (MinimizedPanes), with the Add button on.
@@ -124,11 +126,12 @@ public struct ToolbarComposition: Equatable, Sendable {
     /// `addButton`: Settings' "Show the Add button".
     /// `minimized`: the split's shrunk panes, on the bar that shows them.
     /// `tabPill`: the tab holds several things and this is its first bar.
+    /// `foldsEnd`: "…" stands for the pane's own buttons at the end (PaneBar.foldsEnd).
     /// `search`: the search button beside the toggle while the bar has one.
     public init(kind: Kind, inSplit: Bool, sidebarVisible: Bool, sidebarSide: SidebarSide = .left, focusedPane: Bool,
                 hovered: Bool = false, canGoBack: Bool, canGoForward: Bool, isLoading: Bool, pinnedExtensions: [String],
                 translatable: Bool = false, blockedPopups: Bool = false, reader: ReaderButton = .none,
-                addButton: Bool = false, minimized: [UUID] = [], tabPill: Bool = false, search: Bool = false) {
+                addButton: Bool = false, minimized: [UUID] = [], tabPill: Bool = false, search: Bool = false, foldsEnd: Bool = false) {
         // Arc's essential controls only: a split pane that neither has the focus nor the pointer.
         let essentialOnly = inSplit && !focusedPane && !hovered
         // Never in a split pane or an empty one.
@@ -165,7 +168,9 @@ public struct ToolbarComposition: Equatable, Sendable {
             right += minimized.suffix(PanePicture.inBar).map(Item.minimizedPane)
         }
         reloadMenu = left.contains { if case .reload(_, true) = $0 { true } else { false } }
-        if inSplit {
+        if inSplit, foldsEnd, kind != .emptyPane {
+            right.append(.paneMenu)
+        } else if inSplit {
             // On a hovered pane too: its bar then doesn't move when a click on it takes the focus.
             if !essentialOnly, kind != .emptyPane { right.append(.splitOptions) }
             if !essentialOnly, kind != .emptyPane, addButton { right.append(.minimizePane) }

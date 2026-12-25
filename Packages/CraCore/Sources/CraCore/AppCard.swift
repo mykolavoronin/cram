@@ -122,6 +122,8 @@ public enum AppCardMetrics {
     /// The chats: rows under the name and the site, in the buttons' place.
     public static let chatRow: CGFloat = 42, chatInset: CGFloat = 8, chatPad: CGFloat = 6, chatCorner: CGFloat = 7
     public static let chatName: CGFloat = 12, chatLine: CGFloat = 11, countSize: CGFloat = 10, countHeight: CGFloat = 16
+    /// A row for each thing in a tab of several: its icon's card, and how strong one folded away shows.
+    public static let partIcon: CGFloat = 20, foldedPart: CGFloat = 0.6
     /// How often an open card reads its app again.
     public static let refresh: Double = 1
     /// How long the chats read are kept once nothing reads them again.

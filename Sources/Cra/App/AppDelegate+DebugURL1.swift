@@ -1496,6 +1496,14 @@ extension AppDelegate {
         if let n = dict["tabHoverCardChat"].flatMap(Int.init) {
             CraLog.note("tab hover card chat \(n): \(TabHoverCardController.shared.debugOpenChat(n) ? 1 : 0)"); return true
         }
+        // tabHoverCardSplit=<label>: the first split on one row hovered, then its card's list as "tab hover card <label>: ...".
+        if let label = dict["tabHoverCardSplit"] {
+            guard let row = MainWindowController.views(SplitRowView.self, in: debugWindow(dict).shell.sidebarHost).first(where: { $0.model?.named == true && !$0.isHiddenOrHasHiddenAncestor })
+            else { CraLog.note("tab hover card \(label): no split on one row"); return true }
+            row.list?.debugHover(row, restForCard: true)
+            CraLog.note("tab hover card \(label): one row, \(row.model?.shownTitle ?? "") \(row.model?.stacked == true ? "stacked" : "plain")")
+            return true
+        }
         if let kind = dict["tabHoverCardPress"] {
             CraLog.note("tab hover card press \(kind): \(TabHoverCardController.shared.debugPress(kind) ? 1 : 0)"); return true
         }

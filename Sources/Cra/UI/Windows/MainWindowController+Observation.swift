@@ -181,6 +181,7 @@ extension MainWindowController {
         syncNavStates(panes)
         syncReaders()
         shell.splitGrid = store.settings.splitGrid
+        shell.makesRoom = store.settings.showAddButton
         shell.setPanes(panes, factors: factors, orientation: split?.split?.orientation ?? .horizontal, grid: split?.split?.grid,
                        stacks: store.settings.splitStacks ? split?.split?.stacks?.pruned(to: panes) : nil, focused: selected, empty: empty, animated: true, moving: paneMoveDrag.rearranges)
         syncHomePage(panes: panes, inSplit: split != nil)

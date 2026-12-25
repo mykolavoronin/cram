@@ -35,21 +35,47 @@ enum TabIcons {
     }
 
     /// `icon` on its card, in the drawing going on.
-    static func drawCard(_ icon: NSImage, in rect: NSRect) {
+    static func drawCard(_ icon: NSImage?, in rect: NSRect, iconShare: CGFloat = TabPill.icon / TabPill.card) {
         let radius = rect.width * TabPill.cardRadius / TabPill.card
         let card = NSBezierPath(cgPath: RoundedRectangle(cornerRadius: radius).path(in: rect.insetBy(dx: 0.5, dy: 0.5)).cgPath)
         NSColor.white.setFill()
         card.fill()
-        let inset = rect.width * (1 - TabPill.icon / TabPill.card) / 2
-        icon.draw(in: rect.insetBy(dx: inset, dy: inset))
+        let inset = rect.width * (1 - iconShare) / 2
+        icon?.draw(in: rect.insetBy(dx: inset, dy: inset))
         NSColor.black.withAlphaComponent(PanePicture.edge).setStroke()
         card.lineWidth = 0.5
         card.stroke()
     }
 
+    private static var rowStacks: [[ObjectIdentifier?]: (icons: [NSImage?], image: NSImage)] = [:]
+
+    /// A tab of several things in its sidebar row (TabStack): leaning cards, a blank one for a thing whose icon isn't on
+    /// hand. nil while none is.
+    static func rowStack(_ contents: [TabContent]) -> NSImage? {
+        let icons = contents.prefix(TabPill.icons).map { icon($0.id) }
+        guard icons.contains(where: { $0 != nil }) else { return nil }
+        let key = icons.map { $0.map(ObjectIdentifier.init) }
+        if let kept = rowStacks[key] { return kept.image }
+        let image = NSImage(size: TabStack.size, flipped: false) { _ in
+            for (icon, place) in zip(icons, TabStack.places(icons.count)).reversed() {
+                NSGraphicsContext.saveGraphicsState()
+                let turn = NSAffineTransform()
+                turn.translateX(by: place.center.x, yBy: place.center.y)
+                turn.rotate(byDegrees: place.lean)
+                turn.concat()
+                drawCard(icon, in: NSRect(x: -place.side / 2, y: -place.side / 2, width: place.side, height: place.side), iconShare: TabStack.icon / TabStack.card)
+                NSGraphicsContext.restoreGraphicsState()
+            }
+            return true
+        }
+        if rowStacks.count > 200 { rowStacks = [:] }
+        rowStacks[key] = (icons, image)
+        return image
+    }
+
     private static var stacks: [[ObjectIdentifier]: (icons: [NSImage], image: NSImage)] = [:]
 
-    /// A row's icon: the front card, the next ones showing behind its right edge. The same image for the same icons.
+    /// In a favicon's room: the front card, the next ones showing behind its right edge. The same image for the same icons.
     static func stack(_ contents: [TabContent]) -> NSImage? {
         let icons = contents.compactMap { icon($0.id) }
         guard !icons.isEmpty else { return nil }

@@ -760,7 +760,7 @@ final class ShellView: NSView {
 
         // Where the panes are on screen, halfway through a slide too.
         let oldFrames = cardFrames
-        let rearranged = SplitPaneSlide.applies(from: previous, to: shownIDs) || (moving && previous == shownIDs)
+        let rearranged = SplitPaneSlide.applies(from: previous, to: shownIDs, room: makesRoom) || (moving && previous == shownIDs)
         if !rearranged { finishPaneSlide() }
         var cards: [PaneCardView] = []
         for id in shownIDs {
@@ -800,7 +800,10 @@ final class ShellView: NSView {
         while handles.count > max(0, paneCards.count - 1) { handles.removeLast().removeFromSuperview() }
 
         // The same panes in other places slide there. A page in a window of its own can't ride in its card.
-        if rearranged, animated, slidesPanes { return startPaneSlide(from: oldFrames) }
+        if rearranged, animated, slidesPanes {
+            for c in removed { c.removeFromSuperview() }
+            return startPaneSlide(from: oldFrames, duration: SplitPaneSlide.duration(from: previous, to: shownIDs))
+        }
         if rearranged { finishPaneSlide() }
 
         let target = paneLayout(in: contentContainer.bounds)
@@ -866,6 +869,8 @@ final class ShellView: NSView {
     /// slide has it: real frames every display frame, as the sidebar's slide does, so a pane's bar, ring and shadow keep
     /// its size as two panes of different sizes trade places.
     private var paneSlide: SplitPaneSlide?
+    /// The other panes slide when one is added, folded or closed (not in Arc): with the Add button on.
+    var makesRoom = false
     private var paneSlideLink: CADisplayLink?
     /// For `cra://debug?paneDrag`: slides begun, those begun while another still ran, and the most steps one drew with
     /// its panes between places.
@@ -909,13 +914,16 @@ final class ShellView: NSView {
     /// The focused pane passes over the others as they slide, but a lifted one's empty place lies under them. The others
     /// go down rather than it up, so what lies over the panes (the find bar, the side panel) stays over it.
     private func orderSlidingPanes() {
-        let level = { (id: UUID) -> CGFloat in id == self.liftedPaneID ? -2 : id == self.focusedPaneID ? 0 : -1 }
+        // A pane that comes lies under the ones that make room for it, so they uncover it.
+        let level = { (id: UUID) -> CGFloat in
+            id == self.liftedPaneID || self.paneSlide.map { $0.from[id] == nil } == true ? -2 : id == self.focusedPaneID ? 0 : -1
+        }
         for c in paneCards { c.layer?.zPosition = paneSlide == nil && liftedPaneID == nil ? 0 : level(c.tabID) }
         dropRegion.layer?.zPosition = liftedPaneID == nil ? 0 : -2
     }
 
-    private func startPaneSlide(from frames: [UUID: NSRect]) {
-        let slide = SplitPaneSlide(from: frames, started: CACurrentMediaTime())
+    private func startPaneSlide(from frames: [UUID: NSRect], duration: TimeInterval = SplitPaneLayout.Constants.dropSlotDuration) {
+        let slide = SplitPaneSlide(from: frames, started: CACurrentMediaTime(), duration: duration)
         if paneSlide != nil { paneSlideReadout.cut += 1 }
         paneSlide = slide
         paneSlideReadout.slides += 1
@@ -1549,7 +1557,13 @@ final class ShellView: NSView {
     /// A shrunk pane's picture in whichever bar has it.
     func picture(of id: UUID) -> (view: NSView, frame: NSRect)? {
         layoutSubtreeIfNeeded()
-        return paneCards.lazy.compactMap { ($0.toolbarHost as? PaneToolbarView)?.picture(of: id) }.first
+        for card in paneCards {
+            guard let shown = (card.toolbarHost as? PaneToolbarView)?.picture(of: id) else { continue }
+            // Its card may be sliding: where the picture will be, off the card's top right corner.
+            guard paneSlide != nil, let end = paneLayout(in: contentContainer.bounds).frames[card.tabID] else { return shown }
+            return (shown.view, shown.frame.offsetBy(dx: end.maxX - card.frame.maxX, dy: end.maxY - card.frame.maxY))
+        }
+        return nil
     }
 
     /// The open tab's pill, in whichever bar has it.
