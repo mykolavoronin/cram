@@ -86,7 +86,7 @@ check "the counts are kept before the upload starts them over" "$(grep '^kept be
   "kept before upload: 4"
 check "promoting still uploads the feeds" "$(grep -c '^release upload -R mykolavoronin/cram v0.1.46 --clobber' "$LOG")" 1
 check "promoting still sets stable-version" "$(cat "$REPO_COPY/scripts/cram-stable-version")" 0.1.43
-check "promoting commits" "$(git -C "$REPO_COPY" log -1 --format=%s)" "Stable is Cra 0.1.43"
+check "promoting commits" "$(git -C "$REPO_COPY" log -1 --format=%s)" "Stable is Cram 0.1.43"
 check "the commit holds stable-version and the counts, nothing else" \
   "$(git -C "$REPO_COPY" show --name-only --format= HEAD | tr '\n' ' ')" "scripts/cram-stable-version scripts/feed-counts.tsv "
 check "other work in the checkout stays staged and uncommitted" "$(git -C "$REPO_COPY" diff --cached --name-only)" other.txt

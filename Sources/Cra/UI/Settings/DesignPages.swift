@@ -116,11 +116,6 @@ struct DesignSidebarPage: View {
                                                                         step: AppSettings.sidebarGlassOpacityStep) })
                 }
                 SettingsCardDivider()
-                // Not in Arc (Safari's bar): the sidebar takes the colour the toolbar takes from the page (PageTint).
-                SettingsSwitchRow("Sidebar follows the page",
-                                  detail: "The sidebar takes the color of the page you’re on.",
-                                  isOn: $store.settings.sidebarFollowsPage) { SettingsArt.sidebarFollowsPage }
-                SettingsCardDivider()
                 // GitHub #464, not in Arc: the window's layout in a mirror (SidebarSide).
                 SettingsSwitchRow("Sidebar on the right",
                                   detail: "The sidebar and window buttons sit on the right.",
@@ -318,6 +313,12 @@ struct DesignPagesPage: View {
                                           isOn: $store.settings.revealToolbarAtOnce) { SettingsArt.autoHideToolbar }
                     }
                 }
+                SettingsCardDivider()
+                // Not in Arc (Safari's bar): the sidebar takes the colour the toolbar takes from the page (PageTint).
+                // Here since the Sidebar page has its 30 rows (SettingsGateTests).
+                SettingsSwitchRow("Sidebar follows the page",
+                                  detail: "The sidebar takes the color of the page you’re on.",
+                                  isOn: $store.settings.sidebarFollowsPage) { SettingsArt.sidebarFollowsPage }
                 SettingsCardDivider()
                 // Discussion #751, not in Arc: Chromium darkens pages with no dark look of their own (DarkWebsites).
                 SettingsSwitchRow("Dark websites",
