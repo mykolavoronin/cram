@@ -3,7 +3,8 @@ import Testing
 
 struct UpdateChangelogTests {
     @Test func releaseTag() {
-        #expect(UpdateChangelog.url(version: "1.0.1")?.lastPathComponent == "v1.0.1")
+        #expect(UpdateChangelog.url(version: "1.0.1")?.absoluteString
+            == "https://api.github.com/repos/mykolavoronin/cram/releases/tags/v1.0.1")
         #expect(UpdateChangelog.url(version: "../latest") == nil)
     }
 

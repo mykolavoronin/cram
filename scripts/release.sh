@@ -7,9 +7,10 @@
 # builds one; the Release workflow runs one per job and merges them.
 # Without CRA_SIGN_IDENTITY it still produces an ad-hoc build and packages, so
 # the pipeline can be exercised before certificates exist. The appcast needs the
-# update signing key (SPARKLE_PRIVATE_KEY, or the "cra" key in the login keychain).
+# update signing key (SPARKLE_PRIVATE_KEY, or the "cram" key in the login keychain; docs/cram-releases.md).
 set -euo pipefail
 cd "$(dirname "$0")/.."
+source scripts/release-config.sh
 export CRA_VERSION="${CRA_VERSION:-0.1.0}"
 # One build number for both CPUs.
 export CRA_BUILD="${CRA_BUILD:-$(date +%Y%m%d%H%M)}"
@@ -17,6 +18,9 @@ export CRA_BUILD="${CRA_BUILD:-$(date +%Y%m%d%H%M)}"
 export CRA_RELEASE=1
 IDENTITY="${CRA_SIGN_IDENTITY:--}"
 ARCHS="${CRA_ARCHS:-arm64 x86_64}"
+
+# Installed copies refuse an update signed with any key but the one they carry.
+scripts/check-update-key.sh
 
 # A release ships an engine with every security fix Chrome stable has shipped: Chromium fixes security bugs only in
 # its newest builds. CRA_ALLOW_OLD_ENGINE=1 ships the pinned one anyway (an urgent fix while the new engine
@@ -28,7 +32,9 @@ fi
 
 # The Stable channel's release (GitHub #476, docs/release.md "Channels"): scripts/promote.sh sets it. Its own
 # appcast holds its signed item, which goes into this release's feeds next to the new one.
-export CRA_STABLE_VERSION="${CRA_STABLE_VERSION:-$(tr -d '[:space:]' < scripts/stable-version)}"
+# Until one is promoted, each release is Stable itself.
+export CRA_STABLE_VERSION="${CRA_STABLE_VERSION:-$(cat "$CRA_STABLE_FILE" 2>/dev/null | tr -d '[:space:]' || true)}"
+export CRA_STABLE_VERSION="${CRA_STABLE_VERSION:-$CRA_VERSION}"
 STABLE_DIR="$(mktemp -d /tmp/cra-stable.XXXXXX)"
 trap 'rm -rf "$STABLE_DIR"' EXIT
 
@@ -151,7 +157,7 @@ for ARCH in $ARCHS; do
   export CRA_STABLE_FEED="$STABLE_DIR/appcast$SUFFIX_LOWER.xml"
   if [ "$CRA_STABLE_VERSION" != "$CRA_VERSION" ]; then
     curl -fsSL -o "$CRA_STABLE_FEED" \
-      "https://github.com/crabrowser/cra/releases/download/v$CRA_STABLE_VERSION/appcast$SUFFIX_LOWER.xml"
+      "https://github.com/$CRA_REPO/releases/download/v$CRA_STABLE_VERSION/appcast$SUFFIX_LOWER.xml"
   else
     unset CRA_STABLE_FEED  # this release is Stable itself
   fi

@@ -186,9 +186,16 @@ public enum DownloadList {
         let taken = Set(entries.map(\.path) + live.map(\.path) + screenshots.map(\.path))
         let others = incognito ? [] : screenshots + folder.filter { !taken.contains($0.path) }
         let mine = newestPerPath(entries).filter { $0.incognito == incognito } + others
-        let finished = mine.filter { fileExists($0.path) }.map(Listed.finished)
         let running = live.filter { $0.incognito == incognito }.map(Listed.live)
-        return Array((finished + running).sorted { $0.date < $1.date }.suffix(limit))
+        // Newest back, only until the tray is full: every window asks at each report of a running download, many a second,
+        // and looked on disk for each of up to 200 downloads and the folder's files to show four.
+        var rows: [Listed] = []
+        for row in (mine.map(Listed.finished) + running).sorted(by: { $0.date < $1.date }).reversed() {
+            guard rows.count < limit else { break }
+            if case .finished(let e) = row, !fileExists(e.path) { continue }
+            rows.append(row)
+        }
+        return rows.reversed()
     }
 
     /// Library ▸ Downloads, newest first, narrowed to names containing `query`: the same rows as the

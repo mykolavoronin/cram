@@ -548,7 +548,8 @@ private final class LibraryListView: NSView, NSTextFieldDelegate, NSTableViewDat
             query = ""
             field.placeholderString = page.searchPrompt
             if filtering { filtering = false }
-            reload(pageChanged: true)
+            archiveSearch.end()
+            observe(pageChanged: true)
         }
     }
     var colors = SidebarColors() { didSet { if colors != oldValue { refresh(); table.reloadData() } } }
@@ -556,6 +557,8 @@ private final class LibraryListView: NSView, NSTextFieldDelegate, NSTableViewDat
     var switchTint = NSColor.controlAccentColor
     var switchKnob = NSColor.white
     private var query = ""
+    private var archiveSearch = ArchiveSearch()
+    private let observation = ObservationGate()
     private var rows: [Row] = []
     private var mediaHiddenObserver: NSObjectProtocol?
     /// Its rows re-check the pointer as they scroll under it (#1546).
@@ -731,24 +734,27 @@ private final class LibraryListView: NSView, NSTextFieldDelegate, NSTableViewDat
         }
     }
 
-    private func observe() {
-        withObservationTracking {
-            _ = store.archive
-            _ = DownloadHistory.shared.entries
-            _ = DownloadHistory.shared.live
-            _ = DownloadHistory.shared.thumbnails.count
-            _ = MediaScanner.shared.generation
-            _ = BoostStore.shared.boosts
-            // An easel made, renamed or deleted, or a capture sent to one (it was only the archive
-            // changing, when a tab closed, that brought a new easel onto the page).
-            _ = EaselFiles.Changes.shared.count
+    /// Follows only what the page lists (LibraryPage.sources): a running download's reports, many a second, rebuilt
+    /// Archived Tabs from the whole archive and walked Media's folders again.
+    private func observe(pageChanged: Bool = false) {
+        observation.track({
+            for source in page.sources { follow(source) }
             _ = store.settings.mediaLibraryEnabled
             _ = store.settings.mediaFolders
-            _ = MediaIntroduction.shared.closed
-        } onChange: { [weak self] in
-            Task { @MainActor in self?.observe() }
+        }, rearm: pageChanged) { [weak self] in self?.observe() }
+        reload(pageChanged: pageChanged)
+    }
+
+    private func follow(_ source: LibrarySource) {
+        switch source {
+        case .archive: _ = store.archive
+        case .finishedDownloads: _ = DownloadHistory.shared.entries
+        case .runningDownloads: _ = DownloadHistory.shared.live
+        case .downloadPictures: _ = DownloadHistory.shared.thumbnails.count
+        case .media: _ = (MediaScanner.shared.generation, MediaIntroduction.shared.closed)
+        case .easels: _ = EaselFiles.Changes.shared.count
+        case .boosts: _ = BoostStore.shared.boosts
         }
-        reload()
     }
 
     private var needle: String { SearchFold.fold(query).trimmingCharacters(in: .whitespaces) }
@@ -815,10 +821,10 @@ private final class LibraryListView: NSView, NSTextFieldDelegate, NSTableViewDat
             break
         case .archive:
             let filter = archiveFilter
-            let shown = (needle.isEmpty ? store.archive : store.archive.filter {
-                SearchFold.contains($0.item.displayTitle, needle)
-                    || ($0.item.tab.map { $0.url.lowercased().contains(needle) || SearchFold.contains(ChromePageAddress.readable($0.url), needle) } ?? false)
-            }).filter(filter.shows)
+            let needle = needle
+            if needle.isEmpty { archiveSearch.end() }
+            let found = needle.isEmpty ? store.archive : archiveSearch.matches(needle, in: store.archive, version: store.archiveVersion)
+            let shown = filter.isEmpty ? found : found.filter(filter.shows)
             for (label, entries) in Self.grouped(shown, date: \.archivedAt) {
                 out.append(.header(label))
                 out += entries.map { .archived($0) }
@@ -916,15 +922,9 @@ private final class LibraryListView: NSView, NSTextFieldDelegate, NSTableViewDat
         let df = DateFormatter()
         df.locale = L10n.dateLocale()
         df.dateStyle = .medium
-        var order: [String] = []
-        var groups: [String: [T]] = [:]
-        for e in items {
-            let d = e[keyPath: date]
-            let label = cal.isDateInToday(d) ? L10n.tr("Today") : (cal.isDateInYesterday(d) ? L10n.tr("Yesterday") : df.string(from: d))
-            if groups[label] == nil { order.append(label) }
-            groups[label, default: []].append(e)
+        return LibraryDays.grouped(items, date: date, calendar: cal) { d in
+            cal.isDateInToday(d) ? L10n.tr("Today") : (cal.isDateInYesterday(d) ? L10n.tr("Yesterday") : df.string(from: d))
         }
-        return order.map { ($0, groups[$0]!) }
     }
 
     override func layout() {
