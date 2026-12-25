@@ -143,7 +143,7 @@ build() {
   for id in $(python3 scripts/make-layered-app-icons.py --list); do
     if [ -e "resources/app-icons/$id.png" ]; then built+=(--exclude "/$id-glass.png"); else built+=(--exclude "/$id.png"); fi
   done
-  for d in web brand blocklist browsers app-icons licenses fonts sounds live-folder-plugins l10n; do
+  for d in web brand blocklist browsers app-icons licenses fonts sounds whats-new live-folder-plugins l10n; do
     if [ -d "resources/$d" ]; then
       if [ "$d" = app-icons ]; then
         rsync -a --delete "${built[@]}" "resources/$d/" "$APP/Contents/Resources/$d/" || return 1
@@ -155,6 +155,7 @@ build() {
       fi
     fi
   done
+  cp CHANGELOG.md "$APP/Contents/Resources/CHANGELOG.md" || return 1
   codesign --force --sign - --entitlements resources/Cra.entitlements "$APP"
 }
 

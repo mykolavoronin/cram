@@ -4,8 +4,8 @@ import SwiftUI
 
 /// The version history (CHANGELOG.md, read by CraCore's `VersionHistory`): Help ▸ Release Notes, the "Cra updated!" card's and
 /// the new tab page's What's New open it, and it opens by itself once after an update that brought a feature. Cram's own,
-/// not Arc's. It wears the first launch's look: its waves of light, the serif title and the wide button that also
-/// takes Return. The versions new to the person are open; the ones before them are rows that unfold.
+/// not Arc's. It wears the first launch's look: its waves of light, the serif title and a button that also takes Return.
+/// Corners, text and motion are `Design`'s. The versions new to the person are open; the ones before them are rows that unfold.
 @MainActor
 final class WhatsNewWindow {
     static let shared = WhatsNewWindow()
@@ -84,9 +84,10 @@ private final class WhatsNewModel {
     init(open: [VersionNotes], earlier: [VersionNotes]) { (self.open, self.earlier) = (open, earlier) }
 }
 
-/// Its type sizes: onboarding's serif title and lead, a little smaller.
+/// What the shared tokens don't hold: the one large heading, a feature's glyph, and the window's only accent, the waves' blue.
 private enum WhatsNewLook {
-    static let title: CGFloat = 34, version: CGFloat = 20, lead: CGFloat = 15
+    static let title: CGFloat = 34, glyph: CGFloat = 15
+    static let accent = Color(hex: "#3F6DF5")
 }
 
 private struct WhatsNewView: View {
@@ -147,8 +148,8 @@ private struct WhatsNewView: View {
 
     private func versionTitle(_ notes: VersionNotes) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text(verbatim: notes.version).font(.system(size: WhatsNewLook.version, weight: .regular, design: .serif)).foregroundStyle(c.title)
-            Text(verbatim: notes.date()).font(.system(size: Design.TypeSize.tooltip)).foregroundStyle(c.body)
+            Text(verbatim: notes.version).font(.system(size: Design.TypeSize.dialogTitle, weight: .regular, design: .serif)).foregroundStyle(c.title)
+            Text(verbatim: notes.date()).font(.system(size: Design.TypeSize.caption)).foregroundStyle(c.body)
         }
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
@@ -184,9 +185,11 @@ private struct WhatsNewView: View {
 
     private var footer: some View {
         HStack {
-            SecondaryButton(title: L10n.tr("See on GitHub"), c: c, action: model.openWeb).frame(width: 150)
+            DialogButton(title: L10n.tr("See on GitHub"), key: "", enabled: true, style: .secondary, colors: colors(primary: false),
+                         action: model.openWeb)
             Spacer()
-            PrimaryButton(title: L10n.tr("Continue"), c: c, enabled: true, width: 190, action: model.close)
+            DialogButton(title: L10n.tr("Continue"), key: "↩", enabled: true, style: .primary, colors: colors(primary: true), action: model.close)
+                .keyboardShortcut(.defaultAction)
         }
         .padding(.horizontal, 32)
         .padding(.vertical, 16)
@@ -196,6 +199,15 @@ private struct WhatsNewView: View {
             // Escape closes it too.
             Button("", action: model.close).keyboardShortcut(.cancelAction).opacity(0).accessibilityHidden(true)
         }
+    }
+}
+
+private extension WhatsNewView {
+    /// The dialogs' button in this window's black and white.
+    func colors(primary: Bool) -> DialogButton.Colors {
+        primary ? .init(fill: c.primaryFill, edge: .clear, label: c.primaryText, key: c.primaryText.opacity(0.7),
+                        badge: c.primaryText.opacity(0.16), hover: c.primaryText.opacity(0.1))
+            : .init(fill: c.secondaryFill, edge: .clear, label: c.title, key: c.body, badge: .clear, hover: c.secondaryFill)
     }
 }
 
@@ -260,13 +272,10 @@ struct VersionNotesView: View {
     let c: ImportColors
     var arrived = true
 
-    /// The mark's colours, in turn.
-    private static let tints = ["#3F6DF5", "#F0574F", "#D99A0B", "#36A568"]
-
     var body: some View {
         VStack(alignment: .leading, spacing: 24) {
             if !notes.summary.isEmpty {
-                Text(verbatim: notes.summary).font(.system(size: WhatsNewLook.lead)).lineSpacing(3).foregroundStyle(c.title)
+                Text(verbatim: notes.summary).font(.system(size: Design.TypeSize.body)).lineSpacing(3).foregroundStyle(c.title)
                     .fixedSize(horizontal: false, vertical: true)
             }
             if !notes.features.isEmpty {
@@ -286,15 +295,15 @@ struct VersionNotesView: View {
     }
 
     private func tile(_ i: Int) -> some View {
-        let item = notes.features[i], tint = Color(hex: Self.tints[i % Self.tints.count])
+        let item = notes.features[i], tint = WhatsNewLook.accent
         return VStack(alignment: .leading, spacing: 0) {
             Image(systemName: item.symbol ?? "sparkles")
-                .font(.system(size: WhatsNewLook.lead, weight: .medium))
+                .font(.system(size: WhatsNewLook.glyph, weight: .medium))
                 .foregroundStyle(tint)
                 .frame(width: 32, height: 32)
-                .background(RoundedRectangle(cornerRadius: Design.Radius.popover).fill(tint.opacity(c.dark ? 0.24 : 0.13)))
+                .background(RoundedRectangle(cornerRadius: Design.Radius.dialogButton).fill(tint.opacity(c.dark ? 0.24 : 0.13)))
                 .accessibilityHidden(true)
-            Text(verbatim: item.title ?? "").font(.system(size: Design.TypeSize.rowTitle, weight: .semibold)).foregroundStyle(c.title).padding(.top, 11)
+            Text(verbatim: item.title ?? "").font(.system(size: Design.TypeSize.body, weight: .semibold)).foregroundStyle(c.title).padding(.top, 11)
             Text(verbatim: item.text).font(.system(size: Design.TypeSize.body)).lineSpacing(2).foregroundStyle(c.body).padding(.top, 3)
                 .fixedSize(horizontal: false, vertical: true)
         }
