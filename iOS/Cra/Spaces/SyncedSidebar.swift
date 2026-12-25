@@ -22,6 +22,8 @@ enum SyncedSidebar {
         var pins: PhonePins
         /// The Mac's Settings ▸ Tabs ▸ "More folder icons", which decides how its folders' icons are drawn (#1446).
         var moreFolderIcons = true
+        /// The Mac's Settings ▸ Design ▸ Sidebar ▸ "Space icons": the shapes its spaces' icons are drawn in.
+        var spaceIconShape = SpaceIconShape.arc
 
         var shown: SidebarDocument { pins.applied(to: document, handled: handled, now: Date()) }
     }
@@ -80,6 +82,7 @@ enum SyncedSidebar {
     private static func remember(_ found: Found) -> State {
         guard let read = found.mac else { return found.state }
         mac = read
+        SpaceIconLook.shared.show(read.spaceIconShape)
         keepSpacesForTheShareSheet(read.document)
         NotificationCenter.default.post(name: changed, object: nil)
         return .spaces(read.shown)
@@ -243,7 +246,7 @@ enum SyncedSidebar {
         // `-CraSyncDelay <seconds>`: a read as slow as a phone's iCloud can be, for a test.
         if let delay = LaunchOptions.value("CraSyncDelay").flatMap(Double.init) { Thread.sleep(forTimeInterval: delay) }
         guard let folder else { return Found(state: .unavailable) }
-        if LaunchOptions.value("CraSyncDir") == "demo" { return found(demoDocument, handled: [], in: folder, moreFolderIcons: true) }
+        if LaunchOptions.value("CraSyncDir") == "demo" { return found(demoDocument, handled: [], in: folder, moreFolderIcons: true, spaceIconShape: .arc) }
         let file = folder.appendingPathComponent(SettingsSync.sidebarName)
         let manager = FileManager.default
         // Not downloaded yet: ask for it; the next look finds it.
@@ -261,14 +264,17 @@ enum SyncedSidebar {
            manager.fileExists(atPath: folder.appendingPathComponent(SettingsSync.placeholderName(for: SettingsSync.settingsName)).path) {
             try? manager.startDownloadingUbiquitousItem(at: settings)
         }
+        let macSettings = coordinatedRead(settings)
         return found(document, handled: Set(manifest.map { Array($0.phonePinsHandled.keys) } ?? []), in: folder,
-                     moreFolderIcons: MobileSpaces.macMoreFolderIcons(settings: coordinatedRead(settings)))
+                     moreFolderIcons: MobileSpaces.macMoreFolderIcons(settings: macSettings),
+                     spaceIconShape: MobileSpaces.macSpaceIconShape(settings: macSettings))
     }
 
-    private static func found(_ document: SidebarDocument, handled: Set<UUID>, in folder: URL, moreFolderIcons: Bool) -> Found {
+    private static func found(_ document: SidebarDocument, handled: Set<UUID>, in folder: URL, moreFolderIcons: Bool,
+                              spaceIconShape: SpaceIconShape) -> Found {
         let pins = PhonePinsStore.pending(in: folder, document: document, handled: handled)
         return Found(state: .spaces(document), mac: Mac(folder: folder, document: document, handled: handled, pins: pins,
-                                                        moreFolderIcons: moreFolderIcons))
+                                                        moreFolderIcons: moreFolderIcons, spaceIconShape: spaceIconShape))
     }
 
     private static func coordinatedRead(_ url: URL) -> Data? {

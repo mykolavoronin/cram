@@ -227,6 +227,8 @@ extension AppDelegate {
         }
         // moreFolderIconsOn=1|0: Settings ▸ Tabs ▸ "More folder icons" switched (FolderIconLook).
         if let v = dict["moreFolderIconsOn"] { store.settings.moreFolderIcons = v == "1"; return true }
+        // spaceIconShape=arc|rounder: Settings ▸ Design ▸ Sidebar ▸ "Space icons" picked (SpaceIconShape).
+        if let v = dict["spaceIconShape"].flatMap(SpaceIconShape.init(rawValue:)) { store.settings.spaceIconShape = v; return true }
         // siteIconsOnFoldersOn=1|0: Settings ▸ Tabs ▸ "Site icons on folders" switched (GroupIcon).
         if let v = dict["siteIconsOnFoldersOn"] { store.settings.siteIconsOnFolders = v == "1"; return true }
         // folderIconSet=<pick>&id=<uuid>[&replaces=1|0]: a pick in a folder's picker under More folder icons, as the

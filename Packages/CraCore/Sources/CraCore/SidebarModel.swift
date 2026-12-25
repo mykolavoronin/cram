@@ -796,6 +796,8 @@ public struct AppSettings: Codable, Equatable {
     /// Icon… offers emoji, Inside Folder or Replace Folder, and with Apple Intelligence on a row of the symbols it
     /// suggests (`FolderIconLook`, `FolderIconSuggestion`). Off, a folder looks as in Arc.
     public var moreFolderIcons: Bool = false
+    /// Settings ▸ Design ▸ Sidebar ▸ Space icons: Arc's shapes, by default, or rounder ones, not in Arc (`SpaceIconShape`).
+    public var spaceIconShape: SpaceIconShape = .arc
     /// On Open folders on cards, the custom colors last picked in the picker the ring after Dia's 8 swatches opens,
     /// newest first, at most 3 (`GroupColor.recents`). Empty until one is picked.
     public var recentGroupColors: [GroupColor] = []
@@ -1623,6 +1625,7 @@ extension AppSettings {
         tabColors = try c.decodeIfPresent(Bool.self, forKey: .tabColors) ?? false
         manualTabHeaders = try c.decodeIfPresent(Bool.self, forKey: .manualTabHeaders) ?? false
         moreFolderIcons = try c.decodeIfPresent(Bool.self, forKey: .moreFolderIcons) ?? false
+        spaceIconShape = (try? c.decodeIfPresent(SpaceIconShape.self, forKey: .spaceIconShape)) ?? .arc
         siteIconsOnFolders = try c.decodeIfPresent(Bool.self, forKey: .siteIconsOnFolders) ?? true
         // A color this Cra can't read, such as one a newer Cra adds, is left out, not a settings.json that can't be read.
         recentGroupColors = (try? c.decodeIfPresent([String].self, forKey: .recentGroupColors))?

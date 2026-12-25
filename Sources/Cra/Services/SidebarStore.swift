@@ -73,6 +73,7 @@ final class SidebarStore {
 
     var settings = AppSettings() {
         didSet {
+            SpaceIconLook.shared.show(settings.spaceIconShape)
             guard !isLoadingInitialState else { return }
             // Deliver the disable edge inline, including master-switch/replacement and same-turn off/on.
             if oldValue.askOnPage && !settings.askOnPage {

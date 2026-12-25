@@ -2542,6 +2542,8 @@ final class SpaceDockView: NSView {
             // keeps the + in a Blank Window).
             spaces = store.isStandalone(window: ui.windowID) || store.hidesSpaceIcons(f) ? [] : store.orderedSpaces
             pending = ui.spaceCreation
+            // Settings ▸ Design ▸ Sidebar ▸ Space icons: the cells below draw theirs again.
+            _ = SpaceIconLook.shared.shape
         }) { [weak self] in self?.sync() }
         library.colors = colors
         plus.colors = colors
@@ -3024,6 +3026,7 @@ final class SpaceCellView: NSView, ArcTooltipTarget {
     /// An Icon-tab glyph (Space.symbol) in the emoji's place.
     private let symbol = NSImageView()
     private var symbolName: String?
+    private var symbolShape = SpaceIconShape.arc
     /// A picture the user chose (Space.iconImage) in the emoji's place. It sits in `emojiHolder`, so
     /// it gets the same dimming and desaturation as an emoji while the cell isn't lit, and shows in
     /// its own colours while it is.
@@ -3052,7 +3055,8 @@ final class SpaceCellView: NSView, ArcTooltipTarget {
         case .symbol(let s):
             guard let glyph = SpaceIconGlyph.ionicon(forSymbol: s) else { return s }
             guard symbol.image?.accessibilityDescription == glyph.name else { return "\(s)=missing" }
-            return ArcSpaceIcon.ionicon(forSymbol: s).map { "\(s)=\($0)" } ?? s
+            // In the rounder shapes: "star.fill~rounder".
+            return (ArcSpaceIcon.ionicon(forSymbol: s).map { "\(s)=\($0)" } ?? s) + (symbolShape == .rounder ? "~rounder" : "")
         case .image: return "image"
         case .dot(let d): return "dot\(Int(d))"
         }
@@ -3247,10 +3251,12 @@ final class SpaceCellView: NSView, ArcTooltipTarget {
     }
 
     private func showSymbol(_ name: String?) {
-        guard symbolName != name else { return }
+        let shape = SpaceIconLook.shared.shape
+        guard symbolName != name || symbolShape != shape else { return }
         symbolName = name
+        symbolShape = shape
         // Drawn from Ionicons, as Arc's are (SpaceIconGlyph); an SF Symbol takes the view's configuration.
-        symbol.image = name.flatMap { IoniconSpaceGlyph.image(forSymbol: $0, pointSize: 11) ?? NSImage(systemSymbolName: $0, accessibilityDescription: nil) }
+        symbol.image = name.flatMap { IoniconSpaceGlyph.image(forSymbol: $0, pointSize: 11, shape: shape) ?? NSImage(systemSymbolName: $0, accessibilityDescription: nil) }
         symbol.isHidden = name == nil
         // Down to fit a narrow sidebar's cell (#988); Arc's cells are wider than any icon, so it draws as is there.
         if symbol.superview == nil { symbol.imageScaling = .scaleProportionallyDown; emojiHolder.addSubview(symbol) }

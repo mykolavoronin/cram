@@ -67,6 +67,15 @@ struct DesignSidebarPage: View {
                                                     values: SpaceHeaderChoice.allCases) { $0.title }
                                    })
                 SettingsCardDivider()
+                // Not in Arc past its own shapes: the space icons with softer corners (SpaceIconShape).
+                SettingsFeatureRow("Space icons",
+                                   detail: "Arc’s shapes, or the same icons with softer corners.",
+                                   picture: { SettingsArt.spaceIcons(store.settings.spaceIconShape) },
+                                   trailing: {
+                                       SettingsMenu("Space icons", selection: $store.settings.spaceIconShape,
+                                                    values: SpaceIconShape.allCases) { $0.title }
+                                   })
+                SettingsCardDivider()
                 // Ideas #366, not in Arc: the space's colours thin over a glass (SidebarGlass).
                 SettingsSwitchRow("Translucent sidebar",
                                   detail: "The sidebar and window turn to glass.",
