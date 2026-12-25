@@ -26,6 +26,10 @@ public struct PaneGenie: Equatable, Sendable {
     public struct Edge: Equatable, Sendable {
         public var left: CGFloat, right: CGFloat, y: CGFloat
         public var width: CGFloat { right - left }
+
+        public init(left: CGFloat, right: CGFloat, y: CGFloat) {
+            (self.left, self.right, self.y) = (left, right, y)
+        }
     }
 
     /// The edge `depth` of the way down the paper (0 its top, 1 its bottom), `time` of the way into the picture (0...1).

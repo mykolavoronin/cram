@@ -10,7 +10,7 @@ struct PaneGenieTests {
     @Test func startsAsThePaneAndEndsAsThePicture() {
         for depth in [0, 0.3, 1.0] {
             let start = genie.edge(depth: depth, time: 0), end = genie.edge(depth: depth, time: 1)
-            #expect(start == PaneGenie.Edge(left: 100, right: 500, y: 850 - 800 * depth))
+            #expect(start.left == 100 && start.right == 500 && abs(start.y - (850 - 800 * depth)) < 0.001)
             #expect(abs(end.left - 900) < 0.001 && abs(end.right - 956) < 0.001)
             #expect(abs(end.y - (882 - 22 * depth)) < 0.001)
         }

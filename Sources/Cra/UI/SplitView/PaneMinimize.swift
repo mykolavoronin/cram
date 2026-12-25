@@ -137,7 +137,7 @@ enum PaneFlight {
     }
 
     private static func end(over window: NSWindow) {
-        flights.filter { $0.panel.parent === window }.forEach(close)
+        flights.filter { $0.panel.parent === window }.forEach { close($0) }
     }
 
     private static func close(_ flight: Flight) {
@@ -173,7 +173,7 @@ extension MainWindowController {
         refresh()
         CraLog.note("restore pane: \(store.item(id)?.displayTitle ?? "?")")
         shell.layoutSubtreeIfNeeded()
-        guard !ReduceMotion.isOn, let from, let window, let to = paneFrameOnScreen(id), let paper = paper(PanePictures.page(id), of: id) else { return }
+        guard !ReduceMotion.isOn, let from, let window, let to = paneFrameOnScreen(id), let paper = self.paper(PanePictures.page(id), of: id) else { return }
         PaneFlight.launch(paper, over: window, pane: to, picture: from, opens: true, landing: shell.card(for: id))
     }
 
