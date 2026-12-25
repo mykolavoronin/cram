@@ -2,9 +2,10 @@ import CoreGraphics
 import Foundation
 
 /// What was dragged in the sidebar going into its place when it is let go. AppKit takes the picture under the pointer away
-/// and the row or favorite was simply there; now it goes the last bit from where the picture was, on the Settle spring.
+/// and the row or favorite was simply there; now it goes the last bit from where the picture was, on the list's own timing
+/// (SidebarListMotion), as Dia's does.
 /// What changed its shape on the way, a tab let go among the favorites or a favorite in the list, grows a little into its
-/// place on Lively instead. Asked for by Elena, 25 Dec 2026.
+/// place on Quick instead. Asked for by Elena, 25 Dec 2026.
 public enum SidebarDropLanding: Equatable, Sendable {
     /// From this far off its place, in points, y down.
     case travel(dx: CGFloat, dy: CGFloat)

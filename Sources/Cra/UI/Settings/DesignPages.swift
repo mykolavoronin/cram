@@ -207,6 +207,11 @@ struct DesignSidebarPage: View {
                 SettingsSwitchRow("Fit more in a narrow sidebar",
                                   detail: "Smaller favorites and icons for a sidebar under 200 pt.",
                                   isOn: $store.settings.narrowSidebar) { SettingsArt.narrowSidebar }
+                SettingsCardDivider()
+                // Elena, 25 Dec 2026, not in Arc (Dia has it): "Pinned" and "Recents" instead of Arc's line (SidebarSections).
+                SettingsSwitchRow("Name the sidebar’s sections",
+                                  detail: "“Pinned” and “Recents” above their tabs, instead of a line.",
+                                  isOn: $store.settings.sidebarSectionNames) { SettingsArt.sidebarSectionNames }
             }
 
             SettingsHeader("Folders").padding(.top, 20)

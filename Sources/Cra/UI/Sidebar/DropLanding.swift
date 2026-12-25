@@ -30,7 +30,9 @@ enum DropLanding {
         guard let layer = view.layer else { return }
         // The way from its old place, if the list's own move has one under way.
         layer.removeAnimation(forKey: "position")
-        let move = CASpringAnimation(keyPath: "position", spring: Design.Motion.settle)
+        let move = CABasicAnimation(keyPath: "position")
+        move.duration = SidebarListMetrics.duration
+        move.timingFunction = SidebarListMetrics.timing
         move.isAdditive = true
         // A flipped superview's layers are y down, as its views are.
         move.fromValue = NSValue(point: NSPoint(x: dx, y: view.superview?.isFlipped == false ? -dy : dy))
@@ -53,7 +55,7 @@ enum DropLanding {
         let s = scale ?? SidebarDropLanding.startScale(size)
         let c = CGPoint(x: size.width * (0.5 - a.x), y: size.height * (0.5 - a.y))
         let from = CATransform3DTranslate(CATransform3DScale(CATransform3DMakeTranslation(c.x, c.y, 0), s, s, 1), -c.x, -c.y, 0)
-        let spring = CASpringAnimation(keyPath: "transform", spring: Design.Motion.lively)
+        let spring = CASpringAnimation(keyPath: "transform", spring: Design.Motion.quick)
         spring.fromValue = NSValue(caTransform3D: from)
         spring.toValue = NSValue(caTransform3D: CATransform3DIdentity)
         layer.add(spring, forKey: key)
@@ -62,7 +64,7 @@ enum DropLanding {
     /// For scenarios: "travel 0,30", "grow" or "none".
     static func readout(_ view: NSView) -> String {
         guard let a = view.layer?.animation(forKey: key) else { return "none" }
-        guard let move = (a as? CAAnimationGroup)?.animations?.first as? CASpringAnimation, let p = (move.fromValue as? NSValue)?.pointValue
+        guard let move = (a as? CAAnimationGroup)?.animations?.first as? CABasicAnimation, let p = (move.fromValue as? NSValue)?.pointValue
         else { return "grow" }
         return "travel \(Int(p.x.rounded())),\(Int(p.y.rounded()))"
     }

@@ -4687,6 +4687,115 @@ enum DividerTidy: Equatable {
     case none, offered, running
 }
 
+/// "Pinned" and "Recents" (SidebarSections): the quiet type the space's name and a group's name have.
+@MainActor
+enum SidebarSectionName {
+    static func label(_ text: String) -> NSTextField {
+        let l = NSTextField.sidebarLabel(size: 12, weight: .medium)
+        l.stringValue = text
+        l.lineBreakMode = .byTruncatingTail
+        return l
+    }
+}
+
+/// A section's name with Dia's chevron after it, which shows under the pointer and while the section is folded.
+final class SidebarSectionNameView: NSView {
+    private let name: NSTextField
+    private let chevron = NSImageView()
+
+    init(_ text: String) {
+        name = SidebarSectionName.label(text)
+        super.init(frame: .zero)
+        chevron.imageScaling = .scaleNone
+        chevron.alphaValue = 0
+        addSubview(name)
+        addSubview(chevron)
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    override var isFlipped: Bool { true }
+    /// The row under it takes the click.
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+    func show(color: NSColor, folded: Bool, chevron shown: Bool) {
+        name.textColor = color
+        chevron.image = SidebarSymbols.image(folded ? "chevron.right" : "chevron.down", size: 8, weight: .bold)
+        chevron.contentTintColor = color
+        let alpha: CGFloat = shown ? 1 : 0
+        guard chevron.alphaValue != alpha else { return }
+        NSAnimationContext.runAnimationGroup { ctx in
+            ctx.duration = window == nil ? 0 : Design.Motion.hover
+            chevron.animator().alphaValue = alpha
+        }
+    }
+
+    /// The name's ink starts at `x`, where a row's favicon does, its middle at `middle`, and it is cut short at `right`.
+    func place(x: CGFloat, middle: CGFloat, right: CGFloat) {
+        let s = name.intrinsicContentSize
+        let mark: CGFloat = 14
+        let w = max(0, min(ceil(s.width), right - x - mark)), h = ceil(s.height)
+        frame = NSRect(x: x - SidebarText.inset, y: (middle - h / 2).rounded(), width: w + mark, height: h)
+        name.frame = NSRect(x: 0, y: 0, width: w, height: h)
+        chevron.frame = NSRect(x: w + 2, y: ((h - 12) / 2).rounded(), width: 12, height: 12)
+    }
+}
+
+/// "Pinned" over the pinned rows (SidebarSections). A click folds the list under it, as one on the space's name does.
+final class PinnedNameRowView: SidebarRowView {
+    private let name = SidebarSectionNameView(L10n.tr("Pinned"))
+    private var folded = false
+    private var folds = false
+
+    override init(key: SpaceListView.RowKey, list: SpaceListView, colors: SidebarColors) {
+        super.init(key: key, list: list, colors: colors)
+        addSubview(name)
+        setAccessibilityElement(true)
+        setAccessibilityLabel(L10n.tr("Pinned"))
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    func apply(folded: Bool, folds: Bool) {
+        self.folded = folded
+        self.folds = folds
+        setAccessibilityRole(folds ? .disclosureTriangle : .staticText)
+        setAccessibilityExpanded(!folded)
+        refresh()
+    }
+
+    override func setColors(_ c: SidebarColors) {
+        super.setColors(c)
+        refresh()
+    }
+
+    override func hoverChanged() { refresh() }
+
+    private func refresh() {
+        name.show(color: colors.sectionTitle, folded: folded, chevron: folds && (isHovered || folded))
+        needsLayout = true
+    }
+
+    override func layout() {
+        super.layout()
+        // This row starts at the list's inset, where the line's row starts at the sidebar's edge.
+        name.place(x: CraMetrics.rowLeading, middle: bounds.height - SidebarSections.nameFromBottom, right: bounds.width)
+    }
+
+    override func mouseDown(with event: NSEvent) {}
+    override func mouseUp(with event: NSEvent) {
+        if bounds.contains(convert(event.locationInWindow, from: nil)) { toggle() }
+    }
+    override func accessibilityPerformPress() -> Bool { toggle() }
+
+    @discardableResult
+    private func toggle() -> Bool {
+        guard folds, let list else { return false }
+        list.store.togglePinnedCollapsed(list.spaceID)
+        return true
+    }
+}
+
 /// The line between pinned and Today; "Clear" shows while the pointer is over the sidebar, and always on a Library ▸
 /// Spaces card, and "Tidy" before it once Tidy Tabs can sort Today, on a card only while it sorts
 /// (TodayClear.buttonShown; Arc 1.171: UnpinnedSectionHeaderCellView with SidebarTidyButton, a SquiggleDivider while it
@@ -4708,11 +4817,21 @@ final class DividerRowView: SidebarRowView {
     private let squiggle = SquiggleLayer()
     private var hasToday = false
     private var tidy = DividerTidy.none
+    /// "Recents" instead of the line (SidebarSections).
+    private var named = false
+    private var folded = false
+    private let name = SidebarSectionNameView(L10n.tr("Recents"))
+    /// Scenarios (cra://debug?sections=): what stands over Today's rows.
+    var debugName: String { !hasToday ? "none" : named ? "shown" : "line" }
+    /// The middle of what the row draws: the name's line, or the row's.
+    private var middle: CGFloat { named ? bounds.height - SidebarSections.nameFromBottom : bounds.height / 2 }
 
     override init(key: SpaceListView.RowKey, list: SpaceListView, colors: SidebarColors) {
         super.init(key: key, list: list, colors: colors)
         line.wantsLayer = true
         addSubview(line)
+        name.isHidden = true
+        addSubview(name)
         layer?.addSublayer(squiggle)
         squiggle.onFlat = { [weak self] in self?.refresh() }
     }
@@ -4720,15 +4839,38 @@ final class DividerRowView: SidebarRowView {
     required init?(coder: NSCoder) { fatalError() }
 
     override var mouseDownCanMoveWindow: Bool {
-        SidebarWindowDrag.movesWindow(in: .emptySpace,
-                                      disableEmptySpaceDrag: list?.store.settings.disableSidebarEmptyWindowDrag ?? false)
+        !named && SidebarWindowDrag.movesWindow(in: .emptySpace,
+                                                disableEmptySpaceDrag: list?.store.settings.disableSidebarEmptyWindowDrag ?? false)
     }
-    override func mouseDown(with event: NSEvent) { super.mouseDown(with: event) }
+    override func mouseDown(with event: NSEvent) {
+        if !named { super.mouseDown(with: event) }
+    }
+    /// A click on "Recents" folds its tabs, as one on "Pinned" does.
+    override func mouseUp(with event: NSEvent) {
+        guard named else { return super.mouseUp(with: event) }
+        if bounds.contains(convert(event.locationInWindow, from: nil)) { toggle() }
+    }
+    override func accessibilityPerformPress() -> Bool { toggle() }
 
-    func apply(hasToday: Bool, tidy: DividerTidy) {
+    @discardableResult
+    func toggle() -> Bool {
+        guard named, let list else { return false }
+        list.store.toggleRecentsFolded(list.spaceID)
+        return true
+    }
+
+    func apply(hasToday: Bool, tidy: DividerTidy, named: Bool = false, folded: Bool = false) {
         let wasRunning = self.tidy == .running
         self.hasToday = hasToday
+        self.named = named
+        self.folded = folded
         self.tidy = tidy
+        setAccessibilityElement(named)
+        if named {
+            setAccessibilityRole(.disclosureTriangle)
+            setAccessibilityLabel(L10n.tr("Recents"))
+            setAccessibilityExpanded(!folded)
+        }
         if (tidy == .running) != wasRunning {
             squiggle.setRunning(tidy == .running, animated: window != nil)
         }
@@ -4775,8 +4917,11 @@ final class DividerRowView: SidebarRowView {
         line.layer?.backgroundColor = colors.separator.cgColor
         squiggle.strokeColor = colors.separator.cgColor
         // The squiggle stands in for the line while Tidy works.
-        line.alphaValue = hasToday && !squiggle.isShowing ? 1 : 0
-        let inSidebar = list?.ui.pointerInSidebar == true, onCard = list?.showsNewTab == false
+        line.alphaValue = hasToday && !named && !squiggle.isShowing ? 1 : 0
+        name.isHidden = !named
+        name.show(color: colors.sectionTitle, folded: folded, chevron: isHovered || folded)
+        // Beside "Recents", Clear comes with the pointer on that row, as Dia's does, not anywhere in the sidebar.
+        let inSidebar = !named && list?.ui.pointerInSidebar == true, onCard = list?.showsNewTab == false
         let show = TodayClear.buttonShown(todayHasRows: hasToday, pointerInSidebar: inSidebar, pointerOnLine: isHovered,
                                           tidying: tidy == .running, onSpacesCard: onCard)
         if show, clearButton == nil, let list {
@@ -4850,22 +4995,24 @@ final class DividerRowView: SidebarRowView {
         if let clear {
             let s = clear.fittingSize
             // Text fields inset the word; align the frame to backing pixels even while the sidebar is dragged.
-            clear.frame = backingAlignedRect(NSRect(x: bounds.width - 16 - s.width, y: (bounds.height - s.height) / 2, width: s.width,
+            clear.frame = backingAlignedRect(NSRect(x: bounds.width - 16 - s.width, y: middle - s.height / 2, width: s.width,
                                                     height: s.height), options: .alignAllEdgesNearest)
             right = clear.leadingInkX - 10
             if let tidy = tidyButton, tidyReveal.covered {
                 // Arc 1.171: the line ends 9.5 pt before the broom.
                 let t = tidy.fittingSize
                 tidy.frame = backingAlignedRect(NSRect(x: clear.leadingInkX - TidyButton.separatorGap - t.width,
-                                                      y: (bounds.height - t.height) / 2, width: t.width, height: t.height),
+                                                      y: middle - t.height / 2, width: t.width, height: t.height),
                                                 options: .alignAllEdgesNearest)
                 right = tidy.frame.minX + TidyButton.broomInkInset - 9.5
             }
         }
+        if named { name.place(x: CraMetrics.rowInset + CraMetrics.rowLeading, middle: middle, right: right) }
         let thickness = Self.lineThickness
         line.frame = backingAlignedRect(NSRect(x: 18, y: (bounds.height - thickness) / 2,
                                                width: max(0, right - 18), height: thickness), options: .alignAllEdgesNearest)
-        squiggle.place(from: 18, to: max(18, right), midY: bounds.midY)
+        let from = named ? name.frame.maxX + 8 : 18
+        squiggle.place(from: from, to: max(from, right), midY: middle)
     }
 
     fileprivate static func actionLabel() -> NSTextField {

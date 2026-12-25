@@ -1195,6 +1195,12 @@ extension AppDelegate {
             CraLog.note("favorites grid \(label): \(FavoritesGridView.debugGrid(ui: main.sidebarUI) ?? "none")")
             return true
         }
+        // favoritesInvite=<label>[&click=tile|dismiss]: "favorites invite <label>: at=<n> size=tile", the place that asks for
+        // one more favorite (FavoritesInvite) as it stood before the click, or "none".
+        if let label = dict["favoritesInvite"] {
+            CraLog.note("favorites invite \(label): \(FavoritesGridView.debugInvite(ui: main.sidebarUI, press: dict["click"]) ?? "none")")
+            return true
+        }
         // favoritesIcons=<label>: "favorites icons <label>: pixels=<on>/<n> off=<px>", whether the shown favorites' icons sit
         // on whole device pixels at their cells' middles (#1763).
         if let label = dict["favoritesIcons"] {
