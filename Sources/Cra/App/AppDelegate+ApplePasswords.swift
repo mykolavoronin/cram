@@ -28,10 +28,17 @@ extension AppDelegate {
 
     private func showPasswordsKey(at spot: SignInField.Spot, in browser: CraBrowser) {
         Self.removePasswordsKey(from: browser)
-        guard store.settings.passwordsKey, let page = EmbeddedPages.renderView(in: browser.containerView), let window = page.window,
+        guard store.settings.passwordsKey, passwordsKeyRole(in: browser) != .none, let page = EmbeddedPages.renderView(in: browser.containerView), let window = page.window,
               let frame = spot.frame(side: ApplePasswords.keySide, in: page.bounds.size, scale: window.backingScaleFactor,
                                      flipped: page.isFlipped) else { return }
-        let key = PasswordsKeyView { [weak self] in self?.fillFromApplePasswords() }
+        let key = PasswordsKeyView { [weak self, weak browser] in
+            guard let self else { return }
+            if let browser, passwordsKeyRole(in: browser) == .offersExtension {
+                offerApplePasswordsExtension(over: window)
+            } else {
+                fillFromApplePasswords()
+            }
+        }
         key.frame = frame
         page.addSubview(key)
     }
@@ -41,6 +48,64 @@ extension AppDelegate {
     }
 
     private static func removePasswordsKey(from browser: CraBrowser) { passwordsKey(in: browser)?.removeFromSuperview() }
+
+    // MARK: Apple's extension, in a build signed with Apple's browser entitlement
+
+    /// A scenario's stand-in for Apple's extension, by ID. The key then behaves as in a build with the entitlement; the
+    /// helper's manifest still goes by the signature (NativeMessagingHosts).
+    private static let standInExtension = ProcessInfo.processInfo.environment["CRA_TEST_APPLE_PASSWORDS_EXTENSION"]
+    private static let passwordsExtensionID = standInExtension ?? ApplePasswords.extensionID
+    private static let reachesExtension = standInExtension != nil || PasskeyAccessService.hasEntitlement
+
+    private static let declinedKey = "applePasswordsExtensionDeclined"
+    /// A scenario's Not Now lasts for its run, so the next run is asked again.
+    private static var standInDeclined = false
+    private static var extensionDeclined: Bool {
+        get { standInExtension == nil ? UserDefaults.standard.bool(forKey: declinedKey) : standInDeclined }
+        set { if standInExtension == nil { UserDefaults.standard.set(newValue, forKey: declinedKey) } else { standInDeclined = newValue } }
+    }
+
+    private func passwordsKeyRole(in browser: CraBrowser) -> ApplePasswords.KeyRole {
+        let profile = browser.profilePath.map { URL(fileURLWithPath: $0).lastPathComponent } ?? "Default"
+        let entry = Self.reachesExtension ? ExtensionStore.shared.entries.first { $0.extensionID == Self.passwordsExtensionID } : nil
+        return ApplePasswords.keyRole(hasEntitlement: Self.reachesExtension, installed: entry?.isInstalled(inProfile: profile) ?? false,
+                                      isOn: entry?.isEnabled(inProfile: profile, incognito: browser.isIncognito) ?? false,
+                                      canOffer: main?.currentBrowser === browser && !browser.isIncognito, declined: Self.extensionDeclined)
+    }
+
+    /// Offers Apple's extension and opens its Web Store page, where the person adds it, and then its setup page.
+    private func offerApplePasswordsExtension(over window: NSWindow) {
+        guard let main, window.attachedSheet == nil else { return }
+        CraLog.note("apple passwords: extension offered")
+        let dialog = AppDialog(title: L10n.tr("Show your Apple Passwords at the field?"),
+                               message: L10n.tr("Apple’s iCloud Passwords extension lists your logins for each site. Add it from the Chrome Web Store, then type the code your Mac shows."),
+                               actions: [DialogAction(L10n.tr("Get Extension")), DialogAction(L10n.tr("Not Now"), role: .cancel)], icon: .passwordKey)
+        dialog.present(over: window) { [weak self, weak main] response in
+            guard response == .alertFirstButtonReturn, let self, let main else {
+                Self.extensionDeclined = true
+                CraLog.note("apple passwords: extension declined")
+                return
+            }
+            setUpApplePasswordsExtension(once: main.profileDirectoryName, in: main)
+            CraLog.note("apple passwords: store page opened")
+            main.openTab(ExtensionActionMenu.webStorePage(id: Self.passwordsExtensionID))
+        }
+    }
+
+    /// Opens the extension's setup page the first time it is on in `profile`, in this run.
+    private func setUpApplePasswordsExtension(once profile: String, in main: MainWindowController) {
+        guard Self.awaitedProfiles.insert(profile).inserted else { return }
+        observeChanges(for: main, of: { _ in
+            ExtensionStore.shared.entries.contains { $0.extensionID == Self.passwordsExtensionID && $0.isEnabled(inProfile: profile) }
+        }) { main, isOn in
+            guard isOn, Self.awaitedProfiles.remove(profile) != nil else { return }
+            CraLog.note("apple passwords: setup page opened in \(profile)")
+            main.openTab(ApplePasswords.extensionSetupPage(id: Self.passwordsExtensionID))
+        }
+    }
+
+    /// The profiles whose extension the person went to the store for.
+    private static var awaitedProfiles: Set<String> = []
 
     // MARK: macOS's Passwords panel
 
@@ -143,6 +208,20 @@ extension AppDelegate {
         request.symbologies = [.qr]
         try? VNImageRequestHandler(data: data).perform([request])
         return (request.results ?? []).compactMap(\.payloadStringValue)
+    }
+
+    // MARK: cra://debug?passwordsKeyPress=<label>
+
+    /// Presses the key where it offers Apple's extension, and only there: elsewhere a press opens macOS's panel, which
+    /// takes the screen and shows real logins.
+    func debugPressPasswordsKey(_ label: String) {
+        guard let browser = main?.currentBrowser, let key = Self.passwordsKey(in: browser) else {
+            CraLog.note("passwords key press \(label): no key")
+            return
+        }
+        let role = passwordsKeyRole(in: browser)
+        CraLog.note("passwords key press \(label): \(role)")
+        if role == .offersExtension { _ = key.accessibilityPerformPress() }
     }
 
     // MARK: cra://debug?passwordsKey=<label>

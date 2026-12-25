@@ -74,7 +74,7 @@ layer built in, so sites and Chrome extensions work as they do in Chrome.
 | Live folders | ✅ |
 | Profiles | ✅ |
 | iCloud Passwords and passkeys | ✅ The iCloud Passwords extension fills your saved passwords, and passkeys from iCloud Keychain, 1Password or another passkey app sign you in with Touch ID |
-| Apple Passwords without the extension | ✅ A key in sign-in fields opens the Mac’s own Passwords panel, also without Apple’s entitlement. New logins aren’t saved there: macOS gives browsers no way to |
+| Apple Passwords without the extension | ✅ A key in sign-in fields opens the Mac’s own Passwords panel, also without Apple’s entitlement. New logins aren’t saved there: macOS gives browsers no way to. A build with the entitlement offers Apple’s iCloud Passwords extension there instead |
 | Private windows | ✅ |
 | Arc's keyboard shortcuts | ✅ |
 | Import from Arc | ✅ |
