@@ -669,6 +669,10 @@ built release app with a test profile. Note anything that fails in the release's
     sidebar renames should show no code suggestions. Use a test account and keep codes out of recordings.
   - #188: the iCloud Passwords extension (Chrome Web Store) connects to the Passwords app: it asks for the
     6-digit code, then fills a saved password. Needs the user's iCloud account.
+  - Apple Passwords, in any build: click a site's password field, then the key at its end. macOS's Passwords panel opens;
+    a login picked there with Touch ID fills the field, and Esc leaves it as it was. Fill from Apple Passwords… in the
+    command bar opens the same panel, also in a Little Window. On a site's two-factor page, Set Up Verification Code from
+    QR Code… names the site, and Set Up opens the Passwords app with it. Use a test account.
   - #1435: a click in a sign-in field that offers passkeys (`autocomplete="username webauthn"` with a conditional
     request, as GitHub's "Username or email address") shows Chrome's dark "Use Passkey from another device" entry
     under it, as Arc 1.176.1 with no extensions does (docs/arc-reverse-engineering.md). Cra keeps it; a password

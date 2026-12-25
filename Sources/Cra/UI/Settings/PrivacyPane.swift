@@ -90,6 +90,18 @@ struct PrivacyPane: View {
             }
             if let dnsError { SettingsFootnote(dnsError).foregroundStyle(.red) }
 
+            // Not in Arc, which has the iCloud Passwords extension: ApplePasswords says why a build can lack that.
+            SettingsHeader("Apple Passwords").padding(.top, 20)
+            SettingsFeatureCard {
+                SettingsToggleRow("Passwords key in sign-in fields",
+                                  detail: "Click the key to fill from Apple’s Passwords app.",
+                                  isOn: $store.settings.passwordsKey)
+                SettingsCardDivider()
+                SettingsPlainRow("Passwords app",
+                                 detail: "See and edit the logins saved with Apple.",
+                                 trailing: { Button(L10n.tr("Open…")) { actions.openApplePasswords() } })
+            }
+
             // Not in Arc's settings (Arc leaves it to macOS's prompt): Crest and Ardia show this row, Victor's ask
             // (8 Dec 2026). PasskeyAccess decides what it says.
             SettingsHeader("Passkeys").padding(.top, 20)

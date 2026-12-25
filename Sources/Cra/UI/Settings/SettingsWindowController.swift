@@ -21,6 +21,8 @@ struct SettingsActions {
     var essentialShortcuts: () -> Void = {}
     /// Advanced ▸ About: a click on the version copies it for a bug report (GitHub #461).
     var copyVersion: () -> Void = {}
+    /// Privacy ▸ Apple Passwords ▸ Open…: Apple's Passwords app.
+    var openApplePasswords: () -> Void = {}
 }
 
 extension SettingsTab {

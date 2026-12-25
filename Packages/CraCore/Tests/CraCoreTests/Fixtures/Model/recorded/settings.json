@@ -62,6 +62,7 @@
   "newTabButtonDefaultMigrated" : true,
   "newTabsAtTop" : false,
   "openLinksInForeground" : false,
+  "passwordsKey" : true,
   "peekInEveryTab" : true,
   "peekLinksToOtherSites" : false,
   "peekOnShiftClick" : false,

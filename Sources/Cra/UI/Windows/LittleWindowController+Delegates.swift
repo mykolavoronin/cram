@@ -412,6 +412,7 @@ extension LittleWindowController {
         browser.mainDocumentFinished()
         if openingPeek, browser === self.browser { refreshOpeningPeek() }
         app.watchVerificationFields(in: browser)
+        app.watchSignInFields(in: browser)
         state.isLoading = browser.showsPageLoading
         peekParent?.syncPeekAddress()
         guard !isIncognito else { return }
