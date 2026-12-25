@@ -257,7 +257,7 @@ Within half an hour of a version going live, the Cra bot posts it in the Discord
 `share-inbox.json` in the App Group `group.dk.kildahl.cra` (`MobileShareInbox`, a coordinated
 read-change-write); the app takes it each time it becomes active (`SharedLinks.swift`). A test
 can put a link in the inbox as the extension would with `-CraFakeShare <url>` (and
-`-CraFakeShareTo favorites`). Signing registers the App Group through the API key, like the
+`-CraFakeShareTo favorites`), and words to Browse for Me with `-CraFakeShareText <text>`. Signing registers the App Group through the API key, like the
 iCloud container.
 
 ## Looking at the widgets

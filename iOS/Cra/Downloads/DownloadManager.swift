@@ -17,6 +17,8 @@ final class DownloadManager: NSObject, WKDownloadDelegate {
     private var inFlight: [ObjectIdentifier: (file: URL, source: String, incognito: Bool)] = [:]
     /// Called on the main thread when a download has finished, with the web view it came from.
     var onFinish: ((MobileDownloads.Item, WKWebView?) -> Void)?
+    /// What came of adding a calendar file's events, and whether they were added (`CalendarSheet.swift`).
+    var onCalendar: ((String, Bool) -> Void)?
 
     static var folder: URL {
         let url = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("Downloads", isDirectory: true)
@@ -75,9 +77,10 @@ final class DownloadManager: NSObject, WKDownloadDelegate {
 
     // MARK: Opening
 
-    /// Opens a download: a Wallet pass, or a bundle of them, goes to Wallet; anything else is previewed.
+    /// Opens a download: a Wallet pass, or a bundle of them, goes to Wallet, and a calendar file's events to the calendar;
+    /// anything else is previewed.
     func open(_ item: MobileDownloads.Item, from presenter: UIViewController) {
-        if let add = walletSheet(for: item) { return presenter.present(add, animated: true) }
+        if let add = walletSheet(for: item) ?? calendarSheet(for: item) { return presenter.present(add, animated: true) }
         let url = file(for: item)
         let preview = QLPreviewController()
         let source = PreviewSource(url: url)
@@ -101,7 +104,7 @@ final class DownloadManager: NSObject, WKDownloadDelegate {
             guard let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize, Int64(size) <= MobileDownloads.largestBundle,
                   let data = try? Data(contentsOf: url), let inside = WalletPassBundle.passes(in: data, inflate: Self.inflate) else { return nil }
             passes = inside
-        case .preview:
+        case .calendar, .preview:
             return nil
         }
         if LaunchOptions.fakesWallet { return Self.fakeWalletSheet(passes: passes.count) }

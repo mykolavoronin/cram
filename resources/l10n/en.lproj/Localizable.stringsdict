@@ -293,6 +293,38 @@
 			<string>%lld tabs haven’t been touched in a while</string>
 		</dict>
 	</dict>
+	<key>Add %lld events to your calendar?</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>Add %lld event to your calendar?</string>
+			<key>other</key>
+			<string>Add %lld events to your calendar?</string>
+		</dict>
+	</dict>
+	<key>Added %lld events</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>Added %lld event</string>
+			<key>other</key>
+			<string>Added %lld events</string>
+		</dict>
+	</dict>
 	<key>Cra froze %lld times for a second or more</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>

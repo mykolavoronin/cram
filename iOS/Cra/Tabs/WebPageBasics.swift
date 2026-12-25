@@ -174,6 +174,7 @@ extension WebPage: WKDownloadDelegate, UIGestureRecognizerDelegate {
     func webView(_ webView: WKWebView, contextMenuConfigurationFor elementInfo: WKContextMenuElementInfo) async -> UIContextMenuConfiguration? {
         guard let url = elementInfo.linkURL else { return nil }
         var sourceRect: CGRect?
+        var isDownload = false
         if let point = linkPressPoint {
             // DOM viewport coordinates exclude the web view's safe-area content inset.
             let inset = webView.scrollView.adjustedContentInset
@@ -184,10 +185,11 @@ extension WebPage: WKDownloadDelegate, UIGestureRecognizerDelegate {
                 const range = document.createRange();
                 range.selectNodeContents(link);
                 const rect = range.getBoundingClientRect();
-                return [rect.x / scale, rect.y / scale, rect.width / scale, rect.height / scale];
+                return [rect.x / scale, rect.y / scale, rect.width / scale, rect.height / scale, link.hasAttribute('download') ? 1 : 0];
                 """, arguments: ["x": point.x - inset.left, "y": point.y - inset.top, "width": webView.bounds.width],
                 in: nil, contentWorld: .defaultClient)
-            if let rect = result as? [Double], rect.count == 4 {
+            if let rect = result as? [Double], rect.count == 5 {
+                isDownload = rect[4] == 1
                 sourceRect = CGRect(x: rect[0] + inset.left, y: rect[1] + inset.top, width: rect[2], height: rect[3])
             }
         }
@@ -195,7 +197,9 @@ extension WebPage: WKDownloadDelegate, UIGestureRecognizerDelegate {
         guard let window = webView.window else { return nil }
         let pressed = linkPressPoint.map { CGRect(origin: $0, size: .zero).insetBy(dx: -1, dy: -1) }
         let link = webView.convert(sourceRect ?? pressed ?? CGRect(x: webView.bounds.midX, y: webView.bounds.midY, width: 0, height: 0), to: window)
-        LinkMenuView.show(in: window, url: url, items: MobileLinkMenu.items(incognito: isIncognito), link: link) { [weak self] item in
+        let preview = MobileLinkMenu.previews(address: url.absoluteString, enabled: showsLinkPreviews(), isDownload: isDownload)
+            ? LinkPreviewView(url: url, from: self) : nil
+        LinkMenuView.show(in: window, url: url, items: MobileLinkMenu.items(incognito: isIncognito), link: link, preview: preview) { [weak self] item in
             self?.linkMenu(picked: item, url: url, from: sourceRect)
         }
         // nil is no answer: WebKit then shows its own menu for an http(s) link. A configuration with

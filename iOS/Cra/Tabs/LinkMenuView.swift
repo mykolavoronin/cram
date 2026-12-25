@@ -2,11 +2,12 @@ import CraCore
 import UIKit
 
 /// Arc Search's link menu (#2269), shown in place of WebKit's: a glass panel headed by the link's
-/// address, its rows with their symbols on the left, over the page as it is (no blur, no dimming).
+/// address (over the page it goes to, where that shows: `LinkPreviewView`), its rows with their symbols on the left, over the page as it is (no blur, no dimming).
 /// A touch anywhere off the panel puts it away; the rows and the layout are `MobileLinkMenu`'s.
 final class LinkMenuView: UIView {
     private let panel = UIVisualEffectView(effect: nil)
     private let header = UILabel()
+    private let preview: LinkPreviewView?
     private var rows: [Row] = []
     private let link: CGRect
     private let onPick: (MobileLinkMenu.Item) -> Void
@@ -18,9 +19,10 @@ final class LinkMenuView: UIView {
     /// Puts the menu up over `window` for `url`, by `link` (the link's box, in the window's coordinates).
     @discardableResult
     static func show(in window: UIWindow, url: URL, items: [MobileLinkMenu.Item], link: CGRect,
-                     onPick: @escaping (MobileLinkMenu.Item) -> Void) -> LinkMenuView {
+                     preview: LinkPreviewView? = nil, onPick: @escaping (MobileLinkMenu.Item) -> Void) -> LinkMenuView {
+        shown?.preview?.stop()
         shown?.removeFromSuperview()
-        let menu = LinkMenuView(url: url, items: items, link: link, onPick: onPick)
+        let menu = LinkMenuView(url: url, items: items, link: link, preview: preview, onPick: onPick)
         menu.frame = window.bounds
         menu.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         window.addSubview(menu)
@@ -29,8 +31,10 @@ final class LinkMenuView: UIView {
         return menu
     }
 
-    private init(url: URL, items: [MobileLinkMenu.Item], link: CGRect, onPick: @escaping (MobileLinkMenu.Item) -> Void) {
+    private init(url: URL, items: [MobileLinkMenu.Item], link: CGRect, preview: LinkPreviewView?,
+                 onPick: @escaping (MobileLinkMenu.Item) -> Void) {
         self.link = link
+        self.preview = preview
         self.onPick = onPick
         super.init(frame: .zero)
         accessibilityViewIsModal = true
@@ -44,6 +48,10 @@ final class LinkMenuView: UIView {
             panel.layer.cornerCurve = .continuous
         }
         addSubview(panel)
+        if let preview {
+            preview.onTap = { [weak self] in self?.pick(.open) }
+            panel.contentView.addSubview(preview)
+        }
 
         header.text = MobileLinkMenu.header(for: url.absoluteString)
         header.font = .preferredFont(forTextStyle: .subheadline)
@@ -70,15 +78,24 @@ final class LinkMenuView: UIView {
         let inset = MobileLinkMenu.headerInset
         let headerWidth = width - inset.x * 2
         let headerHeight = ceil(header.sizeThatFits(CGSize(width: headerWidth, height: .greatestFiniteMagnitude)).height)
-        header.frame = CGRect(x: inset.x, y: inset.y, width: headerWidth, height: headerHeight)
+        let safe = bounds.inset(by: safeAreaInsets)
+        let rowHeights = rows.map { $0.height(width: width) }
+        var previewHeight: CGFloat = 0
+        if let preview {
+            let menu = inset.y + headerHeight + MobileLinkMenu.headerGap + rowHeights.reduce(0, +) + MobileLinkMenu.bottomInset
+            previewHeight = MobileLinkMenu.previewHeight(menuHeight: menu, safe: safe)
+            let edge = MobileLinkMenu.previewInset
+            preview.isHidden = previewHeight == 0
+            preview.frame = CGRect(x: edge, y: edge, width: width - 2 * edge, height: previewHeight)
+            if previewHeight > 0 { previewHeight += edge }
+        }
+        header.frame = CGRect(x: inset.x, y: previewHeight + inset.y, width: headerWidth, height: headerHeight)
         var y = header.frame.maxY + MobileLinkMenu.headerGap
-        for row in rows {
-            let height = row.height(width: width)
+        for (row, height) in zip(rows, rowHeights) {
             row.frame = CGRect(x: 0, y: y, width: width, height: height)
             y += height
         }
         let size = CGSize(width: width, height: y + MobileLinkMenu.bottomInset)
-        let safe = bounds.inset(by: safeAreaInsets)
         let frame = MobileLinkMenu.frame(size: size, link: link, safe: safe)
         // Kept untransformed while laid out, so the appearing scale doesn't skew the frame.
         let transform = panel.transform
@@ -117,6 +134,7 @@ final class LinkMenuView: UIView {
         guard !closing else { return }
         closing = true
         isUserInteractionEnabled = false
+        preview?.stop()
         // Gone for VoiceOver (and the UI tests) at once, not after the fade.
         accessibilityElementsHidden = true
         UIAccessibility.post(notification: .screenChanged, argument: nil)

@@ -175,6 +175,15 @@ public struct MobileSettings: Codable, Equatable {
     /// Never in settings.json (it isn't among the coding keys): the app keeps it in a file of its own
     /// (`KagiSessionLink.fileName`), as the Mac keeps it in the profile's folder.
     public var kagiToken: String?
+    /// App Settings ▸ Offer to Translate: a page in a language the phone isn't set to gets an offer above the bar
+    /// (`MobileTranslateOffer`).
+    public var offersTranslation = true
+    /// The languages always and never translated, by `MobileTranslateOffer.key`.
+    public var alwaysTranslates: [String] = []
+    public var neverTranslates: [String] = []
+    /// App Settings ▸ Link Previews: a held link's menu shows the page it goes to, which loads that page
+    /// (`MobileLinkMenu.previews`).
+    public var showsLinkPreviews = true
 
     public init() {}
 
@@ -196,7 +205,7 @@ public struct MobileSettings: Codable, Equatable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case searchEngine, archiveAfter, opensKeyboardOnLaunch, opensTo, sendsTabsToMac, openAppLinksIn, siteDefaults, siteOverrides, hasSeenOnboarding, searchesWithBrowseForMe, answerLanguage, customSearchURL, searchesWithCustom, hasSearched, hasSeenBlockTip, hasDismissedSyncCard, hasSeenSharePrompt, customBlocklists, appleIntelligence, darkWebsites, dismissedRecentTabs, duoLayout
+        case searchEngine, archiveAfter, opensKeyboardOnLaunch, opensTo, sendsTabsToMac, openAppLinksIn, siteDefaults, siteOverrides, hasSeenOnboarding, searchesWithBrowseForMe, answerLanguage, customSearchURL, searchesWithCustom, hasSearched, hasSeenBlockTip, hasDismissedSyncCard, hasSeenSharePrompt, customBlocklists, appleIntelligence, darkWebsites, dismissedRecentTabs, duoLayout, offersTranslation, alwaysTranslates, neverTranslates, showsLinkPreviews
     }
 
     public init(from decoder: Decoder) throws {
@@ -222,6 +231,10 @@ public struct MobileSettings: Codable, Equatable {
         darkWebsites = (try? c.decodeIfPresent(Bool.self, forKey: .darkWebsites)) ?? false
         dismissedRecentTabs = (try? c.decodeIfPresent([String: Date].self, forKey: .dismissedRecentTabs)) ?? [:]
         duoLayout = (try? c.decodeIfPresent(MobileDuoLayout.self, forKey: .duoLayout)) ?? .sideColumn
+        offersTranslation = (try? c.decodeIfPresent(Bool.self, forKey: .offersTranslation)) ?? true
+        alwaysTranslates = (try? c.decodeIfPresent([String].self, forKey: .alwaysTranslates)) ?? []
+        neverTranslates = (try? c.decodeIfPresent([String].self, forKey: .neverTranslates)) ?? []
+        showsLinkPreviews = (try? c.decodeIfPresent(Bool.self, forKey: .showsLinkPreviews)) ?? true
         answerLanguage = (try? c.decodeIfPresent(String.self, forKey: .answerLanguage)).flatMap { MobileLanguages.codes.contains($0) ? $0 : nil }
     }
 

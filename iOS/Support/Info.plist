@@ -59,6 +59,8 @@
 		<key>NSAllowsArbitraryLoadsInWebContent</key>
 		<true/>
 	</dict>
+	<key>NSCalendarsWriteOnlyAccessUsageDescription</key>
+	<string>Cra adds the events in a calendar file you open. It can't see your calendar.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Cra opens the camera when a page asks you to take a photo or video, such as for an upload.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>

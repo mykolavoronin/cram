@@ -836,6 +836,12 @@ built release app with a test profile. Note anything that fails in the release's
   brings up the sheet. Only Apple's certificate
   chain signs a pass Wallet takes, so the UI test's pass (`testAWalletPassIsKnownByItsTypeAndAnUnsignedOneIsStillKept`)
   is unsigned and only checks the naming and the toast; `MobileDownloads.arrival` holds the decision.
+- **Text shared to Cra:** on a real iPhone with Apple Intelligence, select a few words in Notes, Share ▸ Cra: the sheet
+  says Browse for Me with the words under it. Done, then open Cra: their page is being made. No UI test shares text from
+  another app; `testSharedTextIsBrowsedFor` starts from the inbox the extension writes.
+- **The offer to translate:** on a real iPhone set to English, open lemonde.fr: "Translate from French?" comes up above
+  the bar, and Translate turns the page into English (the first time after iOS's download question). Apple's translator
+  doesn't run in the simulator.
 - **#2282, a bundle of Wallet passes from a page:** on a TestFlight build on a real iPhone, check in for a booking with
   two passengers or two legs and tap "Add all to Apple Wallet" (a `.pkpasses` bundle): one Add Passes sheet comes up
   with every pass, as in Safari, and Add puts them all in Wallet. A tap on the bundle in Settings ▸ Downloads brings up

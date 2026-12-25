@@ -88,6 +88,8 @@ public struct MobileDownloads: Codable, Equatable {
         case walletPass
         /// A bundle of Wallet passes: offered to Wallet together.
         case walletPasses
+        /// A calendar file: its events offered to the calendar (`MobileCalendarFile`).
+        case calendar
         /// Anything else: previewed.
         case preview
     }
@@ -96,6 +98,7 @@ public struct MobileDownloads: Codable, Equatable {
         switch URL(fileURLWithPath: name).pathExtension.lowercased() {
         case "pkpass": .walletPass
         case "pkpasses": .walletPasses
+        case "ics", "ical": .calendar
         default: .preview
         }
     }
@@ -107,6 +110,8 @@ public struct MobileDownloads: Codable, Equatable {
     /// than any pass is announced too: it is read into memory to be offered, and a page shouldn't make that happen unasked.
     public enum Arrival: Equatable {
         case offerToWallet
+        /// Arc Search 1.23: an .ics file from the page on screen makes its events.
+        case offerToCalendar
         case announce
     }
 
@@ -115,6 +120,7 @@ public struct MobileDownloads: Codable, Equatable {
         switch opening(forName: name) {
         case .walletPass: return bytes <= largestPass ? .offerToWallet : .announce
         case .walletPasses: return bytes <= largestBundle ? .offerToWallet : .announce
+        case .calendar: return bytes <= MobileCalendarFile.largestFile ? .offerToCalendar : .announce
         case .preview: return .announce
         }
     }
@@ -125,12 +131,14 @@ public struct MobileDownloads: Codable, Equatable {
     public static let largestBundle: Int64 = 20_000_000
 
     /// The name a download is saved under: a Wallet pass served under another name gets the .pkpass that Wallet, Quick
-    /// Look and the Files app know it by, and a bundle of passes (application/vnd.apple.pkpasses) its .pkpasses (#2282).
+    /// Look and the Files app know it by, a bundle of passes (application/vnd.apple.pkpasses) its .pkpasses (#2282), and a
+    /// calendar file its .ics.
     public static func fileName(suggested: String, mimeType: String?) -> String {
         let name = safeName(suggested)
         switch mimeType?.lowercased() {
         case "application/vnd.apple.pkpass" where opening(forName: name) != .walletPass: return name + ".pkpass"
         case "application/vnd.apple.pkpasses" where opening(forName: name) != .walletPasses: return name + ".pkpasses"
+        case "text/calendar" where opening(forName: name) != .calendar: return name + ".ics"
         default: return name
         }
     }
