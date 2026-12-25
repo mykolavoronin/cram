@@ -293,7 +293,8 @@ anyway (and skips `build.sh`'s CloudKit check too).
 The same managed entitlement opens Apple's iCloud Passwords extension: macOS starts its helper only for a browser on
 Apple's own list or one with the entitlement, and kills it in any other. A build without the entitlement doesn't link the
 helper's manifest (CraCore `ApplePasswords`). macOS's Passwords panel (Edit ▸ AutoFill ▸ Passwords…, the key in sign-in
-fields, Fill from Apple Passwords…) needs no entitlement and works in every build.
+fields, Fill from Apple Passwords…) needs no entitlement. macOS offers it in a page's password field only to an
+app LaunchServices knows as a browser, so not in scripts/dev.sh's CraDev, which claims no http links.
 
 ## iCloud sync
 

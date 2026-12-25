@@ -45,27 +45,42 @@ extension AppDelegate {
     // MARK: macOS's Passwords panel
 
     /// macOS's Edit ▸ AutoFill ▸ Passwords…, which it adds to the Edit menu itself.
-    private static func passwordsRow() -> (menu: NSMenu, index: Int)? {
+    private static func passwordsRow() -> NSMenuItem? {
         for top in NSApp.mainMenu?.items ?? [] {
             guard let menu = top.submenu?.items.first(where: { $0.identifier?.rawValue == ApplePasswords.autoFillMenuID })?.submenu,
-                  let i = menu.items.firstIndex(where: { $0.identifier?.rawValue == ApplePasswords.passwordsItemID }) else { continue }
-            menu.update()
-            return (menu, i)
+                  let row = menu.items.first(where: { $0.identifier?.rawValue == ApplePasswords.passwordsItemID }) else { continue }
+            return row
         }
         return nil
     }
 
+    /// The kind of field with the keys in Chromium's page view, as macOS reads it there (`textInputType`: 0 for none, 2 for
+    /// a password); nil when another view has the keys.
+    private static func pageFieldType(in window: NSWindow?) -> Int? {
+        let selector = NSSelectorFromString("textInputType")
+        guard let page = window?.firstResponder as? NSView, NSStringFromClass(type(of: page)) == "RenderWidgetHostViewCocoa",
+              let method = class_getInstanceMethod(type(of: page), selector) else { return nil }
+        typealias Read = @convention(c) (AnyObject, Selector) -> Int32
+        return Int(unsafeBitCast(method_getImplementation(method), to: Read.self)(page, selector))
+    }
+
+    private static var fieldHasKeys: Bool {
+        guard NSApp.isActive, let window = NSApp.keyWindow else { return false }
+        return pageFieldType(in: window).map { $0 != 0 } ?? (window.firstResponder is NSText)
+    }
+
     /// Opens the panel for the field with the keys. From the command bar the page takes them back a moment later, so the
-    /// row gets half a second to come on.
+    /// field gets half a second to have them. The row's own action goes where the row sends it: its enabled state says
+    /// nothing here, as AppKit finds a page's field for it only while the menu is open (macOS 27.3).
     func fillFromApplePasswords(tries: Int = 10) {
-        guard let (menu, i) = Self.passwordsRow() else {
+        guard let row = Self.passwordsRow(), let action = row.action else {
             CraLog.note("apple passwords: macOS has no AutoFill row")
             applePasswordsToast(L10n.tr("This macOS can’t fill from Passwords here"))
             return
         }
-        if menu.items[i].isEnabled {
-            CraLog.note("apple passwords: panel asked")
-            menu.performActionForItem(at: i)
+        if Self.fieldHasKeys {
+            let taken = NSApp.sendAction(action, to: row.target, from: row)
+            CraLog.note("apple passwords: panel asked, taken=\(taken ? 1 : 0)")
         } else if tries > 0 {
             composition.clock.after(0.05) { [weak self] in self?.fillFromApplePasswords(tries: tries - 1) }
         } else {
@@ -132,15 +147,16 @@ extension AppDelegate {
 
     // MARK: cra://debug?passwordsKey=<label>
 
-    /// Where the key is against the focused field, whether macOS's row could open its panel for it, and whether the
-    /// page still has the keys. Never opens the panel, which would take the screen.
+    /// Where the key is against the focused field, whether macOS has its Passwords… row, the kind of field macOS finds
+    /// in the page, and whether the page still has the keys. Never opens the panel, which would take the screen.
     func debugPasswordsKey(_ label: String) {
         guard let browser = main?.currentBrowser, let page = EmbeddedPages.renderView(in: browser.containerView), let window = page.window else {
             CraLog.note("passwords key \(label): no page")
             return
         }
         let key = Self.passwordsKey(in: browser)
-        let row = Self.passwordsRow().map { $0.menu.items[$0.index].isEnabled ? "on" : "off" } ?? "none"
+        let row = Self.passwordsRow()?.action == nil ? 0 : 1
+        let type = Self.pageFieldType(in: window).map(String.init) ?? "none"
         let js = "(r => [r.left, r.top, r.right, r.bottom, devicePixelRatio].join(','))(document.activeElement.getBoundingClientRect())"
         browser.evaluate(inIsolatedWorld: PageScript.world, params: BrowserManager.jsonObjectString(["expression": js, "returnByValue": true])) { result, _ in
             DispatchQueue.main.async {
@@ -152,7 +168,7 @@ extension AppDelegate {
                     let field = CGRect(x: v[0] * zoom, y: v[1] * zoom, width: (v[2] - v[0]) * zoom, height: (v[3] - v[1]) * zoom)
                     inField = field.insetBy(dx: -1, dy: -1).contains(CGRect(x: key.frame.minX, y: top, width: key.frame.width, height: key.frame.height)) ? "yes" : "no"
                 }
-                CraLog.note("passwords key \(label): shown=\(key == nil ? 0 : 1) in-field=\(inField) row=\(row) page-has-keys=\(window.firstResponder === page ? 1 : 0)")
+                CraLog.note("passwords key \(label): shown=\(key == nil ? 0 : 1) in-field=\(inField) row=\(row) field-type=\(type) page-has-keys=\(window.firstResponder === page ? 1 : 0)")
             }
         }
     }
