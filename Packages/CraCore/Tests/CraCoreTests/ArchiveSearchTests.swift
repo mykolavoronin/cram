@@ -24,6 +24,16 @@ struct ArchiveSearchTests {
         #expect(search.matches("nothing", in: archive, version: 1).isEmpty)
     }
 
+    /// Accents don't have to be typed, and an address is found as it reads and as it is written.
+    @Test func findsWithoutAccentsAndInReadableAddresses() {
+        let archive = [entry("École normale", "https://ens.example"), entry("Wiki", "https://uk.wikipedia.org/wiki/%D0%9A%D0%B8%D1%97%D0%B2")]
+        var search = ArchiveSearch()
+        #expect(titles(search.matches("ecole", in: archive, version: 1)) == ["École normale"])
+        #expect(titles(search.matches("École", in: archive, version: 1)) == ["École normale"])
+        #expect(titles(search.matches("київ", in: archive, version: 1)) == ["Wiki"])
+        #expect(titles(search.matches("%d0%9a", in: archive, version: 1)) == ["Wiki"])
+    }
+
     /// Letter by letter, back again and on to another word: each step finds what a search of its own would.
     @Test func typingFindsWhatAFreshSearchDoes() {
         let archive = archive
