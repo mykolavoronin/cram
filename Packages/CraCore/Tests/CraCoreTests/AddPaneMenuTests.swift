@@ -97,7 +97,7 @@ struct AddPaneMenuTests {
     @Test func itTakesAddSplitViewsPlace() {
         #expect(bar() == [.extensions, .add])
         #expect(bar(add: false) == [.extensions, .addSplit])
-        #expect(bar(split: true) == [.extensions, .add, .splitOptions, .closePane])
+        #expect(bar(split: true) == [.extensions, .add, .splitOptions, .minimizePane, .closePane])
         #expect(bar(split: true, focused: false) == [.closePane])
         #expect(bar(.developer).last == .add)
         // Nothing to add beside with no page.

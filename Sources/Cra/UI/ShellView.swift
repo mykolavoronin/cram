@@ -1546,6 +1546,12 @@ final class ShellView: NSView {
         return "toolbar items \(label): " + ((paneCards.first?.toolbarHost as? PaneToolbarView)?.debugRightItems ?? "no bar")
     }
 
+    /// A shrunk pane's picture in whichever bar has it.
+    func picture(of id: UUID) -> (view: NSView, frame: NSRect)? {
+        layoutSubtreeIfNeeded()
+        return paneCards.lazy.compactMap { ($0.toolbarHost as? PaneToolbarView)?.picture(of: id) }.first
+    }
+
     /// Scenarios: the first bar that has an Add button, that button pressed; false without one.
     func debugPressAdd() -> Bool {
         layoutSubtreeIfNeeded()

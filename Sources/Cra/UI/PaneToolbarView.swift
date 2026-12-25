@@ -49,6 +49,9 @@ final class PaneToolbarView: NSView {
         /// Dia's Add, in the space's accent (AddButtonLook).
         var addButton = false
         var addFill = "#808080"
+        /// Shrunk panes' pictures, in the last pane's bar.
+        struct Picture: Equatable { let id: UUID; let title: String; let image: NSImage }
+        var pictures: [Picture] = []
         var fill = NSColor.clear
         /// The page's site refreshes ignoring the cache: ↻ has its second head (#942).
         var reloadIgnoresCache = false
@@ -273,6 +276,11 @@ final class PaneToolbarView: NSView {
         m.reader = (m.tabID.map { ui.navState(for: $0).reader } ?? .none).shown(store.settings.showReaderButton)
         m.addButton = store.settings.showAddButton
         m.addFill = store.focusedSpace(window: ui.windowID).theme.accentSource(systemDark: SystemAppearance.shared.isDark)
+        if paneTabID == nil || ui.splitPaneIDs.isEmpty || ui.splitPaneIDs.last == paneTabID, let open = store.selectedTabID(window: ui.windowID) {
+            m.pictures = store.minimizedPaneIDs(for: open).compactMap { id in
+                store.item(id).map { .init(id: id, title: $0.displayTitle, image: PanePictures.button(id)) }
+            }
+        }
         let extensions = ExtensionStore.shared
         let profile = item.map { store.profileDirectoryName(item: $0.id) }
             ?? store.profileDirectoryName(space: store.focusedSpaceID(window: ui.windowID))
@@ -510,6 +518,18 @@ final class PaneToolbarView: NSView {
         return buttons["reload"]?.menuProvider?()
     }
 
+    static func pictureKey(_ id: UUID) -> String { "picture:" + id.uuidString }
+
+    /// A shrunk pane's picture as the bar shows it now, for the flight to it; nil in a bar without it.
+    func picture(of id: UUID) -> (view: NSView, frame: NSRect)? {
+        sync()
+        layoutSubtreeIfNeeded()
+        let key = Self.pictureKey(id)
+        guard let view = buttons[key], let box = buttonFrameOnScreen(key) else { return nil }
+        let size = PanePicture.size
+        return (view, NSRect(x: box.midX - size.width / 2, y: box.midY - size.height / 2, width: size.width, height: size.height))
+    }
+
     func buttonFrameOnScreen(_ key: String) -> NSRect? {
         // A floating bar put away above its card has no button to hang anything from.
         guard let b = buttons[key], !b.isHiddenOrHasHiddenAncestor, b.frame.width > 0, let window,
@@ -580,7 +600,7 @@ final class PaneToolbarView: NSView {
                                      focusedPane: m.focusedPane,
                                      hovered: m.hovered, canGoBack: m.canGoBack, canGoForward: m.canGoForward, isLoading: m.isLoading,
                                      pinnedExtensions: m.pinned.map(\.id), translatable: m.translation?.offersTranslation == true,
-                                     blockedPopups: m.blockedPopups > 0, reader: m.reader, addButton: m.addButton)
+                                     blockedPopups: m.blockedPopups > 0, reader: m.reader, addButton: m.addButton, minimized: m.pictures.map(\.id))
         // The no-tab bar and an empty pane show navigation that does nothing (Arc greys it out).
         let wide = m.kind == .noTab || m.kind == .emptyPane
         // Arc's 32 pt page toolbar draws all three navigation glyphs at 14 pt. Keep #1400 on the empty bar.
@@ -715,6 +735,20 @@ final class PaneToolbarView: NSView {
                     if options { bar.showSplitMenu(from: bar.buttons["splitOptions"]) }
                     else { bar.actions.performAction("addSplitView") }
                 }
+            case .minimizePane:
+                let id = paneTabID
+                return glyph("minimize", "minus", help: L10n.tr("Shrink to a Picture"), width: rightBox, iconSize: 14, weight: .medium, tint: m.closeTint) {
+                    if let id { $0.actions.minimizePane(id) }
+                }
+            case .minimizedPane(let id):
+                let picture = m.pictures.first { $0.id == id }
+                let b = button(Self.pictureKey(id)) { ToolbarGlyphButton() }
+                b.pictureSize = PanePicture.size
+                b.scalesOnPress = true
+                b.configure(symbol: nil, image: picture?.image, help: picture?.title ?? "", enabled: true, width: PanePicture.size.width + 4,
+                            iconSize: PanePicture.size.height, tint: m.fgDim, hover: m.hover)
+                b.action = { [weak self] in self?.actions.restorePane(id) }
+                return b
             case .closePane:
                 let id = paneTabID
                 return glyph("close", "xmark", help: L10n.tr("Close this Split Pane (⌃⇧-)"), width: rightBox, iconSize: 14, weight: .medium, tint: m.closeTint) {
@@ -806,7 +840,8 @@ final class PaneToolbarView: NSView {
         // The gap after a box (to its right) when the next one along is a box too.
         let isBox = { (v: NSView) in
             m.kind != .developer && (pins.contains { $0 === v } || v === settings || v === self.buttons["split"] || v === self.buttons["splitOptions"]
-                || v === self.addPill || v === self.buttons["add"])
+                || v === self.addPill || v === self.buttons["add"]
+                || m.pictures.contains { self.buttons[PaneToolbarView.pictureKey($0.id)] === v })
         }
         let gapAfter = { (items: [NSView], i: Int) -> CGFloat in
             i + 1 < items.count && isBox(items[i]) && isBox(items[i + 1]) ? PaneToolbarView.rightGap : 0
@@ -1131,6 +1166,8 @@ final class ToolbarGlyphButton: NSView {
     var debugEnabled: Bool { enabled }
     private var hover = NSColor.white.withAlphaComponent(0.1)
     private var iconBox: NSSize?
+    /// A shrunk pane's picture, wider than it is high.
+    var pictureSize: NSSize?
     fileprivate var iconOffset = NSPoint.zero
     var cornerRadius: CGFloat = 7 { didSet { layer?.cornerRadius = cornerRadius } }
     /// Pinned extensions use the address field's press when they appear in the sidebar.
@@ -1241,7 +1278,7 @@ final class ToolbarGlyphButton: NSView {
             return
         }
         let h = bounds.height
-        imageView.frame = iconBox.map { NSRect(x: (bounds.width - $0.width) / 2, y: (iconRowHeight - $0.height) / 2, width: $0.width, height: $0.height) }
+        imageView.frame = (pictureSize ?? iconBox).map { NSRect(x: (bounds.width - $0.width) / 2, y: (iconRowHeight - $0.height) / 2, width: $0.width, height: $0.height) }
             ?? NSRect(origin: iconOffset, size: NSSize(width: width, height: h))
     }
 

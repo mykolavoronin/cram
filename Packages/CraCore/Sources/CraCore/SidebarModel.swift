@@ -151,6 +151,9 @@ public struct SplitData: Codable, Equatable {
     /// A split whose panes sit in stacks (Links ▸ "Stack panes in a split", not in Arc): its lines and
     /// their panes, with their sizes (`SplitStacks`). Nil for Arc's one row or column. Older Cra skips the key.
     public var stacks: SplitStacks?
+    /// Panes shrunk to a picture beside Add (MinimizedPanes, not in Arc), in the order they were. Older Cra skips the key
+    /// and shows them.
+    public var minimized: [UUID]?
 
     /// The icon as the picker gives it; `.none` clears it. A picture isn't offered for a split.
     public var icon: SpaceIcon {
@@ -172,6 +175,7 @@ public struct SplitData: Codable, Equatable {
         symbol = try c.decodeIfPresent(String.self, forKey: .symbol)
         grid = try? c.decodeIfPresent(SplitGridFactors.self, forKey: .grid)
         stacks = try? c.decodeIfPresent(SplitStacks.self, forKey: .stacks)
+        minimized = try? c.decodeIfPresent([UUID].self, forKey: .minimized)
     }
 }
 
