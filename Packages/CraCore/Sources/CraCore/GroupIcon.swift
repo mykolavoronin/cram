@@ -18,12 +18,14 @@ public enum GroupIcon: Equatable, Sendable {
     case tab(UUID, key: String?)
     /// The easel `tab`, with no icon picked for it: its row shows Easel's glyph, not a picture (Arc's EaselCellView).
     case easel(UUID)
-    /// The repeating task `tab`, likewise.
-    case repeats(UUID)
     /// The note `tab`, with no icon picked for it: a note's glyph, as its row shows.
     case note(UUID)
     /// The chat `tab`, likewise.
     case chat(UUID)
+    /// The repeating task `tab`, likewise.
+    case repeats(UUID)
+    /// The new Autopilot task `tab`, likewise.
+    case task(UUID)
     /// A group with no tab in it and nothing picked, as New Group leaves one: an empty slot, not a folder.
     case empty
 
@@ -106,9 +108,10 @@ public enum GroupIcon: Equatable, Sendable {
         case .maker(let id): (ExtensionCommand.iconKey(id), "puzzlepiece.extension")
         case .tab(_, let key): (key, "globe")
         case .easel: (nil, "pencil.and.scribble")
-        case .repeats: (nil, RepeatTab.symbol)
         case .note: (nil, Note.symbol)
         case .chat: (nil, Chat.symbol)
+        case .repeats: (nil, RepeatTab.symbol)
+        case .task: (nil, RepeatTab.taskSymbol)
         case .empty: (nil, "square.dashed")
         }
     }
@@ -116,9 +119,9 @@ public enum GroupIcon: Equatable, Sendable {
     /// The icon the row of the tab `id` shows.
     public static func row(_ id: UUID, _ t: TabData) -> GroupIcon {
         guard t.customIconKey == nil else { return .tab(id, key: t.iconKey) }
-        if RepeatTab.id(fromURL: t.url) != nil { return .repeats(id) }
         if Easel.id(fromURL: t.url) != nil { return .easel(id) }
         if Chat.id(fromURL: t.url) != nil { return .chat(id) }
+        if let page = RepeatTab.page(fromURL: t.url) { return page == .newTask ? .task(id) : .repeats(id) }
         return Note.id(fromURL: t.url) != nil ? .note(id) : .tab(id, key: t.iconKey)
     }
 

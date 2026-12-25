@@ -1,6 +1,6 @@
 # Max ▸ Autopilot (Cram's own, after Dia's): a task runs in the tab step by step, asks before it sends, and every run ends in the
 # list with how it went. The stand-in for the AI tool (CRA_TIDY_FAKE_MODEL=1, `AutopilotScript`) takes its steps from the task
-# itself, so this tries Cram's side: reading the page, the panel, real clicks and typing, the questions, Stop, schedules and saved
+# itself, so this tries Cram's side: reading the page, the pages a task is written on, real clicks and typing, the questions, Stop, schedules and saved
 # prompts. The decisions are CraCore's (AutopilotPolicyTests, AutopilotRunTests), the loop is scripts/test-autopilot.sh's.
 budget rss=1200 stalls50=40
 pace 0.5
@@ -12,17 +12,17 @@ cra://open?url=${ORIGIN}/autopilot.html?n=form
 expect-log n=form HTTP
 wait 1
 
-# Off: no panel (Settings opens on its row instead) and nothing runs.
+# Off: no page for a new task (Settings opens on its row instead) and nothing runs.
 cra://debug?autopilot=open&label=off
-expect-log autopilot panel off: none
+expect-log autopilot page off: none
 cra://debug?autopilot=state&label=off
 expect-log autopilot off: on=0 active=0 asks=0 question="" schedules=0 prompts=0 runs=0 unread=0 told=0
 
 # On: it opens a part of the page and types by itself, then asks before Send. No is no.
 cra://debug?autopilot=setting:on
 cra://debug?autopilot=open&label=on
-expect-log autopilot panel on: shown
-cra://debug?autopilot=start:click Show more ; fill Name = Ada ; click Send message ; done Finished here
+expect-log autopilot page on: title="Put Autopilot to work" offers=0 card=0 problem=0 picture=1
+cra://debug?autopilot=write:click Show more ; fill Name = Ada ; click Send message ; done Finished here
 cra://debug?autopilot=settled&label=asks
 expect-log autopilot asks: on=1 active=1 asks=1 question="Let Autopilot send this on 127\.0\.0\.1\?"
 cra://debug?cdp=Runtime.evaluate&params={"expression":"document.getElementById('name').value+'/'+document.getElementById('more').hidden+'/'+document.getElementById('log').textContent"}
@@ -47,8 +47,8 @@ expect-log Cra cdp Runtime.evaluate .*"value":"log sent"
 
 # A password field is refused, whatever the task says.
 cra://debug?autopilot=open&label=password
-expect-log autopilot panel password: shown
-cra://debug?autopilot=start:fill Password = hunter2 ; done Looked
+expect-log autopilot page password: title="Put Autopilot to work" offers=1 card=0 problem=0 picture=1
+cra://debug?autopilot=write:fill Password = hunter2 ; done Looked
 cra://debug?autopilot=settled&label=password
 expect-log autopilot password run: outcome=done problem=none answer="Looked" steps=0 allowed=0
 
@@ -71,11 +71,11 @@ expect-log autopilot scheduled run: outcome=done problem=none answer="Read it" s
 
 # The task has a pinned tab: a dot and the answer under its name until it is opened, then when it runs next.
 cra://debug?autopilot=repeatTab&label=news
-expect-log autopilot repeat news: tab=1 pinned=1 dot=1 line="Read it" page=0
+expect-log autopilot repeat news: tab=1 pinned=1 dot=1 mark=news line="Read it" page=0
 cra://debug?autopilot=openRepeat
 wait 1
 cra://debug?autopilot=repeatTab&label=opened
-expect-log autopilot repeat opened: tab=1 pinned=1 dot=0 line="Every day at .*" page=1
+expect-log autopilot repeat opened: tab=1 pinned=1 dot=0 mark=none line="Every day at .*" page=1
 cra://debug?autopilot=removeSchedules
 wait 1
 cra://debug?autopilot=repeatTab&label=removed
@@ -84,7 +84,28 @@ cra://debug?autopilot=window
 cra://debug?autopilot=state&label=window
 expect-log autopilot window: .* schedules=0 .* window=1 scheduling=0
 
-# New Scheduled Task… opens an empty schedule there.
+# An empty schedule opens there.
 cra://debug?autopilot=newSchedule
 cra://debug?autopilot=state&label=new
 expect-log autopilot new: .* window=1 scheduling=1
+
+# New Repeating Task… is written on a page beside the tab. Without a time it says so; with one the card shows it first, and only
+# its yes keeps the task.
+cra://debug?autopilot=newRepeat&label=repeat
+expect-log autopilot page repeat: title="Have it done again and again" offers=2 card=0 problem=0 picture=1
+cra://debug?autopilot=write:check the news
+wait 1
+cra://debug?autopilot=page&label=untimed
+expect-log autopilot page untimed: .* card=0 problem=1
+cra://debug?autopilot=write:daily 08:30 done Looked
+wait 1
+cra://debug?autopilot=page&label=timed
+expect-log autopilot page timed: .* card=1 problem=0
+cra://debug?autopilot=state&label=unkept
+expect-log autopilot unkept: .* schedules=0
+cra://debug?autopilot=keep
+wait 1
+cra://debug?autopilot=state&label=kept
+expect-log autopilot kept: .* schedules=1
+cra://debug?autopilot=repeatTab&label=kept
+expect-log autopilot repeat kept: tab=1 pinned=1 dot=0 mark=none .* page=1

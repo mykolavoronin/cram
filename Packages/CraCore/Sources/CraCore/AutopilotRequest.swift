@@ -17,14 +17,17 @@ public struct AutopilotRequest: Decodable, Equatable, Sendable {
     public let days: [String]
     public let date: String?
     public let time: String?
+    /// It is about the page the person has open: "this page", "here". Only then does the task start there.
+    public let page: Bool?
 
-    public init(name: String, task: String, repeats: Repeats, days: [String] = [], date: String? = nil, time: String? = nil) {
+    public init(name: String, task: String, repeats: Repeats, days: [String] = [], date: String? = nil, time: String? = nil, page: Bool? = nil) {
         self.name = name
         self.task = task
         self.repeats = repeats
         self.days = days
         self.date = date
         self.time = time
+        self.page = page
     }
 
     public static let instructions = """
@@ -44,6 +47,7 @@ public struct AutopilotRequest: Decodable, Equatable, Sendable {
         .init("days", .array(.choice(Day.allCases.map(\.rawValue), "A day of the week"), "For weekly, the days it runs on. Otherwise empty")),
         .init("date", .optionalString("For once, the day as YYYY-MM-DD")),
         .init("time", .optionalString("The time as HH:MM on a 24-hour clock, null when none is given")),
+        .init("page", .boolean("true only when the sentence is about the page open now, as in this page or here")),
     ])
 
     /// When none is given.
@@ -73,7 +77,7 @@ public struct AutopilotRequest: Decodable, Equatable, Sendable {
     /// The schedule to show the person, nil when the time or the task is missing.
     public func schedule(startURL: String?, space: UUID?, now: Date, calendar: Calendar) -> AutopilotSchedule? {
         guard !SavedPrompt.cleanPrompt(task).isEmpty, let timing = timing(now: now, calendar: calendar) else { return nil }
-        return AutopilotSchedule(name: name, prompt: task, startURL: startURL, spaceID: space, timing: timing, now: now, calendar: calendar)
+        return AutopilotSchedule(name: name, prompt: task, startURL: page == true ? startURL : nil, spaceID: space, timing: timing, now: now, calendar: calendar)
     }
 
     private static func clock(_ text: String?) -> (hour: Int, minute: Int)? {

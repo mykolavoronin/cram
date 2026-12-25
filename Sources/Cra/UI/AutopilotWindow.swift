@@ -3,7 +3,7 @@ import SwiftUI
 
 /// Autopilot Tasks: everything Autopilot is asked to do in one place. Questions that wait, what runs now with Stop, the
 /// schedules, the saved prompts, and how every run ended, the missed and failed ones too. From Window in the menu bar, the
-/// command bar, Autopilot's panel, Settings ▸ Max and every Autopilot notification.
+/// command bar, a new task's page, Settings ▸ Max and every Autopilot notification.
 @MainActor
 final class AutopilotWindow {
     static let shared = AutopilotWindow()
@@ -23,7 +23,7 @@ final class AutopilotWindow {
         p.makeKeyAndOrderFront(nil)
     }
 
-    /// A new schedule's fields, filled in from Autopilot's panel.
+    /// A schedule's fields, filled in from a new repeating task's page.
     func edit(_ draft: AutopilotScheduleDraft) {
         state.schedule = draft
         show()
@@ -77,6 +77,7 @@ struct AutopilotScheduleDraft: Equatable {
     var repeats = Repeats.daily
     var at = Calendar.autoupdatingCurrent.date(bySettingHour: 9, minute: 0, second: 0, of: Date().addingTimeInterval(86_400)) ?? Date()
     var days: Set<Int> = [2]
+    var template: AutopilotTemplate?
 
     var timing: AutopilotTiming {
         let time = Calendar.autoupdatingCurrent.dateComponents([.hour, .minute], from: at)
@@ -105,7 +106,7 @@ struct AutopilotScheduleDraft: Equatable {
 
 extension AutopilotScheduleDraft {
     init(_ schedule: AutopilotSchedule) {
-        self.init(id: schedule.id, name: schedule.name, prompt: schedule.prompt, startURL: schedule.startURL ?? "", space: schedule.spaceID)
+        self.init(id: schedule.id, name: schedule.name, prompt: schedule.prompt, startURL: schedule.startURL ?? "", space: schedule.spaceID, template: schedule.template)
         let base = at
         func time(_ hour: Int, _ minute: Int) -> Date { Calendar.autoupdatingCurrent.date(bySettingHour: hour, minute: minute, second: 0, of: base) ?? base }
         switch schedule.timing {
@@ -456,7 +457,7 @@ private struct AutopilotScheduleEditor: View {
         }
         let service = AutopilotService.shared
         (NSApp.delegate as? AppDelegate)?.pinRepeat(service.makeSchedule(id: draft.id, name: draft.name, prompt: draft.prompt, startURL: draft.address,
-                                                                         space: draft.space, timing: draft.timing))
+                                                                         space: draft.space, timing: draft.timing, template: draft.template))
         PageWatchNotifier.shared.requestPermissionIfNeeded()
         state.schedule = nil
     }

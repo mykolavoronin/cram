@@ -34,9 +34,8 @@ public enum ArcDataExport {
         func links(in id: UUID, current: Bool = false) -> [String] {
             children(id).flatMap { item -> [String] in
                 if item.isSplit { return links(in: item.id, current: current) }
-                // A repeating task is Cram's: another browser can't open its page.
-                guard item.tab.flatMap({ RepeatTab.id(fromURL: $0.url) }) == nil else { return [] }
-                guard let tab = item.tab, !item.isEmptyTab, Easel.id(fromURL: tab.url) == nil, Note.id(fromURL: tab.url) == nil, Chat.id(fromURL: tab.url) == nil else { return [] }
+                // What only Cram can open stays out: another browser has no page for it.
+                guard let tab = item.tab, !item.isEmptyTab, Easel.id(fromURL: tab.url) == nil, Note.id(fromURL: tab.url) == nil, Chat.id(fromURL: tab.url) == nil, RepeatTab.page(fromURL: tab.url) == nil else { return [] }
                 let url = current || tab.savedURL.isEmpty ? tab.url : tab.savedURL
                 return url.isEmpty ? [] : [url]
             }

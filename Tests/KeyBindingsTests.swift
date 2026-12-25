@@ -205,7 +205,7 @@ enum KeyBindingsTests {
         expect(action?.symbol == "bell.badge" && action?.inCommandBar == true, "with a bell in the command bar")
     }
 
-    /// Autopilot's two commands: the panel, and the window with the schedules, which is in the menu bar so it can be found.
+    /// Autopilot's commands: the pages to write a task on, and the window with the schedules, which is in the menu bar so it can be found.
     @MainActor
     static func autopilotCommands(_ registry: KeyBindingRegistry) {
         expect(registry.action(AutopilotCommand.start)?.inCommandBar == true, "Autopilot has its command")
