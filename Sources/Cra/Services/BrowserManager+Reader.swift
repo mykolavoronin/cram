@@ -1,6 +1,13 @@
 import AppKit
 import CraEngine
 
+/// Reader's view, as far as the page's side needs it: whether it reads its article aloud (ReaderOverlayView).
+@MainActor
+protocol ReadsAloud: AnyObject {
+    var isReadingAloud: Bool { get }
+    func stopListening()
+}
+
 /// Reader on the Mac (#1202): the page's side. After each load the page says how much article it has
 /// (ReaderArticle.probeScript), so the URL field offers Reader on an article; asked for, it reads the article
 /// out (ReaderArticle.script) for the window to show over the page (ReaderOverlayView).
@@ -59,6 +66,7 @@ extension BrowserManager {
         rt.readerScore = nil
         rt.readerProbePending = false
         guard rt.reader != nil else { return }
+        (rt.reader as? ReadsAloud)?.stopListening()
         rt.reader = nil
         CraLog.note("reader closed: the page changed")
         delegate?.browserManagerDidUpdate(id)

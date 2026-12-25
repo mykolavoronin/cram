@@ -1,0 +1,36 @@
+# Reader reads its article aloud (Cram's own, not in Arc: Safari's Listen to Page). Listen to This Page opens Reader and
+# starts: the block being read is marked in the page, and a speed button joins the speaker, Aa and ✕. Again pauses and goes
+# on; Stop Listening takes the mark and the speed button away; closing Reader ends it. A scripted Cra's voice is silent.
+# The order, the speeds and the voice are ReaderListeningTests' (CraCore); this is the wiring. Paused before each step that
+# reads a block's number, as the voice goes on by itself.
+budget rss=800 stalls50=15
+cra://open?url=${ORIGIN}/reader-article.html
+expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
+cra://action/listenToPage
+expect-log listen: reading$
+cra://action/listenToPage
+expect-log listen: paused$
+until-log cra://debug?listen=paused listen paused: paused block=[0-9]+/8 speed=1× buttons=4$
+until-log cra://debug?readerEval=marked&js=document.querySelectorAll('[data-listening]').length reader eval marked: 1$
+
+# A new speed and the next block while paused, then on from there.
+cra://debug?listen=faster&do=1.5
+expect-log listen faster: paused block=[0-9]+/8 speed=1.5× buttons=4$
+cra://debug?listen=skipped&do=skip
+expect-log listen skipped: paused block=[2-8]/8
+cra://action/listenToPage
+until-log cra://debug?listen=again listen again: reading block=[2-8]/8 speed=1.5×
+
+# Stopped: no mark, and three buttons.
+cra://debug?listen=stop&do=stop
+expect-log listen: stopped$
+until-log cra://debug?listen=stopped listen stopped: stopped block=1/8 speed=1.5× buttons=3$
+until-log cra://debug?readerEval=clear&js=document.querySelectorAll('[data-listening]').length reader eval clear: 0$
+
+# Reader closed while it reads: the voice goes with it.
+cra://action/listenToPage
+until-log cra://debug?listen=last listen last: reading
+cra://action/readerMode
+expect-log reader closed$
+until-log cra://debug?listen=closed listen closed: no reader$
+reject-log fault:
