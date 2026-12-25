@@ -52,7 +52,7 @@ final class PartIconView: NSView {
         }
         func spring(_ keyPath: String, from: Double, to: Double) {
             guard from != to else { return }
-            let animation = CASpringAnimation(keyPath: keyPath, spring: Design.Motion.lively)
+            let animation = CASpringAnimation(keyPath: keyPath, spring: Design.Motion.settle)
             animation.fromValue = from
             animation.toValue = to
             add(animation, keyPath)

@@ -5,13 +5,14 @@ import Foundation
 /// folders, off cards, keep Arc's timing). Its rows, its card and its glyph share one clock, or the card trails its rows
 /// (#1477), so they move on a curve rather than on a spring each.
 public enum GroupMotion {
-    /// `Design.Motion.settle` as a curve, its last hundredth cut off.
-    public static let duration: TimeInterval = 0.38
-    public static let curve: [Double] = [0.3, 0.25, 0.2, 1]
+    /// Core Animation's default curve, as Dia's rows move (0.15 s, Elena's recording of 25 Dec 2026), a little longer for a
+    /// whole group. Groups open and close all day, so no bounce and nothing to wait for (it was 0.38 s).
+    public static let duration: TimeInterval = 0.18
+    public static let curve: [Double] = [0.25, 0.1, 0.25, 1]
     /// The rows of a closing group, and a card inside it, are gone in this time, before the rows below come over them.
-    public static let foldFade: TimeInterval = 0.14
+    public static let foldFade: TimeInterval = 0.08
     /// A closed group a tab is dropped into opens its folder this long, then closes it over the tab.
-    public static let gulp: TimeInterval = 0.16
+    public static let gulp: TimeInterval = 0.14
     /// How much larger the icon of a group without a folder glyph is as it takes a tab; it springs back on `lively`.
     public static let bump: CGFloat = 1.25
 

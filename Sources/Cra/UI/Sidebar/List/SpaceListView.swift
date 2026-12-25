@@ -3949,7 +3949,7 @@ enum SidebarListMetrics {
 
     /// Arc 1.177 opens folders in 0.2 s with ease-out and closes them with Core Animation's default 0.25 s curve.
     /// The list, glyph and card share the chosen motion. A drag gap uses Dia's slide.
-    /// On cards a group opens and closes on the shared settle spring (GroupMotion).
+    /// On cards a group opens and closes in 0.18 s, without a bounce (GroupMotion).
     static func motion(slide: Bool, folderExpanded: Bool?, cards: Bool) -> SidebarRowMotion {
         if slide { return SidebarRowMotion(duration: gapSlide, timing: gapTiming) }
         if folderExpanded != nil, cards { return .group }
