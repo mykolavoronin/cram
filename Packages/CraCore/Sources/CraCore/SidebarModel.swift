@@ -151,6 +151,9 @@ public struct SplitData: Codable, Equatable {
     /// A split whose panes sit in stacks (Links ▸ "Stack panes in a split", not in Arc): its lines and
     /// their panes, with their sizes (`SplitStacks`). Nil for Arc's one row or column. Older Cra skips the key.
     public var stacks: SplitStacks?
+    /// Panes shrunk to a picture beside Add (MinimizedPanes, not in Arc), in the order they were. Older Cra skips the key
+    /// and shows them.
+    public var minimized: [UUID]?
 
     /// The icon as the picker gives it; `.none` clears it. A picture isn't offered for a split.
     public var icon: SpaceIcon {
@@ -172,6 +175,7 @@ public struct SplitData: Codable, Equatable {
         symbol = try c.decodeIfPresent(String.self, forKey: .symbol)
         grid = try? c.decodeIfPresent(SplitGridFactors.self, forKey: .grid)
         stacks = try? c.decodeIfPresent(SplitStacks.self, forKey: .stacks)
+        minimized = try? c.decodeIfPresent([UUID].self, forKey: .minimized)
     }
 }
 
@@ -781,6 +785,12 @@ public struct AppSettings: Codable, Equatable {
     /// Cra's own, not in Arc (GitHub #971, after Dia), off by default: an open folder and its rows sit on a rounded
     /// card, Dia's tab group card (`SidebarFolderCards`).
     public var folderCards: Bool = false
+    /// Whether `folderCards` was turned on once for this data folder (Elena, 25 Dec 2026: Dia's nested groups from the
+    /// start). `adoptGroupCards` sets it, so a person who turns the cards off again keeps them off.
+    public var groupCardsAdopted: Bool = false
+    /// Cra's own, not in Arc (after Dia's Link Rules), on by default: moving a site's tabs to another space offers an Air
+    /// Traffic Control route that opens the site's links there from then on (`LinkRuleSuggestion`).
+    public var suggestLinkRules: Bool = true
     /// Turning off row colors hides the palette and tints without discarding saved choices.
     public var tabColors: Bool = false
     /// GitHub #2180: manually name Today headers without Tidy Tabs or Apple Intelligence, off by default.
@@ -1099,6 +1109,11 @@ public struct AppSettings: Codable, Equatable {
     /// Mac: Reader's button in the toolbar, after the Extensions button, and in the sidebar's URL field
     /// (`ToolbarComposition.ReaderButton.shown`). ⌥⌘R, View ▸ Show Reader and the command bar open Reader either way.
     public var showReaderButton: Bool = false
+    /// Settings ▸ Design ▸ "Show the Add button" (not in Arc; Dia's, Elena 25 Dec 2026): Add at the toolbar's end puts a
+    /// page, note, easel or open tab beside the page (`AddPaneMenu`). Off, Arc's Add Split View button is there.
+    public var showAddButton: Bool = true
+    /// The tiles of Add's menu picked away behind its "…" (`AddPaneMenu.Item.tileKey`).
+    public var addMenuHidden: [String] = AddPaneMenu.hiddenAtFirst
     /// Settings ▸ Tabs ▸ Space header (not in Arc; SherpaScott on Discord, 30 Nov 2026): off, no space shows its
     /// header, with any number of spaces (SpaceHeaderVisibility). On by default.
     public var showSpaceHeader: Bool = true
@@ -1247,6 +1262,10 @@ public struct AppSettings: Codable, Equatable {
     /// Settings ▸ Max ▸ "Runs on", Cram's own: what answers Max's requests. Apple Intelligence by default; an installed AI
     /// command-line tool sends them to its provider (`MaxEngine`).
     public var maxEngine: MaxEngine = .appleIntelligence
+    /// The tool picked in a chat's + menu: none, the one Max runs on (`ChatEngine`).
+    public var maxChatEngine: MaxEngine?
+    /// The model picked for Max's chat, by tool (`MaxEngine.rawValue`): none, the tool's own default.
+    public var maxChatModels: [String: MaxModelChoice] = [:]
     /// Arc Max's Tidy Tab Titles (renamePinnedTabsEnabled): a tab you pin gets a shorter name from the
     /// Mac's Apple Intelligence model. Off by default: it renames, where Tidy waits for a click.
     public var tidyTabTitles: Bool = false
@@ -1616,6 +1635,8 @@ extension AppSettings {
         linksStayInPinnedFolders = try c.decodeIfPresent(Bool.self, forKey: .linksStayInPinnedFolders) ?? false
         openPinnedTabsInToday = try c.decodeIfPresent(Bool.self, forKey: .openPinnedTabsInToday) ?? false
         folderCards = try c.decodeIfPresent(Bool.self, forKey: .folderCards) ?? false
+        groupCardsAdopted = try c.decodeIfPresent(Bool.self, forKey: .groupCardsAdopted) ?? false
+        suggestLinkRules = try c.decodeIfPresent(Bool.self, forKey: .suggestLinkRules) ?? true
         tabColors = try c.decodeIfPresent(Bool.self, forKey: .tabColors) ?? false
         manualTabHeaders = try c.decodeIfPresent(Bool.self, forKey: .manualTabHeaders) ?? false
         moreFolderIcons = try c.decodeIfPresent(Bool.self, forKey: .moreFolderIcons) ?? false
@@ -1710,6 +1731,8 @@ extension AppSettings {
         editAddressInPlace = try c.decodeIfPresent(Bool.self, forKey: .editAddressInPlace) ?? false
         suggestionsUnderToolbarAddress = try c.decodeIfPresent(Bool.self, forKey: .suggestionsUnderToolbarAddress) ?? false
         showReaderButton = try c.decodeIfPresent(Bool.self, forKey: .showReaderButton) ?? false
+        showAddButton = try c.decodeIfPresent(Bool.self, forKey: .showAddButton) ?? true
+        addMenuHidden = (try? c.decodeIfPresent([String].self, forKey: .addMenuHidden)) ?? AddPaneMenu.hiddenAtFirst
         showSpaceHeaderOnSingleSpace = try c.decodeIfPresent(Bool.self, forKey: .showSpaceHeaderOnSingleSpace) ?? true
         showSpaceHeader = (try? c.decodeIfPresent(Bool.self, forKey: .showSpaceHeader)) ?? true
         sharedFavorites = try c.decodeIfPresent(Bool.self, forKey: .sharedFavorites) ?? false
@@ -1752,6 +1775,8 @@ extension AppSettings {
         perfHidesSiteNames = try c.decodeIfPresent(Bool.self, forKey: .perfHidesSiteNames) ?? false
         tidyTabs = try c.decodeIfPresent(Bool.self, forKey: .tidyTabs) ?? true
         maxEngine = (try? c.decodeIfPresent(MaxEngine.self, forKey: .maxEngine)) ?? .appleIntelligence
+        maxChatEngine = (try? c.decodeIfPresent(MaxEngine.self, forKey: .maxChatEngine)) ?? nil
+        maxChatModels = (try? c.decodeIfPresent([String: MaxModelChoice].self, forKey: .maxChatModels)) ?? [:]
         tidyTabTitles = try c.decodeIfPresent(Bool.self, forKey: .tidyTabTitles) ?? false
         responsiveTabTitles = try c.decodeIfPresent(Bool.self, forKey: .responsiveTabTitles) ?? false
         tidyDownloads = try c.decodeIfPresent(Bool.self, forKey: .tidyDownloads) ?? false

@@ -402,6 +402,12 @@ extension MainWindowController {
             open(address ? SuggestionEngine.urlFromInput(typed) : commandBar.engine.searchURL(typed), address: address)
             return
         }
+        if s.id == ChatAsk.rowID {
+            // ⌘T's bar asks in a tab of its own; the address's bar about the page it is on, beside it.
+            let field = commandBarFieldOnScreen
+            if mode == .newTab { newChatTab(asking: s.title, from: field) } else { openChat(asking: s.title, from: field) }
+            return
+        }
         switch s.kind {
         case .switchToTab(let id):
             store.recordQuerySelection(query: query, url: s.url ?? "")
@@ -606,6 +612,10 @@ extension MainWindowController {
         guard let current = selectedTabID, store.item(current)?.isEmptyTab == false else { return false }
         let before = shownNow
         defer { closeLibrary(shownBefore: before) }
+        if let s, s.id == ChatAsk.rowID {
+            openChat(asking: s.title, from: commandBarFieldOnScreen)
+            return true
+        }
         if case .switchToTab(let id)? = s?.kind {
             guard id != current, store.spaceID(ofItem: id) == store.spaceID(ofItem: current) else { return false }
             if store.paneTabIDs(for: current).contains(id) {

@@ -51,7 +51,7 @@ extension LittleWindowController {
     func lookAtPage(_ done: @escaping (LittlePageHealth.Verdict, String) -> Void) {
         // Chromium pages Cra hosts in the window itself; WebKit, easels and Chrome-hosted page windows draw otherwise.
         guard let window, let browser, let page = pageView, browser.hostWindow == nil,
-              !(browser is WebKitBrowser), !(browser is EaselBrowser) else { done(.notJudged, "no Chromium page"); return }
+              !(browser is WebKitBrowser), !(browser is NativePage) else { done(.notJudged, "no Chromium page"); return }
         let shown = window.isVisible && window.isOnActiveSpace && !window.isMiniaturized && window.alphaValue > 0
             && !MainWindowController.coverage(of: window).covered
         let meantHidden = isCard || isParked || openingPeek || closingPeek

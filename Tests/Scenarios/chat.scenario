@@ -1,0 +1,37 @@
+# Cram's chat (after Dia's; not in Arc): Open Chat puts one beside the page, which it reads. An answer streams in, the
+# next question goes with the ones before, and the + menu says what it reads. The command bar's Ask opens one in a tab.
+# The fake model says how many questions it got and which pages came with their text.
+env CRA_TIDY_FAKE_MODEL=1
+budget rss=900 stalls50=20
+seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true, "showToolbar": true}
+wait 2
+cra://debug?activate=1
+cra://open?url=${ORIGIN}/reader-article.html
+expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
+wait 1
+cra://action/openChat
+until-log cra://debug?chat=state&as=opened chat opened: title=.* reads=.+ busy=false typed= turns=$
+cra://debug?chat=ask:Summarize%20it&as=asked
+expect-log chat asked: .* busy=true typed= turns=Q:Summarize it$
+until-log cra://debug?chat=state&as=answered chat answered: title=Summarize it .*busy=false typed= turns=Q:Summarize it\|A:\*\*Answer 1\*\* to Summarize it\..*Pages: .* \(read\)$
+cra://debug?chat=menu&as=menu
+expect-log chat menu: Read\|This Page\|All Open Tabs\|No Pages\|-
+# No page goes along once the person says so.
+cra://debug?chat=reads:nothing&as=nothing
+expect-log chat nothing: .*reads=- 
+cra://debug?chat=ask:And%20then&as=second
+until-log cra://debug?chat=state&as=again chat again: .*\|Q:And then\|A:\*\*Answer 2\*\* to And then\..*Pages: none$
+# ⌘T: a question asks on Return, in a tab of its own.
+cra://commandbar
+wait 1
+cra://debug?key=w,13,0
+cra://debug?key=h,4,0
+cra://debug?key=y,16,0
+cra://debug?key=%20,49,0
+cra://debug?key=m,46,0
+cra://debug?key=e,14,0
+cra://debug?key=?,44,0
+until-log cra://debug?commandBarRows=ask Cra command bar rows ask: open=1 mode=newTab selected=0 other:why me\?
+cra://debug?key=%0D,36,0
+until-log cra://debug?chat=state&as=bar chat bar: title=why me\? .*busy=false typed= turns=Q:why me\?\|A:\*\*Answer 1\*\* to why me\?
+reject-log fault:

@@ -129,4 +129,13 @@ struct SpaceMenuLayoutTests {
         #expect(!SpaceMenuLayout.sections(spaceCount: 3)[0].contains(.defaultContainer))
         #expect(!SpaceMenuLayout.sections(spaceCount: 3, incognito: true, containers: true).joined().contains(.defaultContainer))
     }
+
+    /// Space Color… sits under Edit Theme Color… in every menu, and opens the space first as that does.
+    @Test func spaceColorFollowsTheThemeRow() {
+        #expect(SpaceMenuLayout.sections(spaceCount: 3, spaceColor: true)[0]
+            == [.changeIcon, .rename, .editTheme, .spaceColor, .setProfile, .searchEngine])
+        #expect(SpaceMenuLayout.sections(spaceCount: 1, incognito: true, spaceColor: true)[0]
+            == [.changeIcon, .rename, .editTheme, .spaceColor, .searchEngine])
+        #expect(SpaceMenuLayout.opensSpaceFirst(.spaceColor, from: .dock, spaceIsOpen: false))
+    }
 }

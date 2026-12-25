@@ -413,7 +413,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
             guard let self else { return }
             self.pageWindowsFollowLive = false
             if let sel = self.selectedTabID, let split = self.store.splitContaining(sel) {
-                self.store.setSplitWidthFactors(split.id, factors.mapValues { Double($0) })
+                let shown = factors.mapValues { Double($0) }
+                self.store.setSplitWidthFactors(split.id, split.split?.widthFactors(resized: shown, panes: self.store.paneTabIDs(for: sel)) ?? shown)
             }
         }
         shell.onStacksResizeEnded = { [weak self] stacks in
@@ -935,6 +936,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
             peek.browser?.goForward()
             peek.focusPage()
         }
+        sidebarActions.showAddMenu = { [weak self] anchor in self?.showAddMenu(from: anchor) }
         sidebarActions.showBackForwardMenu = { [weak self] tab, direction, anchor in
             self?.showBackForwardMenu(tab: tab, direction: direction, anchor: anchor)
         }
@@ -972,6 +974,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
         sidebarActions.changeSpaceIcon = { [weak self] s, anchor in self?.showSpaceIconPicker(space: s, anchor: anchor) }
         sidebarActions.renameSpace = { [weak self] s in self?.showRenameSpaceDialog(space: s) }
         sidebarActions.editSpaceTheme = { [weak self] s in self?.showSpaceStyleEditor(space: s) }
+        sidebarActions.spaceColor = { [weak self] s in self?.showSpaceColorDial(space: s, click: StyleEditorPanel.clickPoint()) }
         sidebarActions.editSpaceThemeBeside = { [weak self] s, card, brush in self?.showSpaceStyleEditor(space: s, beside: card, opener: brush) }
         sidebarActions.pageEngine = { [weak self] id in
             guard let self, let tab = store.item(id)?.tab else { return nil }
@@ -1069,6 +1072,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
         }
         sidebarActions.toggleReader = { [weak self] id in self?.toggleReader(id) }
         sidebarActions.closePane = { [weak self] id in self?.closeSplitPane(id) }
+        sidebarActions.minimizePane = { [weak self] id in self?.minimizeSplitPane(id) }
+        sidebarActions.restorePane = { [weak self] id in self?.restoreSplitPane(id) }
         sidebarActions.separatePane = { [weak self] id in self?.separatePane(id) }
         sidebarActions.applySplitLayout = { [weak self] preset, id in self?.applySplitLayout(preset, main: id) }
         sidebarActions.swapPanes = { [weak self] a, b in self?.swapSplitPanes(a, b) }
@@ -1521,7 +1526,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
 
     func cycleSplitPane(_ delta: Int) {
         guard let current = selectedTabID else { return }
-        let panes = store.paneTabIDs(for: current)
+        let panes = store.shownPaneTabIDs(for: current)
         guard panes.count > 1, let idx = panes.firstIndex(of: current) else { return }
         let n = panes.count
         store.selectTab(panes[((idx + delta) % n + n) % n])

@@ -1617,6 +1617,7 @@ extension SidebarStore {
         // Selecting a pane focuses it inside its split (Arc: focusItemID).
         if let p = it.parentID, var split = items[p], var s = split.split {
             s.focusTabID = id
+            s.restore(id)
             s.timeLastActiveAt = clock.now
             split.data = .split(s)
             items[p] = split
@@ -2325,7 +2326,28 @@ extension SidebarStore {
     /// Panes shown in a space right now (the selected tab's split).
     func visiblePaneTabIDs(in spaceID: UUID, window: UUID? = nil) -> [UUID] {
         guard !isMakingSpace(window: window), let sel = selectedTabID(in: spaceID, window: window) else { return [] }
-        return paneTabIDs(for: sel)
+        return shownPaneTabIDs(for: sel)
+    }
+
+    /// The panes on screen while `tabID` is open: all but those shrunk to a picture (MinimizedPanes).
+    func shownPaneTabIDs(for tabID: UUID) -> [UUID] {
+        let panes = paneTabIDs(for: tabID)
+        return splitContaining(tabID)?.split?.shownPanes(panes, selected: tabID) ?? panes
+    }
+
+    func minimizedPaneIDs(for tabID: UUID) -> [UUID] {
+        splitContaining(tabID)?.split?.minimizedPanes(paneTabIDs(for: tabID), selected: tabID) ?? []
+    }
+
+    /// Shrinks `id` while `selected` is open in that window; false when it is the last pane on screen.
+    @discardableResult
+    func minimizePane(_ id: UUID, selected: UUID, window: UUID) -> Bool {
+        guard var split = splitContaining(selected), var s = split.split,
+              let next = s.minimize(id, panes: paneTabIDs(for: selected), selected: selected) else { return false }
+        split.data = .split(s)
+        items[split.id] = split
+        if next == selected { touch() } else { selectTab(next, window: window) }
+        return true
     }
 
     /// Put tabs into a new split, panes in the given order, at the place of

@@ -3,11 +3,24 @@ import Foundation
 /// A repeating task's own tab: pinned, with the task's latest result as its page (Cram's own). The address only points at the
 /// schedule in autopilot.json, so a tab synced from another Mac finds none here and says so.
 public enum RepeatTab {
-    /// `repeat://<schedule id>`.
+    /// `repeat://<schedule id>`, `repeat://new` and `repeat://new-task`.
     public static let scheme = "repeat"
-    public static let symbol = "clock.arrow.circlepath"
+    public static let symbol = "clock.arrow.circlepath", taskSymbol = "cursorarrow.motionlines"
+    /// The pages to write a repeating task, or a task to do now, on.
+    public static let newRepeat = "\(scheme)://new", newTask = "\(scheme)://new-task"
+
+    public enum Page: Equatable, Sendable { case task(UUID), newRepeat, newTask }
 
     public static func url(_ schedule: UUID) -> String { "\(scheme)://\(schedule.uuidString)" }
+
+    /// Which of these pages `url` is, nil for any other address.
+    public static func page(fromURL url: String) -> Page? {
+        switch url {
+        case newRepeat: .newRepeat
+        case newTask: .newTask
+        default: id(fromURL: url).map(Page.task)
+        }
+    }
 
     public static func id(fromURL url: String) -> UUID? {
         guard url.hasPrefix("\(scheme)://") else { return nil }

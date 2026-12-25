@@ -668,7 +668,8 @@ enum SpaceMenu {
                                                    enabled: store.settings.tabContainersEnabled)
             && !store.containers(forSpace: id).isEmpty
         let sections = SpaceMenuLayout.sections(spaceCount: store.orderedSpaces.count, incognito: store.isIncognito(space: id),
-                                                headerHidden: store.hidesSpaceHeader(id), from: origin, containers: containers)
+                                                headerHidden: store.hidesSpaceHeader(id), from: origin, containers: containers,
+                                                spaceColor: true)
         for (i, section) in sections.enumerated() {
             if i > 0 { m.addItem(.separator()) }
             for item in section {
@@ -694,6 +695,8 @@ enum SpaceMenu {
             }
         case .editTheme:
             MenuItems.add(m, L10n.tr("Edit Theme Color…")) { open(); actions.editSpaceTheme(space) }
+        case .spaceColor:
+            MenuItems.add(m, action: "spaceColor") { open(); actions.spaceColor(space) }
         case .setProfile:
             let profiles = MenuItems.submenu(m, L10n.tr("Set Profile"))
             MenuItems.add(profiles, store.profileName(nil), on: space.profileID == nil) { store.setProfile(nil, forSpace: id) }

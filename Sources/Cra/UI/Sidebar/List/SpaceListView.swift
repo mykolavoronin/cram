@@ -916,11 +916,8 @@ final class SpaceListView: NSView, NSDraggingSource {
                 let pickLook = SidebarRowPicks.look(picked: picks.contains(item.id), open: selected && !placeholder, picking: !picks.isEmpty)
                 let navigatedAway = pinned && tab.url != tab.savedURL && !tab.savedURL.isEmpty
                 // An easel's row has an easel glyph, not a favicon (Arc's EaselCellView).
-                var (img, flip) = Easel.id(fromURL: tab.url) != nil && tab.customIconKey == nil
-                    ? (Self.easelGlyph, false) : icon(tab.iconKey)
-                let repeats = RepeatTab.id(fromURL: tab.url) != nil
-                if repeats, tab.customIconKey == nil { (img, flip) = (Self.repeatGlyph, false) }
-                if !repeats, !self.favicons.hasOwnImage(forKey: tab.iconKey) {
+                let (img, flip) = Self.nativeGlyph(tab).map { ($0, false) } ?? icon(tab.iconKey)
+                if RepeatTab.page(fromURL: tab.url) == nil, !self.favicons.hasOwnImage(forKey: tab.iconKey) {
                     // A tab that never loaded here, or shows only its host's icon (#909): its site's icon, the rows on screen before those near it
                     // and those of spaces paged out of view.
                     let visible = self.placed(row).intersects(self.scrollView.contentView.bounds)
@@ -1055,8 +1052,24 @@ final class SpaceListView: NSView, NSDraggingSource {
     /// group it heads, so cra://debug?groupIcons= can tell the picture the group draws.
     static let easelGlyph = NSImage(systemSymbolName: "pencil.and.scribble", accessibilityDescription: L10n.tr("Easel"))
 
-    /// A repeating task's, likewise.
-    static let repeatGlyph = NSImage(systemSymbolName: RepeatTab.symbol, accessibilityDescription: L10n.tr("Repeating task"))
+    /// A note's, likewise.
+    static let noteGlyph = NSImage(systemSymbolName: Note.symbol, accessibilityDescription: L10n.tr("Note"))
+
+    /// A chat's, likewise.
+    static let chatGlyph = NSImage(systemSymbolName: Chat.symbol, accessibilityDescription: L10n.tr("Chat"))
+
+    /// A repeating task's and a new Autopilot task's, likewise.
+    static let repeatGlyph = PartIconImage.glyph(.repeat)
+    static let taskGlyph = PartIconImage.glyph(.task)
+
+    /// The glyph of a tab that shows an easel, a note, a chat or a repeating task, unless an icon was picked for it; nil for a page.
+    static func nativeGlyph(_ tab: TabData) -> NSImage? {
+        guard tab.customIconKey == nil else { return nil }
+        if Easel.id(fromURL: tab.url) != nil { return easelGlyph }
+        if Chat.id(fromURL: tab.url) != nil { return chatGlyph }
+        if let page = RepeatTab.page(fromURL: tab.url) { return page == .newTask ? taskGlyph : repeatGlyph }
+        return Note.id(fromURL: tab.url) != nil ? noteGlyph : nil
+    }
 
     /// The icon of the extension that made `group`, in the style picked for its toolbar button (GroupIcon).
     static func makerIcon(_ extensionID: String, group: UUID, store: SidebarStore) -> NSImage? {
@@ -1084,7 +1097,10 @@ final class SpaceListView: NSView, NSDraggingSource {
                                            into: favicons)
             }
         case .easel: return (shown, Self.easelGlyph, false)
+        case .note: return (shown, Self.noteGlyph, false)
+        case .chat: return (shown, Self.chatGlyph, false)
         case .repeats: return (shown, Self.repeatGlyph, false)
+        case .task: return (shown, Self.taskGlyph, false)
         case .folder, .empty: return (shown, nil, false)
         }
         guard let image = favicons.image(forKey: key) else { return (shown, nil, false) }
@@ -1163,7 +1179,8 @@ final class SpaceListView: NSView, NSDraggingSource {
         let folderExpanded = toggledFolders.first?.expanded
         let motion: SidebarRowMotion? = if wasSynced && window != nil && ui.spaceSwipe == 0
             && (folderExpanded == nil || !ReduceMotion.isOn) {
-            SidebarListMetrics.motion(slide: hadGap || restRows != nil, folderExpanded: folderExpanded)
+            SidebarListMetrics.motion(slide: hadGap || restRows != nil, folderExpanded: folderExpanded,
+                                      cards: store.settings.folderCards)
         } else {
             nil
         }
@@ -1186,7 +1203,8 @@ final class SpaceListView: NSView, NSDraggingSource {
             configure(view, content(of: row), folderMotion: motion)
             view.setKeyRing(keyRing != nil && Self.keyRingStop(row) == keyRing)
         }
-        // Arc hides the contents of a closing folder before the rows below it move.
+        // Arc hides the contents of a closing folder before the rows below it move. On cards they fold up under its name.
+        let folds = store.settings.folderCards && motion != nil
         let closingFolders = Set(toggledFolders.lazy.filter { !$0.expanded }.map(\.key))
         var closingChildren = Set<RowKey>()
         if !closingFolders.isEmpty {
@@ -1199,7 +1217,7 @@ final class SpaceListView: NSView, NSDraggingSource {
                 }
             }
         }
-        var gone: [SidebarRowView] = []
+        var gone: [SidebarRowView] = [], folding: [SidebarRowView] = []
         for (k, v) in views where !keep.contains(k) {
             if liftedKeys.contains(k) {
                 v.alphaValue = 0
@@ -1207,7 +1225,13 @@ final class SpaceListView: NSView, NSDraggingSource {
             }
             views[k] = nil
             if closingChildren.contains(k) {
-                retire(v)
+                guard folds else {
+                    retire(v)
+                    continue
+                }
+                v.isLeaving = true
+                TabHoverCardController.shared.cancel(v)
+                folding.append(v)
                 continue
             }
             v.isLeaving = true
@@ -1219,13 +1243,14 @@ final class SpaceListView: NSView, NSDraggingSource {
         let moved = rows[near].contains { row in oldRows[row.key].map { $0.frame != row.frame } ?? false }
         let layoutMotion = !fresh.isEmpty || !gone.isEmpty || moved ? motion : nil
         for row in rows[near] { views[row.key]?.applyDecor(row.decor, animated: synced) }
-        placeViews(motion: layoutMotion, fresh: fresh, gone: gone, landed: landed)
+        fold(folding)
+        placeViews(motion: layoutMotion, fresh: fresh, gone: gone, landed: landed, unrolls: folds && folderExpanded == true)
         settleGlowSpill(motion: layoutMotion)
         updateFolderCards(motion: layoutMotion, recolor: recolor, landed: landed)
         materializedAt = scrollView.contentView.bounds.minY
         updateDropChrome()
         synced = true
-        if let h = hovered, h.superview == nil || gone.contains(h) { hovered = nil }
+        if let h = hovered, h.superview == nil || h.isLeaving { hovered = nil }
         refreshHover()
         TabHoverCardController.shared.refresh(in: self)
         scrollToRenaming()
@@ -1503,8 +1528,26 @@ final class SpaceListView: NSView, NSDraggingSource {
 
     private func placed(_ row: Row) -> NSRect { row.frame.offsetBy(dx: 0, dy: row.decor.nudge) }
 
-    /// A row a drag lifted out shows at once when it lands back in the list.
-    private func placeViews(motion: SidebarRowMotion?, fresh: [SidebarRowView], gone: [SidebarRowView], landed: Set<RowKey> = []) {
+    /// The rows of a group closing on cards slide up under its name as they fade (GroupMotion).
+    private func fold(_ leaving: [SidebarRowView]) {
+        guard !leaving.isEmpty else { return }
+        NSAnimationContext.runAnimationGroup { ctx in
+            ctx.duration = GroupMotion.foldFade
+            ctx.timingFunction = CAMediaTimingFunction(name: .easeOut)
+            ctx.allowsImplicitAnimation = true
+            for (index, v) in leaving.sorted(by: { $0.frame.minY < $1.frame.minY }).enumerated() {
+                v.animator().frame = v.frame.offsetBy(dx: 0, dy: -GroupMotion.unroll(index))
+                v.animator().alphaValue = 0
+            }
+        } completionHandler: { [weak self] in
+            for v in leaving { if let self { self.retire(v) } else { v.removeFromSuperview() } }
+        }
+    }
+
+    /// A row a drag lifted out shows at once when it lands back in the list. `unrolls`: a group on cards opened, whose
+    /// rows start further up the lower they are (GroupMotion.unroll).
+    private func placeViews(motion: SidebarRowMotion?, fresh: [SidebarRowView], gone: [SidebarRowView], landed: Set<RowKey> = [],
+                            unrolls: Bool = false) {
         let near = nearRows.clamped(to: rows.indices)
         for row in rows[near] where landed.contains(row.key) {
             guard let v = views[row.key] else { continue }
@@ -1517,10 +1560,12 @@ final class SpaceListView: NSView, NSDraggingSource {
             return
         }
         let freshSet = Set(fresh.filter { !landed.contains($0.key) }.map(ObjectIdentifier.init))
+        var unrolled = 0
         for row in rows[near] {
             guard let v = views[row.key], freshSet.contains(ObjectIdentifier(v)) else { continue }
             // Rows opening inside a folder drop in from just above; others fade in place.
-            v.frame = placed(row).offsetBy(dx: 0, dy: row.depth > 0 ? -6 : 0)
+            v.frame = placed(row).offsetBy(dx: 0, dy: row.depth > 0 ? -GroupMotion.unroll(unrolled) : 0)
+            if unrolls { unrolled += 1 }
             v.alphaValue = 0
         }
         NSAnimationContext.runAnimationGroup { ctx in
@@ -1562,7 +1607,18 @@ final class SpaceListView: NSView, NSDraggingSource {
             cardColors[key] = nil
             // A lifted folder's card goes with it at once: the drag carries the box.
             if let motion, !liftedKeys.contains(key) {
-                layer.opacity = 0
+                if let row = rows.first(where: { $0.key == key }) {
+                    // Closed, the card folds up to its folder's row.
+                    let header = placed(row).insetBy(dx: -SidebarFolderCards.pad, dy: -SidebarFolderCards.pad)
+                    layer.frame = NSRect(x: layer.frame.minX, y: header.minY, width: layer.frame.width, height: header.height)
+                    layer.opacity = 0
+                } else {
+                    // Its folder's row went too, inside a group that closed: gone with the rows on it.
+                    CATransaction.begin()
+                    CATransaction.setAnimationDuration(GroupMotion.foldFade)
+                    layer.opacity = 0
+                    CATransaction.commit()
+                }
                 DispatchQueue.main.asyncAfter(deadline: .now() + motion.duration) { layer.removeFromSuperlayer() }
             } else {
                 layer.removeFromSuperlayer()
@@ -2196,7 +2252,10 @@ final class SpaceListView: NSView, NSDraggingSource {
                 places.append(drop.target.map(debugPlace) ?? "none")
             }
             if keep { return (SidebarReorderTick.count - before, places) }
-            if apply, let drop = ui.listDrop { l.applyDrop(drop, copying: option && l.copies(drop, operations: .copy)) }
+            if apply, let drop = ui.listDrop {
+                l.applyDrop(drop, copying: option && l.copies(drop, operations: .copy))
+                l.groupTook(drop)
+            }
             ui.listDrop = nil
             ui.draggingID = nil
             floating = nil
@@ -3018,7 +3077,8 @@ final class SpaceListView: NSView, NSDraggingSource {
         let item = NSDraggingItem(pasteboardWriter: pb)
         // The row follows the pointer at its own size, as in Arc (#942).
         if let floating {
-            item.setDraggingFrame(floating.frame, unscaled: floating.image)
+            let shown = Self.leaning(floating.image, floating.frame, folder: store.item(id)?.isFolder == true)
+            item.setDraggingFrame(shown.frame, unscaled: shown.image)
         } else if let stacked {
             item.setDraggingFrame(stacked.frame, unscaled: stacked.image)
         } else {
@@ -3063,6 +3123,21 @@ final class SpaceListView: NSView, NSDraggingSource {
             self?.edgePager.stop()
             done()
         }
+    }
+
+    /// The floating row and its frame as they follow the pointer: a folder or group leans (SidebarDragTilt).
+    private static func leaning(_ image: NSImage, _ frame: NSRect, folder: Bool) -> (image: NSImage, frame: NSRect) {
+        guard SidebarDragTilt.leans(folder: folder, cards: true, reduceMotion: ReduceMotion.isOn) else { return (image, frame) }
+        let box = SidebarDragTilt.frame(frame), size = frame.size
+        let leaning = NSImage(size: box.size, flipped: false) { r in
+            guard let ctx = NSGraphicsContext.current?.cgContext else { return false }
+            ctx.translateBy(x: r.midX, y: r.midY)
+            ctx.rotate(by: SidebarDragTilt.degrees * .pi / 180)
+            ctx.scaleBy(x: SidebarDragTilt.scale, y: SidebarDragTilt.scale)
+            image.draw(in: NSRect(x: -size.width / 2, y: -size.height / 2, width: size.width, height: size.height))
+            return true
+        }
+        return (leaning, box)
     }
 
     /// The row as it looks at rest, on a rounded card.
@@ -3362,7 +3437,9 @@ final class SpaceListView: NSView, NSDraggingSource {
         guard let level = floatingLevel(pointerY: pointerY),
               abs(level.frame.minX - f.level.minX) >= 0.5 || abs(level.frame.width - f.level.width) >= 0.5,
               let image = floatingRowImage(f, width: level.frame.width, depth: level.depth) else { return nil }
-        item.setDraggingFrame(Self.floatingFrame(f, row: level.frame), unscaled: image)
+        // A scenario's kept drag, which has an item of its own, stays level, so its frame reads as the row's.
+        let shown = Self.leaning(image, Self.floatingFrame(f, row: level.frame), folder: f.header && Self.floating?.item == nil)
+        item.setDraggingFrame(shown.frame, unscaled: shown.image)
         var moved = f
         moved.level = level.frame
         return moved
@@ -3630,6 +3707,15 @@ final class SpaceListView: NSView, NSDraggingSource {
         if drop.target != nil, store.settings.hapticFeedbackOnReorder {
             NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .drawCompleted)
         }
+        groupTook(drop)
+    }
+
+    /// A closed group a drop went into shows it took the tab (GroupMotion).
+    private func groupTook(_ drop: SidebarListDrop) {
+        guard store.settings.folderCards, !ReduceMotion.isOn, case .into(let id)? = drop.target,
+              store.item(id)?.isFolder == true, !store.isExpanded(id, window: ui.windowID) else { return }
+        (views[.item(id)] as? FolderRowView)?.takeIn()
+        CraLog.note("sidebar group: took a drop")
     }
 
     /// A link let go on the list opens there as a new tab, behind the page you're on (Arc 1.172.1, #419).
@@ -3828,8 +3914,10 @@ enum SidebarListMetrics {
 
     /// Arc 1.177 opens folders in 0.2 s with ease-out and closes them with Core Animation's default 0.25 s curve.
     /// The list, glyph and card share the chosen motion. A drag gap uses Dia's slide.
-    static func motion(slide: Bool, folderExpanded: Bool?) -> SidebarRowMotion {
+    /// On cards a group opens and closes on the shared settle spring (GroupMotion).
+    static func motion(slide: Bool, folderExpanded: Bool?, cards: Bool) -> SidebarRowMotion {
         if slide { return SidebarRowMotion(duration: gapSlide, timing: gapTiming) }
+        if folderExpanded != nil, cards { return .group }
         if let folderExpanded {
             return folderExpanded ? SidebarRowMotion(duration: 0.2, timing: gapTiming) : .standard
         }

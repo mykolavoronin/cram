@@ -3349,6 +3349,18 @@ final class FolderRowView: SidebarRowView, NSTextFieldDelegate {
         needsLayout = true
     }
 
+    /// A tab went into the closed group: its folder opens and closes over it, or its icon springs (GroupMotion).
+    func takeIn() {
+        guard let layer = favicon?.layer else { return glyph.takeIn() }
+        // Grown about the icon's middle: AppKit's layers turn about their corner.
+        let s = GroupMotion.bump
+        let x = (0.5 - layer.anchorPoint.x) * layer.bounds.width * (1 - s), y = (0.5 - layer.anchorPoint.y) * layer.bounds.height * (1 - s)
+        let spring = CASpringAnimation(keyPath: "transform", spring: Design.Motion.lively)
+        spring.fromValue = NSValue(caTransform3D: CATransform3DMakeAffineTransform(CGAffineTransform(a: s, b: 0, c: 0, d: s, tx: x, ty: y)))
+        spring.toValue = NSValue(caTransform3D: layer.transform)
+        layer.add(spring, forKey: "takeIn")
+    }
+
     override var fillLeading: CGFloat { CGFloat(model?.depth ?? 0) * CraMetrics.indent }
     /// `cra://debug?fadedFolders`: the glyph (or icon) and the name are drawn faded (UnloadedTabFade, #2233).
     var drawsFaded: Bool {
@@ -5641,7 +5653,10 @@ enum GroupIconReadout {
             let drawn: NSImage?
             switch GroupIcon.row(tab.id, t) {
             case .easel: drawn = SpaceListView.easelGlyph
+            case .note: drawn = SpaceListView.noteGlyph
+            case .chat: drawn = SpaceListView.chatGlyph
             case .repeats: drawn = SpaceListView.repeatGlyph
+            case .task: drawn = SpaceListView.taskGlyph
             case .tab(_, let key): drawn = list.favicons.image(forKey: key)
             case .folder, .picked, .maker, .empty: drawn = nil
             }
