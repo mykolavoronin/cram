@@ -1036,6 +1036,8 @@ extension AppDelegate {
         if let v = dict["openPinnedTabsInToday"] { store.settings.openPinnedTabsInToday = v == "on"; return true }
         // suggestionsUnderToolbarAddress=on|off: Settings ▸ General ▸ "Show suggestions under the toolbar’s address" switched.
         if let v = dict["suggestionsUnderToolbarAddress"] { store.settings.suggestionsUnderToolbarAddress = v == "on"; return true }
+        // showAddButton=on|off: Settings ▸ Design ▸ "Show the Add button" switched.
+        if let v = dict["showAddButton"] { store.settings.showAddButton = v == "on"; return true }
         // showReaderButton=on|off: Settings ▸ General ▸ "Show the Reader button" switched (#1253).
         if let v = dict["showReaderButton"] { store.settings.showReaderButton = v == "on"; return true }
         // showLoadedTabsInClosedFolders=on|off: Settings ▸ General ▸ "Show loaded tabs in closed folders" switched (Discussion #1031).
@@ -1473,6 +1475,12 @@ extension AppDelegate {
         // tabHoverCardPress=pin|favorite|split|ask: that button on the shown card clicked; logs "tab hover card press <kind>: 1|0".
         if dict.keys.contains(where: { $0.hasPrefix("tabHoverCard") }) { SpaceListView.endCardRest() }
         if let v = dict["tabHoverCardOn"] { store.settings.tabHoverCard = v == "1"; return true }
+        // telegramHost=<host>: that host's pages read as Telegram's (AppCardReader). tabHoverCardChat=<n>: the shown card's
+        // nth chat, from 0, clicked; logs "tab hover card chat <n>: 1|0".
+        if let host = dict["telegramHost"] { AppCardReader.hostsForScenarios = [host]; return true }
+        if let n = dict["tabHoverCardChat"].flatMap(Int.init) {
+            CraLog.note("tab hover card chat \(n): \(TabHoverCardController.shared.debugOpenChat(n) ? 1 : 0)"); return true
+        }
         if let kind = dict["tabHoverCardPress"] {
             CraLog.note("tab hover card press \(kind): \(TabHoverCardController.shared.debugPress(kind) ? 1 : 0)"); return true
         }

@@ -1546,6 +1546,24 @@ final class ShellView: NSView {
         return "toolbar items \(label): " + ((paneCards.first?.toolbarHost as? PaneToolbarView)?.debugRightItems ?? "no bar")
     }
 
+    /// A shrunk pane's picture in whichever bar has it.
+    func picture(of id: UUID) -> (view: NSView, frame: NSRect)? {
+        layoutSubtreeIfNeeded()
+        return paneCards.lazy.compactMap { ($0.toolbarHost as? PaneToolbarView)?.picture(of: id) }.first
+    }
+
+    /// The open tab's pill, in whichever bar has it.
+    var tabPill: TabPillView? {
+        layoutSubtreeIfNeeded()
+        return paneCards.lazy.compactMap { ($0.toolbarHost as? PaneToolbarView)?.shownTabPill }.first
+    }
+
+    /// Scenarios: the first bar that has an Add button, that button pressed; false without one.
+    func debugPressAdd() -> Bool {
+        layoutSubtreeIfNeeded()
+        return paneCards.contains { ($0.toolbarHost as? PaneToolbarView)?.pressAdd() == true }
+    }
+
     /// Scenarios (#1742): the first pane's site controls button, "toolbar site controls <label>: cra.siteControls 18x18".
     func toolbarSiteControlsReadout(_ label: String) -> String {
         layoutSubtreeIfNeeded()

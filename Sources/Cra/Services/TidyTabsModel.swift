@@ -17,6 +17,7 @@ enum TidyTabsModel {
     typealias Attempt = @MainActor (TidyTabs.Request) async throws -> Answer
 
     static var promptByteLimit: Int {
+        if MaxCLI.shared.isOn { return TidyTabs.maximumPromptBytes }
         #if canImport(FoundationModels)
         if #available(macOS 26.4, *) { return TidyTabs.maximumPromptBytes }
         #endif
@@ -27,6 +28,7 @@ enum TidyTabsModel {
     /// left an unrelated "Lisbon Trip" and "Gardening" with 0 of 174 tabs (20 Dec 2026, macOS 27.3); macOS 26's
     /// filed 35 of 41 tabs into listed groups (#443), so there they still only join by name.
     static var listsExistingGroups: Bool {
+        if MaxCLI.shared.isOn { return true }
         if #available(macOS 27, *) { return true }
         return false
     }
@@ -45,6 +47,11 @@ enum TidyTabsModel {
     }
 
     private static func nativeAttempt(_ initial: TidyTabs.Request) async throws -> Answer {
+        if MaxCLI.shared.isOn {
+            let answer = try await MaxCLI.shared.ask(MaxCLIAnswer.TidyTabs.self, instructions: initial.modelInstructions,
+                                                     prompt: initial.prompt, schema: MaxCLIAnswer.TidyTabs.schema)
+            return Answer(request: initial, proposals: TidyTabs.proposals(answer.assignments.map { ($0.tab, $0.group) }))
+        }
         #if canImport(FoundationModels)
         if #available(macOS 26.0, *) {
             let model = SystemLanguageModel.default

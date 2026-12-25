@@ -9,6 +9,11 @@ import FoundationModels
 @MainActor
 enum TidyTitlesModel {
     static func respond(instructions: String, prompt: String, responseLimit: Int) async throws -> TidyTitles.Answer {
+        if MaxCLI.shared.isOn {
+            let answer = try await MaxCLI.shared.ask(MaxCLIAnswer.TidyTitle.self, instructions: instructions, prompt: prompt,
+                                                     schema: MaxCLIAnswer.TidyTitle.schema)
+            return TidyTitles.Answer(filtered: answer.filtered, rewritten: answer.rewritten)
+        }
         #if canImport(FoundationModels)
         if #available(macOS 26.0, *) {
             try Task.checkCancellation()

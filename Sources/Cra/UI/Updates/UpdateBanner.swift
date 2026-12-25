@@ -140,8 +140,8 @@ final class UpdateBannerView: NSView {
         let incognito = sidebar.store.isIncognito(space: old.spaceID)
         return old.tabs.prefix(OldTabsCardView.iconLimit).map { id in
             guard let tab = sidebar.store.item(id)?.tab else { return OldTabsCardView.Icon(picture: nil, glyphDark: nil) }
-            if Easel.id(fromURL: tab.url) != nil, tab.customIconKey == nil {
-                return OldTabsCardView.Icon(picture: SpaceListView.easelGlyph, glyphDark: nil)
+            if let glyph = SpaceListView.nativeGlyph(tab) {
+                return OldTabsCardView.Icon(picture: glyph, glyphDark: nil)
             }
             if !sidebar.favicons.hasOwnImage(forKey: tab.iconKey) {
                 SiteIconLoader.shared.want(.init(url: tab.url, iconKey: tab.iconKey, visible: true, incognito: incognito),
@@ -163,9 +163,9 @@ final class UpdateBannerView: NSView {
         var same = 0, light = 0
         for (id, f) in zip(old.tabs, views) {
             let tab = sidebar.store.item(id)?.tab
-            let easel = tab.map { Easel.id(fromURL: $0.url) != nil && $0.customIconKey == nil } ?? false
-            let want = easel ? SpaceListView.easelGlyph : sidebar.favicons.image(forKey: tab?.iconKey)
-            let flip = !easel && want != nil && sidebar.favicons.glyphIsDark(forKey: tab?.iconKey) == colors.isDark
+            let glyph = tab.flatMap(SpaceListView.nativeGlyph)
+            let want = glyph ?? sidebar.favicons.image(forKey: tab?.iconKey)
+            let flip = glyph == nil && want != nil && sidebar.favicons.glyphIsDark(forKey: tab?.iconKey) == colors.isDark
             // A flipped icon is drawn as a template in the row's one-colour tint; any other picture as it is, untinted; no
             // picture as the grey square, not a globe.
             let drawnFlip = f.drawnPicture != nil && f.image?.isTemplate == true && f.contentTintColor != nil

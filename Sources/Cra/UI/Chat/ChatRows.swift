@@ -1,0 +1,454 @@
+import AppKit
+import SwiftUI
+
+/// The chat's colours: its paper takes a little of the space's colour, the field and the capsule of dots stand out from it,
+/// and the person's words have more of it.
+@MainActor
+enum ChatInk {
+    private static func paper(_ share: CGFloat, _ colour: NSColor) -> NSColor {
+        let paper = NSColor(hex: NoteEditorView.paper)
+        return paper.blended(withFraction: share, of: colour) ?? paper
+    }
+    static func ground(_ accent: NSColor) -> NSColor { paper(ChatLook.groundTint, accent) }
+    static func bubble(_ accent: NSColor) -> NSColor { paper(ChatLook.bubbleTint, accent) }
+    static var raised: NSColor { NoteEditorView.dark ? paper(ChatLook.darkLift, .white) : paper(0, .white) }
+    /// A dot at rest, and at the top of its hop.
+    static func dots(_ accent: NSColor) -> (rest: NSColor, top: NSColor) {
+        (accent, accent.blended(withFraction: ChatLook.dotShade, of: NoteEditorView.dark ? .white : .black) ?? accent)
+    }
+}
+
+/// A row of the conversation: it says how tall it is for a width, and lays itself out in its frame.
+@MainActor
+class ChatRow: NSView {
+    override var isFlipped: Bool { true }
+    /// The space's colour.
+    var accent: NSColor { didSet { if accent != oldValue { applyColors() } } }
+
+    init(accent: NSColor = .controlAccentColor) {
+        self.accent = accent
+        super.init(frame: .zero)
+        wantsLayer = true
+        // A new row fades and moves past its own frame.
+        layer?.masksToBounds = false
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    func height(width: CGFloat) -> CGFloat { 0 }
+    func applyColors() {}
+
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        applyColors()
+    }
+
+    /// A new message comes up into its place.
+    func arrive() {
+        guard let layer else { return }
+        Self.fade(layer, from: 0, to: 1)
+        if !ReduceMotion.isOn { Self.slide(layer, y: down(ChatLook.rise), Design.Motion.settle) }
+    }
+
+    /// It is no longer part of the conversation.
+    func leave() { removeFromSuperview() }
+
+    /// `points` further down the page, as the layers count it.
+    final func down(_ points: CGFloat) -> CGFloat { superview?.isFlipped == false ? -points : points }
+
+    static func fade(_ layer: CALayer, from: Float, to: Float) {
+        let fade = CABasicAnimation(keyPath: "opacity")
+        (fade.fromValue, fade.toValue) = (from, to)
+        fade.duration = Design.Motion.fade
+        layer.add(fade, forKey: "fade")
+    }
+
+    /// From `x`, `y` off its place into it.
+    static func slide(_ layer: CALayer, x: CGFloat = 0, y: CGFloat = 0, _ spring: Design.Spring) {
+        for (axis, from) in [("x", x), ("y", y)] where from != 0 {
+            let move = CASpringAnimation(keyPath: "transform.translation.\(axis)", spring: spring)
+            (move.fromValue, move.toValue) = (from, 0)
+            layer.add(move, forKey: "slide.\(axis)")
+        }
+    }
+}
+
+/// What the person asked, in a bubble at the right in the space's colour. Under the pointer: when, and Copy.
+@MainActor
+final class ChatQuestionRow: ChatRow, PointerHovering {
+    private let bubble = NSView()
+    private let text = ChatTextView.make()
+    private let time = NSTextField(labelWithString: "")
+    private let copy = ToolbarGlyphButton()
+    private let words: String
+    private var hovering = false { didSet { if hovering != oldValue { showMeta(animated: true) } } }
+
+    init(_ question: Chat.Turn, zoom: CGFloat, accent: NSColor) {
+        words = question.text
+        super.init(accent: accent)
+        bubble.wantsLayer = true
+        bubble.layer?.cornerRadius = ChatLook.bubbleRadius
+        bubble.layer?.cornerCurve = .continuous
+        let style = NSMutableParagraphStyle()
+        style.lineSpacing = ChatLook.lineSpacing
+        text.show(NSAttributedString(string: words, attributes: [
+            .font: NSFont.systemFont(ofSize: ChatLook.body * zoom), .foregroundColor: NSColor.labelColor, .paragraphStyle: style]), flowing: false)
+        time.stringValue = question.date.map { $0.formatted(date: .omitted, time: .shortened) } ?? ""
+        time.font = .systemFont(ofSize: ChatLook.small)
+        time.textColor = .tertiaryLabelColor
+        copy.action = { [weak self] in
+            guard let self else { return }
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(words, forType: .string)
+            drawCopy("checkmark")
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in self?.drawCopy() }
+        }
+        [bubble, text, time, copy].forEach(addSubview)
+        applyColors()
+        showMeta(animated: false)
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    override func applyColors() {
+        bubble.layer?.backgroundColor = ChatInk.bubble(accent).cgColor
+        drawCopy()
+    }
+
+    private func drawCopy(_ symbol: String = "square.on.square") {
+        let fill = Design.Ink.glyphHover(light: !NoteEditorView.dark)
+        copy.configure(symbol: symbol, image: nil, help: L10n.tr("Copy"), enabled: true, width: ChatLook.actionSide, iconSize: Design.TypeSize.body,
+                       tint: .tertiaryLabelColor, hover: NSColor(white: fill.white, alpha: fill.alpha), animated: true)
+    }
+
+    private func showMeta(animated: Bool) {
+        for view in [time, copy] {
+            guard animated else { view.alphaValue = hovering ? 1 : 0; continue }
+            NSAnimationContext.runAnimationGroup { context in
+                context.duration = Design.Motion.fade
+                view.animator().alphaValue = hovering ? 1 : 0
+            }
+        }
+    }
+
+    // MARK: Sent
+
+    /// It leaves the field, `start` in this row: as wide as the field at first and nearly the colour of the page.
+    func send(from start: NSRect) {
+        guard window != nil, !ReduceMotion.isOn, let layer, let shape = bubble.layer, let line = text.layer else { return arrive() }
+        layoutSubtreeIfNeeded()
+        Self.slide(layer, y: down(start.minY - bubble.frame.minY), ChatLook.send)
+        Self.slide(line, x: start.minX + ChatLook.textInset - text.frame.minX, Design.Motion.quick)
+        let anchor = shape.anchorPoint.x
+        let place = CASpringAnimation(keyPath: "position.x", spring: Design.Motion.quick)
+        (place.fromValue, place.toValue) = (start.minX + anchor * start.width, bubble.frame.minX + anchor * bubble.frame.width)
+        let width = CASpringAnimation(keyPath: "bounds.size.width", spring: Design.Motion.quick)
+        (width.fromValue, width.toValue) = (start.width, bubble.frame.width)
+        let tint = CABasicAnimation(keyPath: "backgroundColor")
+        (tint.fromValue, tint.toValue) = (ChatInk.raised.cgColor, ChatInk.bubble(accent).cgColor)
+        tint.duration = ChatLook.sendTint
+        shape.add(place, forKey: "send.place")
+        shape.add(width, forKey: "send.width")
+        shape.add(tint, forKey: "send.tint")
+    }
+
+    // MARK: Layout
+
+    private func textWidth(_ width: CGFloat) -> CGFloat {
+        let limit = max(40, width * ChatLook.bubbleShare - 2 * ChatLook.bubbleInset.width)
+        return min(limit, text.naturalWidth(limit: limit))
+    }
+
+    override func height(width: CGFloat) -> CGFloat {
+        text.wordsHeight(width: textWidth(width)) + 2 * ChatLook.bubbleInset.height + ChatLook.metaHeight
+    }
+
+    override func layout() {
+        super.layout()
+        let inset = ChatLook.bubbleInset, w = textWidth(bounds.width), foot = bounds.height - ChatLook.metaHeight
+        bubble.frame = NSRect(x: bounds.width - w - 2 * inset.width, y: 0, width: w + 2 * inset.width, height: foot)
+        text.frame = NSRect(x: bubble.frame.minX + inset.width, y: inset.height, width: w, height: foot - inset.height)
+        let side = ChatLook.actionSide, line = time.intrinsicContentSize
+        copy.frame = NSRect(x: bounds.width - side, y: foot + (ChatLook.metaHeight - side) / 2, width: side, height: side)
+        time.frame = NSRect(x: copy.frame.minX - ceil(line.width) - 8, y: foot + (ChatLook.metaHeight - line.height) / 2, width: ceil(line.width), height: line.height)
+    }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        trackPointer()
+    }
+    var pointerHovered: Bool { hovering }
+    func pointerHoverChecked(_ inside: Bool) { hovering = inside }
+    override func mouseEntered(with event: NSEvent) { pointerHoverChecked(true) }
+    override func mouseExited(with event: NSEvent) { pointerHoverChecked(false) }
+}
+
+/// An answer: how long it took, its text, and what can be done with it.
+@MainActor
+final class ChatAnswerRow: ChatRow {
+    let text = ChatTextView.make()
+    private let worked = NSTextField(labelWithString: "")
+    private let actions = [ToolbarGlyphButton(), ToolbarGlyphButton(), ToolbarGlyphButton()]
+    private var markdown = ""
+    private var zoom: CGFloat
+    var isNewest = false { didSet { if isNewest != oldValue { showActions(animated: false) } } }
+    private var isWhole = false
+    /// The words stood at the top while they were written; they make room for the line over them.
+    private var makesRoom = false
+    var onCopy: () -> Void = {}
+    var onRetry: () -> Void = {}
+    var onKeep: () -> Void = {}
+
+    init(zoom: CGFloat) {
+        self.zoom = zoom
+        super.init()
+        worked.textColor = .secondaryLabelColor
+        worked.font = .systemFont(ofSize: ChatLook.body * zoom, weight: .medium)
+        worked.isHidden = true
+        addSubview(worked)
+        addSubview(text)
+        actions.forEach(addSubview)
+        actions[0].action = { [weak self] in
+            self?.onCopy()
+            self?.copied()
+        }
+        actions[1].action = { [weak self] in self?.onKeep() }
+        actions[2].action = { [weak self] in self?.onRetry() }
+        drawActions()
+        showActions(animated: false)
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    /// The answer so far, or all of it; `flowing` while it is being written.
+    func show(_ markdown: String, flowing: Bool) {
+        guard markdown != self.markdown else { return }
+        self.markdown = markdown
+        text.show(ChatText.render(markdown, scale: zoom), flowing: flowing)
+    }
+
+    func finish(_ turn: Chat.Turn) {
+        show(turn.text, flowing: !text.finished)
+        text.finish()
+        isWhole = true
+        let was = top
+        let line = turn.stopped ? L10n.tr("Stopped") : Chat.worked(turn.seconds)
+        worked.stringValue = line ?? ""
+        worked.isHidden = line == nil
+        makesRoom = window != nil && top > was
+        showActions(animated: true)
+        needsLayout = true
+    }
+
+    private var top: CGFloat { worked.isHidden ? 0 : ChatLook.workedHeight }
+
+    override func height(width: CGFloat) -> CGFloat { top + text.height(width: width) + ChatLook.actionsGap + ChatLook.actionSide }
+
+    override func layout() {
+        super.layout()
+        worked.frame = NSRect(x: 0, y: 0, width: bounds.width, height: worked.intrinsicContentSize.height)
+        let side = ChatLook.actionSide, below = bounds.height - side
+        text.frame = NSRect(x: 0, y: top, width: bounds.width, height: max(0, below - ChatLook.actionsGap - top))
+        // The first glyph stands in line with the words, its shade a little out.
+        for (n, button) in actions.enumerated() { button.frame = NSRect(x: CGFloat(n) * side - 3, y: below, width: side, height: side) }
+        guard makesRoom else { return }
+        makesRoom = false
+        if let layer = worked.layer { Self.fade(layer, from: 0, to: 1) }
+        guard !ReduceMotion.isOn else { return }
+        for case let layer? in [text.layer] + actions.map(\.layer) { Self.slide(layer, y: down(-top), Design.Motion.settle) }
+    }
+
+    private func drawActions(copySymbol: String = "square.on.square") {
+        let fill = Design.Ink.glyphHover(light: !NoteEditorView.dark)
+        let looks = [(copySymbol, L10n.tr("Copy")), ("note.text.badge.plus", L10n.tr("Keep as Note")), ("arrow.clockwise", L10n.tr("Try Again"))]
+        for (button, look) in zip(actions, looks) {
+            button.configure(symbol: look.0, image: nil, help: look.1, enabled: true, width: ChatLook.actionSide, iconSize: Design.TypeSize.body,
+                             tint: .tertiaryLabelColor, hover: NSColor(white: fill.white, alpha: fill.alpha), animated: look.0 != "arrow.clockwise")
+        }
+    }
+
+    private func copied() {
+        drawActions(copySymbol: "checkmark")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in self?.drawActions() }
+    }
+
+    private func showActions(animated: Bool) {
+        let alpha: CGFloat = isWhole ? 1 : 0
+        for (n, button) in actions.enumerated() {
+            // Only the newest answer can be tried again.
+            button.isHidden = !isWhole || n == 2 && !isNewest
+            guard button.alphaValue != alpha else { continue }
+            guard animated else { button.alphaValue = alpha; continue }
+            NSAnimationContext.runAnimationGroup { context in
+                context.duration = Design.Motion.fade
+                button.animator().alphaValue = alpha
+            }
+        }
+    }
+
+    override func applyColors() { drawActions() }
+}
+
+/// An answer is on its way: three dots in a small capsule that hop up one after another. What is happening is said to VoiceOver.
+@MainActor
+final class ChatWaitingRow: ChatRow {
+    private let capsule = CALayer()
+    private let dots = (0..<3).map { _ in CALayer() }
+    var line = "" { didSet { if line != oldValue { setAccessibilityLabel(line) } } }
+
+    override init(accent: NSColor) {
+        super.init(accent: accent)
+        let shadow = Design.Shadow.popover
+        capsule.cornerRadius = ChatLook.dotsSize.height / 2
+        capsule.cornerCurve = .continuous
+        capsule.shadowColor = NSColor.black.cgColor
+        capsule.shadowOpacity = Float(shadow.opacity) / 4
+        capsule.shadowRadius = shadow.radius
+        capsule.shadowOffset = CGSize(width: 0, height: down(-shadow.y / 2))
+        layer?.addSublayer(capsule)
+        for dot in dots {
+            dot.cornerRadius = ChatLook.dot / 2
+            capsule.addSublayer(dot)
+        }
+        setAccessibilityElement(true)
+        setAccessibilityRole(.staticText)
+        applyColors()
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    override func applyColors() {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        capsule.backgroundColor = ChatInk.raised.cgColor
+        for dot in dots { dot.backgroundColor = ChatInk.dots(accent).rest.cgColor }
+        CATransaction.commit()
+        hop()
+    }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        hop()
+    }
+
+    private func hop() {
+        let ink = ChatInk.dots(accent), start = CACurrentMediaTime()
+        for (n, dot) in dots.enumerated() {
+            dot.removeAnimation(forKey: "hop")
+            guard window != nil else { continue }
+            let rest = ink.rest.cgColor, top = ink.top.cgColor
+            let shade = CAKeyframeAnimation(keyPath: "backgroundColor")
+            shade.values = [rest, top, top, rest, rest]
+            let up = down(-ChatLook.dotLift)
+            let lift = CAKeyframeAnimation(keyPath: "transform.translation.y")
+            lift.values = [0, up, up, 0, 0]
+            // With Reduce Motion they change their colour in place.
+            let beat = CAAnimationGroup()
+            beat.animations = ReduceMotion.isOn ? [shade] : [shade, lift]
+            for part in [shade, lift] {
+                part.keyTimes = ChatLook.dotTimes.map { NSNumber(value: $0) }
+                part.timingFunctions = Array(repeating: CAMediaTimingFunction(name: .easeInEaseOut), count: ChatLook.dotTimes.count - 1)
+            }
+            beat.duration = ChatLook.dotBeat
+            beat.beginTime = start + Double(n) * ChatLook.dotDelay
+            beat.repeatCount = .infinity
+            dot.add(beat, forKey: "hop")
+        }
+    }
+
+    /// It sinks a little and fades where the first words come in.
+    override func leave() {
+        guard window != nil, let layer else { return removeFromSuperview() }
+        CATransaction.begin()
+        CATransaction.setCompletionBlock { [weak self] in self?.removeFromSuperview() }
+        Self.fade(layer, from: 1, to: 0)
+        if !ReduceMotion.isOn {
+            let sink = CABasicAnimation(keyPath: "transform.translation.y")
+            (sink.fromValue, sink.toValue) = (0, down(ChatLook.dotsSink))
+            sink.duration = Design.Motion.fade
+            layer.add(sink, forKey: "sink")
+        }
+        CATransaction.commit()
+        layer.opacity = 0
+    }
+
+    override func height(width: CGFloat) -> CGFloat { ChatLook.dotsSize.height }
+
+    override func layout() {
+        super.layout()
+        let size = ChatLook.dotsSize, side = ChatLook.dot, step = side + ChatLook.dotGap
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        capsule.frame = NSRect(origin: .zero, size: size)
+        for (n, dot) in dots.enumerated() {
+            dot.frame = NSRect(x: (size.width - 3 * side - 2 * ChatLook.dotGap) / 2 + CGFloat(n) * step, y: (size.height - side) / 2, width: side, height: side)
+        }
+        CATransaction.commit()
+    }
+}
+
+/// A button with words in it: a suggestion, a tool to pick, Try Again.
+@MainActor
+final class ChatPill: NSView, PointerHovering {
+    private let label = NSTextField(labelWithString: "")
+    private let action: () -> Void
+    private var hovering = false { didSet { if hovering != oldValue { fill(animated: true) } } }
+    let title: String
+
+    init(_ title: String, action: @escaping () -> Void) {
+        self.title = title
+        self.action = action
+        super.init(frame: .zero)
+        wantsLayer = true
+        layer?.cornerRadius = ChatLook.pillHeight / 2
+        layer?.cornerCurve = .continuous
+        layer?.borderWidth = 1
+        label.stringValue = title
+        label.font = .systemFont(ofSize: Design.TypeSize.body)
+        label.lineBreakMode = .byTruncatingTail
+        addSubview(label)
+        fill(animated: false)
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    var width: CGFloat { ceil(label.intrinsicContentSize.width) + ChatLook.pillHeight }
+
+    private func fill(animated: Bool) {
+        let light = !NoteEditorView.dark, hover = Design.Ink.rowHover(light: light), line = Design.Ink.separator(light: light)
+        SidebarHoverFade.fill(NSColor(white: hover.white, alpha: hovering ? hover.alpha : 0).cgColor, on: layer, fade: animated ? .field : nil)
+        layer?.borderColor = NSColor(white: line.white, alpha: line.alpha).cgColor
+        label.textColor = hovering ? .labelColor : .secondaryLabelColor
+    }
+
+    override func layout() {
+        super.layout()
+        let height = label.intrinsicContentSize.height
+        label.frame = NSRect(x: ChatLook.pillHeight / 2, y: (bounds.height - height) / 2, width: max(0, bounds.width - ChatLook.pillHeight), height: height)
+    }
+
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        fill(animated: false)
+    }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        trackPointer()
+    }
+    var pointerHovered: Bool { hovering }
+    func pointerHoverChecked(_ inside: Bool) { hovering = inside }
+    override func mouseEntered(with event: NSEvent) { pointerHoverChecked(true) }
+    override func mouseExited(with event: NSEvent) { pointerHoverChecked(false) }
+    override func hitTest(_ point: NSPoint) -> NSView? { frame.contains(point) ? self : nil }
+    override func mouseDown(with event: NSEvent) {}
+    override func mouseUp(with event: NSEvent) { if bounds.contains(convert(event.locationInWindow, from: nil)) { action() } }
+
+    override func isAccessibilityElement() -> Bool { true }
+    override func accessibilityRole() -> NSAccessibility.Role? { .button }
+    override func accessibilityLabel() -> String? { title }
+    override func accessibilityPerformPress() -> Bool {
+        action()
+        return true
+    }
+}

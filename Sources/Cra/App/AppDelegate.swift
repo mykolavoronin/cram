@@ -92,6 +92,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     func bootstrapIfNeeded() {
         guard !bootstrapped else { return }
         bootstrapped = true
+        // Groups on cards, once (AppSettings.adoptGroupCards), before a window draws the sidebar. Scenarios written with
+        // the switch off keep it so (scripts/scenario.sh).
+        if ProcessInfo.processInfo.environment["CRA_TEST_KEEP_CARDS"] != "1", !store.settings.groupCardsAdopted {
+            _ = store.settings.adoptGroupCards()
+        }
+        // Dia's card beside a resting tab, the same way (AppSettings.adoptTabHoverCard).
+        if ProcessInfo.processInfo.environment["CRA_TEST_KEEP_CARDS"] != "1", !store.settings.tabHoverCardAdopted {
+            _ = store.settings.adoptTabHoverCard()
+        }
+        // The Add button takes Add Split View's place on the bar, which scenarios written before it read.
+        if ProcessInfo.processInfo.environment["CRA_TEST_KEEP_CARDS"] == "1" { store.settings.showAddButton = false }
         // An installed site's app opened on its own starts Cra with no Dock icon (#2334); main.swift set it so already.
         inDock = MenuBarMode.showsInDockAtLaunch(startedByAppLauncher: WebAppLaunch.startedByLauncher(arguments: CommandLine.arguments))
         NSApp.setActivationPolicy(inDock ? .regular : .accessory)
@@ -235,6 +246,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             GroupAutoColorService.shared.cancelAll()
         }
         TidyTabsService.shared.notifyMeUnavailable = { PageWatchService.shared.cancelAll() }
+        // Settings ▸ Max ▸ "Runs on": Apple Intelligence, or an installed AI command-line tool (MaxCLI).
+        let maxEngine = { (engine: MaxEngine) in
+            MaxCLI.shared.use(engine)
+            TidyTabsService.shared.refresh()
+        }
+        store.maxEngineChanged = maxEngine
+        maxEngine(store.settings.maxEngine)
         // Max ▸ Tidy Group Names: a ⌘-click link group named from its tabs (LinkGroupNames).
         store.linkGroupChanged = { [unowned self] in TidyGroupNamesService.shared.groupChanged($0, store: self.store) }
         store.tidyGroupNamesChanged = { enabled in if !enabled { TidyGroupNamesService.shared.cancelAll() } }
@@ -306,6 +324,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         if startOnNewTab { logWhatEndsTheNewTabStart() }
         // Before any page is made: an easel's tab opens its canvas.
         EaselBrowser.register()
+        NoteBrowser.register()
+        ChatBrowser.register()
         CaptureOverlay.easels = { EaselFiles.all().map { CaptureMenuLayout.Destination(id: $0.id, title: $0.title) } }
         CaptureEditors.make = { frame, image in CaptureEditorView(frame: frame, image: image) }
         EaselBrowser.registerServices(self)
@@ -2755,7 +2775,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         case "closeSplitPane", "separateFromSplit", "flipSplitOrientation", "expandSplitPane":
             return store.selectedTabID.flatMap { store.splitContaining($0) } != nil
         case "addSplitView", "addRightSplit", "addBottomSplit": return store.selectedTabID != nil
-        case "editTheme", "renameSpace", "deleteSpace", "nextSpace", "previousSpace", "manageSpaces", "changeProfile": return !main.isStandalone
+        case "editTheme", "spaceColor", "renameSpace", "deleteSpace", "nextSpace", "previousSpace", "manageSpaces", "changeProfile": return !main.isStandalone
         // A Blank Window has no favorites or pinned section to put a tab in (Arc).
         case "favoriteTab", "newFolder", "resetTab": return !main.isBlank
         case let id? where LiveFolderPluginStore.shared.entry(forCommand: id) != nil: return !main.isStandalone
@@ -3521,6 +3541,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             guard !main.isIncognito else { break }
             let easel = EaselFiles.create()
             _ = store.createTab(url: easel.url, title: easel.title, select: true, window: main.windowID)
+        case "newNote":
+            // An incognito window leaves nothing behind, and a note stays on the Mac.
+            guard !main.isIncognito else { break }
+            _ = store.createTab(url: Note.url(UUID()), title: Note.title(of: ""), select: true, window: main.windowID)
+        case ChatAsk.actionID: main.openChat()
         case SafariEngineCommand.id: main.runSafariEngineCommand()
         case ReplacePinCommand.id:
             // The tab in front's page becomes its pinned page, as the context menu's Replace Pinned URL with Current (#1537).
@@ -3532,6 +3557,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             _ = store.createTab(url: doc.url, select: true, window: main.windowID)
         // From the menu bar or the command bar the theme editor grows from its middle, not from where the click was.
         case "editTheme": if !main.isStandalone { main.showSpaceStyleEditor(space: store.focusedSpace, click: nil) }
+        case "spaceColor": if !main.isStandalone { main.showSpaceColorDial(space: store.focusedSpace) }
         case "renameSpace": if !main.isStandalone { main.showRenameSpaceDialog(space: store.focusedSpace) }
         case "changeProfile": if !main.isStandalone { main.showChangeProfileDialog(forSpace: store.focusedSpace.id) }
         case "deleteSpace": if !main.isStandalone { confirmDeleteSpace(store.focusedSpace) }

@@ -94,6 +94,8 @@ extension TidyTitlesService {
         guard store.settings.tidyTabTitles, modelAvailable(), requests[id] == nil,
               let item = store.item(id), item.title == nil, let tab = item.tab,
               !item.isEmptyTab, store.isPinned(id) else { return }
+        // An incognito tab's title goes to no AI tool.
+        if MaxCLI.shared.isOn, store.isIncognito(item: id) { return }
         let shown = TidyTitleRules.arc.tidy(item.displayTitle, url: tab.url)
         let title = item.displayTitle
         let url = tab.url

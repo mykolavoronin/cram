@@ -478,6 +478,12 @@ extension LittleWindowController {
             open(address ? SuggestionEngine.urlFromInput(typed) : commandBar.engine.searchURL(typed), address: address)
             return
         }
+        if s.id == ChatAsk.rowID {
+            app.useNormalWindow()
+            app.main.showWindow(nil)
+            app.main.newChatTab(asking: s.title)
+            return
+        }
         switch s.kind {
         case .switchToTab(let id):
             if !isIncognito { store.recordQuerySelection(query: query, url: s.url ?? "") }

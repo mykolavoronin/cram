@@ -1167,7 +1167,7 @@ final class CommandBarRowView: NSView {
         trailing.font = .systemFont(ofSize: CommandBarType.trailingSize, weight: NSFont.Weight(CommandBarType.trailingWeight))
         trailing.stringValue = isTab ? space?.title ?? L10n.tr("Switch to Tab") : spaceName == nil ? s.trailing ?? "" : ""
         // Arc's "Ask ChatGPT" row has the arrow tile too (#828).
-        let arrowed = isTab || s.id == "askChatGPT"
+        let arrowed = isTab || s.id == "askChatGPT" || s.id == ChatAsk.rowID
         arrowBox.isHidden = !arrowed
         arrow.isHidden = !arrowed
         trailing.textColor = selected ? ink : secondaryInk

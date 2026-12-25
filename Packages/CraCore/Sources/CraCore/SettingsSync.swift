@@ -380,6 +380,8 @@ public extension AppSettings {
         s.newTabButtonDefaultMigrated = true
         s.commandBarScopeMigrated = true
         s.splitStacksDefaultMigrated = true
+        s.groupCardsAdopted = false
+        s.tabHoverCardAdopted = false
         s.backgroundTabsBelowCurrentDefaultMigrated = true
         s.littleWindowOnOptionCommandClickDefaultMigrated = true
         s.warnBeforeQuittingDefaultMigrated = true
@@ -410,6 +412,8 @@ public extension AppSettings {
         s.newTabButtonDefaultMigrated = true
         s.commandBarScopeMigrated = true
         s.splitStacksDefaultMigrated = true
+        s.groupCardsAdopted = groupCardsAdopted
+        s.tabHoverCardAdopted = tabHoverCardAdopted
         s.backgroundTabsBelowCurrentDefaultMigrated = true
         s.littleWindowOnOptionCommandClickDefaultMigrated = true
         s.warnBeforeQuittingDefaultMigrated = true
