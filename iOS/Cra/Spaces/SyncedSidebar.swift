@@ -187,7 +187,7 @@ enum SyncedSidebar {
         mac = nil
         sheet = MobileSpacesSheet()
         lastRefresh = nil
-        keepSpacesForTheShareSheet(SidebarDocument())
+        keepSpacesForTheShareSheet(SidebarDocument(spaceOrder: [], spaces: [], items: []))
         NotificationCenter.default.post(name: changed, object: nil)
         readAhead()
     }
