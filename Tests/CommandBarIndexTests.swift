@@ -592,11 +592,13 @@ enum CommandBarIndexTests {
         let prompt = SavedPrompt(name: "Morning news", prompt: "Sum up the front page")
         SuggestionEngine.savedPrompts = { [prompt] }
         defer { SuggestionEngine.savedPrompts = { [] } }
-        let engine = SuggestionEngine(store: store, bindings: KeyBindingRegistry())
+        let bindings = KeyBindingRegistry()
+        let engine = SuggestionEngine(store: store, bindings: bindings)
         func ids(_ query: String) -> [String] { engine.suggestions(forActionsMatching: query, currentTabID: nil).items.map(\.id) }
         let id = "cmd:\(AutopilotCommand.id(prompt))"
         check(ids("morning").contains(id) && ids("run").contains(id), "a saved prompt is a command")
         check(ids("autopilot").first == "cmd:\(AutopilotCommand.start)", "after Autopilot's own")
+        withExtendedLifetime(bindings) {}
     }
 
     // promise: #2590
