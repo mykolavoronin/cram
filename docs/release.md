@@ -1,5 +1,7 @@
 # Releasing Cra
 
+Cram releases from its own repository with its own update key: read [cram-releases.md](cram-releases.md) first.
+
 Goal: a build that installs like any other Mac app. Download the DMG, drag Cra to
 Applications, open it. No right-click, no warnings. That needs three things on top of
 the plain build: a Developer ID signature with the hardened runtime, Apple's

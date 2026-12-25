@@ -3,10 +3,11 @@
 # for a full update. Keep downloads and extracted apps outside the publish directory.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+source scripts/release-config.sh
 DIR="$1"
 SUFFIX="$2"
 FEED="appcast$(echo "$SUFFIX" | tr '[:upper:]' '[:lower:]').xml"
-ROOT=https://github.com/crabrowser/cra/releases
+ROOT="https://github.com/$CRA_REPO/releases"
 # Feeds published before the repo moved to the crabrowser org name its old owner (GitHub redirects the download).
 OLD_ROOT=https://github.com/VictorKildahl/cra/releases
 SIGN=vendor/sparkle/bin/sign_update
@@ -28,7 +29,7 @@ fetch_base() {
   if [ -n "${SPARKLE_PRIVATE_KEY:-}" ]; then
     printf '%s' "$SPARKLE_PRIVATE_KEY" | "$SIGN" --verify --ed-key-file - "$archive" "$sig" >&2 || return 1
   else
-    "$SIGN" --verify --account cra "$archive" "$sig" >&2 || return 1
+    "$SIGN" --verify --account "$CRA_SPARKLE_ACCOUNT" "$archive" "$sig" >&2 || return 1
   fi
   ditto -x -k "$archive" "$dest" || return 1
   [ "$(scripts/asset-suffix.sh "$dest/Cra.app" || echo invalid)" = "$SUFFIX" ] || return 1
