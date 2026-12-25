@@ -215,25 +215,26 @@ extension MainWindowController {
     }
 
     /// Autopilot…: the page to write a task on, beside the page it is about. Off, or without a tool, Settings ▸ Max shows what is missing.
-    func showAutopilot() {
+    func showAutopilot(inNewTab: Bool = false) {
         guard !isIncognito else { return NSSound.beep() }
-        openStartPage(RepeatTab.newTask, title: RepeatTab.newTaskTitle)
+        openStartPage(RepeatTab.newTask, title: RepeatTab.newTaskTitle, inNewTab: inNewTab)
     }
 
     /// New Repeating Task…: the page to write one on.
-    func scheduleAutopilot() {
+    func scheduleAutopilot(inNewTab: Bool = false) {
         // An incognito window takes no such tab: a schedule is written in the list's window there.
         guard !isIncognito else {
             guard AutopilotService.shared.isReady else { return app.showAutopilotSettings() }
             return AutopilotWindow.shared.edit(AutopilotScheduleDraft())
         }
-        openStartPage(RepeatTab.newRepeat, title: RepeatTab.newRepeatTitle)
+        openStartPage(RepeatTab.newRepeat, title: RepeatTab.newRepeatTitle, inNewTab: inNewTab)
     }
 
-    /// Beside the page in front, as a chat opens (openChat); in its place on an empty tab; else in a tab of its own.
-    private func openStartPage(_ url: String, title: String) {
+    /// Beside the page in front, as a chat opens (openChat); in its place on an empty tab; else, or `inNewTab`, in a tab
+    /// of its own.
+    private func openStartPage(_ url: String, title: String, inNewTab: Bool) {
         guard AutopilotService.shared.isReady else { return app.showAutopilotSettings() }
-        guard let current = selectedTabID, let item = store.item(current) else {
+        guard !inNewTab, let current = selectedTabID, let item = store.item(current) else {
             _ = store.createTab(url: url, title: title, select: true, window: windowID)
             return refresh()
         }

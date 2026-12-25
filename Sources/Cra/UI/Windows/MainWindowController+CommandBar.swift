@@ -88,6 +88,8 @@ extension MainWindowController {
         commandBar.focusedSpaceID = focusedSpaceID
         commandBar.quietUntilTyped = commandBarOnHome
         shownUnderCommandBar = shownNow
+        setNewTabTiles(newTab: effectiveMode == .newTab && !fillingEmptyPane && group == nil,
+                       centred: commandBarAnchor == nil && !commandBarOnHome, in: window)
         commandBar.open(mode: effectiveMode, prefill: prefill, group: group)
         // Arc draws the New Tab row as the active one while the bar makes a new tab; the
         // sidebar scrolls to it (SpaceListView.revealActiveRow). A group's new tab goes elsewhere.
@@ -127,11 +129,44 @@ extension MainWindowController {
         observeCommandBar()
     }
 
+    /// The tiles at the foot of the bar about to open (CraCore NewTabTiles), and what a click on one opens.
+    private func setNewTabTiles(newTab: Bool, centred: Bool, in window: NSWindow) {
+        let frame = window.frame, settings = store.settings
+        let top = CommandBarPlacement.top(windowMinY: Double(frame.minY), windowHeight: Double(frame.height))
+        let fits = NewTabTiles.fits(addButton: settings.showAddButton, newTab: newTab, centred: centred,
+                                    room: top - Double(frame.minY), bar: Double(CommandBarView.height(forRows: 5)))
+        commandBar.tiles = fits ? NewTabTiles.tiles(hidden: settings.addMenuHidden, incognito: isIncognito,
+                                                    hasAction: { KeyBindingRegistry.shared.action($0) != nil }) : []
+        commandBar.tileAccent = focusedSpace.theme.accentSource(systemDark: SystemAppearance.shared.isDark)
+        commandBar.onTile = { [weak self] in self?.openNewTabTile($0) }
+    }
+
+    /// Each opens as the new tab the bar was asked for, not beside the page as Add's do.
+    private func openNewTabTile(_ item: AddPaneMenu.Item) {
+        commandBar.close()
+        switch item {
+        case .chat: newChatTab()
+        case .newNote: sidebarActions.performAction("newNote")
+        case .newEasel: sidebarActions.performAction("newEasel")
+        case .schedule: scheduleAutopilot(inNewTab: true)
+        case .autopilot: showAutopilot(inNewTab: true)
+        case .page, .note, .tab: break
+        }
+    }
+
+    /// Scenarios: the open bar's tiles ("list"), or the one with that title pressed.
+    func debugNewTabTile(_ step: String) -> String {
+        guard commandBar.isOpen, !commandBarOnHome else { return "closed" }
+        commandHost.applyBeforeShowing()
+        return step == "list" ? commandHost.debugTiles : commandHost.debugPressTile(step) ? "pressed" : "no tile"
+    }
+
     private func observeCommandBar() {
         guard !commandObserving else { return }
         commandObserving = true
         withObservationTracking {
             _ = commandBar.rowPlaces
+            _ = commandBar.tilesShown
             _ = commandBar.isOpen
         } onChange: { [weak self] in
             Task { @MainActor in
@@ -164,7 +199,7 @@ extension MainWindowController {
             commandPanel.setFrame(NSRect(x: box.minX, y: box.maxY - h, width: box.width, height: h), display: true)
             return
         }
-        let h = CommandBarView.height(forRows: commandBar.rowPlaces)
+        let h = CommandBarView.height(forRows: commandBar.rowPlaces) + (commandBar.tilesShown ? NewTabTiles.height : 0)
         let w = commandBar.panelWidth
         let wf = window.frame
         // The field stays put and rows hang below it, its top where Arc's is (CraCore CommandBarPlacement, #2006),

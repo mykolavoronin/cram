@@ -133,6 +133,8 @@ extension AppDelegate {
         }
         // addMenu=open|<row's title>: the bar's Add button pressed, or a row of its open menu; cra.log says the rows.
         if let step = dict["addMenu"] { CraLog.note("add menu \(step): \(main.debugAddMenu(step))"); return true }
+        // newTabTile=list|<title>: the tiles at the foot of ⌘T's bar, or one of them pressed.
+        if let step = dict["newTabTile"] { CraLog.note("new tab tile \(step): \(main.debugNewTabTile(step))"); return true }
         // panePicture=minimize|restore|read&as=<label>: the open pane shrunk, the last shrunk one brought back, or neither;
         // cra.log says the panes on screen and the pictures beside Add.
         if let step = dict["panePicture"] {
