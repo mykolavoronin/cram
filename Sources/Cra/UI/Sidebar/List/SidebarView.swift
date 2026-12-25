@@ -2583,6 +2583,7 @@ final class SpaceDockView: NSView {
             }()
             c.show(icon: s.icon, title: s.title, tinted: s.tintsIconImage)
         }
+        tintCells()
         // The spaces an agent works in wear its face, its tip naming the agents and how many of the space's tabs.
         let withAgents = MCPAgentPresence.spacesWithAgents(agentTabs, spaceOf: { store.spaceID(ofItem: $0) })
         for s in spaces {
@@ -2594,6 +2595,24 @@ final class SpaceDockView: NSView {
         order = ids
         refreshCells()
         needsLayout = true
+    }
+
+    /// Each icon in its space's own colour, as it reads over the open space's sidebar (SpaceIconTone).
+    private func tintCells() {
+        guard let open = focused.flatMap({ store.space($0) }) ?? store.orderedSpaces.first else { return }
+        let ground = focused == Self.pendingID ? ui.spaceCreation?.theme ?? open.theme : ui.shownTheme(of: open)
+        for (id, c) in cells {
+            let theme = id == Self.pendingID ? ui.spaceCreation?.theme : store.space(id)?.theme
+            c.tone = theme.flatMap { NSColor(spaceIcon: $0, over: ground, lightInk: colors.isDark) }
+        }
+    }
+
+    /// `cra://debug?spaceDockColors=`: the colour each icon is drawn in, "ink" for the sidebar's own.
+    var debugColors: String {
+        order.map { id -> String in
+            guard let tone = cells[id]?.tone else { return "ink" }
+            return RGB(tone.redComponent, tone.greenComponent, tone.blueComponent).hex
+        }.joined(separator: " ")
     }
 
     /// What each cell draws and how wide, and whether the Library and "+" buttons show, for a scenario.
@@ -2655,6 +2674,7 @@ final class SpaceDockView: NSView {
             if committed.id != focused, order.contains(committed.id) {
                 focused = committed.id
                 colors = SidebarColors(ui.shownPalette(of: committed))
+                tintCells()
                 refreshCells(settleSwipe: true)
                 needsLayout = true
                 return
@@ -2769,6 +2789,10 @@ final class SpaceDockView: NSView {
         // pointer, 0 when a pass put it back (#1764, macOS 27 lays the dock out after every drag step).
         let off = dock.reorder.flatMap { r in dock.cells[r.id].map { Int(($0.frame.minX - dock.cellXs[r.from]).rounded()) } } ?? 0
         return "held cell \(i), in front \(front), re-added \(dock.frontMoves - moves) times in 3 layout passes, \(off) pt from its place"
+    }
+
+    static func debugColors(ui: SidebarUIState) -> String? {
+        all.allObjects.first { $0.ui === ui && $0.window != nil }.map(\.debugColors)
     }
 
     /// The dock's ink and any settle's starting opacity, in dock order, for scenarios.
@@ -3027,6 +3051,15 @@ final class SpaceCellView: NSView, ArcTooltipTarget {
     private let symbol = NSImageView()
     private var symbolName: String?
     private var symbolShape = SpaceIconShape.arc
+    /// The space's own colour for its symbol or tinted picture (SpaceIconTone); nil draws them in the ink.
+    var tone: NSColor?
+    private var dimmed: (opacity: CGFloat, saturation: CGFloat) {
+        switch mark {
+        case .symbol: return SpaceDock.dimmed(coloured: tone != nil)
+        case .image: return SpaceDock.dimmed(coloured: tone != nil && pictureTinted)
+        default: return SpaceDock.dimmed(coloured: false)
+        }
+    }
     /// A picture the user chose (Space.iconImage) in the emoji's place. It sits in `emojiHolder`, so
     /// it gets the same dimming and desaturation as an emoji while the cell isn't lit, and shows in
     /// its own colours while it is.
@@ -3148,9 +3181,9 @@ final class SpaceCellView: NSView, ArcTooltipTarget {
         }
         emojiHolder.isHidden = { if case .dot = mark { return true } else { return false } }()
         dot.isHidden = !emojiHolder.isHidden
-        symbol.contentTintColor = colors.textPrimary
+        symbol.contentTintColor = tone ?? colors.textPrimary
         // A tinted picture takes the symbol's ink (Space.iconImageTinted).
-        picture.contentTintColor = colors.textPrimary
+        picture.contentTintColor = tone ?? colors.textPrimary
         let fade: SidebarHoverFade? = animated && !squeezed && window != nil && swipeInk == nil && !ReduceMotion.isOn ? .space : nil
         refreshInk(fade: fade)
         // Arc fills a hovered cell only when the dock has room; a squeezed one shows the icon instead.
@@ -3179,7 +3212,8 @@ final class SpaceCellView: NSView, ArcTooltipTarget {
                 .withAlphaComponent(dim + (full - dim) * ink).cgColor
             SidebarHoverFade.fill(fill, on: dot, fade: fade)
         } else {
-            let opacity = 0.45 + 0.55 * ink
+            let dimmed = dimmed
+            let opacity = dimmed.opacity + (1 - dimmed.opacity) * ink
             // A queued refresh with the same destination lets the hover or swipe finish.
             if !immediate, emojiHolder.alphaValue == opacity,
                layer?.animation(forKey: Self.inkSettleKey) != nil || layer?.animation(forKey: SidebarHoverFade.key) != nil { return }
@@ -3194,16 +3228,17 @@ final class SpaceCellView: NSView, ArcTooltipTarget {
             layer?.removeAnimation(forKey: SidebarHoverFade.key)
             emojiHolder.alphaValue = opacity
             let filter = ink == 1 && settle == nil && hoverFade == nil ? nil
-                : CIFilter(name: "CIColorControls", parameters: [kCIInputSaturationKey: 0.2 + 0.8 * ink])
+                : CIFilter(name: "CIColorControls", parameters: [kCIInputSaturationKey: dimmed.saturation + (1 - dimmed.saturation) * ink])
             filter?.name = Self.inkFilterName
             layer?.filters = filter.map { [$0] }
             if let layer, let settle {
                 settleInk(on: layer, by: settle.delta, velocity: settle.velocity)
             } else if let layer, let hoverFade {
-                let shownInk = min(1, max(0, (shown - 0.45) / 0.55))
+                let shownInk = min(1, max(0, (shown - dimmed.opacity) / (1 - dimmed.opacity)))
                 let alpha = hoverFade.animation("opacity", from: shown, to: opacity)
                 let saturation = hoverFade.animation("filters.\(Self.inkFilterName).\(kCIInputSaturationKey)",
-                                                     from: 0.2 + 0.8 * shownInk, to: 0.2 + 0.8 * ink)
+                                                     from: dimmed.saturation + (1 - dimmed.saturation) * shownInk,
+                                                     to: dimmed.saturation + (1 - dimmed.saturation) * ink)
                 animateInk(alpha, saturation: saturation, on: layer, key: SidebarHoverFade.key)
             }
             if disablesActions { CATransaction.commit() }
@@ -3211,9 +3246,9 @@ final class SpaceCellView: NSView, ArcTooltipTarget {
     }
 
     private func settleInk(on layer: CALayer, by delta: CGFloat, velocity: Double) {
-        let opacity = SpacePagerView.settleSpring(from: 0.55 * delta, velocity: velocity)
+        let opacity = SpacePagerView.settleSpring(from: (1 - dimmed.opacity) * delta, velocity: velocity)
         opacity.keyPath = "opacity"
-        let saturation = SpacePagerView.settleSpring(from: 0.8 * delta, velocity: velocity)
+        let saturation = SpacePagerView.settleSpring(from: (1 - dimmed.saturation) * delta, velocity: velocity)
         saturation.keyPath = "filters.\(Self.inkFilterName).\(kCIInputSaturationKey)"
         animateInk(opacity, saturation: saturation, on: layer, key: Self.inkSettleKey)
     }
