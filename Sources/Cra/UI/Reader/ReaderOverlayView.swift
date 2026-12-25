@@ -380,12 +380,10 @@ final class ReaderChromeButton: NSView {
         fade.timingFunction = CAMediaTimingFunction(name: .easeOut)
         layer.add(fade, forKey: "slideFade")
         if !ReduceMotion.isOn {
-            let settle = Design.Motion.settle
-            let move = CASpringAnimation(perceptualDuration: settle.response, bounce: 1 - settle.damping)
-            move.keyPath = "transform.translation.x"
+            let move = CASpringAnimation(keyPath: "transform.translation.x", spring: Design.Motion.settle)
             move.fromValue = from.x
             move.toValue = shows ? 0 : 16
-            move.duration = shows ? move.settlingDuration : Design.Motion.fade
+            if !shows { move.duration = Design.Motion.fade }
             layer.add(move, forKey: "slide")
         }
         CATransaction.commit()
