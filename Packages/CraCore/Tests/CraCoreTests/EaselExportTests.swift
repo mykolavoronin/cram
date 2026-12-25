@@ -27,4 +27,27 @@ struct EaselExportTests {
         #expect(!page.contains("<b>"))
         #expect(!page.contains("http") && !page.contains("<script"))
     }
+
+    #if os(macOS)
+    /// A picture with a Mac attribute, as one saved from the web has, brings no "._" file into the zip.
+    @Test func theZipHoldsNoHiddenMacFiles() throws {
+        let fm = FileManager.default
+        let place = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let folder = place.appendingPathComponent("Easels", isDirectory: true), zip = place.appendingPathComponent("made.zip")
+        try fm.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: place) }
+        let picture = folder.appendingPathComponent("Trip.png")
+        try Data("picture".utf8).write(to: picture)
+        try #require(setxattr(picture.path, "com.example.from", "web", 3, 0, 0) == 0)
+        let ditto = Process()
+        ditto.executableURL = URL(fileURLWithPath: "/usr/bin/ditto")
+        ditto.arguments = EaselExport.zipArguments(folder: folder, to: zip)
+        try ditto.run()
+        ditto.waitUntilExit()
+        #expect(ditto.terminationStatus == 0)
+        let made = try Data(contentsOf: zip)
+        #expect(made.range(of: Data("Easels/Trip.png".utf8)) != nil)
+        #expect(made.range(of: Data("._Trip.png".utf8)) == nil)
+    }
+    #endif
 }
