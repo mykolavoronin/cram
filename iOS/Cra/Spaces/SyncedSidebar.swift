@@ -197,7 +197,7 @@ enum SyncedSidebar {
     /// Asks the zone in the background, at most every 30 seconds: search and the tab row both check for Spaces as they open.
     private static func refreshSoon() {
         let now = Date()
-        if let last = lastRefresh, now.timeIntervalSince(last) < 30, now >= last { return }
+        if let last = lastRefresh, now.timeIntervalSince(last) < 30, now.isAtOrAfter(last) { return }
         lastRefresh = now
         CloudZone.refresh { changed in
             guard changed else { return }

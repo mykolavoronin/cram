@@ -53,7 +53,7 @@ public struct SyncLedger<Value: Codable & Equatable>: Equatable {
     }
 
     static func later(_ date: Date, than old: Date?) -> Date {
-        guard let old, date <= old else { return date }
+        guard let old, date.isAtOrBefore(old) else { return date }
         return old.addingTimeInterval(0.001)
     }
 
