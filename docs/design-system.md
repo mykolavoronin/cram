@@ -113,17 +113,19 @@ Elena, 25 Dec 2026: one look for everything, printing and notifications included
   engine and behind More Options…. Scenario `print-window`. A page's own Print button (`window.print()`) still opens
   Chromium's print preview.
 - **Questions and small forms** are `AppDialog` or a `DialogPanel` card with `.environment(\.dialogPalette, .app)`, light in
-  Light and dark in Dark. No `NSAlert` in new code; one that is left (`WebKitBrowser`, the engine's page alerts) changes with
-  the engine's.
+  Light and dark in Dark. No `NSAlert` in new code; one that is left (`WebKitBrowser`, the engine's page alerts) stays: a page's alert looks the same in both engines.
 - **Notification banners stay macOS's.** Only macOS's reach Notification Center and the lock screen and keep quiet in Focus,
   and an app can't know that Focus is on. Cram's own cards are for what happens while Cram is in front.
 - **Also macOS's on purpose:** the open and save panels (they see folders Cram may not), the share list, the certificate
   sheet, the screen sharing picker (macOS vouches for what is shared), the verification code sheet (Messages fills it), the
   colour picker, and right-click and dropdown menus.
 
-What Chromium draws outside a page can't be reached this way and needs an engine patch: the autofill lists, the date and
-time pickers, the PDF viewer, print preview, the USB, HID, serial and Bluetooth choosers, the Cast dialog, "Sign in with"
-(FedCM), the payment sheet, the security key dialog, the HTTP sign-in dialog and "Page Unresponsive".
+Chromium itself is not changed for looks (Elena, 25 Dec 2026): Cram stays on the ready-made engine, so security updates
+arrive without a build or patches of its own. What Chromium draws outside a page (the lists of saved addresses, cards and
+passwords, the USB, HID, serial and Bluetooth choosers, Cast, "Sign in with", payment, passkeys, the HTTP sign-in, "Page
+Unresponsive") takes the space's colour through Chromium's own colour preference (`ChromiumTheme`), and keeps its shape.
+Out of reach that way, and left as Chromium's: the print preview behind a page's own Print button, the PDF viewer, the date
+and time pickers.
 
 ## Known inconsistencies (audit, 21 Dec 2026)
 

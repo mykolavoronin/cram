@@ -28,6 +28,7 @@ The first Cram. It is built on Cra, with its spaces, pinned tabs, favorites, com
 - Windows, tabs and the sidebar share one calm look, with rounder corners and softer shadows, and the sidebar opens, closes and takes drops in one smooth motion.
 - Settings, extensions, history and error pages match Cram, in your space's color.
 - Questions and small forms, from a new profile to a Boost's name, share one card that follows Light and Dark.
+- Sign-in boxes, saved address lists and other windows that Chromium draws take your space's color.
 - Help ▸ Release Notes shows what each version brought, inside Cram.
 - Spaces have drawn icons in their own color instead of emoji.
 - New tabs offer a chat, a note, a repeating task or a task before you type.
