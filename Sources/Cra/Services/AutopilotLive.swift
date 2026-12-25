@@ -20,6 +20,7 @@ extension AutopilotService {
             enabled: { (NSApp.delegate as? AppDelegate)?.store.settings.autopilot == true },
             obstacle: { TidyTabsService.fakeModel || MaxCLI.shared.isOn && MaxCLI.shared.isReady ? nil : .noTool },
             toolProblem: { MaxMasterSwitch.problem(MaxCLI.shared.engine, $0 as? MaxCLIError) ?? "" })
+        pages.opened = { run, tab in (NSApp.delegate as? AppDelegate)?.seat(tab, of: run) }
         pages.stop = { [weak service] in service?.stop($0) }
         return service
     }()
@@ -74,7 +75,39 @@ extension AppDelegate {
     /// Whether the person is in Cram, looking at a browser window.
     private var isLookedAt: Bool { NSApp.isActive && main?.window?.isVisible == true }
 
+    /// The window and tab with the chat `run` was given in.
+    private func chat(of run: UUID) -> (window: MainWindowController, tab: UUID)? {
+        guard let session = ChatFiles.session(of: run) else { return nil }
+        let url = Chat.url(session.chat.id)
+        guard let tab = store.allTabs().first(where: { $0.tab?.url == url })?.id else { return nil }
+        let windows = mainWindows.filter { !$0.isIncognito }
+        return (windows.first { $0.shows(tab) } ?? main).map { ($0, tab) }
+    }
+
+    /// The run in its chat, or in the list when it has none.
+    func showRun(_ run: UUID) {
+        guard let (window, tab) = chat(of: run), let space = store.spaceID(ofItem: tab) else { return AutopilotWindow.shared.show(run: run) }
+        window.window?.makeKeyAndOrderFront(nil)
+        store.selectTab(tab, in: space, window: window.windowID)
+        window.refresh()
+    }
+
+    /// The first page of a task given in a chat that has a tab to itself stands beside that chat.
+    func seat(_ tab: UUID, of run: UUID) {
+        guard let (window, chat) = chat(of: run), store.splitContaining(chat) == nil, store.splitContaining(tab) == nil,
+              let space = store.spaceID(ofItem: chat), space == store.spaceID(ofItem: tab), !store.isPinned(chat) else { return }
+        guard let split = store.createSplit(with: [tab, chat]) else { return }
+        store.setSplitWidthFactors(split.id, [tab: 1 - ChatLook.paneShare, chat: ChatLook.paneShare])
+        window.refresh()
+    }
+
     private func show(_ ask: AutopilotAsk) {
+        // Its chat asks: on screen nothing else does, and from another tab a toast leads there.
+        if let (window, tab) = chat(of: ask.run) {
+            if !NSApp.isActive { PageWatchNotifier.postAutopilot(run: ask.run, title: ask.title, body: ask.detail) }
+            if isLookedAt, !window.shows(tab) { main.showToast(ask.title) { [weak self] in self?.showRun(ask.run) } }
+            return
+        }
         if !ask.isInteractive || !NSApp.isActive {
             PageWatchNotifier.postAutopilot(run: ask.run, title: ask.title, body: ask.detail)
         }
@@ -98,12 +131,14 @@ extension AppDelegate {
             PageWatchNotifier.postAutopilot(run: run.id, title: run.title, body: said)
         }
         guard isLookedAt else { return }
+        // Its chat says how it ended.
+        if let (window, tab) = chat(of: run.id), window.shows(tab) { return AutopilotService.shared.read(run.id) }
         // They saw it end: no dot for it afterwards.
         if interactive, let tab = AutopilotService.shared.tab(of: run.id), main.selectedTabID == tab { AutopilotService.shared.read(run.id) }
         if run.outcome == .stopped {
             if interactive { main.showToast(L10n.tr("Autopilot stopped")) }
         } else {
-            main.showToast("\(run.title): \(said)") { AutopilotWindow.shared.show(run: run.id) }
+            main.showToast("\(run.title): \(said)") { [weak self] in self?.showRun(run.id) }
         }
     }
 
@@ -165,6 +200,11 @@ extension PageWatchNotifier {
 }
 
 extension MainWindowController {
+    /// Whether `tab` is on screen here, alone or in a pane.
+    func shows(_ tab: UUID) -> Bool {
+        window?.isVisible == true && selectedTabID.map { $0 == tab || store.paneTabIDs(for: $0).contains(tab) } == true
+    }
+
     /// The tab in front as a task's start: nil fields without a web page there.
     private var autopilotStart: (tab: UUID?, url: String?) {
         guard let id = selectedTabID, let url = store.item(id)?.tab?.url, AutopilotPolicy.canStart(on: url) else { return (nil, nil) }
@@ -202,15 +242,19 @@ extension MainWindowController {
             (browsers.runtime(for: open)?.browser as? RepeatBrowser)?.startView?.focus()
             return
         }
-        if panes.count < store.splitPaneLimit,
-           store.addEmptyPane(nextTo: current, placement: .end, url: url, title: title, window: windowID) != nil {
-            if panes.count == 1, let split = store.splitContaining(current), split.children.count == 2 {
-                store.setSplitWidthFactors(split.id, [split.children[0]: 1 - ChatLook.paneShare, split.children[1]: ChatLook.paneShare])
-            }
-        } else {
-            _ = store.createTab(url: url, title: title, select: true, window: windowID)
-        }
+        if !addSidePane(url, title: title, nextTo: current) { _ = store.createTab(url: url, title: title, select: true, window: windowID) }
         refresh()
+    }
+
+    /// A pane at the end of `tab`'s, as narrow as a chat when it is the second. False when there is no room.
+    private func addSidePane(_ url: String, title: String, nextTo tab: UUID) -> Bool {
+        let panes = store.paneTabIDs(for: tab)
+        guard panes.count < store.splitPaneLimit,
+              store.addEmptyPane(nextTo: tab, placement: .end, url: url, title: title, window: windowID) != nil else { return false }
+        if panes.count == 1, let split = store.splitContaining(tab), split.children.count == 2 {
+            store.setSplitWidthFactors(split.id, [split.children[0]: 1 - ChatLook.paneShare, split.children[1]: ChatLook.paneShare])
+        }
+        return true
     }
 
     /// The new task's or new repeating task's page on screen, the focused one first.
@@ -234,13 +278,49 @@ extension MainWindowController {
         return nil
     }
 
-    /// The new task's page did its job: the task runs in the page beside it, or in a tab of its own, and the page goes.
+    /// The new task's page did its job: the task runs in the page beside it, or in one it opens, and its chat takes the page's place.
     func startTask(_ task: String, from view: AutopilotStartView) {
         let page = pageBeside(view), own = tab(showing: view)
-        guard run(autopilotTask: task, title: "", start: (page?.tab, page?.url)) else { return }
-        if let own { store.archiveTab(own, reason: .manual) }
-        if let page { store.selectTab(page.tab, window: windowID) }
+        guard let id = run(autopilotTask: task, title: "", start: (page?.tab, page?.url)) else { return }
+        openChat(on: task, run: id, page: page?.tab, inPlaceOf: own, from: view.fieldOnScreen)
+    }
+
+    /// The chat a task is given in: the one its page has, or a new one. `own` is a tab it may take over.
+    private func openChat(on task: String, run id: UUID, page: UUID?, inPlaceOf own: UUID?, from: NSRect?) {
+        func chat(in tab: UUID) -> UUID? { store.item(tab)?.tab.flatMap { Chat.id(fromURL: $0.url) } }
+        let open = page.flatMap { store.paneTabIDs(for: $0).first { chat(in: $0) != nil } }
+        let known = (open.flatMap(chat(in:)) ?? page.flatMap(ChatFiles.chat(beside:))).map(ChatFiles.session)
+        let isFree = known?.isAnswering == false
+        let session = isFree ? known! : ChatFiles.session(UUID())
+        if let page { session.belongs(to: page) }
+        session.work(on: task, run: id)
+        if isFree, let open {
+            if let own { store.archiveTab(own, reason: .manual) }
+            store.selectTab(open, window: windowID)
+            return refresh()
+        }
+        session.flight = from
+        let url = Chat.url(session.chat.id)
+        if let own {
+            if selectedTabID != own { store.selectTab(own, window: windowID) }
+            return loadInSelectedTab(url)
+        }
+        if let page { _ = addSidePane(url, title: session.chat.title, nextTo: page) } else {
+            _ = store.createTab(url: url, title: session.chat.title, select: true, window: windowID)
+        }
         refresh()
+    }
+
+    /// Try Again on a task: once more in the same chat, on the page it was about if that is on screen.
+    func repeatTask(_ task: String, in session: ChatSession) {
+        guard !session.isAnswering else { return }
+        guard AutopilotService.shared.isReady else { return app.showAutopilotSettings() }
+        let page = session.chat.tab.flatMap { tab -> (UUID?, String?)? in
+            guard shows(tab), let url = store.item(tab)?.tab?.url, AutopilotPolicy.canStart(on: url) else { return nil }
+            return (tab, url)
+        }
+        guard let id = run(autopilotTask: task, title: "", start: page ?? (nil, nil)) else { return }
+        session.work(on: task, run: id)
     }
 
     func startRepeating(_ schedule: AutopilotSchedule, from view: AutopilotStartView) {
@@ -255,14 +335,18 @@ extension MainWindowController {
     func runSavedPrompt(_ id: UUID) {
         guard !isIncognito, let prompt = AutopilotService.shared.library.prompts.first(where: { $0.id == id }) else { return NSSound.beep() }
         guard AutopilotService.shared.isReady else { return app.showAutopilotSettings() }
-        run(autopilotTask: prompt.prompt, title: prompt.name, start: autopilotStart)
+        let start = autopilotStart, from = commandBarFieldOnScreen
+        guard let id = run(autopilotTask: prompt.prompt, title: prompt.name, start: start) else { return }
+        let blank = selectedTabID.flatMap { store.item($0)?.isEmptyTab == true ? $0 : nil }
+        openChat(on: prompt.prompt, run: id, page: start.tab, inPlaceOf: blank, from: from)
     }
 
-    @discardableResult
-    private func run(autopilotTask task: String, title: String, start: (tab: UUID?, url: String?)) -> Bool {
+    private func run(autopilotTask task: String, title: String, start: (tab: UUID?, url: String?)) -> UUID? {
         PageWatchNotifier.shared.requestPermissionIfNeeded()
-        guard AutopilotService.shared.start(task: task, title: title, tab: start.tab, url: start.url, space: focusedSpaceID) == nil else { return true }
-        showToast(L10n.tr("Autopilot is still working on another task")) { AutopilotWindow.shared.show() }
-        return false
+        if let id = AutopilotService.shared.start(task: task, title: title, tab: start.tab, url: start.url, space: focusedSpaceID) { return id }
+        showToast(L10n.tr("Autopilot is still working on another task")) { [weak self] in
+            if let id = AutopilotService.shared.interactiveRun { self?.app.showRun(id) }
+        }
+        return nil
     }
 }

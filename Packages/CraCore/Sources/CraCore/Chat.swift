@@ -24,10 +24,15 @@ public struct Chat: Codable, Equatable, Identifiable, Sendable {
         public var pages: [String]
         /// When a question was asked.
         public var date: Date?
+        /// A question that is an Autopilot task: its run (AutopilotRun).
+        public var run: UUID?
+        /// What Autopilot did for this answer, under "Worked for".
+        public var steps: [AutopilotRun.Step]
 
         public init(id: UUID = UUID(), _ role: MaxChat.Message.Role, _ text: String, seconds: Double? = nil, stopped: Bool = false,
-                    pages: [String] = [], date: Date? = nil) {
+                    pages: [String] = [], date: Date? = nil, run: UUID? = nil, steps: [AutopilotRun.Step] = []) {
             (self.id, self.role, self.text, self.seconds, self.stopped, self.pages, self.date) = (id, role, text, seconds, stopped, pages, date)
+            (self.run, self.steps) = (run, steps)
         }
 
         public init(from decoder: Decoder) throws {
@@ -39,6 +44,8 @@ public struct Chat: Codable, Equatable, Identifiable, Sendable {
             stopped = try c.decodeIfPresent(Bool.self, forKey: .stopped) ?? false
             pages = try c.decodeIfPresent([String].self, forKey: .pages) ?? []
             date = try c.decodeIfPresent(Date.self, forKey: .date)
+            run = try? c.decodeIfPresent(UUID.self, forKey: .run)
+            steps = (try? c.decodeIfPresent([AutopilotRun.Step].self, forKey: .steps)) ?? []
         }
     }
 
@@ -110,6 +117,26 @@ public struct Chat: Codable, Equatable, Identifiable, Sendable {
         turns.append(Turn(.answer, answer, seconds: seconds, stopped: stopped))
     }
 
+    /// The task the chat waits for: its run, until `report` says how that ended.
+    public var openRun: UUID? { turns.last?.role == .person ? turns.last?.run : nil }
+
+    /// An Autopilot task is given in this chat. One before it that never got its end makes room.
+    public mutating func give(_ task: String, run: UUID, at date: Date) {
+        if openRun != nil { turns.removeLast() }
+        turns.append(Turn(.person, task.trimmingCharacters(in: .whitespacesAndNewlines), date: date, run: run))
+    }
+
+    /// The task ended: what it found, or why it found nothing, with its steps. False when this chat doesn't wait for `run`.
+    @discardableResult
+    public mutating func report(_ run: AutopilotRun) -> Bool {
+        guard let outcome = run.outcome, openRun == run.id else { return false }
+        let why = outcome == .done || outcome == .stopped ? nil : run.problem.map(AutopilotWords.problem) ?? AutopilotWords.outcome(outcome)
+        let said = outcome == .done && run.answer.isEmpty ? AutopilotWords.outcome(outcome) : run.answer
+        turns.append(Turn(.answer, [why, said].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: "\n\n"),
+                          seconds: run.worked, stopped: outcome == .stopped, steps: run.steps))
+        return true
+    }
+
     /// Takes the last answer back, for Try Again.
     public mutating func dropLastAnswer() {
         if turns.last?.role == .answer { turns.removeLast() }
@@ -119,6 +146,7 @@ public struct Chat: Codable, Equatable, Identifiable, Sendable {
     public static func worked(_ seconds: Double?) -> String? {
         guard let seconds, seconds >= 2 else { return nil }
         let whole = Int(seconds.rounded())
+        if whole >= 60 { return AutopilotWords.worked(TimeInterval(whole)) }
         return L10n.plural("Worked for %lld seconds", whole)
     }
 }

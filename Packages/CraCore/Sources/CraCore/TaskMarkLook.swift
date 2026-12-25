@@ -28,5 +28,7 @@ public enum AutopilotStartLook {
 
     /// The card that asks, in the field's place.
     public static let cardInset: CGFloat = 16, icon: CGFloat = 32, iconGap: CGFloat = 12, line: CGFloat = 4
-    public static let box: CGFloat = 10, boxLines = 5, rowGap: CGFloat = 14, buttonHeight: CGFloat = 30, buttonGap: CGFloat = 8
+    public static let box: CGFloat = 10, boxHeight: CGFloat = 200, rowGap: CGFloat = 14, buttonHeight: CGFloat = 30, buttonGap: CGFloat = 8
+    /// A card can come up under a pointer that was about to press Stop: a click allows nothing this soon after.
+    public static let armsAfter: Double = 0.6
 }

@@ -53,6 +53,18 @@ class ChatRow: NSView {
     /// It is no longer part of the conversation.
     func leave() { removeFromSuperview() }
 
+    /// The row grew by so much where it stands; what is under it makes room (ChatView).
+    var onGrow: (CGFloat) -> Void = { _ in }
+
+    /// Its steps opened or closed: `views` under them move with it.
+    final func grew(_ by: CGFloat, moving views: [NSView]) {
+        needsLayout = true
+        onGrow(by)
+        layoutSubtreeIfNeeded()
+        guard !ReduceMotion.isOn else { return }
+        for case let layer? in views.map(\.layer) { Self.slide(layer, y: down(-by), Design.Motion.settle) }
+    }
+
     /// `points` further down the page, as the layers count it.
     final func down(_ points: CGFloat) -> CGFloat { superview?.isFlipped == false ? -points : points }
 
@@ -187,7 +199,7 @@ final class ChatQuestionRow: ChatRow, PointerHovering {
 @MainActor
 final class ChatAnswerRow: ChatRow {
     let text = ChatTextView.make()
-    private let worked = NSTextField(labelWithString: "")
+    let worked: ChatSteps
     private let actions = [ToolbarGlyphButton(), ToolbarGlyphButton(), ToolbarGlyphButton()]
     private var markdown = ""
     private var zoom: CGFloat
@@ -201,10 +213,13 @@ final class ChatAnswerRow: ChatRow {
 
     init(zoom: CGFloat) {
         self.zoom = zoom
+        worked = ChatSteps(zoom: zoom)
         super.init()
-        worked.textColor = .secondaryLabelColor
-        worked.font = .systemFont(ofSize: ChatLook.body * zoom, weight: .medium)
         worked.isHidden = true
+        worked.onToggle = { [weak self] by in
+            guard let self else { return }
+            grew(by, moving: [text as NSView] + actions.map { $0 as NSView })
+        }
         addSubview(worked)
         addSubview(text)
         actions.forEach(addSubview)
@@ -233,20 +248,20 @@ final class ChatAnswerRow: ChatRow {
         isWhole = true
         let was = top
         let line = turn.stopped ? L10n.tr("Stopped") : Chat.worked(turn.seconds)
-        worked.stringValue = line ?? ""
-        worked.isHidden = line == nil
+        worked.show(line ?? (turn.steps.isEmpty ? "" : L10n.tr("Steps")), steps: turn.steps)
+        worked.isHidden = line == nil && turn.steps.isEmpty
         makesRoom = window != nil && top > was
         showActions(animated: true)
         needsLayout = true
     }
 
-    private var top: CGFloat { worked.isHidden ? 0 : ChatLook.workedHeight }
+    private var top: CGFloat { worked.isHidden ? 0 : worked.height(width: bounds.width) }
 
-    override func height(width: CGFloat) -> CGFloat { top + text.height(width: width) + ChatLook.actionsGap + ChatLook.actionSide }
+    override func height(width: CGFloat) -> CGFloat { (worked.isHidden ? 0 : worked.height(width: width)) + text.height(width: width) + ChatLook.actionsGap + ChatLook.actionSide }
 
     override func layout() {
         super.layout()
-        worked.frame = NSRect(x: 0, y: 0, width: bounds.width, height: worked.intrinsicContentSize.height)
+        worked.frame = NSRect(x: 0, y: 0, width: bounds.width, height: top)
         let side = ChatLook.actionSide, below = bounds.height - side
         text.frame = NSRect(x: 0, y: top, width: bounds.width, height: max(0, below - ChatLook.actionsGap - top))
         // The first glyph stands in line with the words, its shade a little out.

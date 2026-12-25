@@ -17,6 +17,7 @@ enum AutopilotDebug {
 ///   allow, others, deny, words:<text>   the answer to the oldest question
 ///   daily:<url>|<script>   a daily schedule at 0:00; runSchedule is Run Now on every schedule; removeSchedules drops them
 ///   save:<script>    a saved prompt named "Fixture prompt"; runPrompt runs it as the command bar does
+///   watch            puts the page the last run worked in in front, for cdp=
 ///   stop             Stop on every run
 ///   openRepeat       opens the first schedule's tab; repeatTab says "autopilot repeat <label>: tab= pinned= dot= line= page="
 ///   newSchedule      an empty schedule in the Autopilot Tasks window
@@ -46,6 +47,8 @@ extension MainWindowController {
         case "runSchedule": service.library.schedules.forEach { service.runNow($0.id) }
         case "removeSchedules": service.library.schedules.forEach { app.removeRepeat($0.id) }
         case "runPrompt": service.library.prompts.first.map { runSavedPrompt($0.id) }
+        case "watch":
+            if let run = service.library.runs.last, let tab = service.tab(of: run.id) { store.selectTab(tab, window: windowID); refresh() }
         case "stop": service.stopAll()
         case "newSchedule": AutopilotWindow.shared.edit(AutopilotScheduleDraft())
         case "window": AutopilotWindow.shared.show()

@@ -37,7 +37,7 @@ extension AppDelegate {
             system.opened = { [weak self] info in
                 if let run = info[NotificationCenterRelay.autopilotKey].flatMap(UUID.init(uuidString:)) {
                     NSApp.activate(ignoringOtherApps: true)
-                    AutopilotWindow.shared.show(run: run)
+                    (NSApp.delegate as? AppDelegate)?.showRun(run)
                     return
                 }
                 guard let target = PageWatchNotifier.target(of: info) else { return }

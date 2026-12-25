@@ -20,6 +20,10 @@ final class ChatView: NSView {
     private var rows: [(turn: UUID?, view: ChatRow)] = []
     private var answering: ChatAnswerRow?
     private var waiting: ChatWaitingRow?
+    /// A task at work, its question in words, and the card in the field's place for any other question.
+    private var working: ChatTaskRow?
+    private var wondering: (ask: UUID, row: ChatProblemRow)?
+    private var card: (ask: UUID, view: AutopilotAskCard)?
     private var title: String
     private var shownPages: String?
     private var shownIcons: [NSImage] = []
@@ -51,7 +55,7 @@ final class ChatView: NSView {
         greeting.lineBreakMode = .byWordWrapping
         greeting.maximumNumberOfLines = 3
         [scroll, greeting, composer].forEach(addSubview)
-        composer.onSend = { [weak self] in self?.ask($0) }
+        composer.onSend = { [weak self] in self?.send($0) }
         composer.onStop = { [weak self] in self?.session.stop() }
         composer.onHeight = { [weak self] in self?.needsLayout = true }
         composer.onOpenPages = { [weak self] chip in self?.main?.showTabCard(from: chip) }
@@ -66,7 +70,7 @@ final class ChatView: NSView {
 
     override var isFlipped: Bool { true }
 
-    func focus() { window?.makeFirstResponder(composer.field) }
+    func focus() { window?.makeFirstResponder(card?.view ?? composer.field) }
 
     func leave() {
         link?.invalidate()
@@ -101,7 +105,15 @@ final class ChatView: NSView {
 
     /// The question typed in the command bar flies in as it is asked; with no tool picked yet it waits in the field.
     private func askWhatTheBarAsked() {
-        guard window != nil, let question = session.question else { return }
+        guard window != nil else { return }
+        guard let question = session.question else {
+            // A task given on its page (AutopilotStartView) is here already, and comes from the field it was written in.
+            guard let from = session.flight, let row = rows.last(where: { $0.view is ChatQuestionRow })?.view as? ChatQuestionRow else { return }
+            session.flight = nil
+            layoutSubtreeIfNeeded()
+            if let window { row.send(from: row.convert(window.convertFromScreen(from), from: nil)) }
+            return
+        }
         session.question = nil
         let from = session.flight
         session.flight = nil
@@ -115,6 +127,14 @@ final class ChatView: NSView {
     }
 
     // MARK: Asking
+
+    /// What is typed answers the task's question when it has one.
+    private func send(_ text: String) {
+        guard let open = session.ask, open.kind == .question else { return ask(text) }
+        composer.text = ""
+        follows = true
+        AutopilotService.shared.answer(open.id, .words(text))
+    }
 
     func ask(_ text: String, from: NSRect? = nil) {
         guard let engine = ChatModel.engine(settings) else {
@@ -130,6 +150,12 @@ final class ChatView: NSView {
     }
 
     private func retry() {
+        // A task is done again as a task, with its questions.
+        if let last = session.chat.turns.last(where: { $0.role == .person }), last.run != nil {
+            follows = true
+            main?.repeatTask(last.text, in: session)
+            return
+        }
         guard let engine = ChatModel.engine(settings) else { return }
         follows = true
         session.retry(tabs: tabs, engine: engine, settings: settings)
@@ -158,7 +184,7 @@ final class ChatView: NSView {
     private func rebuild() {
         for row in rows { row.view.removeFromSuperview() }
         rows = []
-        (answering, waiting) = (nil, nil)
+        (answering, waiting, working, wondering) = (nil, nil, nil, nil)
         update(animated: false)
     }
 
@@ -174,9 +200,17 @@ final class ChatView: NSView {
             answering = nil
         }
         let known = Set(turns.map(\.id))
-        remove { row in row.turn.map { !known.contains($0) } ?? !(session.isAnswering && (session.incoming.isEmpty ? row.view === waiting : row.view === answering)) }
+        let ask = session.ask, asksInWords = ask?.kind == .question
+        remove { row in
+            if let turn = row.turn { return !known.contains(turn) }
+            guard session.isAnswering else { return true }
+            if session.run != nil { return row.view !== working && !(asksInWords && wondering?.ask == ask?.id && row.view === wondering?.row) }
+            return session.incoming.isEmpty ? row.view !== waiting : row.view !== answering
+        }
         if !session.isAnswering { answering = nil }
-        if !session.isAnswering || !session.incoming.isEmpty { waiting = nil }
+        if !session.isAnswering || !session.incoming.isEmpty || session.run != nil { waiting = nil }
+        if session.run == nil { working = nil }
+        if !asksInWords || wondering?.ask != ask?.id { wondering = nil }
         for turn in turns where !rows.contains(where: { $0.turn == turn.id }) {
             let view: ChatRow
             if turn.role == .person { view = ChatQuestionRow(turn, zoom: scale, accent: accent) } else {
@@ -187,7 +221,9 @@ final class ChatView: NSView {
             }
             add(view, turn: turn.id, animated: animated)
         }
-        if session.isAnswering {
+        if let id = session.run {
+            showTask(id, ask)
+        } else if session.isAnswering {
             if session.incoming.isEmpty {
                 let row = waiting ?? {
                     let row = ChatWaitingRow(accent: accent)
@@ -215,6 +251,7 @@ final class ChatView: NSView {
         }
         let newest = rows.last { $0.view is ChatAnswerRow }?.view
         for row in rows { (row.view as? ChatAnswerRow)?.isNewest = row.view === newest && !session.isAnswering }
+        showCard(ask)
         refresh()
         run()
         if let start = sentFrom, let row = rows.last(where: { $0.view is ChatQuestionRow })?.view as? ChatQuestionRow, turns.last?.role == .person {
@@ -224,9 +261,55 @@ final class ChatView: NSView {
         }
     }
 
+    /// The task's line with its steps and, for a question to be answered in words, the question.
+    private func showTask(_ id: UUID, _ ask: AutopilotAsk?) {
+        let service = AutopilotService.shared
+        guard let now = service.library.run(id) else { return }
+        let row = working ?? {
+            let row = ChatTaskRow(zoom: scale, accent: accent)
+            working = row
+            add(row, turn: nil, animated: false)
+            return row
+        }()
+        row.show(service.progress(of: now), steps: now.steps)
+        guard let ask, ask.kind == .question, wondering == nil else { return }
+        let question = ChatProblemRow(ask.detail, button: L10n.tr("Skip")) { service.answer(ask.id, .no) }
+        wondering = (ask.id, question)
+        add(question, turn: nil, animated: true)
+    }
+
+    /// A question to allow something takes the field's place, and gives it back with what was typed.
+    private func showCard(_ ask: AutopilotAsk?) {
+        let ask = ask?.kind == .question ? nil : ask
+        guard card?.ask != ask?.id else { return }
+        let responder = window?.firstResponder as? NSView
+        let hadKeys = [composer, card?.view].contains { part in part.map { responder?.isDescendant(of: $0) == true } == true }
+        card?.view.removeFromSuperview()
+        card = nil
+        composer.isHidden = ask != nil
+        needsLayout = true
+        if let ask {
+            let view = AutopilotAskCard(ask, accent: accent)
+            card = (ask.id, view)
+            addSubview(view)
+            layoutSubtreeIfNeeded()
+            if window != nil { view.arrive() }
+        }
+        if hadKeys { focus() }
+    }
+
     private func add(_ view: ChatRow, turn: UUID?, animated: Bool) {
         page.addSubview(view)
         rows.append((turn, view))
+        view.onGrow = { [weak self, weak view] by in
+            guard let self, let view else { return }
+            follows = false
+            layoutRows()
+            guard !ReduceMotion.isOn, let at = rows.firstIndex(where: { $0.view === view }) else { return }
+            for row in rows[(at + 1)...] {
+                if let layer = row.view.layer { ChatRow.slide(layer, y: row.view.down(-by), Design.Motion.settle) }
+            }
+        }
         // A question that is sent makes its own way (ChatQuestionRow.send).
         if animated, window != nil, !(view is ChatQuestionRow && sentFrom != nil) { view.arrive() }
     }
@@ -270,8 +353,10 @@ final class ChatView: NSView {
         }
         shownPages = ChatPages.label(tabs)
         shownIcons = icons(tabs)
-        composer.show(pages: shownPages, icons: shownIcons, answering: session.isAnswering,
-                      placeholder: tabs.count == 1 ? L10n.tr("Ask about this page…") : L10n.tr("Ask anything…"), accent: accent)
+        // A question in words is answered in the field, so its button sends; Stop is back once it is answered.
+        let asksInWords = session.ask?.kind == .question
+        composer.show(pages: shownPages, icons: shownIcons, answering: session.isAnswering && !asksInWords,
+                      placeholder: asksInWords ? L10n.tr("Your answer") : tabs.count == 1 ? L10n.tr("Ask about this page…") : L10n.tr("Ask anything…"), accent: accent)
         let offers: [(String, () -> Void)]
         if !rows.isEmpty {
             offers = []
@@ -309,6 +394,10 @@ final class ChatView: NSView {
         let inset = ChatLook.inset(width: bounds.width), width = max(0, bounds.width - 2 * inset)
         let height = min(composer.height(width: width), max(0, bounds.height - 2 * ChatLook.fieldBottom))
         composer.frame = NSRect(x: inset, y: bounds.height - ChatLook.fieldBottom - height, width: width, height: height)
+        if let view = card?.view {
+            let tall = view.height(width: width)
+            view.frame = NSRect(x: inset, y: bounds.height - ChatLook.fieldBottom - tall, width: width, height: tall)
+        }
         scroll.frame = bounds
         layoutRows()
         greeting.font = .systemFont(ofSize: ChatLook.greeting * scale, weight: .semibold)
@@ -353,7 +442,7 @@ final class ChatView: NSView {
             y += height
         }
         // The last words clear the field.
-        y += ChatLook.turnGap + (bounds.height - composer.frame.minY)
+        y += ChatLook.turnGap + (bounds.height - (card?.view.frame.minY ?? composer.frame.minY))
         let size = NSSize(width: width, height: max(scroll.contentView.bounds.height, y))
         if page.frame.size != size {
             let end = follows && !scrolling
@@ -495,6 +584,13 @@ final class ChatView: NSView {
         if step.hasPrefix("ask:") { composer.text = String(step.dropFirst(4)); composer.submit() }
         if step == "stop" { session.stop() }
         if step.hasPrefix("reads:"), let reads = Chat.Reads(rawValue: String(step.dropFirst(6))) { session.setReads(reads) }
+        // `task`: the task in the chat, its card and its steps; `steps`: the newest line over an answer pressed.
+        let line = working?.steps ?? rows.compactMap { ($0.view as? ChatAnswerRow)?.worked }.last
+        if step == "steps" { line?.toggle() }
+        if step == "task" || step == "steps" {
+            return "card=\(card == nil ? 0 : 1) field=\(composer.isHidden ? 0 : 1) asks=\(wondering == nil ? 0 : 1) busy=\(session.isAnswering) steps=\(line?.count ?? 0) open=\(line?.isOpen == true ? 1 : 0)"
+        }
+        if step.hasPrefix("type:") { composer.text = String(step.dropFirst(5)) }
         if step == "menu" { return makeMenu().items.map { $0.isSeparatorItem ? "-" : $0.title }.joined(separator: "|") }
         let turns = session.chat.turns.map { ($0.role == .person ? "Q:" : "A:") + $0.text.replacingOccurrences(of: "\n", with: "/") }
         return "title=\(title) reads=\(ChatPages.label(tabs) ?? "-") busy=\(session.isAnswering) typed=\(composer.text) turns=\(turns.joined(separator: "|"))"
@@ -507,14 +603,14 @@ private final class ChatPageView: NSView {
     override var isFlipped: Bool { true }
 }
 
-/// Why a question has no whole answer, and Try Again.
+/// Words with one button under them: why a question has no whole answer, with Try Again, or what a task wants to know.
 @MainActor
 final class ChatProblemRow: ChatRow {
     private let label = NSTextField(wrappingLabelWithString: "")
     private let again: ChatPill
 
-    init(_ problem: String?, retry: @escaping () -> Void) {
-        again = ChatPill(L10n.tr("Try Again"), action: retry)
+    init(_ problem: String?, button: String = L10n.tr("Try Again"), press: @escaping () -> Void) {
+        again = ChatPill(button, action: press)
         super.init()
         label.stringValue = problem ?? L10n.tr("Stopped")
         label.font = .systemFont(ofSize: Design.TypeSize.body)

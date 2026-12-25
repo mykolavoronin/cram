@@ -23,6 +23,8 @@ final class AutopilotPages: AutopilotBrowser {
 
     /// Ends the run, for the pill's Take Over.
     var stop: (UUID) -> Void = { _ in }
+    /// A run the person watches opened its own tab: the run, the tab.
+    var opened: (UUID, UUID) -> Void = { _, _ in }
     private var sessions: [UUID: Session] = [:]
     private var over: Set<UUID> = []
     private var server: MCPServer { MCPServer.shared }
@@ -68,9 +70,10 @@ final class AutopilotPages: AutopilotBrowser {
         }
         var arguments: [String: Any] = ["url": url, "select": front]
         if let space, !app.store.isIncognito(space: space), let title = app.store.space(space)?.title { arguments["space"] = title }
-        let opened = try await tool("tab_open", arguments, run: run)
-        guard let tab = (opened["tabId"] as? String).flatMap(UUID.init(uuidString:)) else { throw Problem(text: "The tab didn't open.") }
+        let made = try await tool("tab_open", arguments, run: run)
+        guard let tab = (made["tabId"] as? String).flatMap(UUID.init(uuidString:)) else { throw Problem(text: "The tab didn't open.") }
         sessions[run]?.own.append(tab)
+        if front { opened(run, tab) }
         try await settle(tab, run: run)
         return tab
     }

@@ -53,6 +53,9 @@ final class AutopilotStartView: NSView {
     func focus() { if card == nil { window?.makeFirstResponder(composer.field) } }
     func leave() { reading?.cancel() }
 
+    /// Where the field is on screen: the task flies from there into its chat.
+    var fieldOnScreen: NSRect? { window.map { $0.convertToScreen(composer.convert(composer.bounds, to: nil)) } }
+
     /// For scenarios: writes `text` and sends it, picks The Morning Brief, or answers the card.
     func debugSend(_ text: String) {
         composer.text = text
