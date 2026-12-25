@@ -58,7 +58,7 @@ module and header keep the name `CraEngine`.
 - `vendor/engine` — the engine (fetched, not committed)
 
 Data lives in `~/Library/Application Support/Cra`: the sidebar and archive as JSON,
-`keybindings.json`, `page-watches.json` (Max ▸ Notify Me's watched pages and their last snapshots, not synced), each tab's
+`keybindings.json`, `page-watches.json` (Max ▸ Notify Me's watched pages and their last snapshots, not synced), `autopilot.json` (Max ▸ Autopilot's schedules, saved prompts and runs, not synced), each tab's
 back and forward list in `PageHistory/`, cached favicons, the logs
 and a Chromium profile folder. Delete it to
 start over.
@@ -260,6 +260,8 @@ what one look costs (one claim on the file coordinator, about a millisecond) is 
   scripted model and a manual clock: a ⌘-click link group is named once two tabs have titles and stays a
   link group, a rename while the model thinks wins, a name Max gave stays, and an unusable answer waits
   for new tabs.
+- `scripts/test-autopilot.sh`: Max ▸ Autopilot's service with a scripted browser, a scripted AI tool and a manual clock: the loop,
+  the questions and what each answer does, Stop at every point, schedules on time, late, missed and with the switch off.
 - `scripts/test-page-watch.sh`: Max ▸ Notify Me's service and notifier with a scripted site, a model
   scripted stage by stage, a fake notification center and a manual clock: nothing runs with the setting or
   the model off, the first check reads the sentence (never with the page) and, for a limit, asks whether the
@@ -508,6 +510,8 @@ whether the command is offered, the popover, and each watch's outcome, summary, 
 match's notification said. The scenario watches `${WATCHED}` (`http://watch.example:<port>`, mapped to the fixture server with
 `arg --host-resolver-rules=`), as the policy refuses 127.0.0.1, and changes `Tests/Fixtures/Pages/page-watch.html` between
 checks through its `pw` cookie.
+`cra://debug?autopilot=<step>&label=<label>` drives Max ▸ Autopilot for `Tests/Scenarios/autopilot.scenario`; `AutopilotDebug.swift` lists
+the steps, and `AutopilotScript` answers in the AI tool's place.
 `cra://debug?key=` now sends the key to the ⌘T bar's panel while it is open, so a scenario can press Shift-Return.
 
 `cra://debug?dragEnd=<text>` ends a drag of the window's tab whose URL holds the text, let go

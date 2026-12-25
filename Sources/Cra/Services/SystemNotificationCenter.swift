@@ -53,7 +53,7 @@ final class SystemPageWatchNotificationCenter: PageWatchNotificationCenter {
         content.body = body
         content.sound = .default
         content.userInfo = userInfo
-        content.threadIdentifier = userInfo[PageWatchNotifier.watchKey] ?? "page-watch"
+        content.threadIdentifier = userInfo[PageWatchNotifier.watchKey] ?? (userInfo[NotificationCenterRelay.autopilotKey] == nil ? "page-watch" : "autopilot")
         // The same identifier replaces the notice it names (a watch's broken notice).
         center.add(UNNotificationRequest(identifier: identifier, content: content, trigger: nil)) { error in
             if error != nil { CraLog.note("Notify Me: the notification wasn't posted") }
@@ -135,7 +135,10 @@ final class NotificationCenterRelay: NSObject, UNUserNotificationCenterDelegate,
         return relay
     }
 
-    static func isOwn(_ userInfo: [AnyHashable: Any]) -> Bool { userInfo[PageWatchNotifier.urlKey] != nil }
+    static func isOwn(_ userInfo: [AnyHashable: Any]) -> Bool { userInfo[PageWatchNotifier.urlKey] != nil || userInfo[autopilotKey] != nil }
+
+    /// An Autopilot notification's run (AutopilotLive).
+    static let autopilotKey = "autopilotRun"
 
     var debugState: String {
         let (chromium, presented) = lock.withLock { (chromiumDelegate, pagesPresented) }

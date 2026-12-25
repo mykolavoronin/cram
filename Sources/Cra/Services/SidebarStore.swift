@@ -88,6 +88,7 @@ final class SidebarStore {
             if settings.tidyTabTitles != oldValue.tidyTabTitles { tidyTabTitlesChanged(settings.tidyTabTitles) }
             if settings.tidyGroupNames != oldValue.tidyGroupNames { tidyGroupNamesChanged(settings.tidyGroupNames) }
             if settings.notifyMe != oldValue.notifyMe { notifyMeChanged(settings.notifyMe) }
+            if settings.autopilot != oldValue.autopilot { autopilotChanged(settings.autopilot) }
             if settings.maxEngine != oldValue.maxEngine { maxEngineChanged(settings.maxEngine) }
         }
     }
@@ -156,6 +157,9 @@ final class SidebarStore {
 
     /// Max ▸ Notify Me turned on or off: checks start, or the one under way stops (PageWatchService).
     @ObservationIgnored var notifyMeChanged: (Bool) -> Void = { _ in }
+
+    /// Max ▸ Autopilot turned on or off: off stops every run (AutopilotService).
+    @ObservationIgnored var autopilotChanged: (Bool) -> Void = { _ in }
 
     @ObservationIgnored var maxEngineChanged: (MaxEngine) -> Void = { _ in }
 

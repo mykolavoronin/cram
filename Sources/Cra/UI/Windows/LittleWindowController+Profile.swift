@@ -333,6 +333,9 @@ extension LittleWindowController {
             if hasPage, let command = FindCommand(action: id) { finder.perform(command) }
         // Notify Me watches pages of the sidebar's tabs; a Little Window's page isn't one.
         case "notifyMe": break
+        // Nor does Autopilot work in one.
+        case AutopilotCommand.start: break
+        case let id where AutopilotCommand.prompt(in: id) != nil: break
         // No sidebar or split in little windows; keep them off the main window.
         case "pinTab", "favoriteTab", "renameTab",
              "duplicateTab", OpenTabInLittleWindow.action, "resetTab", "muteTab", "unloadTab", "clearToday", "nextTab", "previousTab", "recentTab", "recentTabBackward",

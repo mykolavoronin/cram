@@ -83,6 +83,7 @@ layer built in, so sites and Chrome extensions work as they do in Chrome.
 | Netflix, Disney+, Spotify and other DRM streaming | ✅ In Safari's engine with Apple's FairPlay; Disney+ and Prime Video [confirmed playing signed in](docs/protected-media.md#confirmed-playing). Not only a fixed list: [any site whose Widevine fails](docs/protected-media.md#widevine-that-fails) moves to Safari's engine by itself, signed in |
 | Notes | Left out: Arc itself no longer makes new Notes |
 | Arc Max | Ask on Page, Instant Links, Tidy Tabs, Tidy Tab Titles, Tidy Downloads, Notify Me and 5-Second Previews, on the Mac's Apple Intelligence; only Instant Links' search queries leave the Mac, to the search engine. Settings ▸ Max ▸ "Runs on" can give them to Claude Code, Codex or Gemini CLI instead, which send what they work with to their provider |
+| Autopilot, schedules, saved prompts (after Dia) | On those tools, off by default: does a task in the tab, now or on a schedule, and asks before it sends, buys, posts or deletes ([docs/autopilot.md](docs/autopilot.md)) |
 
 The [roadmap](https://crabrowser.app/roadmap) lists what's next.
 

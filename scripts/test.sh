@@ -141,6 +141,7 @@ if [ "${1:-}" != core ]; then
   suite "Tidy title model" scripts/test-tidy-titles-model.sh
   suite "Tidy group names" scripts/test-tidy-group-names.sh
   suite "Notify Me" scripts/test-page-watch.sh
+  suite "Autopilot" scripts/test-autopilot.sh
   suite "Idle timers and prefs" scripts/test-idle-timers-prefs.sh
   suite "Emoji label" scripts/test-emoji-label.sh
   suite "Sidebar names on whole pixels (#2374)" scripts/test-sidebar-label.sh
