@@ -313,7 +313,7 @@ final class CommandBarView: NSView {
     private func layoutRows() {
         let w = list.bounds.width
         for (i, r) in rows {
-            r.frame = NSRect(x: 10, y: CGFloat(i) * Self.pitch - offset, width: w - 20, height: Self.rowHeight)
+            r.frame = NSRect(x: CommandBarShape.rowInset, y: CGFloat(i) * Self.pitch - offset, width: w - 2 * CommandBarShape.rowInset, height: Self.rowHeight)
         }
     }
 
@@ -371,7 +371,7 @@ final class CommandBarView: NSView {
         let panel = glassy ? CommandBarTones.glassPanel(dark: dark) : CommandBarTones.panel(dark: dark)
         tint.layer?.backgroundColor = Self.ink(panel.rgb, panel.alpha).cgColor
         if glassy {
-            glass.show(in: self, opacity: 1, dark: dark, cornerRadius: compact ? CGFloat(SidebarAddressPanel.cornerRadius) : 12,
+            glass.show(in: self, opacity: 1, dark: dark, cornerRadius: compact ? CGFloat(SidebarAddressPanel.cornerRadius) : CommandBarShape.corners(attached: attached).bottom,
                        regular: CommandBarTones.glass == .regular)
             glass.fit(to: bounds)
         } else {
@@ -564,6 +564,7 @@ final class CommandBarView: NSView {
             }
             r.onGlass = glassy
             r.lightCard = lightCard
+            r.inField = isField
             r.show(s, icon: icon, selected: i == c.selectedIndex, highlight: highlight,
                    space: space,
                    dark: dark, compact: compact, deletable: c.canDelete(row: i))
@@ -588,8 +589,9 @@ final class CommandBarView: NSView {
         glass.fit(to: b)
         defer { syncShadow() }
         let radius = CGFloat(SidebarAddressPanel.cornerRadius)
-        let top: CGFloat = card?.top ?? developer?.topRadius ?? (compact ? radius : attached ? 10 : 12)
-        let path = Self.path(b, top: top, bottom: card?.bottom ?? (developer != nil ? CGFloat(DeveloperBarPanel.bottomRadius) : compact ? radius : 12))
+        let top: CGFloat = card?.top ?? developer?.topRadius ?? (compact ? radius : CommandBarShape.corners(attached: attached).top)
+        let path = Self.path(b, top: top, bottom: card?.bottom ?? (developer != nil ? CGFloat(DeveloperBarPanel.bottomRadius)
+            : compact ? radius : CommandBarShape.corners(attached: attached).bottom))
         shape.frame = b
         shape.path = path
         border.frame = b
@@ -704,11 +706,34 @@ final class CommandBarView: NSView {
         if let o = keyObserver { NotificationCenter.default.removeObserver(o) }
     }
 
+    /// The bar stands by itself in the middle of a window, and not as the address panel, the developer bar, a Little Window's
+    /// card or a list under the toolbar.
+    private var isField: Bool { card == nil && developer == nil && !compact && !attached }
+
+    /// cra://debug?commandBarCorners=: the open bar's outline, its shadow's and its rows' corners.
+    var cornersReadout: String {
+        String(format: "bar=%.0f shadow=%.0f row=%.0f", shape.path.map(Self.corner) ?? 0, shadowLayer.shadowPath.map(Self.corner) ?? 0,
+               rows.values.first?.layer?.cornerRadius ?? 0)
+    }
+
+    /// How far a rounded box's top edge starts from its left side.
+    private static func corner(of path: CGPath) -> CGFloat {
+        let box = path.boundingBoxOfPath
+        var at = CGFloat.greatestFiniteMagnitude
+        path.applyWithBlock { e in
+            let n = switch e.pointee.type { case .moveToPoint, .addLineToPoint: 1; case .addQuadCurveToPoint: 2; case .addCurveToPoint: 3; default: 0 }
+            guard n > 0 else { return }
+            let p = e.pointee.points[n - 1]
+            if abs(p.y - box.minY) < 0.01 { at = min(at, p.x - box.minX) }
+        }
+        return at
+    }
+
     /// The ⌘T bar in the middle of the window casts Arc's shadow (CraCore CommandBarShadow): black at 41 %, σ 44 pt,
     /// 24 pt down, cut out under the bar so its glass stays clear. The address panel from the sidebar, the bar
     /// hanging from the toolbar, the developer bar and the Little Window's card keep the system's shadow alone.
     private func syncShadow() {
-        guard let window = barWindow, window.isVisible, controller.isOpen, card == nil, developer == nil, !compact, !attached else {
+        guard let window = barWindow, window.isVisible, controller.isOpen, isField else {
             if let p = shadowPanel {
                 p.parent?.removeChildWindow(p)
                 p.orderOut(nil)
@@ -739,8 +764,9 @@ final class CommandBarView: NSView {
         if panel.frame != frame { panel.setFrame(frame, display: false) }
         let bounds = CGRect(origin: .zero, size: frame.size)
         let bar = CGRect(x: m, y: m, width: window.frame.width, height: window.frame.height)
-        // The bar's own shape: its 12 pt corners (the plain bar's, top and bottom).
-        let shape = CGPath(roundedRect: bar, cornerWidth: 12, cornerHeight: 12, transform: nil)
+        // The bar's own shape: only the plain bar casts this shadow.
+        let corner = CommandBarShape.corners(attached: false).bottom
+        let shape = CGPath(roundedRect: bar, cornerWidth: corner, cornerHeight: corner, transform: nil)
         shadowLayer.frame = bounds
         shadowLayer.shadowPath = shape
         let cut = CGMutablePath()
@@ -835,7 +861,7 @@ final class CommandBarView: NSView {
         return a
     }
 
-    /// The site's colour as a 12 pt rounded rectangle under the bar, blurring to 150 and fading
+    /// The site's colour in the bar's shape under the bar, blurring to 150 and fading
     /// out over 1.2 s (ease-out). It spreads past the bar, so it gets a panel of its own below the
     /// bar's. Arc's sits under the bar's background in the same window and shows through it: the
     /// inside turns dark red at once ((47, 20, 19) over (26, 26, 26) for YouTube), holds for 0.17 s
@@ -863,7 +889,8 @@ final class CommandBarView: NSView {
         panel.hasShadow = false
         panel.ignoresMouseEvents = true
         panel.collectionBehavior = window.collectionBehavior
-        panel.contentView = NSHostingView(rootView: CommandBarSplash(color: Color(nsColor: color), margin: margin))
+        panel.contentView = NSHostingView(rootView: CommandBarSplash(color: Color(nsColor: color), margin: margin,
+                                                                             corner: CommandBarShape.corners(attached: attached).bottom))
         window.addChildWindow(panel, ordered: .below)
         splash = panel
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.3) { [weak self, weak panel] in
@@ -922,18 +949,19 @@ private final class SplashPanel: InWindowPanel {
     override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect { frameRect }
 }
 
-/// Arc's SplashView: `Color(nsColor:)` clipped to a 12 pt continuous rounded rectangle, blurred and
+/// Arc's SplashView: `Color(nsColor:)` clipped to a continuous rounded rectangle, the bar's, blurred and
 /// faded by one ease-out animation of 1.2 s that starts as it appears.
 private struct CommandBarSplash: View {
     let color: Color
     /// The bar is the panel less this on every side.
     let margin: CGFloat
+    let corner: CGFloat
     @State private var blurRadius: CGFloat = 0
     @State private var opacity: Double = 1
 
     var body: some View {
         color
-            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
             .padding(margin)
             .blur(radius: blurRadius, opaque: false)
             .opacity(opacity)
@@ -1016,6 +1044,13 @@ final class CommandBarRowView: NSView {
     private let pillTail = NSTextField.sidebarLabel(size: 14, weight: .semibold)
     /// The bar wears Liquid Glass: the quieter words are a step stronger (CommandBarTones.secondaryText, #2433).
     var onGlass = false
+    /// The row stands in the ⌘T bar's own box: its fill runs parallel to the bar's corner.
+    var inField = false {
+        didSet {
+            layer?.cornerRadius = CommandBarShape.rowCorner(field: inField)
+            layer?.cornerCurve = .continuous
+        }
+    }
     var lightCard: LittleCard.LightTones? {
         didSet { if oldValue != lightCard { shown = nil } }
     }
@@ -1024,7 +1059,7 @@ final class CommandBarRowView: NSView {
     override init(frame: NSRect) {
         super.init(frame: frame)
         wantsLayer = true
-        layer?.cornerRadius = 6
+        layer?.cornerRadius = CommandBarShape.rowCorner(field: false)
         layer?.cornerCurve = .continuous
         iconBox.wantsLayer = true
         iconBox.layer?.cornerRadius = 4

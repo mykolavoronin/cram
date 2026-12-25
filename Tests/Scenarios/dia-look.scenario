@@ -1,6 +1,6 @@
 # Dia's spacing, and its shadow round a light window (Elena, 25 Dec 2026; SidebarLook.dia, DrawnShadowLook.dia). Settings
 # saved with Arc's 10 pt margin come up with the page card 5 pt in and a 13 pt corner that stays inside the window's, and
-# favorites are 41 pt tall. A margin set back to 10 stays through a relaunch.
+# favorites are 41 pt tall. The ⌘T bar has a field's corners, its shadow too, and its rows run parallel. A margin set back to 10 stays through a relaunch.
 budget rss=900 stalls50=20
 env CRA_TEST_KEEP_LINE=0
 seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true, "pageMargin": 10}
@@ -13,6 +13,9 @@ cra://debug?favoritesGrid=dia
 expect-log favorites grid dia: tiles=7 perRow=4 tile=[0-9]+x41$
 cra://debug?drawnShadow=dia
 expect-log drawn shadow dia: system=false drawn=(active|inactive) visible=true below=true frame=[-0-9,x]+ like=dia
+cra://commandbar?query=fav
+until-log cra://debug?commandBarCorners=dia command bar corners dia: bar=20 shadow=20 row=10$
+cra://dismiss
 cra://debug?pageMarginSetting=10
 # The setting is saved a moment after it changes.
 wait 1

@@ -191,7 +191,7 @@ design-raw-font-size	UI/Updates/UpdaterWindow.swift	8
 design-raw-font-size	UI/Windows/AgentPill.swift	2
 design-raw-font-size	UI/Windows/AppDialog.swift	7
 design-raw-font-size	UI/Windows/CaptureOverlay.swift	3
-design-raw-font-size	UI/Windows/DialogComponents.swift	5
+design-raw-font-size	UI/Windows/DialogComponents.swift	4
 design-raw-font-size	UI/Windows/EditPinnedURLDialog.swift	3
 design-raw-font-size	UI/Windows/EssentialShortcutsWindow.swift	5
 design-raw-font-size	UI/Windows/HeaderOverrideBanner.swift	3
@@ -300,7 +300,7 @@ design-raw-radius	UI/ArcTooltip.swift	3
 design-raw-radius	UI/AskOnPageCard.swift	3
 design-raw-radius	UI/BackForwardMenuView.swift	1
 design-raw-radius	UI/Boosts/BoostEditor.swift	10
-design-raw-radius	UI/CommandBar/CommandBarView.swift	9
+design-raw-radius	UI/CommandBar/CommandBarView.swift	7
 design-raw-radius	UI/Easel/EaselCanvasView.swift	6
 design-raw-radius	UI/Easel/EaselCards.swift	6
 design-raw-radius	UI/Home/HomeExtrasViews.swift	2
@@ -354,7 +354,7 @@ design-raw-radius	UI/Updates/UpdaterWindow.swift	2
 design-raw-radius	UI/Windows/AgentPill.swift	2
 design-raw-radius	UI/Windows/AppDialog.swift	5
 design-raw-radius	UI/Windows/CaptureOverlay.swift	4
-design-raw-radius	UI/Windows/DialogComponents.swift	5
+design-raw-radius	UI/Windows/DialogComponents.swift	1
 design-raw-radius	UI/Windows/EditPinnedURLDialog.swift	2
 design-raw-radius	UI/Windows/EssentialShortcutsWindow.swift	6
 design-raw-radius	UI/Windows/HeaderOverrideBanner.swift	2

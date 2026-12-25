@@ -25,7 +25,7 @@ public enum ChatLook {
     public static let stepSpacing: CGFloat = 6, chevron = CGSize(width: 4, height: 8), chevronGap: CGFloat = 8, chevronLine: CGFloat = 1.5
 
     /// The field: one line high until more is typed, then up to `fieldLines`.
-    public static let fieldRadius: CGFloat = 24, fieldInset: CGFloat = 8, fieldBottom: CGFloat = 15, fieldLines = 8
+    public static let fieldRadius: CGFloat = Design.Radius.field, fieldInset: CGFloat = 8, fieldBottom: CGFloat = 15, fieldLines = 8
     public static let chipHeight: CGFloat = 26, buttonSide: CGFloat = 32, buttonGap: CGFloat = 4, pillHeight: CGFloat = 32, pillGap: CGFloat = 8
 
     /// How much of the space's colour is in the page's ground and in the bubble. Dark paper takes the field a little lighter.

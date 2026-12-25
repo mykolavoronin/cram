@@ -81,7 +81,7 @@ public enum RiseLayout {
     /// Half a point of rim, the 60 pt field row, `dividerGap`, the 32 pt buttons (Cra's DialogButton), `dividerGap` again
     /// and the other half point.
     public static let barHeight: CGFloat = 117
-    /// The chat's field is the same box: Dia's corner (24 on Elena's screenshot of 25 Dec 2026), where Cra had 12 (ikoshura's
+    /// The chat's field is the same box: Dia's corner (Design.Radius.field, on Elena's screenshot of 25 Dec 2026), where Cra had 12 (ikoshura's
     /// tighter corners, Discord #ideas 12 Dec 2026).
     public static let barRadius: CGFloat = ChatLook.fieldRadius
     /// The bar's buttons (the chip, the mic, Go) are 32 pt tall and round at their ends, as Dia's.

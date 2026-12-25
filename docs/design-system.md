@@ -34,6 +34,7 @@ hover and press timings are Arc's. Read the token; don't copy the number.
 | The window | 16 pt corner | `Design.Radius.window` |
 | Menu, popover, dialog | 14 | `.menu`, `.popover`, `.dialog` |
 | Card with a tail (the tab card) | 18 | `.tailCard` |
+| A box to type into: the ⌘T bar, the chat's field, the home page's | 20 | `.field` |
 | Page card, pane | 13, 5 pt in from the window | `.pageCard`, `SidebarLook.dia.pageMargin` |
 | Tab row, group row, favorite, menu row | 10 | `.tile`, `.menuRow`, `CraMetrics.tabFillCorner` |
 | Dialog button | 8 | `.dialogButton` |

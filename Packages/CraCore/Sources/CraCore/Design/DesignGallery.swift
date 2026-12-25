@@ -49,6 +49,7 @@ public enum DesignGallery {
         .init("Dialog", Design.Radius.dialog, arc: nil, source: "AppDialog"),
         .init("Window", Design.Radius.window, arc: nil, source: "DrawnWindowShadow"),
         .init("Card with a tail", Design.Radius.tailCard, arc: nil, source: "TabCardView"),
+        .init("Field", Design.Radius.field, arc: nil, source: "CommandBarView"),
     ]
 
     /// Every duration role.
