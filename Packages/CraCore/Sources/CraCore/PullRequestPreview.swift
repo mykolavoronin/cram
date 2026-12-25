@@ -83,6 +83,59 @@ public struct PullRequestReviewCache {
     public func review(for item: LiveFolderPluginItem) -> Review? { item.details?.review ?? entries[item.url]?.review }
 }
 
+/// What the card asks a plug-in for when it shows, beside what the folder's refresh brought.
+public struct PullRequestHover {
+    /// The plug-in's optional methods, by their names.
+    public enum Method: String, CaseIterable, Sendable { case checks, review }
+
+    /// Either method's input.
+    public struct Request: Encodable {
+        public var url: String
+        public var revision: String?
+        /// Unix seconds, as in a snapshot.
+        public var updatedAt: Double?
+        public var settings: [String: String]
+        public var state: [String: String]
+        public init(_ item: LiveFolderPluginItem, _ configuration: LiveFolderPluginConfiguration) {
+            url = item.url; revision = item.revision; updatedAt = item.updatedAt?.timeIntervalSince1970
+            settings = configuration.settings; state = configuration.state
+        }
+    }
+
+    private struct Answer: Decodable {
+        var checks: PullRequestChecks?
+        var review: LiveFolderPluginItem.Details.Review?
+    }
+
+    private var checksCache = PullRequestChecksCache()
+    private var reviewCache = PullRequestReviewCache()
+    public init() {}
+
+    /// The methods to ask now; each answer goes to `finish`.
+    public mutating func begin(_ item: LiveFolderPluginItem) -> [Method] {
+        var methods: [Method] = []
+        if checksCache.begin(.init(item)) { methods.append(.checks) }
+        if reviewCache.begin(item) { methods.append(.review) }
+        return methods
+    }
+    /// Nil or unreadable data (no such method, a failed request) is an answer with nothing in it. Returns whether it had any.
+    @discardableResult
+    public mutating func finish(_ method: Method, _ item: LiveFolderPluginItem, answer data: Data?) -> Bool {
+        let answer = data.flatMap { try? JSONDecoder().decode(Answer.self, from: $0) }
+        switch method {
+        case .checks:
+            checksCache.finish(.init(item), checks: answer?.checks)
+            return answer?.checks != nil
+        case .review:
+            reviewCache.finish(item, review: answer?.review)
+            return answer?.review != nil
+        }
+    }
+    public func checks(for item: LiveFolderPluginItem) -> PullRequestChecks? { checksCache.checks(for: .init(item)) }
+    public func reservesChecksSlot(for item: LiveFolderPluginItem) -> Bool { checksCache.reservesSlot(for: .init(item)) }
+    public func review(for item: LiveFolderPluginItem) -> LiveFolderPluginItem.Details.Review? { reviewCache.review(for: item) }
+}
+
 public enum PullRequestPreview {
     public struct Label: Equatable {
         public var name: String

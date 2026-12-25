@@ -41,8 +41,7 @@ final class LiveFolderManager {
     /// A page on a folder's service loaded while it waits for a sign-in: refresh once pages have settled.
     @ObservationIgnored private var signInChecks: [UUID: DispatchWorkItem] = [:]
 
-    @ObservationIgnored private var checksCaches: [String: PullRequestChecksCache] = [:]
-    @ObservationIgnored private var reviewCaches: [String: PullRequestReviewCache] = [:]
+    @ObservationIgnored private var hovers: [String: PullRequestHover] = [:]
 
     private struct RefreshKey: Hashable {
         var pluginID: String
@@ -74,17 +73,17 @@ extension LiveFolderManager {
 
     func checks(for item: LiveFolderPluginItem, tab: UUID) -> PullRequestChecks? {
         let profile = store?.profilePath(item: tab) ?? ""
-        return checksCaches[profile]?.checks(for: .init(item))
+        return hovers[profile]?.checks(for: item)
     }
 
     func reservesChecksSlot(for item: LiveFolderPluginItem, tab: UUID) -> Bool {
         let profile = store?.profilePath(item: tab) ?? ""
-        return checksCaches[profile]?.reservesSlot(for: .init(item)) ?? true
+        return hovers[profile]?.reservesChecksSlot(for: item) ?? true
     }
 
     func review(for item: LiveFolderPluginItem, tab: UUID) -> LiveFolderPluginItem.Details.Review? {
         let profile = store?.profilePath(item: tab) ?? ""
-        return reviewCaches[profile]?.review(for: item) ?? item.details?.review
+        return hovers[profile]?.review(for: item) ?? item.details?.review
     }
 
     /// What the card asks for when it shows. Best effort, entirely separate from refresh: no folder state or error is written.
@@ -94,38 +93,14 @@ extension LiveFolderManager {
               LiveFolderPluginStore.shared.isEnabled(configuration.id),
               let entry = LiveFolderPluginStore.shared.entries[configuration.id] else { return }
         let profile = store.profilePath(item: tab)
-        let scope = profile ?? ""
-        struct Input: Encodable {
-            var url: String
-            var revision: String?
-            var updatedAt: Double?
-            var settings: [String: String]
-            var state: [String: String]
-        }
-        let input = Input(url: item.url, revision: item.revision, updatedAt: item.updatedAt?.timeIntervalSince1970,
-                          settings: configuration.settings, state: configuration.state)
-        /// One of the plug-in's optional hover methods; throws when it has none.
-        func ask<Output: Decodable>(_ method: String) async throws -> Output {
-            let data = try await LiveFolderPluginStore.shared.invoke(entry.package, method: method, input: JSONEncoder().encode(input),
-                origins: LiveFolderPluginStore.shared.origins(configuration, entry.package), profile: profile,
-                isCurrent: { store.liveRequestContext(folder.id) == context })
-            return try JSONDecoder().decode(Output.self, from: data)
-        }
-        if checksCaches[scope, default: PullRequestChecksCache()].begin(.init(item)) {
-            struct Output: Decodable { var checks: PullRequestChecks? }
+        for method in hovers[profile ?? "", default: PullRequestHover()].begin(item) {
             Task {
-                let answer: Output? = try? await ask("checks")
-                let checks = answer?.checks
-                checksCaches[scope]?.finish(.init(item), checks: checks)
-                CraLog.note("pull request checks: \(checks == nil ? "empty" : "loaded")")
-                NotificationCenter.default.post(name: Self.checksChanged, object: nil)
-            }
-        }
-        if reviewCaches[scope, default: PullRequestReviewCache()].begin(item) {
-            struct Output: Decodable { var review: LiveFolderPluginItem.Details.Review? }
-            Task {
-                let answer: Output? = try? await ask("review")
-                reviewCaches[scope]?.finish(item, review: answer?.review)
+                let answer = try? await LiveFolderPluginStore.shared.invoke(entry.package, method: method.rawValue,
+                    input: JSONEncoder().encode(PullRequestHover.Request(item, configuration)),
+                    origins: LiveFolderPluginStore.shared.origins(configuration, entry.package), profile: profile,
+                    isCurrent: { store.liveRequestContext(folder.id) == context })
+                let loaded = hovers[profile ?? ""]?.finish(method, item, answer: answer) == true
+                CraLog.note("pull request \(method.rawValue): \(loaded ? "loaded" : "empty")")
                 NotificationCenter.default.post(name: Self.checksChanged, object: nil)
             }
         }

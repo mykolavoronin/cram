@@ -90,6 +90,31 @@ struct PullRequestPreviewTests {
         #expect(PullRequestPreview.card(item: later, checks: nil, review: .approved, now: now).review?.title == "Awaiting your review")
     }
 
+    @Test func hoverAsksAndReadsThePlugin() throws {
+        var item = LiveFolderPluginItem(id: "pr", url: "https://github.com/a/b/pull/3", title: "PR", updatedAt: now, revision: "one")
+        let configuration = LiveFolderPluginConfiguration(id: "cra.github", settings: ["a": "b"], filters: [], sessionOrigins: [])
+        let request = try JSONSerialization.jsonObject(with: JSONEncoder().encode(PullRequestHover.Request(item, configuration))) as? NSDictionary
+        #expect(request == ["url": item.url, "revision": "one", "updatedAt": 10_000, "settings": ["a": "b"], "state": [String: String]()])
+
+        var hover = PullRequestHover()
+        #expect(hover.begin(item) == [.checks, .review])
+        #expect(hover.begin(item) == [])
+        #expect(hover.reservesChecksSlot(for: item) && hover.checks(for: item) == nil && hover.review(for: item) == nil)
+        let checks = Data(#"{"checks":{"passed":2,"failed":0,"pending":0,"skipped":0,"failing":[]}}"#.utf8)
+        #expect({ hover.finish(.checks, item, answer: checks) }())
+        #expect({ hover.finish(.review, item, answer: Data(#"{"review":"approved"}"#.utf8)) }())
+        #expect(hover.checks(for: item) == .init(passed: 2) && hover.review(for: item) == .approved)
+        // A review moves the date, not the commit: only it is asked again.
+        item.updatedAt = now.addingTimeInterval(60)
+        #expect(hover.begin(item) == [.review])
+        // A new commit with a plug-in that has no such method, or an answer nobody can read.
+        item.updatedAt = now.addingTimeInterval(120); item.revision = "two"
+        #expect(hover.begin(item) == [.checks, .review])
+        #expect({ !hover.finish(.checks, item, answer: Data("{}".utf8)) }())
+        #expect({ !hover.finish(.review, item, answer: nil) }())
+        #expect(hover.checks(for: item) == nil && !hover.reservesChecksSlot(for: item) && hover.review(for: item) == nil)
+    }
+
     @Test func cacheFetchesOncePerKey() {
         var cache = PullRequestChecksCache()
         var item = LiveFolderPluginItem(id: "pr", url: "https://github.com/a/b/pull/3", title: "PR", updatedAt: now, revision: "one")
