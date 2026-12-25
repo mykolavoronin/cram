@@ -83,7 +83,7 @@ public final class MaxCLI {
             let kind = error as? MaxCLIError ?? .failed
             if engine == self.engine {
                 if problem != kind { problem = kind }
-                if kind.isLasting, pausedUntil.map({ $0 <= now() }) ?? true { pausedUntil = now().addingTimeInterval(Self.pause) }
+                if kind.isLasting, pausedUntil.map({ $0.isAtOrBefore(now()) }) ?? true { pausedUntil = now().addingTimeInterval(Self.pause) }
             }
             throw kind
         }

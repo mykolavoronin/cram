@@ -123,6 +123,13 @@ struct MaxCLITests {
         #expect(cli.problem == nil, "a cancelled request is no failure")
     }
 
+    /// The answer came in full, and something the tool started still holds its output open.
+    @Test func anAnswerIsReadWhileAProcessTheToolLeftHoldsItsOutput() async throws {
+        let cli = cli(try Tools("claude", "sleep 4 & \(Self.answer)"))
+        cli.use(.claude)
+        #expect(try await ask(cli) == "Lisbon Trip")
+    }
+
     @Test func onlyAFewRunAtOnceAndAllAnswer() async throws {
         let tools = try Tools()
         let log = tools.path("log")
