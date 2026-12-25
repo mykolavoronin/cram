@@ -498,6 +498,20 @@ struct ModelFixtureTests {
         #expect(empty.choosing(.webKit, for: "https://www.viaplay.dk/").added == ["www.viaplay.dk"])
     }
 
+    /// autopilot.json (Autopilot, 25 Dec 2026): a prompt without its text, a schedule whose timing this Cram can't run and a run
+    /// without an id are left out, not the file; an ended run with an outcome it doesn't know loads as failed, and one without an
+    /// end stays unended, for the launch to close as interrupted.
+    @Test func autopilotLoadsAsRecorded() throws {
+        let (loaded, recorded) = try Self.load("autopilot.json", as: AutopilotLibrary.self)
+        #expect(loaded == recorded)
+        #expect(try Self.roundTrips(loaded))
+        #expect(loaded.prompts.map(\.name) == ["Sum up"])
+        #expect(loaded.schedules.map(\.name) == ["Morning news", "Check the price of the kettle"])
+        #expect(loaded.schedules[0].timing == .weekly(days: [2, 6], hour: 8, minute: 30))
+        #expect(loaded.runs.map(\.outcome) == [.done, .failed, nil])
+        #expect(loaded.runs[0].steps.map(\.approved) == [false, true])
+    }
+
     /// page-watches.json (Notify Me): a watch's snapshot is saved normalised; a watch from before a key existed loads
     /// with its default (the registration page: no title, sentence or history, a daily interval for one it can't
     /// read); a watch without an address and a history event it can't read are left out, not the file. The reading of
