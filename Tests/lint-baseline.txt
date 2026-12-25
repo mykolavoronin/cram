@@ -253,7 +253,7 @@ design-raw-ink	UI/Sidebar/LibraryView.swift	17
 design-raw-ink	UI/Sidebar/List/FolderGlyphView.swift	2
 design-raw-ink	UI/Sidebar/List/GroupColorPicker.swift	3
 design-raw-ink	UI/Sidebar/List/GroupColorSwatches.swift	2
-design-raw-ink	UI/Sidebar/List/SidebarRowViews.swift	11
+design-raw-ink	UI/Sidebar/List/SidebarRowViews.swift	10
 design-raw-ink	UI/Sidebar/List/SidebarView.swift	2
 design-raw-ink	UI/Sidebar/List/SpaceColumnView.swift	15
 design-raw-ink	UI/Sidebar/List/SpaceListView.swift	5
@@ -272,7 +272,7 @@ design-raw-ink	UI/SplitView/PageSplitDrop.swift	2
 design-raw-ink	UI/SplitView/PageStandInCard.swift	1
 design-raw-ink	UI/SplitView/PaneCardView.swift	2
 design-raw-ink	UI/TabSwitcher/TabSwitcherView.swift	10
-design-raw-ink	UI/Theme.swift	7
+design-raw-ink	UI/Theme.swift	6
 design-raw-ink	UI/TranslatePopover.swift	4
 design-raw-ink	UI/Updates/UpdateBanner.swift	5
 design-raw-ink	UI/Updates/UpdaterWindow.swift	2

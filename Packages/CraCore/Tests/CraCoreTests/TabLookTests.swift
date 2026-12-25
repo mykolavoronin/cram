@@ -37,14 +37,18 @@ struct TabLookTests {
         #expect(tone.alpha < TabLook.openWhite, "and less than the open one")
     }
 
-    /// Over a nearly white space white wouldn't show: Arc's darkening stays.
-    @Test func aHoverAlwaysShows() {
+    /// Over a nearly white space white wouldn't show: Arc's darkening stays. Elsewhere a hover always shows, and never
+    /// looks like the open tab (over a blue space the first version did: 222 beside the open tab's 236).
+    @Test func aHoverShowsAndIsNeverTakenForTheOpenTab() {
         #expect(!TabLook.rowHover(dark: false, ground: 1).white)
         #expect(TabLook.tileHover(dark: false, ground: 1) == SidebarTones.pillHover(dark: false))
-        for g in stride(from: 0.0, through: 1, by: 0.01) {
+        for g in stride(from: 0.4, through: 1, by: 0.01) {
             let t = TabLook.rowHover(dark: false, ground: g)
-            #expect((t.white ? t.alpha * (1 - g) : t.alpha * g) >= 0.04 || g < 0.9, "at \(g)")
+            let lift = t.white ? t.alpha * (1 - g) : t.alpha * g
+            #expect(lift > 0.035, "at \(g)")
+            if g < 0.75 { #expect(lift < 0.4 * TabLook.openWhite * (1 - g), "at \(g)") }
         }
+        #expect(TabLook.openWhiteDark > 3 * TabLook.rowHover(dark: true, ground: 0.2).alpha)
     }
 
     @Test func aDarkSpaceKeepsArcsHover() {

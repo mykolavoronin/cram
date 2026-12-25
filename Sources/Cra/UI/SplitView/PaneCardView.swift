@@ -385,6 +385,8 @@ final class PaneCardView: NSView {
             guard focusRing != oldValue else { return }
             ring.isHidden = focusRing == nil
             ring.layer?.borderColor = focusRing?.cgColor
+            // A shared page's yellow ring is a warning and stays strong.
+            ring.alphaValue = showsSharedRing ? 1 : TabLook.paneRing
         }
     }
     private let ring = FocusRingView()
@@ -694,9 +696,8 @@ final class FocusRingView: NSView {
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 }
 
-/// Arc's card shadow, fitted to its captures (Arc 1.171, light space, 2x, GitHub #178): a
-/// Gaussian edge of 26 % black, 3.6 pt sigma, 0.8 pt low. Core Graphics' blur came out softer and
-/// lighter than its nominal sigma (fitted on Cra's own capture), hence 31 % and a 6.5 pt blur. Drawn as a
+/// The page card's shadow (CraCore TabLook.card, Dia's; Arc 1.171's was twice as dark, GitHub #178). Core Graphics' blur
+/// comes out softer and lighter than its nominal sigma (fitted on Cra's own capture), hence the factors in `Look`. Drawn as a
 /// stretchable image, made once per corner radius and scale, so it costs nothing per frame and
 /// stretches with the card while its frame animates. The card's own area is cut out: a card
 /// whose page has not painted yet shows the window behind it, not the shadow.

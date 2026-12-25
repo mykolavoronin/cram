@@ -228,7 +228,7 @@ extension SpaceTheme {
             textTertiary: dark ? .white.opacity(0.38) : .black.opacity(0.38),
             // White under the pointer on a light space, as in Dia; Arc's darkening where white wouldn't show (TabLook).
             hoverFill: Color(TabLook.rowHover(dark: dark, ground: brightness)),
-            selectedFill: dark ? .white.opacity(0.13) : .white.opacity(TabLook.openWhite),
+            selectedFill: dark ? .white.opacity(TabLook.openWhiteDark) : .white.opacity(TabLook.openWhite),
             separator: dark ? .white.opacity(0.12) : .black.opacity(0.09),
             pillFill: Color(SidebarTones.pill(dark: dark)),
             pillHoverFill: Color(TabLook.tileHover(dark: dark, ground: brightness)),
