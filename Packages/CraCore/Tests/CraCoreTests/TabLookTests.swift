@@ -48,7 +48,7 @@ struct TabLookTests {
             #expect(lift > 0.035, "at \(g)")
             if g < 0.75 { #expect(lift < 0.4 * TabLook.openWhite * (1 - g), "at \(g)") }
         }
-        #expect(TabLook.openWhiteDark > 2 * TabLook.rowHover(dark: true, ground: 0.2).alpha)
+        #expect(TabLook.openWhiteDark > 3 * TabLook.rowHover(dark: true, ground: 0.2).alpha)
     }
 
     @Test func aDarkSpaceKeepsArcsHover() {

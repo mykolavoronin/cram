@@ -49,8 +49,9 @@ public enum TabLook {
     /// The open row's and the open favorite's fill on a light space: white, as Arc's and Dia's rows. Arc's open favorite had
     /// white at 38 %, close to the tiles beside it.
     public static let openWhite = 0.74
-    /// The open row on a dark space, well above a hovered one's 7 %. It was 13 %, hard to tell apart without a shadow.
-    public static let openWhiteDark = 0.17
+    /// The open row on a dark space, well above a hovered one's 7 %. It was 13 %, and 17 % was still hard to tell apart (seen
+    /// running, 25 Dec 2026).
+    public static let openWhiteDark = 0.22
 
     /// The light edge round the open row on a light space, over its white.
     public static let edgeWhite = 0.9
