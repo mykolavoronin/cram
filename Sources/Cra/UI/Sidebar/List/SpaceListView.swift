@@ -625,12 +625,22 @@ final class SpaceListView: NSView, NSDraggingSource {
             + (end ? "yes" : "no") + String(format: " held=%.0f", list.document.frame.height - fit)
     }
 
+    /// For cra://debug?listState=<label>: why the shown space's list has its rows or hasn't:
+    /// `rows=5 views=5 stale=no synced=yes pager=yes hidden=no window=yes occluded=no size=240x700`.
+    static func debugState(ui: SidebarUIState) -> String {
+        guard let list = shownList(ui: ui) else { return "no list" }
+        func word(_ on: Bool) -> String { on ? "yes" : "no" }
+        return "rows=\(list.rows.count) views=\(list.views.count) stale=\(word(list.stale)) synced=\(word(list.synced))"
+            + " pager=\(word(list.pagerVisible)) hidden=\(word(list.isHiddenOrHasHiddenAncestor)) window=\(word(list.window?.isVisible == true))"
+            + " occluded=\(word(list.window?.occlusionState.contains(.visible) != true))"
+            + String(format: " size=%.0fx%.0f", list.bounds.width, list.bounds.height)
+    }
+
     // MARK: Model
 
     private var shouldSyncNow: Bool {
-        guard pagerVisible, !isHiddenOrHasHiddenAncestor else { return false }
-        guard let window else { return !synced }
-        return window.isVisible
+        SidebarListSync.now(pagerVisible: pagerVisible, hidden: isHiddenOrHasHiddenAncestor, synced: synced,
+                            windowVisible: window.map(\.isVisible), width: bounds.width)
     }
 
     override func viewDidMoveToWindow() {
