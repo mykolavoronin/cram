@@ -517,6 +517,7 @@ enum ShortcutDescriptions {
         "newTabInGroup": L10n.key("Open a new tab at the end of the current tab’s group or folder."),
         "resetTab": L10n.key("Return a pinned tab to its original URL."),
         "unloadTab": L10n.key("Close the open tab’s page to free memory. The tab stays, and loads again when you open it."),
+        "snoozeTab": L10n.key("Put the open tab away until later. It comes back to the top of Today by itself."),
         "muteTab": L10n.key("Mute or unmute the tab."),
         "pauseAllMedia": L10n.key("Pause the audio and video playing in every window, space and profile. Sleeping tabs stay asleep, and nothing starts playing again by itself."),
         "goBack": L10n.key("Go back a page."),

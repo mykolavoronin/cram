@@ -439,6 +439,9 @@ extension KeyBindingRegistry {
             // Not in Arc (Zen's Unload Tab; asked on X, Victor 5 Dec 2026): the open tab's page closes now (TabUnload).
             KeyAction(id: "unloadTab", name: L10n.key("Unload Tab"), section: .none, shortcuts: [],
                       triggers: ["unload", "sleep", "free memory", "discard"], symbol: "moon.zzz"),
+            // Not in Arc (SigmaOS's snooze): the open tab goes away until a time picked in a menu (TabSnooze).
+            KeyAction(id: "snoozeTab", name: L10n.key("Snooze Tab…"), section: .none, shortcuts: [],
+                      triggers: ["snooze", "remind me", "later", "tomorrow"], symbol: "clock"),
             // Not in Arc (#438): pauses what plays in every loaded page; also AppleScript's `pause media`.
             KeyAction(id: "pauseAllMedia", name: L10n.key("Pause All Media"), section: .none, shortcuts: [],
                       triggers: ["pause", "pause all", "stop music", "stop video", "media", "silence"], symbol: "pause.fill"),

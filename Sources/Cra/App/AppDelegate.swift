@@ -356,7 +356,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         installCommandFileWatcher()
         handoff.start()
         MCPServer.shared.start(app: self)
-        composition.startPeriodicWork(autoArchived: { [weak self] in self?.noteAutoArchived($0) }) { [weak self] in self?.sleepIdleTabs() }
+        composition.startPeriodicWork(autoArchived: { [weak self] in self?.noteAutoArchived($0) }, woke: { [weak self] in self?.noteWoken($0) }) { [weak self] in self?.sleepIdleTabs() }
         composition.sync.keybindingsChanged = { [weak self] in self?.bindings.reloadOverrides() }
         composition.sync.changeOpenEasel = { EaselFiles.changeOpen($0, $1) }
         composition.sync.easelsChanged = { [weak self] removed in
@@ -885,6 +885,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         window?.showToast(text) { [weak window] in window?.showLibrary(.archive) }
     }
 
+    /// Snoozed tabs came back (TabSnooze): their unread dots wait in the sidebar, and a toast says so to someone who is at
+    /// Cra now. Its button opens the tab, the last one due when several came.
+    private func noteWoken(_ tabs: [SidebarItem]) {
+        CraLog.note("snooze: \(tabs.count) back")
+        guard let last = tabs.last, NSApp.isActive, !isOnboarding, !mainWindows.isEmpty, let window = main else { return }
+        window.showToast(SnoozedTabs.backText(titles: tabs.map(\.displayTitle)), action: ShinyToast.Action(title: L10n.tr("Open")) { [weak window] in
+            guard let window, window.store.item(last.id) != nil else { return }
+            window.store.selectTab(last.id, window: window.windowID)
+        })
+    }
+
     private func watchForReturnToAutoArchiveNotice() {
         guard autoArchiveReturnMonitor == nil else { return }
         autoArchiveReturnMonitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .leftMouseDown, .rightMouseDown, .scrollWheel, .mouseMoved]) { [weak self] event in
@@ -907,6 +918,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         CraLog.note(AudioServiceWake.line(beforeSleep: audioServiceBeforeSleep, now: PerfProcessSampler.audioServicePID()))
         audioServiceBeforeSleep = nil
         for w in mainWindows { w.browsers.systemDidWake() }
+        composition.wakeSnoozedTabs()
         sleepIdleTabs()
         MCPServer.shared.expireDueSessions()
     }
@@ -2715,6 +2727,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             return store.selectedTabID != nil
         case "revealTab": return store.selectedTabID != nil
         case "unloadTab": return keyLittleWindow == nil && store.selectedTabID != nil
+        case "snoozeTab": return keyLittleWindow == nil && store.selectedTabID.map(store.canSnooze) == true
         // Reader reads the window's selected tab; a Little Window in front has none of its own (#1202).
         case "readerMode": return keyLittleWindow == nil && store.selectedTabID != nil
         case "closeTab":
@@ -3732,6 +3745,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             if let group = current.flatMap({ store.groupForNewTab(of: $0) }) { main.openCommandBar(.newTab, group: group) } else { NSSound.beep() }
         case "resetTab": if let c = current { main.resetPinnedTab(c) }
         case "unloadTab": if let c = current { main.unloadTab(c) }
+        case "snoozeTab": main.showSnoozeMenu()
         case "muteTab":
             if let c = current, let t = store.item(c)?.tab {
                 store.setMuted(c, !t.muted)

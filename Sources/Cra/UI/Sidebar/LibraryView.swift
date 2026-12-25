@@ -1172,7 +1172,7 @@ private final class LibraryListView: NSView, NSTextFieldDelegate, NSTableViewDat
         case .archived(let e):
             let v = tableView.makeView(withIdentifier: .init("item"), owner: nil) as? LibraryItemCell ?? LibraryItemCell()
             v.identifier = .init("item")
-            v.showArchived(e, icon: favicons.image(forKey: e.item.tab?.faviconKey), colors: colors,
+            v.showArchived(e, snoozedUntil: store.snoozed.date(e.id), icon: favicons.image(forKey: e.item.tab?.faviconKey), colors: colors,
                            preview: { [actions] in actions.previewArchived(e) },
                            restore: { [actions] in actions.restoreArchived(e.id) },
                            remove: { [store] in store.removeFromArchive(e.id) })
@@ -1392,7 +1392,7 @@ private final class LibraryItemCell: NSView, NSDraggingSource {
 
     override var isFlipped: Bool { true }
 
-    func showArchived(_ e: ArchivedItem, icon image: NSImage?, colors: SidebarColors, preview: @escaping () -> Void,
+    func showArchived(_ e: ArchivedItem, snoozedUntil: Date? = nil, icon image: NSImage?, colors: SidebarColors, preview: @escaping () -> Void,
                       restore: @escaping () -> Void, remove: @escaping () -> Void) {
         self.colors = colors
         download = nil
@@ -1409,7 +1409,8 @@ private final class LibraryItemCell: NSView, NSDraggingSource {
         icon.image = image
         title.stringValue = e.item.displayTitle
         title.lineBreakMode = .byTruncatingTail
-        detail.stringValue = SuggestionEngine.humanURL(e.item.tab?.url ?? "")
+        // A snoozed tab says when it comes back in place of its address, which its tooltip has.
+        detail.stringValue = snoozedUntil.map { SnoozeTime.until($0, now: Date()) } ?? SuggestionEngine.humanURL(e.item.tab?.url ?? "")
         let url = e.item.tab?.url ?? ""
         if let tip { (tip.text, tip.keys) = (url, []) } else if !url.isEmpty { tip = ArcTooltipAnchorView.attach(to: self, help: url) }
         tip?.text = url

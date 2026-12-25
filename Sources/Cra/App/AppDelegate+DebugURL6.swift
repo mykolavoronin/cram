@@ -1133,6 +1133,11 @@ extension AppDelegate {
                              keepPicks: dict["keep"] == "1")
             return true
         }
+        // snoozeTab=<choice>: the open tab snoozed as its menu's row does ("tomorrow", SnoozeChoice).
+        if let choice = dict["snoozeTab"].flatMap(SnoozeChoice.init(rawValue:)) {
+            if let id = main.selectedTabID, let date = choice.date(from: Date()) { main.snoozeTab(id, until: date) }
+            return true
+        }
         // splitMenu=<n>[&label=][&run=<row>]: the n-th split row's menu, from the top (#600).
         if let n = dict["splitMenu"].flatMap(Int.init) {
             main.testTabMenu(n, label: dict["label"] ?? "\(n)", run: dict["run"], split: true)
