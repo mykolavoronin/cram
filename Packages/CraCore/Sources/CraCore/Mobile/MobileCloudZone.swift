@@ -31,6 +31,12 @@ public enum MobileCloudZone {
         return zone.isAtOrAfter(documents) ? .zone : .documents
     }
 
+    /// The folder with a Mac's bundle in one picked on the phone: the Mac makes a `Cra` folder in the folder chosen there,
+    /// and either may be picked here. Nil when neither `holds` a manifest.
+    public static func bundleFolder(picked: URL, holds: (URL) -> Bool) -> URL? {
+        [picked.appendingPathComponent(SettingsSync.folderName, isDirectory: true), picked].first(where: holds)
+    }
+
     /// Whether the phone sends its requests: they changed since it last did, and there is something to say. A phone that
     /// never asked for anything makes no record.
     public static func sends(_ pins: PhonePins, hash: String, lastSent: String?) -> Bool {

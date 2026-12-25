@@ -230,6 +230,9 @@ struct AppSettingsView: View {
 
 struct AppSettingsList: View {
     @ObservedObject var model: SettingsModel
+    @State private var syncFolder = SharedSyncFolder.name
+    @State private var picksSyncFolder = false
+    @State private var changesSyncFolder = false
     @State private var clearing = false
     @State private var exportFrame = CGRect.zero
     @State private var shareFrame = CGRect.zero
@@ -362,8 +365,25 @@ struct AppSettingsList: View {
             // Arc Search's "Sync with Arc Desktop / Sign in": Cra's Mac shares its Spaces through iCloud.
             Section {
                 ActionRow(label: SettingLabel(title: L10n.tr("Sync with Cra for Mac"), symbol: "arrow.triangle.2.circlepath", color: Color(red: 0.55, green: 0.1, blue: 0.5),
-                                              subtitle: SyncedSidebar.hasICloud ? L10n.tr("Through iCloud") : L10n.tr("Sign in to iCloud"))) { model.showSpaces() }
+                                              subtitle: syncFolder != nil ? L10n.tr("Through a folder") : SyncedSidebar.hasICloud ? L10n.tr("Through iCloud") : L10n.tr("Sign in to iCloud"))) { model.showSpaces() }
                     .accessibilityIdentifier("setting-sync")
+                // Not in Arc Search: sync for a build Apple gives no iCloud (SharedSyncFolder).
+                ActionRow(label: SettingLabel(title: MobileSyncIntro.folderRow, symbol: "folder.fill", color: .blue,
+                                              subtitle: syncFolder ?? MobileSyncIntro.folderRowDetail), chevron: false) {
+                    if syncFolder == nil { picksSyncFolder = true } else { changesSyncFolder = true }
+                }
+                .accessibilityIdentifier("setting-sync-folder")
+                .syncFolderPicker(isPresented: $picksSyncFolder) {
+                    syncFolder = SharedSyncFolder.name
+                    SyncedSidebar.load { _ in }
+                }
+                .confirmationDialog(MobileSyncIntro.folderRow, isPresented: $changesSyncFolder) {
+                    Button(MobileSyncIntro.folderChooseAnother) { picksSyncFolder = true }
+                    Button(MobileSyncIntro.folderStop, role: .destructive) {
+                        SyncedSidebar.stopUsingSharedFolder()
+                        syncFolder = nil
+                    }
+                }
             }
             .settingsRow()
             // Arc Search's "Gift Arc to a friend" capsule; Cra has nothing to gift, so it shares the app.

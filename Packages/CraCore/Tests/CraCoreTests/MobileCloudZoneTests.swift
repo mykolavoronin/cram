@@ -54,6 +54,14 @@ struct MobileCloudZoneTests {
         }
     }
 
+    /// On the Mac a folder is chosen and Cra makes its own inside it; on the phone either may be tapped.
+    @Test func eitherTheChosenFolderOrCrasInsideItIsTaken() {
+        let chosen = URL(fileURLWithPath: "/Drive/Sync", isDirectory: true), own = chosen.appendingPathComponent("Cra", isDirectory: true)
+        #expect(MobileCloudZone.bundleFolder(picked: chosen) { $0 == own } == own)
+        #expect(MobileCloudZone.bundleFolder(picked: own) { $0 == own } == own)
+        #expect(MobileCloudZone.bundleFolder(picked: chosen) { _ in false } == nil, "a folder no Mac syncs into")
+    }
+
     @Test func requestsAreSentOnceAndTheLastOneDroppedIsSentToo() {
         let some = PhonePins(requests: [.unpin(tabID: UUID(), at: Date(timeIntervalSince1970: 1))]), none = PhonePins()
         #expect(!MobileCloudZone.sends(none, hash: "none", lastSent: nil), "nothing ever asked: no record")

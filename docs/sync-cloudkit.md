@@ -167,6 +167,10 @@ content.
   `phone-pins-<device>.json`. No manifest lists it, so no Mac's upload touches it. `CloudSyncMirror.pull` puts it beside
   the bundle in the mirror, where the service carries it out as from the container; an older Cra ignores it. The phone
   writes the file to the container too when it has one; a Mac that sees both carries each request out once.
+- **A shared folder instead** (`SharedSyncFolder`): in a build signed without a paid membership neither device has Cra's
+  iCloud. The Mac syncs through Use a Folder… into, say, a folder in iCloud Drive, and the phone is shown the same folder
+  once (Settings ▸ Sync Folder, or the Spaces sheet's "I have Cra on my Mac"). It takes the zone's place in `CloudZone`:
+  the same copy, the same checks, and the phone's requests written into it, which the Mac reads as from any sync folder.
 - **Signed out:** the copy goes, as it does when the zone is deleted.
 - **Signing:** `iOS/Support/Cra.entitlements` claims CloudKit. `CKContainer` stops an app signed without it, so the phone
   makes one only when its profile grants the container (`mayUseCloudKit`), and never in the simulator. A build run from

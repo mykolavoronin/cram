@@ -180,6 +180,18 @@ enum SyncedSidebar {
         }
     }
 
+    /// The shared folder was let go: the Spaces it brought go too, unless iCloud has them.
+    static func stopUsingSharedFolder() {
+        SharedSyncFolder.forget()
+        CloudZone.sourceChanged()
+        mac = nil
+        sheet = MobileSpacesSheet()
+        lastRefresh = nil
+        keepSpacesForTheShareSheet(SidebarDocument())
+        NotificationCenter.default.post(name: changed, object: nil)
+        readAhead()
+    }
+
     private static var lastRefresh: Date?
 
     /// Asks the zone in the background, at most every 30 seconds: search and the tab row both check for Spaces as they open.

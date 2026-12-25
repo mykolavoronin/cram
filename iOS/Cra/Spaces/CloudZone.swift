@@ -3,7 +3,7 @@ import CraCore
 import CryptoKit
 import Foundation
 
-/// Where the Mac's records come from: CloudKit, or a folder in a UI test.
+/// Where the Mac's bundle comes from: CloudKit, a folder shared with the Mac, or one in a UI test.
 protocol CloudZoneSource {
     /// The files that are there, by path; one that isn't is left out. Throws when it couldn't be asked.
     func files(_ paths: [String]) async throws -> [String: Data]
@@ -14,8 +14,11 @@ protocol CloudZoneSource {
 /// The phone's copy of the Mac's bundle from the CloudKit zone (`MobileCloudZone` in CraCore), kept in the data folder so
 /// the Spaces open on it at once and offline. `refresh` fetches what a Mac saved since and sends this phone's requests.
 enum CloudZone {
+    /// The folder picked on this phone (`SharedSyncFolder`), else the zone.
+    private static var source: CloudZoneSource? { SharedSyncFolder.picked ?? zone }
+
     /// Nil where CloudKit can't be used: the simulator, a test's own data, a build signed for another account.
-    private static let source: CloudZoneSource? = {
+    private static let zone: CloudZoneSource? = {
         if let path = LaunchOptions.value("CraZoneDir") { return FolderZone(folder: URL(fileURLWithPath: path, isDirectory: true)) }
         if LaunchOptions.value("CraSyncDir") != nil || LaunchOptions.value("CraDataDir") != nil { return nil }
         #if targetEnvironment(simulator)
@@ -29,15 +32,27 @@ enum CloudZone {
     static var isOn: Bool { source != nil }
 
     /// The copy, and this phone's requests beside it; nil without a zone.
-    static var folder: URL? { source == nil ? nil : LaunchOptions.dataDirectory.appendingPathComponent("CloudZone", isDirectory: true) }
+    static var folder: URL? { source == nil ? nil : copyFolder }
+    private static var copyFolder: URL { LaunchOptions.dataDirectory.appendingPathComponent("CloudZone", isDirectory: true) }
 
     static var hasCopy: Bool {
         folder.map { FileManager.default.fileExists(atPath: $0.appendingPathComponent(SettingsSync.manifestName).path) } ?? false
     }
 
+    /// A shared folder was picked, or let go: what came from the place before goes, and this phone's requests are sent anew.
+    /// Main thread only.
+    static func sourceChanged() {
+        sourceNumber += 1
+        answered = false
+        try? FileManager.default.removeItem(at: copyFolder)
+        UserDefaults.standard.removeObject(forKey: sentKey)
+    }
+
     /// iCloud answered in this run of the app, with a Mac's sidebar or without: this phone is signed in. Main thread only.
     private(set) static var answered = false
 
+    /// Counts the changes of source, so an answer from the one before is dropped. Main thread only.
+    private static var sourceNumber = 0
     /// Main thread only.
     private static var running = false
     private static var again = false
@@ -51,10 +66,19 @@ enum CloudZone {
         waiting.append(done)
         if running { again = true; return }
         running = true
+        let asked = sourceNumber
         Task.detached(priority: .userInitiated) {
             let result = await round(source, folder)
             await MainActor.run {
                 running = false
+                guard asked == sourceNumber else {
+                    // Its files may have landed after the copy was dropped: drop them, and ask the new source for everyone.
+                    sourceChanged()
+                    let callbacks = waiting
+                    waiting = []
+                    again = false
+                    return refresh { changed in callbacks.forEach { $0(changed) } }
+                }
                 if let result { answered = result.answered }
                 let callbacks = waiting
                 waiting = []
