@@ -22,7 +22,7 @@ final class ExtensionsMenu: NSObject, NSMenuDelegate, NSMenuItemValidation {
         menu.removeAllItems()
         let store = ExtensionStore.shared
         store.reload()
-        let entries = app.main.extensionEntries.sorted { $0.name < $1.name }
+        let entries = app.main.extensionEntries.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
         let profile = app.main.profileDirectoryName, tab = app.main.selectedTabID
         for e in entries {
             let item = NSMenuItem(title: e.name, action: #selector(runExtension(_:)), keyEquivalent: "")

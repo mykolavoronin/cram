@@ -44,8 +44,8 @@ public enum CaptureMenuLayout {
     /// on a short page (a Peek, a Little Window) the menu's last rows don't run off it; typing
     /// still reaches the rest. `inLibrary`: the capture is in the Library already, which its row says.
     public static func sections(easels: [Destination], filter: String = "", maxHeight: CGFloat = .infinity, inLibrary: Bool = false) -> [[Row]] {
-        let needle = filter.trimmingCharacters(in: .whitespaces).lowercased()
-        func keep(_ rows: [Row]) -> [Row] { needle.isEmpty ? rows : rows.filter { $0.title.lowercased().contains(needle) } }
+        let needle = SearchFold.fold(filter.trimmingCharacters(in: .whitespaces))
+        func keep(_ rows: [Row]) -> [Row] { needle.isEmpty ? rows : rows.filter { SearchFold.contains($0.title, needle) } }
         let library = Row(.library, inLibrary ? L10n.tr("Saved to Library") : L10n.tr("Save to Library"))
         let actions = keep([library, Row(.copy, L10n.tr("Copy")), Row(.save, L10n.tr("Save...")), Row(.message, L10n.tr("Send via iMessage..."))])
         let again = keep([Row(.edit, L10n.tr("Edit")), Row(.retake, L10n.tr("Retake"))])

@@ -122,7 +122,7 @@ final class SuggestionEngine {
         let shortcut = ChromiumSearchEngine.shortcut(for: query, among: currentEngines.keywords)
         let typed = shortcut.map(shortcutRow) ?? typedRow(query: query, engine: currentEngines.default)
         let index = searchIndex
-        let scoreQuery = CommandBarScore.Query(q)
+        let scoreQuery = CommandBarScore.Query(SearchFold.fold(q))
         let learned = store.ranking.queriesToSelected[q]
         let maxListedRows = CommandBarRowWindow.rows(settings)
         let sourceCap = max(maxListedRows * 3, 64)
@@ -237,9 +237,10 @@ final class SuggestionEngine {
             // The bar shows `maxRows` rows: a folder named as typed comes first, and otherwise at most one
             // whose name has a word the query finds, so a letter or two never pushes the tabs out.
             let folders = searchableFolders(in: space, cards: settings.folderCards, siteIcons: settings.siteIconsOnFolders)
-            let named = folders.filter { $0.title.lowercased() == q }
+            let foldedName = SearchFold.fold(q)
+            let named = folders.filter { SearchFold.fold($0.title) == foldedName }
             let begins = folders.filter { f in
-                f.title.lowercased() != q && FolderMoveTarget.names(q, in: f.title.lowercased())
+                SearchFold.fold(f.title) != foldedName && FolderMoveTarget.names(q, in: f.title)
             }
             let ranked = named + begins.prefix(1)
             let exact = !named.isEmpty
@@ -322,7 +323,7 @@ final class SuggestionEngine {
         var result = SuggestionResult(query: query)
         let tabs = store.visibleTabs(in: spaceID).filter { $0.id != currentTabID && $0.tab != nil }
         let byID = Dictionary(tabs.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
-        let scoreQuery = CommandBarScore.Query(q)
+        let scoreQuery = CommandBarScore.Query(SearchFold.fold(q))
         let ranked = TabSearchScope.rank(tabs.map { tab in
             let score = q.isEmpty ? 0 : Self.score(scoreQuery, Self.searchable(title: tab.displayTitle, url: tab.tab?.url ?? ""))
             return TabSearchScope.Candidate(id: tab.id, score: score, lastActive: tab.tab?.timeLastActiveAt)
@@ -935,7 +936,7 @@ final class SuggestionEngine {
             let tab = rows[i].0
             guard tab.id != current, let t = tab.tab else { continue }
             var score = baseScore
-            let customPrefix = tab.title?.lowercased().hasPrefix(q) ?? false
+            let customPrefix = tab.title.map { SearchFold.fold($0).hasPrefix(query.text) } ?? false
             let loose = score < Self.looseBelow && !customPrefix
             if customPrefix { score += 40 }
             if score < 30 { continue }
@@ -1119,12 +1120,13 @@ final class SuggestionEngine {
     /// ActionSearchScope's.
     private func actionRows(_ q: String, currentTabID: UUID?, spaceShown: UUID?, folderCards: Bool? = nil, scoped: Bool = false) -> [(suggestion: Suggestion, uses: Int)] {
         var out: [(suggestion: Suggestion, uses: Int)] = []
+        let folded = SearchFold.fold(q)
         func nameScore(_ name: String, triggers: [String]) -> Double {
-            let n = name.lowercased()
-            if n.hasPrefix(q) { return 80 }
-            if n.split(separator: " ").contains(where: { $0.hasPrefix(q) }) { return 68 }
-            if triggers.contains(where: { $0.hasPrefix(q) }) { return 70 }
-            if n.contains(q) { return 50 }
+            let n = SearchFold.fold(name)
+            if n.hasPrefix(folded) { return 80 }
+            if n.split(separator: " ").contains(where: { $0.hasPrefix(folded) }) { return 68 }
+            if triggers.contains(where: { SearchFold.fold($0).hasPrefix(folded) }) { return 70 }
+            if n.contains(folded) { return 50 }
             return 0
         }
         // The commands of cards only while Open folders on cards is on (TabGroupEdits.offers).
@@ -1299,9 +1301,9 @@ final class SuggestionEngine {
         return parts.flatMap { $0 }
     }
 
-    /// What the old Searchable kept: the title and human address lowercased, the host from the address.
+    /// The title and human address as a search compares them (SearchFold), the host from the address.
     nonisolated static func searchable(title: String, url: String) -> Searchable {
-        Searchable(title: title.lowercased(), url: SuggestionEngine.humanURL(url).lowercased(), host: (URL(string: url)?.host ?? "").lowercased())
+        Searchable(title: SearchFold.fold(title), url: SearchFold.fold(SuggestionEngine.humanURL(url)), host: (URL(string: url)?.host ?? "").lowercased())
     }
 
     /// The match score (CraCore CommandBarScore: on bytes for ASCII text, #617, and before Characters for any other).
@@ -1405,7 +1407,7 @@ final class SuggestionEngine {
 
     nonisolated static func humanURL(_ url: String) -> String {
         // Chromium's pages read cra://, as Arc's read arc:// (#944).
-        var s = ChromePageAddress.display(url)
+        var s = ChromePageAddress.readable(url)
         for p in ["https://www.", "http://www.", "https://", "http://"] where s.hasPrefix(p) { s = String(s.dropFirst(p.count)); break }
         if s.hasSuffix("/") { s.removeLast() }
         if s.count > 70 { s = String(s.prefix(67)) + "…" }

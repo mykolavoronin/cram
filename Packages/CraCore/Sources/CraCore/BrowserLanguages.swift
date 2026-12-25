@@ -49,6 +49,6 @@ public enum BrowserLanguages {
 
     /// The row's summary: "Danish, English (United Kingdom), English".
     public static func summary(_ codes: [String]) -> String {
-        codes.map(name).joined(separator: ", ")
+        L10n.list(codes.map(name))
     }
 }

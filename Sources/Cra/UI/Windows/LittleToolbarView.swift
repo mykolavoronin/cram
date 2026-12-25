@@ -542,9 +542,9 @@ final class LittleSpacesPopup: NSView, NSTextFieldDelegate {
     }
 
     private func rebuild() {
-        let q = field.stringValue.trimmingCharacters(in: .whitespaces).lowercased()
+        let q = SearchFold.fold(field.stringValue.trimmingCharacters(in: .whitespaces))
         let spaces = LittleMoveMenu.order(store.orderedSpaces.map(\.id), target: state.targetSpaceID).compactMap(store.space)
-        list = q.isEmpty ? spaces : spaces.filter { $0.title.lowercased().contains(q) }
+        list = q.isEmpty ? spaces : spaces.filter { SearchFold.contains($0.title, q) }
         rows.forEach { $0.removeFromSuperview() }
         iconColors = []
         let rh = LittleMoveMenu.rowHeight, ts = LittleMoveMenu.tileSize

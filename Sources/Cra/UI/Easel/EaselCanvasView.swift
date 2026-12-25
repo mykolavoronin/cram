@@ -1099,7 +1099,7 @@ final class EaselSheetView: NSView, NSTextFieldDelegate, NSMenuItemValidation, N
         } else if event.keyCode == 126 || event.keyCode == 125,
                   event.modifierFlags.intersection([.command, .shift, .option, .control]) == .command {  // ⌘↑, ⌘↓
             onEndKey(event.keyCode == 126)
-        } else if let picked = Easel.Tool.picked(byKey: event.charactersIgnoringModifiers ?? "",
+        } else if let picked = Easel.Tool.picked(byKey: event.latinKey,
                                                  command: event.modifierFlags.contains(.command),
                                                  control: event.modifierFlags.contains(.control),
                                                  option: event.modifierFlags.contains(.option)) {

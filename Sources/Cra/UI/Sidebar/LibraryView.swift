@@ -742,7 +742,7 @@ private final class LibraryListView: NSView, NSTextFieldDelegate, NSTableViewDat
         }
     }
 
-    private var needle: String { query.lowercased().trimmingCharacters(in: .whitespaces) }
+    private var needle: String { SearchFold.fold(query).trimmingCharacters(in: .whitespaces) }
 
     private func reload(pageChanged: Bool = false) {
         var out: [Row] = []
@@ -788,7 +788,7 @@ private final class LibraryListView: NSView, NSTextFieldDelegate, NSTableViewDat
                        detail: all.isEmpty ? L10n.tr("Come back after you’ve found some cool stuff to save.") : nil)
         case .easels:
             let all = EaselFiles.all()
-            let shown = needle.isEmpty ? all : all.filter { $0.title.lowercased().contains(needle) }
+            let shown = needle.isEmpty ? all : all.filter { SearchFold.contains($0.title, needle) }
             // Arc: one grid, newest edit first, two to a row, no day headers.
             let entries = shown.map { EaselEntry(id: $0.id, title: $0.title, edited: $0.edited) }
             out = stride(from: 0, to: entries.count, by: 2).map { .easels(Array(entries[$0..<min($0 + 2, entries.count)])) }
@@ -797,7 +797,7 @@ private final class LibraryListView: NSView, NSTextFieldDelegate, NSTableViewDat
                        detail: all.isEmpty ? L10n.tr("Choose File ▸ New Easel to create a new Easel.") : nil)
         case .boosts:
             let all = BoostStore.shared.boosts
-            let shown = needle.isEmpty ? all : all.filter { $0.name.lowercased().contains(needle) || $0.host.contains(needle) }
+            let shown = needle.isEmpty ? all : all.filter { SearchFold.contains($0.name, needle) || $0.host.contains(needle) }
             out = shown.sorted { $0.host < $1.host }.map { .boost($0) }
             // Arc's empty Boosts page.
             empty.show(symbol: "paintbrush.pointed", title: all.isEmpty ? L10n.tr("Nothing Boosted Yet!") : L10n.tr("No matches"),

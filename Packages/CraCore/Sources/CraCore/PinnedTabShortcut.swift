@@ -75,7 +75,7 @@ public struct PinnedTabShortcut: Identifiable, Equatable {
         for space in regular {
             for root in [space.favoritesContainerID, space.pinnedContainerID] where roots.insert(root).inserted {
                 let shared = owners[root]
-                let names = shared?.map(\.title).joined(separator: ", ") ?? space.title
+                let names = shared.map { L10n.list($0.map(\.title)) } ?? space.title
                 for item in tabs(root) where accepts(item) {
                     let id = actionID(for: item.id)
                     let host = item.tab.flatMap { URL(string: $0.savedURL)?.host }

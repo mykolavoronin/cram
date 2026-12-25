@@ -27,7 +27,7 @@ struct AgentProfilesModel {
     var summary: String {
         guard limited else { return L10n.tr("All profiles") }
         let on = ids.filter(allows).map(name)
-        return on.isEmpty ? L10n.tr("No profiles") : on.joined(separator: ", ")
+        return on.isEmpty ? L10n.tr("No profiles") : L10n.list(on)
     }
 }
 

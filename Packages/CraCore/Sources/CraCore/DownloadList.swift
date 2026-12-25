@@ -204,10 +204,10 @@ public enum DownloadList {
     /// people go to look for it.
     public static func library(entries: [Entry], live: [Live], query: String, incognito: Bool = false,
                                fileExists: (String) -> Bool) -> [Listed] {
-        let needle = query.lowercased().trimmingCharacters(in: .whitespaces)
+        let needle = SearchFold.fold(query).trimmingCharacters(in: .whitespaces)
         let finished = newestPerPath(entries).filter { $0.incognito == incognito && fileExists($0.path) }.map(Listed.finished)
         let running = live.filter { $0.incognito == incognito }.map(Listed.live)
         let all = (finished + running).sorted { $0.date > $1.date }
-        return needle.isEmpty ? all : all.filter { $0.name.lowercased().contains(needle) }
+        return needle.isEmpty ? all : all.filter { SearchFold.contains($0.name, needle) }
     }
 }

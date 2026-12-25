@@ -20,6 +20,7 @@ struct ArchiveSearchTests {
         var search = ArchiveSearch()
         #expect(titles(search.matches("swift", in: archive, version: 1)) == ["Swift Forums", "News"])
         #expect(titles(search.matches("café", in: archive, version: 1)) == ["Café Swan"])
+        #expect(titles(search.matches("cafe", in: archive, version: 1)) == ["Café Swan"], "accents don't matter (SearchFold)")
         #expect(search.matches("nothing", in: archive, version: 1).isEmpty)
     }
 

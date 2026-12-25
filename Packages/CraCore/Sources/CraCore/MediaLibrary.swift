@@ -48,11 +48,11 @@ public enum MediaLibrary {
     /// The grid's files: media only, each path once (Screenshots is often the Desktop), newest
     /// first, those whose name holds the query, at most `limit`.
     public static func shown(_ files: [File], query: String, hidden: Set<String> = [], limit: Int = 500) -> [File] {
-        let needle = query.trimmingCharacters(in: .whitespaces).lowercased()
+        let needle = SearchFold.fold(query.trimmingCharacters(in: .whitespaces))
         var seen = Set<String>()
         return files
             .filter { isMedia($0.path) && !hidden.contains($0.path) && seen.insert($0.path).inserted }
-            .filter { needle.isEmpty || $0.name.lowercased().contains(needle) }
+            .filter { needle.isEmpty || SearchFold.contains($0.name, needle) }
             .sorted { $0.date != $1.date ? $0.date > $1.date : $0.path < $1.path }
             .prefix(limit).map { $0 }
     }
@@ -91,14 +91,14 @@ public enum MediaLibrary {
         public private(set) var files: [File] = []
 
         public init(query: String, hidden: Set<String> = [], limit: Int = 500) {
-            needle = query.trimmingCharacters(in: .whitespaces).lowercased()
+            needle = SearchFold.fold(query.trimmingCharacters(in: .whitespaces))
             self.hidden = hidden
             self.limit = limit
         }
 
         /// Whether the file at `path` can be one of them: media, not hidden, its name holding the query.
         public func wants(_ path: String) -> Bool {
-            isMedia(path) && !hidden.contains(path) && (needle.isEmpty || (path as NSString).lastPathComponent.lowercased().contains(needle))
+            isMedia(path) && !hidden.contains(path) && (needle.isEmpty || SearchFold.contains((path as NSString).lastPathComponent, needle))
         }
 
         /// A file `wants` took, with its date.

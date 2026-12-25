@@ -1388,7 +1388,7 @@ final class ExtensionPageWindow: NSWindow, NSWindowDelegate, @preconcurrency Cra
     func browser(_ browser: CraBrowser, devToolsPageBounds bounds: NSRect) {}
     func browser(_ browser: CraBrowser, devToolsDocked docked: Bool) {}
     func browser(_ browser: CraBrowser, handleKeyEvent event: NSEvent) -> Bool {
-        if event.modifierFlags.contains(.command), event.charactersIgnoringModifiers == "w" { close(cause: .command); return true }
+        if event.modifierFlags.contains(.command), event.latinKey == "w" { close(cause: .command); return true }
         return app.handleReservedKey(event)
     }
     /// Esc that the page left alone closes the popup, as Chrome's does (ExtensionViewHost::HandleKeyboardEvent) and Arc's:

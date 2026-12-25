@@ -1064,7 +1064,7 @@ extension SettingsSyncService {
         if easels.unlisted {
             return L10n.tr("Cra can't read the \(SettingsSync.easelsName) folder in its data folder, so sync waits and your other Mac keeps its easels.")
         }
-        return L10n.tr("Cra can't read the easel file \(easels.unreadable.sorted().joined(separator: ", ")), so sync waits and your other Mac keeps its copy of that easel.")
+        return L10n.tr("Cra can't read the easel file \(L10n.list(easels.unreadable.sorted())), so sync waits and your other Mac keeps its copy of that easel.")
     }
 
     /// Where a bundle path under `Easels/` is on this Mac.
