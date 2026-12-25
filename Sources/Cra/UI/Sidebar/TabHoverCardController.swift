@@ -11,7 +11,31 @@ struct TabHoverCardContent {
     var tab: TabHoverCard.Tab
     var store: SidebarStore
     var actions: SidebarActions
-    var windowID: UUID
+    var ui: SidebarUIState
+    /// What the tab's app has to show in the name's and the buttons' place.
+    var app: AppCard?
+
+    @MainActor
+    init(id: UUID, title: String, url: String, icon: NSImage?, flipIcon: Bool, tab: TabHoverCard.Tab, store: SidebarStore,
+         actions: SidebarActions, ui: SidebarUIState) {
+        (self.id, self.title, self.url, self.icon, self.flipIcon, self.tab) = (id, title, url, icon, flipIcon, tab)
+        (self.store, self.actions, self.ui) = (store, actions, ui)
+        app = AppCardReader.card(id, store: store, ui: ui)
+    }
+
+    @MainActor var slots: [TabHoverCard.Slot] {
+        switch app {
+        case .song(let song): song.buttons
+        case .chats: []
+        case nil: TabHoverCard.buttons(for: tab)
+        }
+    }
+
+    /// The song's cover, once it has loaded.
+    @MainActor var artwork: NSImage? {
+        guard case .song(let song) = app else { return nil }
+        return NowPlayingArtwork.shared.picture(song.artwork)?.image
+    }
 }
 
 /// A sidebar view a card can open for: a tab's row, or a favorite's tile.
@@ -24,6 +48,8 @@ protocol TabHoverCardHost: NSView {
     /// Whether the card may open now.
     var cardOpens: Bool { get }
     var cardContent: TabHoverCardContent? { get }
+    /// Reads what the tab's app has to show, ahead of the card. False when there is nothing to read.
+    func readCardApp() -> Bool
 }
 
 extension TabRowView: TabHoverCardHost {
@@ -38,7 +64,12 @@ extension TabRowView: TabHoverCardHost {
         // does for the sidebar's, which may be the other appearance.
         let flip = m.icon != nil && list.favicons.glyphIsDark(forKey: page?.iconKey) == SystemAppearance.shared.isDark
         return TabHoverCardContent(id: m.id, title: m.title, url: page?.url ?? "", icon: m.icon, flipIcon: flip, tab: tab,
-                                   store: list.store, actions: list.actions, windowID: list.ui.windowID)
+                                   store: list.store, actions: list.actions, ui: list.ui)
+    }
+    func readCardApp() -> Bool {
+        guard let list, let id = model?.id, AppCardReader.applies(id, store: list.store, ui: list.ui) else { return false }
+        AppCardReader.read(id, store: list.store, ui: list.ui)
+        return true
     }
 }
 
@@ -62,6 +93,9 @@ final class TabHoverCardController {
     private var observers: [NSObjectProtocol] = []
     /// The shown card's buttons, left to right.
     private var slots: [TabHoverCard.Slot] = []
+    /// What the card up shows, to tell when its app has something new.
+    private var shown: TabHoverCardContent?
+    private var tick: DispatchWorkItem?
 
     /// The row whose card is up or on its way: it shows no Arc name tip meanwhile.
     var row: NSView? { next ?? anchor }
@@ -106,6 +140,7 @@ final class TabHoverCardController {
         cancelShow()
         closeWork?.cancel()
         next = row
+        _ = row.readCardApp()
         let work = DispatchWorkItem { [weak self, weak row] in
             MainActor.assumeIsolated {
                 guard let self, let row, self.next === row else { return }
@@ -176,8 +211,12 @@ final class TabHoverCardController {
     private func close(animated: Bool) {
         closeWork?.cancel()
         closeWork = nil
+        tick?.cancel()
+        tick = nil
         anchor = nil
         slots = []
+        if let id = shown?.id { AppCardReader.forget(id) }
+        shown = nil
         guard let p = panel else { return }
         panel = nil
         p.close(animated: animated)
@@ -189,15 +228,13 @@ final class TabHoverCardController {
     /// window, or the window is closing): nothing is up or on its way.
     private func show(_ row: any TabHoverCardHost) {
         next = nil
-        let replaces = panel != nil
+        let replaces = panel != nil, content = row.cardContent
         close(animated: false)
-        guard let list = row.cardList, let window = row.window, window.isVisible, window.takesHoverPanels,
-              let content = row.cardContent else { return dismiss() }
+        guard let list = row.cardList, let window = row.window, window.isVisible, window.takesHoverPanels, let content else { return dismiss() }
         let side = window.sidebarSide
-        let id = content.id, slots = TabHoverCard.buttons(for: content.tab)
-        let p = TabHoverCardPanel(content, slots: slots, dark: SystemAppearance.shared.isDark, growsFromRight: side == .right) {
-            [weak self] kind in self?.press(kind, on: id)
-        }
+        let id = content.id, slots = content.slots
+        let p = TabHoverCardPanel(content, slots: slots, dark: SystemAppearance.shared.isDark, growsFromRight: side == .right,
+                                  press: { [weak self] kind in self?.press(kind, on: id) }, openChat: { [weak self] link in self?.openChat(link) })
         // A floating sidebar's rows are in its own panel: the browser window under it bounds the card.
         let at = TabHoverCard.cardTopLeft(of: window.convertToScreen(row.convert(row.bounds, to: nil)), tile: row.cardIsTile,
                                           sidebar: window.convertToScreen(list.convert(list.bounds, to: nil)), right: side == .right,
@@ -208,6 +245,42 @@ final class TabHoverCardController {
         panel = p
         anchor = row
         self.slots = slots
+        shown = content
+        if row.readCardApp() { scheduleTick(after: 0.3) }
+    }
+
+    /// An open card follows its app: the song moves on, a chat comes in.
+    private func scheduleTick(after seconds: Double = AppCardMetrics.refresh) {
+        tick?.cancel()
+        let work = DispatchWorkItem { [weak self] in MainActor.assumeIsolated { self?.follow() } }
+        tick = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + seconds, execute: work)
+    }
+
+    private func follow() {
+        guard let panel, let row = anchor, let shown, let now = row.cardContent else { return }
+        // A card that took another's place under the pointer hears no exit from the one before.
+        if !SpaceListView.hasDebugPointer, !row.cardPointed, !panel.cardFrame.contains(NSEvent.mouseLocation) { return scheduleClose() }
+        if case .song(let new) = now.app, case .song(let old) = shown.app, new.title == old.title, new.artist == old.artist,
+           now.artwork === shown.artwork {
+            if now.slots != slots {
+                slots = now.slots
+                panel.update(slots)
+            }
+            self.shown = now
+        } else if now.app != shown.app || now.artwork !== shown.artwork {
+            // The answer goes with the card that is up (forget), and is on the new one.
+            return show(row)
+        }
+        if row.readCardApp() { scheduleTick() }
+    }
+
+    /// A chat's row on the card: its tab comes to the front, on that chat.
+    private func openChat(_ link: String) {
+        guard let content = shown else { return }
+        dismiss()
+        content.store.selectTab(content.id, window: content.ui.windowID)
+        if let script = TelegramCard.open(link) { content.ui.askPage(content.id, script) { _ in } }
     }
 
     /// A button on the card: the card goes, then the button acts, as a Previews card's link does. Pin is ⌘D's, Split the
@@ -219,6 +292,17 @@ final class TabHoverCardController {
     private func press(_ kind: TabHoverCard.Slot.Kind, on id: UUID) {
         guard let content = anchor?.cardContent else { return }
         let store = content.store, actions = content.actions, open = content.tab.open
+        // The player's buttons leave the card up, which then follows what they did.
+        let media: NowPlaying.Action? = switch kind {
+        case .previous: .previous
+        case .play: .togglePlayback
+        case .next: .next
+        default: nil
+        }
+        if let media {
+            content.ui.nowPlaying.perform(id, media)
+            return scheduleTick(after: 0.3)
+        }
         dismiss()
         switch kind {
         case .pin: store.togglePinned(id)
@@ -227,8 +311,9 @@ final class TabHoverCardController {
         case .ask: actions.performAction("find:\(id.uuidString)")
         // The chat opens beside its tab.
         case .chat:
-            store.selectTab(id, window: content.windowID)
+            store.selectTab(id, window: content.ui.windowID)
             actions.performAction("openChat")
+        case .previous, .play, .next: break
         }
     }
 
@@ -236,8 +321,7 @@ final class TabHoverCardController {
     /// offer now, so Split View says Add Split View on a tab opened from the keyboard while the card was up, and Open in
     /// Split View on the tab that was open. A button that comes or goes (Ask on Page turned on) leaves the card as it is.
     func refresh(in list: SpaceListView) {
-        guard let panel, let row = anchor, row.cardList === list, let tab = row.cardContent?.tab else { return }
-        let now = TabHoverCard.buttons(for: tab)
+        guard let panel, let row = anchor, row.cardList === list, let now = row.cardContent?.slots else { return }
         guard now != slots, now.map(\.kind) == slots.map(\.kind) else { return }
         slots = now
         panel.update(now)
@@ -250,16 +334,22 @@ final class TabHoverCardController {
         return panel.press(kind)
     }
 
+    func debugOpenChat(_ index: Int) -> Bool { panel?.openChat(at: index) ?? false }
+
+    static func color(_ i: TabHoverCardTones.Ink) -> NSColor {
+        NSColor(srgbRed: i.rgb.r, green: i.rgb.g, blue: i.rgb.b, alpha: i.alpha)
+    }
+
     /// cra://debug?tabHoverCard=<label>: "none", or the card as shown, "<w>x<h> up=<its top above its row's or tile's>
-    /// site=<the line under the name|none> icon=<favicon|globe> buttons=<kind:enabled,…> help=<tip|…>". up is cut to
-    /// whole points toward 0.
+    /// site=<the line under the name|none> icon=<favicon|globe> buttons=<kind:enabled,…> help=<tip|…>", then
+    /// " song=<title>/<artist>" or " chats=<name:count,…>" of the tab's app. up is cut to whole points toward 0.
     var readout: String {
         guard let panel else { return "none" }
         let card = panel.cardFrame
         let up = anchor.flatMap { r in r.window.map { card.maxY - $0.convertToScreen(r.convert(r.bounds, to: nil)).maxY } } ?? 0
         let buttons = slots.map { "\($0.kind.rawValue):\($0.enabled ? 1 : 0)" }.joined(separator: ",")
         let help = slots.map(\.help).joined(separator: "|")
-        return "\(Int(card.width))x\(Int(card.height)) up=\(Int(up.rounded(.towardZero))) site=\(panel.site ?? "none") icon=\(panel.icon) buttons=\(buttons) help=\(help)"
+        return "\(Int(card.width))x\(Int(card.height)) up=\(Int(up.rounded(.towardZero))) site=\(panel.site ?? "none") icon=\(panel.icon) buttons=\(buttons) help=\(help)\(panel.app)"
     }
 }
 
@@ -275,9 +365,12 @@ private final class TabHoverCardPanel: HoverCardPanel {
     private(set) var site: String?
     /// What the icon shows: "favicon", or "globe" for a page with none.
     var icon: String { favicon.drawnPicture == nil ? "globe" : "favicon" }
+    /// The app part, for scenarios on test pages: "", " song=…" or " chats=…".
+    private(set) var app = ""
+    private var chatRows: [AppCardChatRow] = []
 
     init(_ content: TabHoverCardContent, slots: [TabHoverCard.Slot], dark: Bool, growsFromRight: Bool,
-         press: @escaping (TabHoverCard.Slot.Kind) -> Void) {
+         press: @escaping (TabHoverCard.Slot.Kind) -> Void, openChat: @escaping (String) -> Void) {
         tones = TabHoverCardTones(dark: dark)
         // Grow from the top corner by the sidebar.
         super.init(anchor: CGPoint(x: growsFromRight ? 1 : 0, y: 1),
@@ -312,7 +405,12 @@ private final class TabHoverCardPanel: HoverCardPanel {
         let textFrameWidth = w - textX - inset
         let fit = NSRect(x: 0, y: 0, width: textFrameWidth, height: .greatestFiniteMagnitude)
         let titleLines = (title.cell?.cellSize(forBounds: fit).height ?? 0) > lineHeight * 1.5 ? 2 : 1
-        let h = TabHoverCard.cardHeight(titleLines: titleLines, showsSite: site != nil, lineHeight: lineHeight)
+        let plain = TabHoverCard.cardHeight(titleLines: titleLines, showsSite: site != nil, lineHeight: lineHeight)
+        let h: CGFloat = switch content.app {
+        case .song: TabHoverCardMetrics.height
+        case .chats(let chats): AppCardMetrics.height(plain: plain, chats: chats.count)
+        case nil: plain
+        }
         setCardSize(NSSize(width: w, height: h))
         if let layer = card.layer {
             layer.cornerRadius = TabHoverCardMetrics.corner
@@ -327,13 +425,25 @@ private final class TabHoverCardPanel: HoverCardPanel {
             layer.shadowPath = CGPath(roundedRect: card.bounds, cornerWidth: TabHoverCardMetrics.corner,
                                       cornerHeight: TabHoverCardMetrics.corner, transform: nil)
         }
-        title.frame = NSRect(x: textX, y: h - TabHoverCardMetrics.titleTop - lines, width: textFrameWidth, height: lines)
-        card.addSubview(title)
-        if let label = siteLabel {
-            let height = ceil(NSLayoutManager().defaultLineHeight(for: label.font ?? font))
-            label.frame = NSRect(x: inset, y: h - TabHoverCard.siteTop(titleLines: titleLines, lineHeight: lineHeight) - height,
-                                 width: w - 2 * inset, height: height)
-            card.addSubview(label)
+        if case .song(let song) = content.app {
+            addSong(song, artwork: content.artwork, height: h)
+        } else {
+            title.frame = NSRect(x: textX, y: h - TabHoverCardMetrics.titleTop - lines, width: textFrameWidth, height: lines)
+            card.addSubview(title)
+            if let label = siteLabel {
+                let height = ceil(NSLayoutManager().defaultLineHeight(for: label.font ?? font))
+                label.frame = NSRect(x: inset, y: h - TabHoverCard.siteTop(titleLines: titleLines, lineHeight: lineHeight) - height,
+                                     width: w - 2 * inset, height: height)
+                card.addSubview(label)
+            }
+        }
+        if case .chats(let chats) = content.app {
+            app = " chats=" + chats.map { "\($0.name):\($0.count)" }.joined(separator: ",")
+            for (index, chat) in chats.enumerated() {
+                let row = AppCardChatRow(chat, frame: AppCardMetrics.chatFrame(index, of: chats.count, width: w), tones: tones) { openChat(chat.link) }
+                card.addSubview(row)
+                chatRows.append(row)
+            }
         }
         // The buttons in their filled cells. The card never becomes key, so each takes the first click.
         var colors = SidebarColors()
@@ -346,7 +456,8 @@ private final class TabHoverCardPanel: HoverCardPanel {
         let iconMid = TabHoverCard.iconMidY(titleLines: titleLines, lineHeight: lineHeight)
         favicon.frame = NSRect(x: TabHoverCardMetrics.titleInset, y: h - iconMid - iconSize / 2, width: iconSize, height: iconSize)
         favicon.show(content.icon, flip: content.flipIcon, colors: colors)
-        card.addSubview(favicon)
+        // A song has its cover there.
+        if !app.hasPrefix(" song") { card.addSubview(favicon) }
         for (slot, cell) in zip(slots, TabHoverCard.buttonFrames(count: slots.count, width: w)) {
             let back = NSView(frame: cell)
             back.wantsLayer = true
@@ -364,6 +475,34 @@ private final class TabHoverCardPanel: HoverCardPanel {
             cells.append(back)
         }
     }
+
+    /// The cover, the song and who plays it, over the player's buttons.
+    private func addSong(_ song: AppCard.Song, artwork: NSImage?, height: CGFloat) {
+        app = " song=\(song.title)/\(song.artist)"
+        typealias M = AppCardMetrics
+        let top = TabHoverCardMetrics.titleTop, x = TabHoverCardMetrics.titleInset
+        let cover = NSView(frame: NSRect(x: x, y: height - top - M.artwork, width: M.artwork, height: M.artwork))
+        cover.wantsLayer = true
+        cover.layer?.cornerRadius = M.artworkCorner
+        cover.layer?.cornerCurve = .continuous
+        cover.layer?.masksToBounds = true
+        cover.layer?.backgroundColor = Self.color(tones.buttonFill).cgColor
+        cover.layer?.contentsGravity = .resizeAspectFill
+        cover.layer?.contents = artwork
+        card.addSubview(cover)
+        let textX = cover.frame.maxX + M.artworkGap - SidebarText.inset
+        for (string, weight, ink, midY) in [(song.title, NSFont.Weight.medium, tones.title, M.songMidY), (song.artist, .regular, tones.site, M.artistMidY)] {
+            let label = NSTextField.sidebarLabel(size: TabHoverCardMetrics.titleSize, weight: weight)
+            label.stringValue = string
+            label.textColor = Self.color(ink)
+            let tall = ceil(label.intrinsicContentSize.height)
+            label.frame = NSRect(x: textX, y: height - midY - tall / 2, width: TabHoverCardMetrics.width - textX - x + SidebarText.inset, height: tall)
+            card.addSubview(label)
+        }
+    }
+
+    /// cra://debug?tabHoverCardChat=<n>: the nth chat clicked.
+    func openChat(at index: Int) -> Bool { chatRows.indices.contains(index) && chatRows[index].accessibilityPerformPress() }
 
     /// The buttons as `slots` read now: each one's glyph, tip and whether it can act, in the place it has.
     func update(_ slots: [TabHoverCard.Slot]) {
@@ -392,7 +531,5 @@ private final class TabHoverCardPanel: HoverCardPanel {
         for v in [favicon] + cells { v.setFrameOrigin(NSPoint(x: px(v.frame.minX), y: px(v.frame.minY))) }
     }
 
-    static func color(_ i: TabHoverCardTones.Ink) -> NSColor {
-        NSColor(srgbRed: i.rgb.r, green: i.rgb.g, blue: i.rgb.b, alpha: i.alpha)
-    }
+    static func color(_ i: TabHoverCardTones.Ink) -> NSColor { TabHoverCardController.color(i) }
 }

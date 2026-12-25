@@ -66,7 +66,10 @@ public enum TabHoverCard {
 
     /// One of the card's buttons, left to right.
     public struct Slot: Equatable, Sendable {
-        public enum Kind: String, Sendable { case pin, favorite, split, ask, chat }
+        public enum Kind: String, Sendable { case pin, favorite, split, ask, chat
+            /// A playing tab's (AppCard.Song).
+            case previous, play, next
+        }
         public var kind: Kind
         public var enabled: Bool
         public var symbol: String

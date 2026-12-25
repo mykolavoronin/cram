@@ -3539,6 +3539,11 @@ extension FavoriteTileView: TabHoverCardHost {
             blank: store.isBlank(space: space), chat: KeyBindingRegistry.shared.action("openChat") != nil, favorite: true)
         return TabHoverCardContent(id: itemID, title: m.title, url: page.url, icon: cell.icon,
                                    flipIcon: cell.icon != nil && cell.glyphDark == SystemAppearance.shared.isDark, tab: tab,
-                                   store: store, actions: grid.actions, windowID: window)
+                                   store: store, actions: grid.actions, ui: grid.ui)
+    }
+    func readCardApp() -> Bool {
+        guard let grid, AppCardReader.applies(itemID, store: grid.store, ui: grid.ui) else { return false }
+        AppCardReader.read(itemID, store: grid.store, ui: grid.ui)
+        return true
     }
 }

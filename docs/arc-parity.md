@@ -515,7 +515,10 @@ the open tab), and Chat, or while there is none Ask on Page, shown only while it
 card is 200 pt wide and 108 pt tall, a line taller for a name of two. It fades in and grows from 93 % out of its corner in
 0.2 s and fades out in 0.1 s, 0.15 s after the pointer left it and its row; the next tab's takes its place after a short
 rest, without growing. A tab or favorite with a Previews card keeps that card, and there is no name tip while the card is
-up (`TabHoverCard`, scenario tab-hover-card).
+up (`TabHoverCard`, scenario tab-hover-card). A
+favorite's or pinned tab's card shows its app where there is something to show: the song a tab plays, with previous, play and
+next, or Telegram's unread chats, up to four and none that is muted, where a click opens the chat. Both are read from the tab's
+own loaded page while the pointer rests on it, and nothing is kept (`AppCard`, scenario tab-hover-card-app).
 
 ## 5. Animations and styling
 
