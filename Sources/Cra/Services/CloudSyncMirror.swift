@@ -29,6 +29,10 @@ final class CloudSyncMirror {
     private(set) var lastReceived = 0
     /// Times every file of a bundle folder was read and hashed (`read`): only a round that moves a bundle needs that.
     private(set) var fullReads = 0
+    /// Times the Archive's record was read: only a round that finds it or this Mac's archive changed needs that.
+    private(set) var archiveReads = 0
+    /// How the last round left the Archive's record (ArchiveSync.Rest); nil before one, and after one that didn't finish.
+    var archiveRest: ArchiveSync.Rest?
 
     /// `folder`: `<data folder>/CloudSync`.
     init(folder: URL, transport: CloudSyncTransport) {
@@ -251,9 +255,13 @@ final class CloudSyncMirror {
 
     private var archiveRecordName: String { CloudSync.recordName(path: ArchiveSync.path, hash: Self.hash) }
 
+    /// The hash of the zone's Archive record as the last fetch or save left it, nil when there is none.
+    var archiveHash: String? { state.archive?.hash }
+
     /// The zone's Archive record as the last fetch left it (ArchiveSync, #2166), or nil when there is none.
     func remoteArchive() -> Data? {
         guard state.archive != nil else { return nil }
+        archiveReads += 1
         return try? Data(contentsOf: remoteURL(archiveRecordName))
     }
 

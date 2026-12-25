@@ -482,6 +482,9 @@ built release app with a test profile. Note anything that fails in the release's
   of youtube.com"; Google's stay in Chromium), the film goes on from where it was, and its quality menu offers
   more than 480p. An ordinary video opened in that tab is Chromium's again, extensions and all.
   The Chromium session is still signed in afterwards.
+- **Extensions in Safari's engine** (docs/protected-media.md, macOS 15.4; it takes real accounts): with Bitwarden installed,
+  open netflix.com, unlock Bitwarden from its button and fill the login. The film then plays. Tick Run on Safari’s Engine
+  Pages for 1Password and try the same.
 - **Widevine that fails** (docs/protected-media.md; it takes an account, which widevine-fails.scenario's Clear Key
   fixture can't stand in for): signed in in Chromium to a DRM service that isn't listed (Viaplay, Zattoo or RTL+),
   play a film. Within seconds the tab opens again in WebKit, signed in (cra.log: "Widevine failed on <site>: moves the

@@ -1,0 +1,29 @@
+{
+  "manifest_version": 3,
+  "name": "Cra WebKit Fill Fixture",
+  "version": "1.0",
+  "description": "Made up for scripts/scenario.sh: what a password manager does on a page in Safari's engine. Its content script asks its service worker for a login and fills it, and its popup fills the active tab.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAsSKQSh0DYr3E1/I6/z8rgN2EcCG7gw8ATJ1jCrGFMGoPrEmzLFlFRrqpQsrR3apE5iiygsTyiNrIuhTc3NfcrgvuWgomlp7V32XsPFfa+hTMq0Kcvrb5j3uUILcqH22bLf2vrUccXCSE1/PIBufK884obKx1rQeOOQuvAz3ydhgRhuUg4iWtwLCLxFttHPoGwyuYHpkj8hKeeFltQPlh6jbVX7oH+oAFZPxg9WrQVmY+lOmzcO6QUwLiTwNx46jgdJrUa4rCI+9soDuXMX7xYxioqftx/4tpbyofJzHnvEnx5HLW7mGrrxhB4rMNj3/J8ROE+29lbQHGqeETsUREEwIDAQAB",
+  "permissions": [
+    "tabs",
+    "storage",
+    "nativeMessaging"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "http://localhost/*"
+      ],
+      "js": [
+        "content.js"
+      ]
+    }
+  ],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Cra WebKit Fill Fixture"
+  }
+}

@@ -32,7 +32,7 @@ final class SharingService {
     }()
 
     var mayReport: Bool {
-        Sharing.mayReport(hasUpdateFeed: Bundle.main.object(forInfoDictionaryKey: "SUFeedURL") != nil,
+        Sharing.mayReport(hasUpdateFeed: UpdateSource.isCraFeed(Bundle.main.object(forInfoDictionaryKey: "SUFeedURL") as? String),
                           testDataFolder: ProcessInfo.processInfo.environment["CRA_DATA_DIR"] != nil,
                           bundleID: Bundle.main.bundleIdentifier, endpointOverride: endpointBase != nil)
     }
