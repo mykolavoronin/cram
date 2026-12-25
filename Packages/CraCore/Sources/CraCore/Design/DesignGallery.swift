@@ -121,25 +121,19 @@ public enum DesignGallery {
                   lightArc: nil, darkArc: "Arc 1.176.1", source: "FindBarButtons"),
             .init("Little Arc strip", light: .init(white: 0, alpha: 0.06), dark: .init(white: 1, alpha: 0.05),
                   lightArc: nil, darkArc: "Arc", source: "LittleChromeTones"),
-            .init("Extension side panel", light: .init(white: 0, alpha: 0.08), dark: .init(white: 1, alpha: 0.08),
-                  lightArc: nil, darkArc: nil, source: "ExtensionSidePanel"),
         ]
     }()
 
     /// As drawn today: card corners that share a role and differ.
     public static let cornersToday: [Entry<CGFloat>] = [
         .init("Token: Settings card", Design.Radius.settingsCard, arc: "Arc 1.172.2", source: "SettingsMetrics"),
-        .init("Settings, Agents card", 12, arc: nil, source: "AgentsPane"),
-        .init("Settings, agent tile", 10, arc: nil, source: "MCPAgentTiles"),
         .init("Downloads tray card", DownloadsTrayRow.corner, arc: nil, source: "DownloadsTrayRow"),
-        .init("Library item card", 12, arc: nil, source: "LibraryItemCell"),
+        .init("Library item card", 12, arc: "Arc 1.177", source: "LibraryItemCell"),
     ]
 
     /// As drawn today: hover fades outside the sidebar, beside the measured one.
     public static let hoverFadesToday: [Entry<Double>] = [
         .init("Token: hover", Design.Motion.hover, arc: "Arc 1.177", source: "SidebarHoverTiming"),
-        .init("Dialog button", 0.10, arc: nil, source: "DialogButton"),
-        .init("Space style editor", 0.12, arc: nil, source: "SpaceStyleEditor"),
         .init("Ask on Page", 0.20, arc: nil, source: "AskOnPageCard"),
     ]
 }

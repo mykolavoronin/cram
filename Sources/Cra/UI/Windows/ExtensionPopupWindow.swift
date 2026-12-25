@@ -1250,7 +1250,7 @@ final class ExtensionPageWindow: NSWindow, NSWindowDelegate, @preconcurrency Cra
         guard pageSize != size else { return }
         pageSize = size
         CraLog.note("extension page window: \(Int(size.width))x\(Int(size.height))")
-        guard animated, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
+        guard animated, !ReduceMotion.isOn else {
             place(size, display: true)
             positionHost()
             return

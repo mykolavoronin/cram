@@ -97,12 +97,13 @@ final class ExtensionSidePanelCard: NSView {
         pageArea.layer?.backgroundColor = above ? canvas : nil
         header.wantsLayer = true
         header.layer?.backgroundColor = above ? nil : canvas
+        let hover = Design.Ink.glyphHover(light: !dark)
         let ink = dark ? NSColor(white: 1, alpha: 0.85) : NSColor(white: 0, alpha: 0.8)
         title.textColor = ink
         hairline.layer?.backgroundColor = NSColor(white: pageDark ? 1 : 0, alpha: 0.08).cgColor
         closeButton.configure(symbol: "xmark", image: nil, help: L10n.tr("Close Side Panel"), enabled: true, width: ExtensionSidePanelLook.closeSide,
                               iconSize: look.closeGlyphSize, tint: ink.withAlphaComponent(look.closeAlpha),
-                              hover: NSColor(white: dark ? 1 : 0, alpha: 0.08))
+                              hover: NSColor(white: hover.white, alpha: hover.alpha))
     }
 
     /// The space's theme reaches the panel through the shell's appearance.

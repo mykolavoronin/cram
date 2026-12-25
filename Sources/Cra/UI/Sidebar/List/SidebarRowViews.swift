@@ -391,7 +391,7 @@ extension NSView {
     /// The address button and each enabled Boost share the same twinkle, centred in their own bounds.
     @discardableResult
     func addBoostSparks(color: NSColor) -> [CAShapeLayer] {
-        guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion, let layer else { return [] }
+        guard !ReduceMotion.isOn, let layer else { return [] }
         let middle = SiteControlsGlyph.box / 2
         let steps = 120
         let times = (0...steps).map { Double($0) / Double(steps) * BoostSparks.period }
@@ -3409,11 +3409,12 @@ final class FolderRowView: SidebarRowView, NSTextFieldDelegate {
                 // SSO to unlock this folder"): a click signs in, or tries again.
                 let signIn = warning.signInURL
                 accessory = SidebarGlyphButton(symbol: warning.symbol, size: 26, iconSize: 13, weight: .regular,
-                                               help: warning.help, colors: colors) { [weak list] in
+                                               help: warning.help, colors: colors, hoverFade: .tabRowButton) { [weak list] in
                     if let signIn { list?.actions.openURL(signIn) } else { LiveFolderManager.shared.refresh(id) }
                 }
             } else if hover {
-                accessory = SidebarGlyphButton(symbol: "arrow.clockwise", size: 26, iconSize: 12, help: m.liveHelp, colors: colors) {
+                accessory = SidebarGlyphButton(symbol: "arrow.clockwise", size: 26, iconSize: 12, help: m.liveHelp, colors: colors,
+                                               hoverFade: .tabRowButton) {
                     LiveFolderManager.shared.refresh(id)
                 }
             }
@@ -3441,7 +3442,7 @@ final class FolderRowView: SidebarRowView, NSTextFieldDelegate {
     /// removes it, as Close in its menu does, its pages asked first as for ⌘W (#944), and one ⇧⌘T brings it back whole
     /// (deleteFolder, TabGroupEdits.closesWhole).
     private func closeButton(_ id: UUID, removes: Bool, list: SpaceListView) -> SidebarGlyphButton {
-        let close = SidebarGlyphButton(symbol: "xmark", size: 26, iconSize: 13, help: "", colors: colors) { [weak list] in
+        let close = SidebarGlyphButton(symbol: "xmark", size: 24, iconSize: 13, help: "", colors: colors, hoverFade: .tabRowButton) { [weak list] in
             guard let list else { return }
             if removes { list.actions.closeGroup(id, true) } else { list.closeTabGroup(id) }
         }
@@ -3452,7 +3453,7 @@ final class FolderRowView: SidebarRowView, NSTextFieldDelegate {
     /// Arc's − on a closed folder, "Close This Folder" (#1493): a tab's 24 pt close button with its − mark, in the place a
     /// tab's − takes; the tabs the folder keeps in sight close as each one's − would (SpaceListView.closeTabsInSight).
     private func closeInSightButton(_ id: UUID, list: SpaceListView) -> SidebarGlyphButton {
-        let close = SidebarGlyphButton(symbol: "minus", size: 24, iconSize: 13, help: "", colors: colors) { [weak list] in
+        let close = SidebarGlyphButton(symbol: "minus", size: 24, iconSize: 13, help: "", colors: colors, hoverFade: .tabRowButton) { [weak list] in
             list?.closeTabsInSight(of: id)
         }
         close.setCloseMark(minus: true, help: L10n.tr("Close This Folder"))
@@ -5378,11 +5379,12 @@ final class GroupHeaderRowView: SidebarRowView {
             let id = m.id
             // On cards Create Group, as cards draw the folder it makes as a group (TabGroupEdits.createFolderHelp).
             let folder = SidebarGlyphButton(symbol: "folder.badge.plus", size: 26, iconSize: 13, weight: .regular,
-                                            help: TabGroupEdits.createFolderHelp(cards: m.cards), colors: colors) { [weak list] in
+                                            help: TabGroupEdits.createFolderHelp(cards: m.cards), colors: colors,
+                                            hoverFade: .tabRowButton) { [weak list] in
                 guard let list, let f = list.store.folderFromGroup(id) else { return }
                 list.store.setExpanded(f.id, true, window: list.ui.windowID)
             }
-            let close = SidebarGlyphButton(symbol: "xmark", size: 26, iconSize: 13, help: "", colors: colors) { [weak list] in
+            let close = SidebarGlyphButton(symbol: "xmark", size: 24, iconSize: 13, help: "", colors: colors, hoverFade: .tabRowButton) { [weak list] in
                 list?.closeTabGroup(id)
             }
             close.setCloseMark(minus: false, help: L10n.tr("Close tab group"))

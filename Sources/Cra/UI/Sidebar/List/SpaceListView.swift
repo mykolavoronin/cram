@@ -1150,8 +1150,8 @@ final class SpaceListView: NSView, NSDraggingSource {
             return row.expanded != old
         }
         let folderExpanded = toggledFolders.first?.expanded
-        let motion: SidebarRowMotion? = if wasSynced && window != nil && ui.spaceSwipe == 0
-            && (folderExpanded == nil || !ReduceMotion.isOn) {
+        let motion: SidebarRowMotion? = if SidebarListMotion.moves(built: wasSynced, onScreen: window != nil, paging: ui.spaceSwipe != 0,
+                                                              reduceMotion: ReduceMotion.isOn) {
             SidebarListMetrics.motion(slide: hadGap || restRows != nil, folderExpanded: folderExpanded)
         } else {
             nil
@@ -2643,7 +2643,7 @@ final class SpaceListView: NSView, NSDraggingSource {
         guard row.frame.minY < visible.minY || row.frame.maxY > visible.maxY else { return }
         let y = min(max(0, row.frame.midY - visible.height / 2), max(0, document.frame.height - visible.height))
         NSAnimationContext.runAnimationGroup { ctx in
-            ctx.duration = 0.25
+            ctx.duration = Design.Motion.moving(0.25, reduceMotion: ReduceMotion.isOn)
             ctx.timingFunction = SidebarListMetrics.timing
             clip.animator().setBoundsOrigin(NSPoint(x: 0, y: y))
         }
@@ -2730,7 +2730,7 @@ final class SpaceListView: NSView, NSDraggingSource {
             return
         }
         NSAnimationContext.runAnimationGroup { ctx in
-            ctx.duration = SidebarListMetrics.duration
+            ctx.duration = Design.Motion.moving(SidebarListMetrics.duration, reduceMotion: ReduceMotion.isOn)
             ctx.timingFunction = SidebarListMetrics.timing
             clip.animator().setBoundsOrigin(NSPoint(x: 0, y: y))
         } completionHandler: { [weak self] in

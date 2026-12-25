@@ -859,7 +859,7 @@ private struct ColorWheel: View {
     @State private var hovered: BoostWheel.Handle?
     @State private var inside = false
     @State private var lastHandles: BoostWheel.Handles?
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    private var reduceMotion: Bool { ReduceMotion.isOn }
 
     private func color(_ c: BoostWheel.HSB) -> Color { Color(hue: c.hue, saturation: c.saturation, brightness: c.brightness) }
 
@@ -897,8 +897,8 @@ private struct ColorWheel: View {
             .compositingGroup()
             .shadow(color: .black.opacity(0.10), radius: 3, y: 1)
             .scaleEffect(scale(id))
-            .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: hovered == id)
-            .animation(reduceMotion ? nil : .easeOut(duration: 0.10), value: dragging == id)
+            .animation(reduceMotion ? nil : .easeOut(duration: Design.Motion.hover), value: hovered == id)
+            .animation(reduceMotion ? nil : .easeOut(duration: Design.Motion.press), value: dragging == id)
             .onHover { if $0 { hovered = id } else if hovered == id { hovered = nil } }
     }
 

@@ -383,7 +383,7 @@ final class SidebarCreationMenuView: NSView, ArcMenuContent {
 
     override func draw(_ dirtyRect: NSRect) {
         colors.fill.setFill()
-        NSBezierPath(roundedRect: NSRect(x: 0, y: 0, width: bounds.width, height: 290), xRadius: 12, yRadius: 12).fill()
+        NSBezierPath(continuousRect: NSRect(x: 0, y: 0, width: bounds.width, height: 290), radius: 12).fill()
         let arrow = NSBezierPath()
         arrow.move(to: NSPoint(x: arrowX - 6, y: 289))
         arrow.line(to: NSPoint(x: arrowX, y: 296))
@@ -392,7 +392,7 @@ final class SidebarCreationMenuView: NSView, ArcMenuContent {
         arrow.fill()
         if let selected {
             colors.hover.setFill()
-            NSBezierPath(roundedRect: rowRect(selected), xRadius: 7, yRadius: 7).fill()
+            NSBezierPath(continuousRect: rowRect(selected), radius: 7).fill()
         }
         colors.separator.setFill()
         for y: CGFloat in [96, 193] {

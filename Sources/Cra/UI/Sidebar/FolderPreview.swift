@@ -408,7 +408,7 @@ final class FolderPreviewPanel: InWindowPanel {
         let corner = FolderPreviewMetrics.corner
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        preview.layer?.shadowPath = CGPath(roundedRect: preview.bounds, cornerWidth: corner, cornerHeight: corner, transform: nil)
+        preview.layer?.shadowPath = .continuous(preview.bounds, radius: corner)
         CATransaction.commit()
     }
 
@@ -539,7 +539,7 @@ final class FolderPreviewView: NSView, NSTextFieldDelegate {
         addSubview(blur)
         shade.wantsLayer = true
         shade.layer?.cornerRadius = FolderPreviewMetrics.corner
-        shade.layer?.cornerCurve = .circular
+        shade.layer?.cornerCurve = .continuous
         addSubview(shade)
         searchIcon.image = SidebarSymbols.image("magnifyingglass", size: 12, weight: .semibold)
         searchIcon.contentTintColor = FolderPreviewColors.secondary
@@ -688,8 +688,8 @@ final class FolderPreviewView: NSView, NSTextFieldDelegate {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         let r = m.corner
-        outline.path = CGPath(roundedRect: bounds.insetBy(dx: 0.25, dy: 0.25), cornerWidth: r - 0.25, cornerHeight: r - 0.25, transform: nil)
-        highlight.path = CGPath(roundedRect: bounds.insetBy(dx: 0.75, dy: 0.75), cornerWidth: r - 0.75, cornerHeight: r - 0.75, transform: nil)
+        outline.path = .continuous(bounds.insetBy(dx: 0.25, dy: 0.25), radius: r - 0.25)
+        highlight.path = .continuous(bounds.insetBy(dx: 0.75, dy: 0.75), radius: r - 0.75)
         CATransaction.commit()
         let sh = m.searchHeight
         searchIcon.frame = NSRect(x: m.iconCenter - 8, y: (sh - 16) / 2, width: 16, height: 16)

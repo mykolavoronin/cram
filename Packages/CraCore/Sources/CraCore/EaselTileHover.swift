@@ -14,7 +14,8 @@ public enum EaselTileHover {
     public static let restFill: CGFloat = 0.04
     public static let hoverFill: CGFloat = 0.08
 
-    public static func scale(hovering: Bool) -> CGFloat { hovering ? scale : 1 }
+    /// With Reduce Motion on the tile keeps its size and only its backing brightens.
+    public static func scale(hovering: Bool, reduceMotion: Bool = false) -> CGFloat { hovering && !reduceMotion ? scale : 1 }
     public static func fill(hovering: Bool) -> CGFloat { hovering ? hoverFill : restFill }
 
     /// How far a grown tile of that side reaches past its frame, a point to spare: the room the

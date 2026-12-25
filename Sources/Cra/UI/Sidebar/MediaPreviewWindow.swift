@@ -446,7 +446,7 @@ private final class HeaderButton: NSView {
     private let glyph = NSImageView()
     private let text = NSTextField(labelWithString: "")
     private let filled: Bool
-    private var hovering = false { didSet { refresh() } }
+    private var hovering = false { didSet { if hovering != oldValue { refresh(animated: true) } } }
 
     init(symbol: String, label: String, title: String? = nil, filled: Bool = false) {
         self.filled = filled
@@ -482,9 +482,10 @@ private final class HeaderButton: NSView {
     /// The title's last letter has no room: a label draws its text an inset in from its frame on both sides.
     var cutsTitle: Bool { text.frame.width < textWidth + 2 * SidebarText.inset }
 
-    private func refresh() {
+    private func refresh(animated: Bool = false) {
         let base: CGFloat = filled ? 0.14 : 0
-        layer?.backgroundColor = NSColor.white.withAlphaComponent(base + (hovering && isEnabled ? 0.1 : 0)).cgColor
+        let fill = NSColor.white.withAlphaComponent(base + (hovering && isEnabled ? Design.Ink.glyphHover(light: false).alpha : 0))
+        SidebarHoverFade.fill(fill.cgColor, on: layer, fade: animated && window != nil ? .field : nil)
     }
 
     override func layout() {

@@ -4,7 +4,7 @@ import QuartzCore
 /// The home page's motion: springs on Core Animation (CraCore HomeMotion), none under Reduce Motion.
 @MainActor
 enum HomeAnim {
-    static var reduceMotion: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+    static var reduceMotion: Bool { ReduceMotion.isOn }
 
     /// `keyPath` of `layer` becomes `to`, on `spring` from what shows now (or from `from`), `delay` seconds after `at`
     /// (CACurrentMediaTime's clock) or after now.

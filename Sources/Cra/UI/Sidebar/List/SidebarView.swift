@@ -1769,7 +1769,7 @@ final class SidebarURLPill: NSView, NSTextFieldDelegate {
         let wasGlass = !glass.isHidden
         let slide = window == nil || isHiddenOrHasHiddenAncestor || field != nil ? nil
             : SidebarAddressField.slide(from: shownReads, to: reads,
-                                        reduceMotion: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
+                                        reduceMotion: ReduceMotion.isOn)
         shownReads = reads
         label.stringValue = reads.text
         label.font = .systemFont(ofSize: 13, weight: reads.textIsMedium ? .medium : .regular)

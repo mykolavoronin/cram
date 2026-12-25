@@ -8,6 +8,7 @@ trap 'rm -rf "$TEST_DIR"' EXIT
 xcrun swiftc -swift-version 5 -parse-as-library ${CRA_TEST_SWIFTC_FLAGS:-} \
   Packages/CraCore/Sources/CraCore/SidebarCreationMenuLayout.swift \
   Sources/Cra/UI/Sidebar/SidebarCreationMenu.swift \
+  Sources/Cra/UI/ContinuousCorners.swift \
   Sources/Cra/UI/Sidebar/List/ChevronTurnView.swift \
   Tests/SidebarCreationMenuTests.swift \
   -o "$TEST_DIR/creation-menu-tests"

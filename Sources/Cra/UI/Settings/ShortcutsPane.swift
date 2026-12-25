@@ -240,7 +240,7 @@ struct ShortcutsPane: View {
         }
         .padding(.horizontal, 24)
         .frame(height: Self.rowHeight)
-        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.settingsAccent.opacity(tint))
+        .background(RoundedRectangle(cornerRadius: SettingsMetrics.cardCorner, style: .continuous).fill(Color.settingsAccent.opacity(tint))
             .padding(.horizontal, 8).padding(.vertical, 4))
         .contentShape(Rectangle()) }
         .buttonStyle(.plain)
