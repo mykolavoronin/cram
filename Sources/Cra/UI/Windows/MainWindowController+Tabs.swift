@@ -269,10 +269,13 @@ extension MainWindowController {
             // otherwise shows nothing (CloseSuccessor). The panes were just unloaded, so they
             // don't count.
             if wasSelected { store.selectTab(store.closeSuccessor(ofPinned: id, window: windowID), window: windowID) }
+            AppSounds.play(.tabClosed)
         } else if commandW {
             store.archiveTabClosedWithCommandW(id)
+            AppSounds.play(.tabClosed)
         } else {
             store.archiveTab(id, reason: .manual)
+            AppSounds.play(.tabClosed)
         }
     }
 
@@ -313,9 +316,11 @@ extension MainWindowController {
            askPagesBeforeClosing([last], then: { window in
                guard window.store.todayClearing(sid, playing: window.sidebarUI.audibleTabIDs, windowID: window.windowID) == [last] else { return }
                window.store.clearToday(sid, playing: window.sidebarUI.audibleTabIDs, windowID: window.windowID)
+               AppSounds.play(.tabClosed)
                if fromSidebar { window.focusChromeAfterSidebarClear() }
            }) { return }
         store.clearToday(sid, playing: sidebarUI.audibleTabIDs, windowID: windowID)
+        AppSounds.play(.todayCleared(rows: tabs.count))
         if fromSidebar { focusChromeAfterSidebarClear() }
     }
 
@@ -407,6 +412,40 @@ extension MainWindowController {
             for w in holders { w.browsers.unload(p); w.dropPeeks(from: p) }
         }
         CraLog.note("unload tab: \(panes.count) page\(panes.count == 1 ? "" : "s") closed\(wasSelected ? ", the open tab handed over" : "")")
+    }
+
+    /// Snooze (TabSnooze, not in Arc): the tab's page is asked first, as for ⌘W, then the tab closes into the Archive until
+    /// `date`. The toast's Undo puts it back where it was, and in front if it was.
+    func snoozeTab(_ id: UUID, until date: Date) {
+        guard store.canSnooze(id) else { return NSSound.beep() }
+        let pages = app.runtime(for: id) == nil ? [] : [id]
+        if askPagesBeforeClosing(pages, then: { $0.snoozeAsked(id, until: date) }) { return }
+        snoozeAsked(id, until: date)
+    }
+
+    private func snoozeAsked(_ id: UUID, until date: Date) {
+        let wasSelected = selectedTabID == id
+        guard store.snoozeTab(id, until: date) else { return }
+        CraLog.note("snooze: tab away")
+        AppSounds.play(.tabSnoozed)
+        showToast(SnoozeTime.until(date, now: Date()), action: ShinyToast.Action(title: L10n.tr("Undo")) { [weak self] in
+            guard let self, store.snoozed.date(id) != nil else { return }
+            store.restoreArchived(id, select: wasSelected, inPlace: true)
+            CraLog.note("snooze: undone")
+        })
+    }
+
+    /// The command bar's Snooze Tab…: the times in a menu at the top of the page, once the bar has gone.
+    func showSnoozeMenu() {
+        guard let id = selectedTabID, store.canSnooze(id) else { return showToast(L10n.tr("Only a page in Today can be snoozed")) }
+        let menu = NSMenu()
+        menu.autoenablesItems = false
+        SidebarMenus.snoozeItems(menu) { [weak self] in self?.snoozeTab(id, until: $0) }
+        DispatchQueue.main.async { [weak self] in
+            guard let page = self?.shell.webContainer else { return }
+            let y = page.isFlipped ? page.bounds.minY + 12 : page.bounds.maxY - 12
+            menu.popUp(positioning: nil, at: NSPoint(x: page.bounds.midX - menu.size.width / 2, y: y), in: page)
+        }
     }
 
     func resetPinnedTab(_ id: UUID) {

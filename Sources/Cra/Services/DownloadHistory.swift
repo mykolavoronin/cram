@@ -45,6 +45,9 @@ final class DownloadHistory {
     /// Hide from Cra on a file: it stays off the list and Library ▸ Media, also when it is a screenshot or in Downloads.
     @ObservationIgnored var hideFile: (String) -> Void = { _ in }
 
+    /// A running download is complete: its sound (AppSounds).
+    @ObservationIgnored var finished: () -> Void = {}
+
     /// When a download last stopped running (finished, failed or cancelled), for the bin.
     @ObservationIgnored private var lastEnded: Date?
     @ObservationIgnored private var bins: [UUID: () -> Void] = [:]
@@ -136,7 +139,10 @@ extension DownloadHistory {
             } else if waitingOnPause == id { checkBins() }
         }
         if complete {
-            if live.contains(where: { $0.id == id }) { lastEnded = now }
+            if live.contains(where: { $0.id == id }) {
+                lastEnded = now
+                finished()
+            }
             live.removeAll { $0.id == id }
             return
         }

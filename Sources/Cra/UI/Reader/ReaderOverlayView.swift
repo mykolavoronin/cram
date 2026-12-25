@@ -7,13 +7,16 @@ import WebKit
 /// a policy that loads nothing but pictures; a clicked link leaves Reader and opens in the tab (⌘-click: a new tab
 /// behind). The Aa button holds the reading settings, one set for the whole app (ReaderSettings).
 @MainActor
-final class ReaderOverlayView: NSView, WKNavigationDelegate, WKUIDelegate {
+final class ReaderOverlayView: NSView, WKNavigationDelegate, WKUIDelegate, ReadsAloud {
     let tabID: UUID
     let article: ReaderArticle
     private(set) var settings: ReaderSettings
     /// What the web view shows: the article's own page.
     private let web: ReaderWebView
     private let buttons = NSView()
+    private let speaker: ReaderChromeButton
+    /// How fast it reads, beside the speaker only while an article is read.
+    private let speed: ReaderChromeButton
     private let aa: ReaderChromeButton
     private let close: ReaderChromeButton
     /// The first load is the article; anything after it is a link followed, which goes to the tab.
@@ -25,6 +28,11 @@ final class ReaderOverlayView: NSView, WKNavigationDelegate, WKUIDelegate {
     var onSettings: (ReaderSettings) -> Void = { _ in }
     private var appearanceObservation: NSKeyValueObservation?
     private var popover: NSPopover?
+    /// The article read aloud, from the first press of the speaker.
+    private var listening: ReaderListening?
+    private lazy var voice = ArticleVoice(text: article.text)
+    /// The speaker was pressed before the article had loaded.
+    private var listensOnceLoaded = false
 
     /// Every reader on screen, so a setting changed in one restyles them all.
     private static let live = NSHashTable<ReaderOverlayView>.weakObjects()
@@ -37,6 +45,8 @@ final class ReaderOverlayView: NSView, WKNavigationDelegate, WKUIDelegate {
         configuration.defaultWebpagePreferences.allowsContentJavaScript = false
         configuration.websiteDataStore = .nonPersistent()
         web = ReaderWebView(frame: .zero, configuration: configuration)
+        speaker = ReaderChromeButton(symbol: "speaker.wave.2", help: L10n.tr("Listen to This Page"))
+        speed = ReaderChromeButton(symbol: nil, help: L10n.tr("Reading Speed"))
         aa = ReaderChromeButton(symbol: "textformat.size", help: L10n.tr("Reader Settings"))
         close = ReaderChromeButton(symbol: "xmark", help: L10n.tr("Hide Reader (⌥⌘R)"))
         super.init(frame: .zero)
@@ -48,9 +58,14 @@ final class ReaderOverlayView: NSView, WKNavigationDelegate, WKUIDelegate {
         web.onEscape = { [weak self] in self?.onClose() }
         addSubview(web)
         buttons.wantsLayer = true
+        speed.isHidden = true
+        buttons.addSubview(speed)
+        buttons.addSubview(speaker)
         buttons.addSubview(aa)
         buttons.addSubview(close)
         addSubview(buttons)
+        speaker.action = { [weak self] in self?.toggleListening() }
+        speed.action = { [weak self] in self?.showSpeeds() }
         aa.action = { [weak self] in self?.showSettings() }
         close.action = { [weak self] in self?.onClose() }
         // Room above the title for the buttons, which stay at the top right.
@@ -74,10 +89,14 @@ final class ReaderOverlayView: NSView, WKNavigationDelegate, WKUIDelegate {
         super.layout()
         web.frame = bounds
         let size: CGFloat = 28, gap: CGFloat = 4, inset: CGFloat = 12
-        let width = size * 2 + gap
+        // The speed's own room only while it shows: the page under it takes clicks otherwise.
+        let speedWidth: CGFloat = speed.isHidden ? 0 : 44
+        let width = speedWidth + (size + gap) * 3 - gap + (speed.isHidden ? 0 : gap)
         buttons.frame = NSRect(x: bounds.width - width - inset, y: bounds.height - size - inset, width: width, height: size)
-        aa.frame = NSRect(x: 0, y: 0, width: size, height: size)
-        close.frame = NSRect(x: size + gap, y: 0, width: size, height: size)
+        speed.frame = NSRect(x: 0, y: 0, width: speedWidth, height: size)
+        for (i, b) in [close, aa, speaker].enumerated() {
+            b.frame = NSRect(x: width - size - CGFloat(i) * (size + gap), y: 0, width: size, height: size)
+        }
     }
 
     /// Keys go to the article: arrows, space and Page Down scroll it.
@@ -114,7 +133,7 @@ final class ReaderOverlayView: NSView, WKNavigationDelegate, WKUIDelegate {
         }
         appearance = NSAppearance(named: shown ? .darkAqua : .aqua)
         layer?.backgroundColor = NSColor(hex: settings.colors(dark: dark).ground).cgColor
-        for b in [aa, close] { b.tint = NSColor(hex: settings.colors(dark: dark).dim) }
+        for b in [speaker, speed, aa, close] { b.tint = NSColor(hex: settings.colors(dark: dark).dim) }
     }
 
     private func showSettings() {
@@ -130,6 +149,112 @@ final class ReaderOverlayView: NSView, WKNavigationDelegate, WKUIDelegate {
 
     /// The Aa menu, for checks without the pointer (cra://debug?readerSettings=).
     var settingsShown: Bool { popover?.isShown == true }
+
+    // MARK: Listening (ReaderListening)
+
+    var isReadingAloud: Bool { listening?.state == .reading }
+
+    /// The speaker's click: reads the article from the start, pauses it or goes on. One article is read at a time.
+    func toggleListening() {
+        guard loadedArticle else {
+            listensOnceLoaded.toggle()
+            return
+        }
+        guard listening != nil else {
+            web.evaluateJavaScript(ReaderListening.blocksScript) { [weak self] json, _ in
+                guard let self, self.listening == nil else { return }
+                let article = ReaderListening(blocks: ReaderListening.blocks(json: json as? String ?? ""))
+                guard !article.blocks.isEmpty else { return CraLog.note("listen: nothing to read") }
+                self.listening = article
+                self.voice.onFinished = { [weak self] in self?.finishedBlock($0) }
+                self.toggleListening()
+            }
+            return
+        }
+        for reader in Self.live.allObjects where reader !== self && reader.isReadingAloud { reader.toggleListening() }
+        changeListening { $0.toggle() }
+    }
+
+    func stopListening() {
+        listensOnceLoaded = false
+        if listening != nil { changeListening { $0.stop() } }
+    }
+
+    private func finishedBlock(_ index: Int) { changeListening { $0.finished(index) } }
+
+    /// Every change goes through here: the voice, the mark in the page and the buttons follow what it left.
+    private func changeListening(_ change: (inout ReaderListening) -> Void) {
+        guard let before = listening else { return }
+        var now = before
+        change(&now)
+        guard now != before else { return }
+        listening = now
+        switch now.state {
+        case .reading: voice.read(now.blocks[now.index], block: now.index)
+        case .paused: voice.pause()
+        case .stopped: voice.stop()
+        }
+        if now.current != before.current || now.index != before.index {
+            web.evaluateJavaScript(ReaderListening.markScript(now.state == .stopped ? nil : now.index, reduceMotion: ReduceMotion.isOn)) { _, _ in }
+        }
+        if now.state != before.state {
+            CraLog.note("listen: \(now.state)")
+            showListening(now.state)
+        }
+    }
+
+    private func showListening(_ state: ReaderListening.State) {
+        switch state {
+        case .stopped: speaker.show(symbol: "speaker.wave.2", help: L10n.tr("Listen to This Page"))
+        case .reading: speaker.show(symbol: "pause.fill", help: L10n.tr("Pause"))
+        case .paused: speaker.show(symbol: "play.fill", help: L10n.tr("Resume"))
+        }
+        speed.title = ReaderListening.speedTitle(voice.speed)
+        let shows = state != .stopped
+        guard shows != speedShows else { return }
+        speedShows = shows
+        if shows {
+            speed.isHidden = false
+            needsLayout = true
+            layoutSubtreeIfNeeded()
+        }
+        speed.slide(in: shows) { [weak self] in
+            guard let self, !self.speedShows else { return }
+            self.speed.isHidden = true
+            self.needsLayout = true
+        }
+    }
+
+    private var speedShows = false
+
+    private func showSpeeds() {
+        let menu = NSMenu()
+        menu.autoenablesItems = false
+        for speed in ReaderListening.speeds {
+            MenuItems.add(menu, ReaderListening.speedTitle(speed), on: speed == voice.speed) { [weak self] in self?.setSpeed(speed) }
+        }
+        menu.addItem(.separator())
+        MenuItems.add(menu, L10n.tr("Stop Listening")) { [weak self] in self?.stopListening() }
+        menu.popUp(positioning: nil, at: NSPoint(x: 0, y: -4), in: speed)
+    }
+
+    private func setSpeed(_ value: Double) {
+        voice.speed = value
+        speed.title = ReaderListening.speedTitle(value)
+    }
+
+    /// cra://debug?listen=: "reading block=1/8 speed=1 buttons=4".
+    func listenForTest(_ step: String?) -> String {
+        switch step {
+        case "skip": if let listening { finishedBlock(listening.index) }
+        case "stop": stopListening()
+        case let step?: if let value = Double(step) { setSpeed(ReaderListening.speed(saved: value)) }
+        case nil: break
+        }
+        guard let listening else { return "off" }
+        let shown = buttons.subviews.filter { !$0.isHidden && buttons.bounds.contains($0.frame) }.count
+        return "\(listening.state) block=\(listening.index + 1)/\(listening.blocks.count) speed=\(speed.title) buttons=\(shown)"
+    }
 
     // MARK: Reading the page, for cra://debug
 
@@ -155,6 +280,10 @@ final class ReaderOverlayView: NSView, WKNavigationDelegate, WKUIDelegate {
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         loadedArticle = true
+        if listensOnceLoaded {
+            listensOnceLoaded = false
+            toggleListening()
+        }
     }
 
     /// The link menu's Open Link in New Window: a new tab behind, as ⌘-click.
@@ -180,19 +309,31 @@ final class ReaderWebView: WKWebView {
 /// The Aa and ✕ buttons at the reader's top right: a glyph on a round fill that shows under the pointer.
 final class ReaderChromeButton: NSView {
     private let image = NSImageView()
+    private let label = NSTextField(labelWithString: "")
     private var hovering = false { didSet { refresh() } }
     var action: () -> Void = {}
     var tint: NSColor = .secondaryLabelColor { didSet { refresh() } }
 
-    init(symbol: String, help: String) {
+    /// Words in place of a glyph (the reading speed).
+    var title = "" {
+        didSet {
+            label.stringValue = title
+            needsLayout = true
+            setAccessibilityValue(title)
+        }
+    }
+
+    init(symbol: String?, help: String) {
         super.init(frame: .zero)
         wantsLayer = true
         layer?.cornerRadius = 14
         toolTip = help
-        image.image = NSImage(systemSymbolName: symbol, accessibilityDescription: help)?
-            .withSymbolConfiguration(.init(pointSize: 13, weight: .medium))
+        image.image = symbol.flatMap { Self.glyph($0, help) }
         image.imageScaling = .scaleNone
         addSubview(image)
+        label.font = .monospacedDigitSystemFont(ofSize: Design.TypeSize.caption, weight: .medium)
+        label.alignment = .center
+        addSubview(label)
         setAccessibilityElement(true)
         setAccessibilityRole(.button)
         setAccessibilityLabel(help)
@@ -203,7 +344,50 @@ final class ReaderChromeButton: NSView {
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
     override var mouseDownCanMoveWindow: Bool { false }
-    override func layout() { super.layout(); image.frame = bounds }
+    override func layout() {
+        super.layout()
+        image.frame = bounds
+        let height = label.intrinsicContentSize.height
+        label.frame = NSRect(x: 0, y: (bounds.height - height) / 2, width: bounds.width, height: height)
+    }
+
+    private static func glyph(_ symbol: String, _ help: String) -> NSImage? {
+        NSImage(systemSymbolName: symbol, accessibilityDescription: help)?.withSymbolConfiguration(.init(pointSize: 13, weight: .medium))
+    }
+
+    /// Another glyph in the same button, which it turns into (play and pause).
+    func show(symbol: String, help: String) {
+        toolTip = help
+        setAccessibilityLabel(help)
+        guard let glyph = Self.glyph(symbol, help) else { return }
+        if ReduceMotion.isOn { image.image = glyph } else { image.setSymbolImage(glyph, contentTransition: .replace) }
+    }
+
+    /// Comes out from the button to its right, or goes back behind it. With Reduce Motion it only fades.
+    func slide(in shows: Bool, then done: @escaping () -> Void) {
+        guard let layer else { return done() }
+        let shown = layer.presentation() ?? layer
+        let from = (opacity: shows && layer.animation(forKey: "slideFade") == nil ? 0 : shown.opacity,
+                    x: shows && layer.animation(forKey: "slide") == nil ? 16 : shown.value(forKeyPath: "transform.translation.x") as? CGFloat ?? 0)
+        CATransaction.begin()
+        CATransaction.setCompletionBlock(done)
+        CATransaction.setDisableActions(true)
+        layer.opacity = shows ? 1 : 0
+        let fade = CABasicAnimation(keyPath: "opacity")
+        fade.fromValue = from.opacity
+        fade.toValue = shows ? 1 : 0
+        fade.duration = Design.Motion.fade
+        fade.timingFunction = CAMediaTimingFunction(name: .easeOut)
+        layer.add(fade, forKey: "slideFade")
+        if !ReduceMotion.isOn {
+            let move = CASpringAnimation(keyPath: "transform.translation.x", spring: Design.Motion.settle)
+            move.fromValue = from.x
+            move.toValue = shows ? 0 : 16
+            if !shows { move.duration = Design.Motion.fade }
+            layer.add(move, forKey: "slide")
+        }
+        CATransaction.commit()
+    }
     override func mouseEntered(with event: NSEvent) { hovering = true }
     override func mouseExited(with event: NSEvent) { hovering = false }
     override func mouseUp(with event: NSEvent) {
@@ -213,6 +397,7 @@ final class ReaderChromeButton: NSView {
 
     private func refresh() {
         image.contentTintColor = tint
+        label.textColor = tint
         layer?.backgroundColor = tint.withAlphaComponent(hovering ? 0.16 : 0).cgColor
     }
 }

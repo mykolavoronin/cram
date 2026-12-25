@@ -185,7 +185,9 @@ final class TabHoverCardController {
         let store = list.store, actions = list.actions, open = list.tabHoverCardTab(row)?.open == true
         dismiss()
         switch kind {
-        case .pin: store.togglePinned(id)
+        case .pin:
+            store.togglePinned(id)
+            if store.isPinned(id) { AppSounds.play(.tabPinned) }
         case .favorite: store.addToFavorites(id)
         case .split: actions.performAction((open ? "addSplitView:" : "openInSplit:") + id.uuidString)
         case .ask: actions.performAction("find:\(id.uuidString)")

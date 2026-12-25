@@ -51,14 +51,15 @@ module and header keep the name `CraEngine`.
   space themes, Arc theme import, the favorites grid), visible in every `Sources/Cra` file.
   The layer rules are in [CLAUDE.md](../CLAUDE.md)
 - `Tests/` — the harnesses that compile production files against fakes, and the smoke test
-- `resources/` — app icon, brand PNGs, the ad and tracker blocklist with its licence notices
+- `resources/` — app icon, brand PNGs, Cram's sounds (made by `scripts/make-sounds.py`), the ad and tracker blocklist with its licence notices
 - `scripts/` — build, release, engine and test tooling; `scripts/clips` records release clips
 - `docs/arc-reverse-engineering.md` — what was learned from Arc and how
 - `docs/release.md` — signing, notarization and the release workflow
 - `vendor/engine` — the engine (fetched, not committed)
 
 Data lives in `~/Library/Application Support/Cra`: the sidebar and archive as JSON,
-`keybindings.json`, `page-watches.json` (Max ▸ Notify Me's watched pages and their last snapshots, not synced), each tab's
+`keybindings.json`, `page-watches.json` (Max ▸ Notify Me's watched pages and their last snapshots, not synced), `snoozed-tabs.json` (when
+each snoozed tab comes back, not synced; the tabs are in the archive), each tab's
 back and forward list in `PageHistory/`, cached favicons, the logs
 and a Chromium profile folder. Delete it to
 start over.
