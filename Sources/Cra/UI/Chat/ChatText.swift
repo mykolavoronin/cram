@@ -6,7 +6,7 @@ import SwiftUI
 enum ChatText {
     /// A code block's ground, with the corners Cra draws everywhere.
     private final class CodeBlock: NSTextBlock {
-        override func drawBackground(withFrame frame: NSRect, in view: NSView, characterRange: NSRange, layoutManager: NSLayoutManager) {
+        override func drawBackground(withFrame frame: NSRect, in view: NSView?, characterRange: NSRange, layoutManager: NSLayoutManager) {
             NSColor.labelColor.withAlphaComponent(CGFloat(Design.Ink.rowHover(light: true).alpha)).setFill()
             let path = RoundedRectangle(cornerRadius: ChatLook.codeRadius).path(in: frame).cgPath
             guard let context = NSGraphicsContext.current?.cgContext else { return }

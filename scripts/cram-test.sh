@@ -26,8 +26,9 @@ PLIST="$APP/Contents/Info.plist"
 mv "$APP/Contents/MacOS/Cra" "$APP/Contents/MacOS/$EXE"
 $PB -c "Set :CFBundleExecutable $EXE" -c "Set :CFBundleIdentifier $ID" -c "Set :CFBundleName $NAME" \
     -c "Set :CFBundleDisplayName $NAME" -c "Add :CraDataFolder string $FOLDER" \
-    -c "Delete :CFBundleURLTypes:4" -c "Delete :CFBundleURLTypes:3" -c "Delete :CFBundleURLTypes:2" -c "Delete :CFBundleURLTypes:1" -c "Delete :CFBundleDocumentTypes" -c "Delete :UTExportedTypeDeclarations" \
-    -c "Set :NSServices:0:NSMenuItem:default Search with $NAME" -c "Set :NSServices:0:NSPortName $NAME" \
+    -c "Delete :CFBundleURLTypes:4" -c "Delete :CFBundleURLTypes:3" -c "Delete :CFBundleURLTypes:2" -c "Delete :CFBundleURLTypes:1" -c "Delete :CFBundleDocumentTypes" -c "Delete :UTExportedTypeDeclarations" "$PLIST"
+# A call of its own: PlistBuddy aborts on too many commands at once.
+$PB -c "Set :NSServices:0:NSMenuItem:default Search with $NAME" -c "Set :NSServices:0:NSPortName $NAME" \
     -c "Set :NSServices:1:NSMenuItem:default Open in $NAME" -c "Set :NSServices:1:NSPortName $NAME" "$PLIST"
 $PB -c "Set :CFBundleIdentifier $ID.docktile" "$APP/Contents/PlugIns/CraDockTile.docktileplugin/Contents/Info.plist"
 $PB -c "Set :CFBundleIdentifier $ID.pinchhelper" "$APP/Contents/Helpers/CraPinchHelper.app/Contents/Info.plist"
