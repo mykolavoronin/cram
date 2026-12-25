@@ -1128,7 +1128,7 @@ final class EaselSheetView: NSView, NSTextFieldDelegate, NSMenuItemValidation, N
         // Continuity Camera: macOS puts Take Photo, Scan Documents and Add Sketch, per device, in this row's place, and
         // sends the picture to `readSelection(from:)`. With no iPhone or iPad near it stays dimmed.
         let camera = NSMenuItem(title: L10n.tr("Import from iPhone or iPad"), action: nil, keyEquivalent: "")
-        camera.identifier = .importFromDeviceIdentifier
+        camera.identifier = NSMenuItem.importFromDeviceIdentifier
         camera.isEnabled = false
         menu.insertItem(camera, at: 1)
         importPoint = NSPoint(x: p.x, y: p.y)
