@@ -45,7 +45,8 @@ struct SpaceIconGlyphTests {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../../..").standardized
         let fonts = try SpaceIconShape.allCases.map { shape in
             let url = root.appendingPathComponent("resources/fonts/\(shape.font).ttf")
-            return CTFontCreateWithGraphicsFont(try #require(CGFont(try #require(CGDataProvider(url: url as CFURL)))), 100, nil, nil)
+            let provider = try #require(CGDataProvider(url: url as CFURL))
+            return CTFontCreateWithGraphicsFont(try #require(CGFont(provider)), 100, nil, nil)
         }
         for symbol in SpaceIconGlyph.symbols {
             var units = Array(try #require(SpaceIconGlyph.ionicon(forSymbol: symbol)).character.utf16)
