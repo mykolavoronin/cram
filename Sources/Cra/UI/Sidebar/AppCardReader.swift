@@ -17,7 +17,7 @@ enum AppCardReader {
 
     static func read(_ id: UUID, store: SidebarStore, ui: SidebarUIState) {
         guard applies(id, store: store, ui: ui) else { return }
-        ui.nowPlaying.perform(id, .refreshMedia)
+        ui.nowPlaying.perform(id, .readMedia)
         guard isTelegram(id, store) else { return }
         ui.askPage(id, TelegramCard.script) { answer in
             chats[id] = answer.map(TelegramCard.parse) ?? []
