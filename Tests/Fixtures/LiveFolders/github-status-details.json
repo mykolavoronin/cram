@@ -1,70 +1,110 @@
 {
   "checkRuns": [
     {
+      "state": "failure",
+      "description": "Deployment has failed",
+      "targetUrl": "/example/widget/actions/runs/1/job/1",
       "name": "Vercel – widget",
       "icon": "x",
-      "pending": false,
+      "avatarUrl": "/apps/example",
+      "avatarDescription": "Made up",
+      "avatarLogo": "",
+      "avatarBackgroundColor": "#ffffff",
       "additionalContext": "",
-      "description": "Made up",
-      "targetUrl": "https://example.com/"
+      "pending": false
     },
     {
+      "state": "success",
+      "description": "No unresolved feedback",
+      "targetUrl": "/example/widget/actions/runs/1/job/2",
       "name": "Vercel Preview Comments",
       "icon": "check",
-      "pending": false,
+      "avatarUrl": "/apps/example",
+      "avatarDescription": "Made up",
+      "avatarLogo": "",
+      "avatarBackgroundColor": "#ffffff",
       "additionalContext": "",
-      "description": "Made up",
-      "targetUrl": "https://example.com/"
+      "pending": false
     },
     {
-      "name": "CI / Build",
+      "state": "success",
+      "description": "",
+      "targetUrl": "/example/widget/actions/runs/1/job/3",
+      "name": "CI / Build (pull_request)",
       "icon": "check",
-      "pending": false,
-      "additionalContext": "(push)",
-      "description": "Made up",
-      "targetUrl": "https://example.com/"
+      "avatarUrl": "/apps/example",
+      "avatarDescription": "Made up",
+      "avatarLogo": "",
+      "avatarBackgroundColor": "#ffffff",
+      "additionalContext": "Successful in 8s",
+      "pending": false
     },
     {
-      "name": "CI / Lint",
+      "state": "cancelled",
+      "description": "",
+      "targetUrl": "/example/widget/actions/runs/1/job/4",
+      "name": "CI / Lint (pull_request)",
       "icon": "stop",
-      "pending": false,
-      "additionalContext": "(push)",
-      "description": "Made up",
-      "targetUrl": "https://example.com/"
+      "avatarUrl": "/apps/example",
+      "avatarDescription": "Made up",
+      "avatarLogo": "",
+      "avatarBackgroundColor": "#ffffff",
+      "additionalContext": "Cancelled after 4s",
+      "pending": false
     },
     {
-      "name": "CI / Test",
+      "state": "in_progress",
+      "description": "This check has started...",
+      "targetUrl": "/example/widget/actions/runs/1/job/5",
+      "name": "CI / Test (pull_request)",
       "icon": "dot-fill",
-      "pending": true,
-      "additionalContext": "(push)",
-      "description": "Made up",
-      "targetUrl": "https://example.com/"
+      "avatarUrl": "/apps/example",
+      "avatarDescription": "Made up",
+      "avatarLogo": "",
+      "avatarBackgroundColor": "#ffffff",
+      "additionalContext": "In progress",
+      "pending": true
     },
     {
-      "name": "CI / Deploy",
+      "state": "waiting",
+      "description": "",
+      "targetUrl": "/example/widget/actions/runs/1/job/6",
+      "name": "CI / Deploy (pull_request)",
       "icon": "clock",
-      "pending": true,
-      "additionalContext": "",
-      "description": "Made up",
-      "targetUrl": "https://example.com/"
+      "avatarUrl": "/apps/example",
+      "avatarDescription": "Made up",
+      "avatarLogo": "",
+      "avatarBackgroundColor": "#ffffff",
+      "additionalContext": "Waiting",
+      "pending": true
     },
     {
-      "name": "CI / Docs",
+      "state": "skipped",
+      "description": "",
+      "targetUrl": "/example/widget/actions/runs/1/job/7",
+      "name": "CI / Docs (pull_request)",
       "icon": "skip",
-      "pending": false,
-      "additionalContext": "",
-      "description": "Made up",
-      "targetUrl": "https://example.com/"
+      "avatarUrl": "/apps/example",
+      "avatarDescription": "Made up",
+      "avatarLogo": "",
+      "avatarBackgroundColor": "#ffffff",
+      "additionalContext": "Skipped",
+      "pending": false
     },
     {
+      "state": "neutral",
+      "description": "",
+      "targetUrl": "/example/widget/actions/runs/1/job/8",
       "name": "CodeQL",
       "icon": "square-fill",
-      "pending": false,
-      "additionalContext": "",
-      "description": "Made up",
-      "targetUrl": "https://example.com/"
+      "avatarUrl": "/apps/example",
+      "avatarDescription": "Made up",
+      "avatarLogo": "",
+      "avatarBackgroundColor": "#ffffff",
+      "additionalContext": "Completed",
+      "pending": false
     }
   ],
-  "checksHeaderState": "SOME_FAILED",
-  "checksStatusSummary": "4 / 8 checks OK"
+  "checksHeaderState": "PENDING",
+  "checksStatusSummary": "2 failing, 2 successful, 1 in progress, 1 waiting, 1 skipped, and 1 neutral checks"
 }

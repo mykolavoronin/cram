@@ -290,8 +290,9 @@ function commitChecks(url, revision) {
         if (response.status < 200 || response.status >= 300 || !/\/status-details$/.test(response.url)) return {};
         const root = JSON.parse(response.body);
         if (!Array.isArray(root?.checkRuns) || !root.checkRuns.length) return {};
-        const total = /^\s*\d+\s*\/\s*(\d+)/.exec(root.checksStatusSummary ?? "")?.[1];
-        if (total != null && Number(total) !== root.checkRuns.length) return {};
+        // "1 successful, 2 queued, and 1 skipped checks": the counts add up to the list.
+        const counts = String(root.checksStatusSummary ?? "").match(/\d+/g);
+        if (counts && counts.reduce((sum, count) => sum + Number(count), 0) !== root.checkRuns.length) return {};
         const states = {
             check: "passed", x: "failed", alert: "failed", stop: "failed", "dot-fill": "pending", clock: "pending",
             skip: "skipped", "square-fill": "skipped", "issue-reopened": "pending"

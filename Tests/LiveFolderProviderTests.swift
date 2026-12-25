@@ -139,9 +139,9 @@ enum LiveFolderProviderTests {
         check(whole.urls == [commit], "one GET for the head commit")
         check(whole.checks?["passed"] as? Int == 2 && whole.checks?["failed"] as? Int == 2 && whole.checks?["pending"] as? Int == 2
               && whole.checks?["skipped"] as? Int == 2, "check runs and commit statuses are counted together")
-        check(whole.checks?["failing"] as? [String] == ["Vercel – widget", "CI / Lint"], "a failed deployment is named")
+        check(whole.checks?["failing"] as? [String] == ["Vercel – widget", "CI / Lint (pull_request)"], "a failed deployment is named")
         for (name, answer) in [("an unknown icon", try read(details.replacingOccurrences(of: #""dot-fill""#, with: #""toString""#))),
-                               ("a list shorter than its summary", try read(details.replacingOccurrences(of: "4 / 8", with: "4 / 9"))),
+                               ("a list shorter than its summary", try read(details.replacingOccurrences(of: "2 successful", with: "3 successful"))),
                                ("no checks", try read(#"{"checkRuns":[],"checksHeaderState":"PENDING","checksStatusSummary":"0 / 0 checks OK"}"#)),
                                ("a page", try read("<html></html>")), ("a missing commit", try read("", status: 404)),
                                ("a sign-in", try read(details, finalURL: "https://github.com/login"))] {

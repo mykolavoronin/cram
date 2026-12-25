@@ -215,11 +215,12 @@ check-name deduplication. Skipped checks count as done: the card shows
 
 Commit statuses (a Vercel deployment, for example) are absent from `/checks`. Since 25 Dec 2026 the card first asks
 `GET https://github.com/<owner>/<repo>/commit/<head sha>/status-details` with the same headers: what GitHub's own
-checks popover on a commit reads, check runs and commit statuses in one list. Its shape: `{checkRuns, checksHeaderState,
-checksStatusSummary}`, "0 / 0 checks OK" with none (seen signed out on mykolavoronin/cram). The fields of a `checkRuns`
-entry (`name`, `icon`, `pending`, `additionalContext`, `description`, `targetUrl`) and its icons (`check`, `dot-fill`,
-`clock`, `stop`, `issue-reopened`, `square-fill`, `skip`, `alert`, anything else drawn as ✕) come from GitHub's script,
-not from a recorded answer, so the fixture is made up. An empty list, an unknown icon or a list shorter than its summary
+checks popover on a commit reads, check runs and commit statuses in one list. Its shape: `{checkRuns: [{name, state,
+icon, pending, description, additionalContext, targetUrl, …}], checksHeaderState, checksStatusSummary}`, the summary being
+"1 successful, 1 in progress, 2 queued, and 1 skipped checks", or "0 / 0 checks OK" with none. Seen on mykolavoronin/cram's
+pull requests signed out: `check`, `dot-fill` (running and queued) and `skip`. The other icons (`clock`, `stop`,
+`issue-reopened`, `square-fill`, `alert`, anything else drawn as ✕) come from GitHub's script, and no commit status
+was seen yet, so the fixture's are made up. An empty list, an unknown icon or a list shorter than its summary
 falls back to `/checks`, which then can still count one fewer than GitHub.
 
 ## Review state (25 Dec 2026)
