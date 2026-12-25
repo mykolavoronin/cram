@@ -89,6 +89,12 @@ final class CommandBarController {
 
     unowned let store: SidebarStore
 
+    /// What a new tab can be besides a page (CraCore NewTabTiles), none in most bars, and the colour they are drawn in.
+    /// Set before `open`.
+    var tiles: [AddPaneMenu.Row] = []
+    var tileAccent = ""
+    var onTile: (AddPaneMenu.Item) -> Void = { _ in }
+
     var onCommit: (Suggestion?, String, CommandBarMode) -> Void = { _, _, _ in }
 
     /// Opens the row in a background tab; false when it has no page to open there.
@@ -150,6 +156,10 @@ extension CommandBarController {
     /// Settings ▸ Design ▸ Command bar ▸ Liquid Glass command bar, where macOS can draw it (Discussion #2011).
     var liquidGlass: Bool {
         store.settings.commandBarGlass(supported: SidebarControlGlass.isSupported, reduceTransparency: ReduceTransparency.shared.isOn)
+    }
+
+    var tilesShown: Bool {
+        !tiles.isEmpty && NewTabTiles.shows(typed: query, scoped: scope != nil, notice: showsNoticeBanner)
     }
 
     var placeholder: String {

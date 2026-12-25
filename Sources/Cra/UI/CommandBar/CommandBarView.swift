@@ -25,6 +25,7 @@ final class CommandBarView: NSView {
     private let info = CommandBarBadge()
     /// Arc's SearchSuggestionsPrivacyView, in the bottom row's place.
     private let notice = SearchSuggestionsBannerView()
+    private let tiles = CommandBarTiles()
     /// Scoped search: the scope's pill before the field, and "Search YouTube  Tab" (or "Tab or Space"
     /// when Space also triggers the keyword, #2048) at the end of the row while the typed text would enter it.
     private let pill = NSView()
@@ -179,6 +180,8 @@ final class CommandBarView: NSView {
         notice.onSettings = { [weak controller] in controller?.openNoticeSettings() }
         notice.onDismiss = { [weak controller] in controller?.dismissNotice() }
         notice.onLearnMore = { [weak controller] in controller?.openNoticeLearnMore() }
+        tiles.isHidden = true
+        tiles.onPick = { [weak controller] in controller?.onTile($0) }
         divider.wantsLayer = true
         pill.wantsLayer = true
         pill.layer?.cornerCurve = .continuous
@@ -199,7 +202,7 @@ final class CommandBarView: NSView {
         spaceKeycap.addSubview(spaceKeycapLabel)
         list.wantsLayer = true
         list.layer?.masksToBounds = true
-        for v in [material, tint, leadingIcon, text.field, info, closeTile, pill, hint, keycap, orLabel, spaceKeycap, divider, list, notice] as [NSView] { addSubview(v) }
+        for v in [material, tint, leadingIcon, text.field, info, closeTile, pill, hint, keycap, orLabel, spaceKeycap, divider, list, notice, tiles] as [NSView] { addSubview(v) }
         layer?.addSublayer(border)
         border.zPosition = 10
         shadowLayer.shadowColor = NSColor.black.cgColor
@@ -232,6 +235,8 @@ final class CommandBarView: NSView {
 
     var debugBadgeShown: Bool { !info.isHidden }
     var debugNoticeShown: Bool { !notice.isHidden }
+    var debugTiles: String { tiles.isHidden ? "none" : tiles.debugTitles }
+    func debugPressTile(_ title: String) -> Bool { !tiles.isHidden && tiles.debugPress(title) }
     func debugPressBadge() -> Bool { info.accessibilityPerformPress() }
     func debugPressNotice(_ button: String) -> Bool { notice.debugPress(button) }
     /// "#RRGGBB" for the site's fill (#457), "default" for the bar's own.
@@ -452,6 +457,8 @@ final class CommandBarView: NSView {
         if developer != nil { info.isHidden = true }
         notice.isHidden = !c.showsNoticeBanner
         if !notice.isHidden { notice.apply(tones: tones) }
+        tiles.isHidden = !c.tilesShown
+        if !tiles.isHidden { tiles.show(c.tiles, accent: c.tileAccent, line: divider.layer?.backgroundColor) }
         keycap.isHidden = offered == nil
         let showsSpace = offered?.showsSpace == true
         orLabel.isHidden = !showsSpace
@@ -672,6 +679,7 @@ final class CommandBarView: NSView {
         // Arc: 60 pt at the bottom, edge to edge under the outline, in the last row's place.
         let nh = CGFloat(SearchSuggestionsNotice.bannerHeight)
         notice.frame = NSRect(x: 0, y: b.height - nh, width: b.width, height: nh)
+        tiles.frame = NSRect(x: 0, y: b.height - NewTabTiles.height, width: b.width, height: NewTabTiles.height)
     }
 
     // MARK: Shadow (Arc 1.175, #1049)
