@@ -308,7 +308,7 @@ design-raw-radius	UI/Home/RiseHomeView.swift	2
 design-raw-radius	UI/LinkSummaryShareImage.swift	1
 design-raw-radius	UI/NotifyMePopover.swift	1
 design-raw-radius	UI/Onboarding/ImportFlowArt.swift	12
-design-raw-radius	UI/Onboarding/ImportFlowViews.swift	6
+design-raw-radius	UI/Onboarding/ImportFlowViews.swift	4
 design-raw-radius	UI/Onboarding/OnboardingSteps.swift	9
 design-raw-radius	UI/Overlays.swift	1
 design-raw-radius	UI/PaneToolbarView.swift	1

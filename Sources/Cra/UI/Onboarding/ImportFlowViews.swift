@@ -32,6 +32,7 @@ struct ImportFlowView: View {
             MainActor.assumeIsolated { keys.choices = choices }
         }
         .environment(model.keys)
+        .environment(\.getsReady, model.purpose != .importOnly)
         .ignoresSafeArea()
         // Back from System Settings with Full Disk Access on: read the picked browser again.
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
@@ -671,18 +672,33 @@ struct PrimaryButton: View {
     var width: CGFloat = ImportMetrics.columnWidth + 2
     let action: () -> Void
     @State private var hover = false
+    /// Its step has arrived. Only how it looks: Return and a click work from the start.
+    @State private var arrived = false
+    @Environment(\.getsReady) private var getsReady
+    @Environment(\.wordsWait) private var wait
 
     var body: some View {
+        let ready = arrived || !getsReady
+        let ink = !ready ? c.title : enabled ? c.primaryText : c.primaryTextDisabled
+        let shape = RoundedRectangle(cornerRadius: ImportMetrics.buttonCorner, style: .continuous)
         Button { if enabled { action() } } label: {
-            HStack(spacing: 8) {
+            HStack(spacing: 10) {
                 Text(title).font(.system(size: 13, weight: .semibold))
-                KeyCap(key: .enter, ink: enabled ? c.primaryText : c.primaryTextDisabled)
+                KeyCap(key: .enter, ink: ink)
             }
-            .foregroundStyle(enabled ? c.primaryText : c.primaryTextDisabled)
+            .foregroundStyle(ink)
             .frame(maxWidth: .infinity)
             .frame(height: ImportMetrics.buttonHeight)
-            .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(hover && enabled ? c.primaryFillHover : c.primaryFill))
+            .background {
+                // Pale on a ground of its own, since on the cover it stands over the picture.
+                shape.fill(c.background)
+                shape.fill(!ready ? c.secondaryFill : hover && enabled ? c.primaryFillHover : c.primaryFill)
+            }
+            .background { if getsReady && arrived && enabled { ReadyRing(ink: c.primaryFill, corner: ImportMetrics.buttonCorner) } }
             .contentShape(Rectangle())
+        }
+        .onAppear {
+            withAnimation(.easeOut(duration: WelcomeLook.ready).delay(ReduceMotion.isOn ? 0 : wait + WelcomeWindow.wordsIn)) { arrived = true }
         }
         .buttonStyle(.plain)
         .keyboardShortcut(.defaultAction)
@@ -713,7 +729,7 @@ struct SecondaryButton: View {
                 .frame(maxWidth: .infinity)
                 .frame(height: ImportMetrics.buttonHeight)
                 .background {
-                    let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    let shape = RoundedRectangle(cornerRadius: ImportMetrics.buttonCorner, style: .continuous)
                     shape.fill(onPicture ? c.background : .clear)
                     shape.fill(hover ? c.secondaryFillHover : onPicture ? .clear : c.secondaryFill)
                 }
