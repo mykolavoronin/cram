@@ -10,6 +10,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
     unowned let app: AppDelegate
     /// Back and Forward's history menu (#416).
     let backForwardMenu = SidebarCreationMenuController()
+    let tabCard = TabCardController()
     var store: SidebarStore { app.store }
     let sidebarUI = SidebarUIState()
     let sidebarActions = SidebarActions()
@@ -1072,6 +1073,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
         sidebarActions.closePane = { [weak self] id in self?.closeSplitPane(id) }
         sidebarActions.minimizePane = { [weak self] id in self?.minimizeSplitPane(id) }
         sidebarActions.restorePane = { [weak self] id in self?.restoreSplitPane(id) }
+        sidebarActions.showTabCard = { [weak self] view in self?.showTabCard(from: view) }
         sidebarActions.separatePane = { [weak self] id in self?.separatePane(id) }
         sidebarActions.applySplitLayout = { [weak self] preset, id in self?.applySplitLayout(preset, main: id) }
         sidebarActions.swapPanes = { [weak self] a, b in self?.swapSplitPanes(a, b) }
@@ -1389,7 +1391,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
     /// one, with the command bar ready to fill it.
     func addSplitPane() {
         guard let current = selectedTabID else { openCommandBar(.newTab); return }
-        if store.paneTabIDs(for: current).count >= store.splitPaneLimit {
+        if !store.takesPane(current) {
             showToast(L10n.tr("Cannot Add New Pane"))
             return
         }
@@ -1452,7 +1454,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
     func openTabInSplit(_ id: UUID) {
         guard let current = selectedTabID, current != id, store.item(current)?.isEmptyTab == false else { return }
         if store.paneTabIDs(for: current).contains(id) { store.selectTab(id, window: windowID); return }
-        guard store.paneTabIDs(for: current).count < store.splitPaneLimit else { showToast(L10n.tr("Cannot Add New Pane")); return }
+        guard store.takesPane(current) else { showToast(L10n.tr("Cannot Add New Pane")); return }
         let split = store.splitContaining(current).map { sp in store.addToSplit(sp.id, tabID: id, at: nil); return store.item(sp.id) }
             ?? store.createSplit(with: [current, id], at: current)
         store.selectTab(split.flatMap { store.paneID(for: id, in: $0) } ?? id, window: windowID)

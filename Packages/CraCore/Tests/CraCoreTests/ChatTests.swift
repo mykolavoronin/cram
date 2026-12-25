@@ -45,30 +45,73 @@ struct ChatTests {
     /// What Cram saves in `Chats/<id>.json`, and a file from a version that knew less or more.
     @Test func itsFileKeepsItAndReadsOlderAndNewerOnes() throws {
         var chat = Chat(id: id, reads: .allTabs, tab: id)
-        chat.ask("Why?", pages: ["Oslo"])
+        chat.ask("Why?", pages: ["Oslo"], at: Date(timeIntervalSinceReferenceDate: 800_000_000))
         chat.answer("Because.", seconds: 3)
         #expect(try JSONDecoder().decode(Chat.self, from: JSONEncoder().encode(chat)) == chat)
         let short = Data(#"{"id":"\#(id.uuidString)","reads":"later","turns":[{"role":"person","text":"Hi"}]}"#.utf8)
         let read = try JSONDecoder().decode(Chat.self, from: short)
         #expect(read.reads == .page && read.tab == nil)
-        #expect(read.turns.map(\.text) == ["Hi"])
+        #expect(read.turns.map(\.text) == ["Hi"] && read.turns[0].date == nil)
     }
 
     @Test func aLongAnswerSaysHowLongItTook() {
         #expect(Chat.worked(nil) == nil)
         #expect(Chat.worked(1.4) == nil)
         #expect(Chat.worked(4.4) == "Worked for 4 seconds")
+        #expect(Chat.worked(74)?.hasPrefix("Worked for 1") == true && Chat.worked(74) != "Worked for 74 seconds")
+    }
+
+    // MARK: Autopilot tasks
+
+    private let day = Date(timeIntervalSinceReferenceDate: 800_000_000)
+
+    @Test func aTaskIsAQuestionItsEndAnswersWithTheSteps() throws {
+        var chat = Chat(id: id), run = AutopilotRun(title: "Book", task: "Book it", startedAt: day)
+        run.steps = [.init(text: "Opened a.com"), .init(text: "Clicked Send", approved: true)]
+        chat.give(" Book it\n", run: run.id, at: day)
+        #expect(chat.title == "Book it" && chat.openRun == run.id)
+        let early = chat.report(run), other = chat.report(AutopilotRun(title: "", task: "x", startedAt: day).ended(.done, answer: "No", at: day))
+        #expect(!early && !other, "only its own run, once it is over, answers it")
+        let told = chat.report(run.ended(.done, answer: "Booked.", worked: 14, at: day)), again = chat.report(run.ended(.done, answer: "Twice", at: day))
+        #expect(told && !again && chat.openRun == nil && chat.turns.count == 2)
+        #expect(chat.turns[1].text == "Booked." && chat.turns[1].seconds == 14 && chat.turns[1].steps == run.steps)
+        #expect(try JSONDecoder().decode(Chat.self, from: JSONEncoder().encode(chat)) == chat)
+    }
+
+    @Test func aTaskThatDidNotFinishSaysWhy() {
+        func said(_ outcome: AutopilotOutcome, _ problem: AutopilotProblem? = nil, _ answer: String = "") -> Chat.Turn? {
+            var chat = Chat(id: id)
+            let run = AutopilotRun(title: "", task: "Do it", startedAt: day)
+            chat.give("Do it", run: run.id, at: day)
+            chat.report(run.ended(outcome, problem: problem, answer: answer, at: day))
+            return chat.turns.last
+        }
+        #expect(said(.failed, .gaveUp, "No such page.")?.text == AutopilotWords.problem(.gaveUp) + "\n\nNo such page.")
+        #expect(said(.interrupted)?.text == AutopilotWords.outcome(.interrupted))
+        #expect(said(.done)?.text == AutopilotWords.outcome(.done), "never an empty answer")
+        #expect(said(.stopped)?.stopped == true && said(.stopped)?.text == "")
+    }
+
+    @Test func aTaskGivenAgainTakesThePlaceOfOneThatNeverEnded() {
+        var chat = Chat(id: id)
+        chat.ask("Why?")
+        #expect(chat.openRun == nil, "a question is no task")
+        chat.answer("Because.", seconds: 1)
+        let second = UUID()
+        chat.give("Do it", run: UUID(), at: day)
+        chat.give("Do it", run: second, at: day)
+        #expect(chat.turns.map(\.text) == ["Why?", "Because.", "Do it"] && chat.openRun == second)
     }
 
     @Test func onlyThePagesPickedGoAlong() {
         func tab(_ n: Int, _ url: String) -> ChatPages.Tab { .init(id: UUID(uuidString: "00000000-0000-0000-0000-00000000000\(n)")!, url: url, title: "T\(n)") }
-        let page = tab(1, "https://a.com/"), note = tab(2, "note://x"), other = tab(3, "https://b.com/"), home = tab(4, "https://c.com/")
+        let page = tab(1, "https://a.com/"), note = tab(2, Note.url(UUID())), chat = tab(5, Chat.url(UUID())), other = tab(3, "https://b.com/"), home = tab(4, "https://c.com/")
         let open = [page, note, other]
         #expect(ChatPages.read(.nothing, beside: [page], home: home, open: open).isEmpty)
-        #expect(ChatPages.read(.page, beside: [note, page], home: home, open: open) == [page])
+        #expect(ChatPages.read(.page, beside: [note, chat, page], home: nil, open: open) == [note, page], "all of its tab, but not itself")
         #expect(ChatPages.read(.page, beside: [], home: home, open: open) == [home])
         #expect(ChatPages.read(.page, beside: [], home: nil, open: open).isEmpty, "never a page the chat isn't beside")
-        #expect(ChatPages.read(.allTabs, beside: [other], home: nil, open: open) == [other, page])
+        #expect(ChatPages.read(.allTabs, beside: [other], home: nil, open: open) == [other, page, note])
         let many = (0..<40).map { _ in ChatPages.Tab(id: UUID(), url: "https://d.com/", title: "") }
         #expect(ChatPages.read(.allTabs, beside: [], home: nil, open: many).count == ChatPages.limit)
         #expect(ChatPages.label([]) == nil)

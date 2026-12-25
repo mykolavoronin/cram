@@ -15,7 +15,7 @@ cra://debug?chat=ask:Summarize%20it&as=asked
 expect-log chat asked: .* busy=true typed= turns=Q:Summarize it$
 until-log cra://debug?chat=state&as=answered chat answered: title=Summarize it .*busy=false typed= turns=Q:Summarize it\|A:\*\*Answer 1\*\* to Summarize it\..*Pages: .* \(read\)$
 cra://debug?chat=menu&as=menu
-expect-log chat menu: Read\|This Page\|All Open Tabs\|No Pages\|-
+expect-log chat menu: Read\|This Tab\|All Open Tabs\|No Pages\|-
 # No page goes along once the person says so.
 cra://debug?chat=reads:nothing&as=nothing
 expect-log chat nothing: .*reads=- 

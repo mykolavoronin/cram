@@ -25,12 +25,25 @@ expect-log autopilot page on: title="Put Autopilot to work" offers=0 card=0 prob
 cra://debug?autopilot=write:click Show more ; fill Name = Ada ; click Send message ; done Finished here
 cra://debug?autopilot=settled&label=asks
 expect-log autopilot asks: on=1 active=1 asks=1 question="Let Autopilot send this on 127\.0\.0\.1\?"
+# The task's chat took the page's place: the steps so far, and the question in the field's place with what was typed kept.
+cra://debug?chat=type:later&as=typed
+cra://debug?chat=task&as=asking
+expect-log chat asking: card=1 field=0 asks=0 busy=true steps=2 open=0
+cra://debug?autopilot=watch
+wait 0.5
 cra://debug?cdp=Runtime.evaluate&params={"expression":"document.getElementById('name').value+'/'+document.getElementById('more').hidden+'/'+document.getElementById('log').textContent"}
 expect-log Cra cdp Runtime.evaluate .*"value":"Ada/false/nothing sent"
 cra://debug?autopilot=deny
 cra://debug?autopilot=settled&label=denied
 expect-log autopilot denied: on=1 active=0 asks=0 .* runs=1 unread=1 told=1
 expect-log autopilot denied run: outcome=done problem=none answer="Finished here" steps=3 allowed=0
+# Its end is the answer; the steps open under the line over it.
+cra://debug?chat=state&as=ended
+expect-log chat ended: .* busy=false typed=later turns=Q:click Show more .*\|A:Finished here$
+cra://debug?chat=steps&as=steps
+expect-log chat steps: card=0 field=1 asks=0 busy=false steps=3 open=1
+cra://debug?autopilot=watch
+wait 0.5
 cra://debug?cdp=Runtime.evaluate&params={"expression":"'log '+document.getElementById('log').textContent"}
 expect-log Cra cdp Runtime.evaluate .*"value":"log nothing sent"
 
@@ -42,6 +55,10 @@ expect-log autopilot again: on=1 active=1 asks=1 .* prompts=1
 cra://debug?autopilot=allow
 cra://debug?autopilot=settled&label=allowed
 expect-log autopilot allowed run: outcome=done problem=none answer="Sent it" steps=1 allowed=1
+cra://debug?chat=state&as=allowed
+expect-log chat allowed: .*\|Q:click Send message .*\|A:Sent it$
+cra://debug?autopilot=watch
+wait 0.5
 cra://debug?cdp=Runtime.evaluate&params={"expression":"'log '+document.getElementById('log').textContent"}
 expect-log Cra cdp Runtime.evaluate .*"value":"log sent"
 

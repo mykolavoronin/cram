@@ -970,14 +970,19 @@ final class SpaceListView: NSView, NSDraggingSource {
                     return .init(id: c.id, title: title, icon: img, flipIcon: flip, fade: fade)
                 }
                 let selected = row.selected
+                // With things folded away it reads as one tab: what is in it stacked, and one name (not in Arc).
+                let folded = item.split?.minimized?.contains { id in children.contains { $0.id == id } } == true
+                let offered = SplitName.offered(cells.map(\.title))
                 return .split(SplitRowModel(
                     id: item.id, depth: row.depth, today: !row.pinned,
                     // What is in it, offered to a split with no name yet (Arc offers "2 Tabs").
-                    title: item.title, renameText: item.title ?? SplitName.offered(cells.map(\.title)) ?? L10n.plural("%lld Tabs", cells.count), editing: renaming == item.id,
+                    title: item.title ?? (folded ? offered : nil), renameText: item.title ?? offered ?? L10n.plural("%lld Tabs", cells.count), editing: renaming == item.id,
                     selected: selected, highlighted: selected && !placeholder, glassOpacity: selected ? glassOpacity : nil,
                     focusRing: focusID.map { f in children.contains { $0.id == f } } ?? false,
                     cells: cells,
-                    icon: item.split.flatMap { SpaceMenuIcon.image(emoji: $0.emoji ?? "", symbol: $0.symbol) },
+                    icon: item.split.flatMap { SpaceMenuIcon.image(emoji: $0.emoji ?? "", symbol: $0.symbol) }
+                        ?? (folded ? TabIcons.stack(TabContents.stacked(store.tabContents(of: item.split?.focusTabID ?? children[0].id))) : nil),
+                    color: item.split?.color,
                     fade: fade.name))
             default:
                 return nil
@@ -1061,7 +1066,11 @@ final class SpaceListView: NSView, NSDraggingSource {
     }()
 
     /// A chat's, likewise.
-    static let chatGlyph = NSImage(systemSymbolName: Chat.symbol, accessibilityDescription: L10n.tr("Chat"))
+    static let chatGlyph: NSImage? = {
+        let image = PartIconImage.glyph(.chat)
+        image?.accessibilityDescription = L10n.tr("Chat")
+        return image
+    }()
 
     /// A repeating task's and a new Autopilot task's, likewise.
     static let repeatGlyph = PartIconImage.glyph(.repeat)

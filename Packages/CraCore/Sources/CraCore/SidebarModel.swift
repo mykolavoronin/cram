@@ -154,6 +154,10 @@ public struct SplitData: Codable, Equatable {
     /// Panes shrunk to a picture beside Add (MinimizedPanes, not in Arc), in the order they were. Older Cra skips the key
     /// and shows them.
     public var minimized: [UUID]?
+    /// Panes the chat doesn't read (TabContents, not in Arc). Older Cra skips the key.
+    public var unread: [UUID]?
+    /// The color picked in the tab's card (not in Arc): it tints the split's row and its pill. Older Cra skips the key.
+    public var color: GroupColor?
 
     /// The icon as the picker gives it; `.none` clears it. A picture isn't offered for a split.
     public var icon: SpaceIcon {
@@ -176,6 +180,8 @@ public struct SplitData: Codable, Equatable {
         grid = try? c.decodeIfPresent(SplitGridFactors.self, forKey: .grid)
         stacks = try? c.decodeIfPresent(SplitStacks.self, forKey: .stacks)
         minimized = try? c.decodeIfPresent([UUID].self, forKey: .minimized)
+        unread = try? c.decodeIfPresent([UUID].self, forKey: .unread)
+        color = (try? c.decodeIfPresent(String.self, forKey: .color)).flatMap { $0 }.flatMap(GroupColor.init(rawValue:))
     }
 }
 

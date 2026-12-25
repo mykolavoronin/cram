@@ -22,9 +22,17 @@ public struct Chat: Codable, Equatable, Identifiable, Sendable {
         public var stopped: Bool
         /// The pages that went along with a question, by name.
         public var pages: [String]
+        /// When a question was asked.
+        public var date: Date?
+        /// A question that is an Autopilot task: its run (AutopilotRun).
+        public var run: UUID?
+        /// What Autopilot did for this answer, under "Worked for".
+        public var steps: [AutopilotRun.Step]
 
-        public init(id: UUID = UUID(), _ role: MaxChat.Message.Role, _ text: String, seconds: Double? = nil, stopped: Bool = false, pages: [String] = []) {
-            (self.id, self.role, self.text, self.seconds, self.stopped, self.pages) = (id, role, text, seconds, stopped, pages)
+        public init(id: UUID = UUID(), _ role: MaxChat.Message.Role, _ text: String, seconds: Double? = nil, stopped: Bool = false,
+                    pages: [String] = [], date: Date? = nil, run: UUID? = nil, steps: [AutopilotRun.Step] = []) {
+            (self.id, self.role, self.text, self.seconds, self.stopped, self.pages, self.date) = (id, role, text, seconds, stopped, pages, date)
+            (self.run, self.steps) = (run, steps)
         }
 
         public init(from decoder: Decoder) throws {
@@ -35,6 +43,9 @@ public struct Chat: Codable, Equatable, Identifiable, Sendable {
             seconds = try c.decodeIfPresent(Double.self, forKey: .seconds)
             stopped = try c.decodeIfPresent(Bool.self, forKey: .stopped) ?? false
             pages = try c.decodeIfPresent([String].self, forKey: .pages) ?? []
+            date = try c.decodeIfPresent(Date.self, forKey: .date)
+            run = try? c.decodeIfPresent(UUID.self, forKey: .run)
+            steps = (try? c.decodeIfPresent([AutopilotRun.Step].self, forKey: .steps)) ?? []
         }
     }
 
@@ -92,10 +103,10 @@ public struct Chat: Codable, Equatable, Identifiable, Sendable {
 
     /// A new question. Blank ones are none.
     @discardableResult
-    public mutating func ask(_ text: String, pages: [String] = []) -> Bool {
+    public mutating func ask(_ text: String, pages: [String] = [], at date: Date? = nil) -> Bool {
         let question = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !question.isEmpty else { return false }
-        turns.append(Turn(.person, question, pages: pages))
+        turns.append(Turn(.person, question, pages: pages, date: date))
         return true
     }
 
@@ -104,6 +115,26 @@ public struct Chat: Codable, Equatable, Identifiable, Sendable {
         let answer = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !answer.isEmpty, turns.last?.role == .person else { return }
         turns.append(Turn(.answer, answer, seconds: seconds, stopped: stopped))
+    }
+
+    /// The task the chat waits for: its run, until `report` says how that ended.
+    public var openRun: UUID? { turns.last?.role == .person ? turns.last?.run : nil }
+
+    /// An Autopilot task is given in this chat. One before it that never got its end makes room.
+    public mutating func give(_ task: String, run: UUID, at date: Date) {
+        if openRun != nil { turns.removeLast() }
+        turns.append(Turn(.person, task.trimmingCharacters(in: .whitespacesAndNewlines), date: date, run: run))
+    }
+
+    /// The task ended: what it found, or why it found nothing, with its steps. False when this chat doesn't wait for `run`.
+    @discardableResult
+    public mutating func report(_ run: AutopilotRun) -> Bool {
+        guard let outcome = run.outcome, openRun == run.id else { return false }
+        let why = outcome == .done || outcome == .stopped ? nil : run.problem.map(AutopilotWords.problem) ?? AutopilotWords.outcome(outcome)
+        let said = outcome == .done && run.answer.isEmpty ? AutopilotWords.outcome(outcome) : run.answer
+        turns.append(Turn(.answer, [why, said].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: "\n\n"),
+                          seconds: run.worked, stopped: outcome == .stopped, steps: run.steps))
+        return true
     }
 
     /// Takes the last answer back, for Try Again.
@@ -115,6 +146,7 @@ public struct Chat: Codable, Equatable, Identifiable, Sendable {
     public static func worked(_ seconds: Double?) -> String? {
         guard let seconds, seconds >= 2 else { return nil }
         let whole = Int(seconds.rounded())
+        if whole >= 60 { return AutopilotWords.worked(TimeInterval(whole)) }
         return L10n.plural("Worked for %lld seconds", whole)
     }
 }
@@ -131,18 +163,20 @@ public enum ChatPages {
     /// The most tabs Read All Open Tabs takes, nearest first.
     public static let limit = 12
 
-    /// `beside`: the panes next to the chat; `home`: the tab it was opened beside, when that is not on screen with it;
-    /// `open`: the space's tabs in sidebar order. Only web pages can be read.
+    /// `beside`: what is in the chat's tab, folded panes too; `home`: the tab it was opened beside, when that is not in it;
+    /// `open`: the space's tabs in sidebar order. Web pages and notes can be read. The chat reads the whole of its tab.
     public static func read(_ reads: Chat.Reads, beside: [Tab], home: Tab?, open: [Tab]) -> [Tab] {
-        let near = (beside + [home].compactMap { $0 }).filter { AskOnPageContent.supportsURL($0.url) }
+        let near = (beside + [home].compactMap { $0 }).filter(canRead)
         switch reads {
         case .nothing: return []
-        case .page: return Array(near.prefix(1))
+        case .page: return Array(near.prefix(limit))
         case .allTabs:
             var seen = Set<UUID>()
-            return Array((near + open.filter { AskOnPageContent.supportsURL($0.url) }).filter { seen.insert($0.id).inserted }.prefix(limit))
+            return Array((near + open.filter(canRead)).filter { seen.insert($0.id).inserted }.prefix(limit))
         }
     }
+
+    private static func canRead(_ tab: Tab) -> Bool { AskOnPageContent.supportsURL(tab.url) || Note.id(fromURL: tab.url) != nil }
 
     /// The chip over the field: the page's name, or how many tabs go along.
     public static func label(_ pages: [Tab]) -> String? {

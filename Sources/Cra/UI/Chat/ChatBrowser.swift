@@ -81,7 +81,7 @@ final class ChatBrowser: CraBrowser, NativePage {
         MainActor.assumeIsolated { if focused { view.focus() } }
     }
     override func probeBackgroundColor() {
-        let paper = MainActor.assumeIsolated { NoteEditorView.paper }
+        let paper = MainActor.assumeIsolated { view.paper }
         delegate?.browser?(self, didReportBackgroundColor: paper)
         delegate?.browser(self, didReportThemeColor: paper)
     }
@@ -111,6 +111,7 @@ extension ChatBrowser {
     /// A chat's address gets its page, any other what it had (NoteBrowser.register, called first).
     static func register() {
         SuggestionEngine.chatAnswers = { ChatModel.canAnswer }
+        TabCardController.relatedPages = { await MainWindowController.relatedPages($0) }
         let isOther = PageEngines.isNativePage, other = PageEngines.nativePage
         PageEngines.isNativePage = { Chat.id(fromURL: $0) != nil || isOther?($0) ?? false }
         PageEngines.nativePage = { frame, url, delegate, incognito, profilePath in

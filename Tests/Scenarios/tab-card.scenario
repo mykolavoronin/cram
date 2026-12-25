@@ -1,0 +1,30 @@
+# A tab holds several things (after Dia's; not in Arc): the pill in its first bar, its card, a tab kept folded in it, and its
+# color and name.
+budget rss=1200 stalls50=25
+seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true, "showToolbar": true, "showAddButton": true}
+wait 2
+cra://debug?activate=1
+cra://open?url=${ORIGIN}/media.html
+wait 2
+cra://open?url=${ORIGIN}/reader-article.html
+wait 2
+cra://debug?tabCard=read&as=alone
+expect-log tab card alone: 1 in it, 1 on screen, chat reads 1, name -, color -, pill no, card closed$
+cra://debug?addMenu=open
+cra://debug?addMenu=Note
+wait 1.5
+cra://debug?tabCard=read&as=two
+expect-log tab card two: 2 in it, 2 on screen, chat reads 2, name -, color -, pill yes, card closed$
+cra://debug?panePicture=minimize
+wait 1
+cra://debug?tabCard=name:Trip
+cra://debug?tabCard=color:green&as=folded
+expect-log tab card folded: 2 in it, 1 on screen, chat reads 2, name Trip, color green, pill yes, card closed$
+cra://debug?tabCard=open&as=card
+wait 1
+expect-log tab card card: 2 in it, 1 on screen, .* card open$
+cra://debug?tabCard=close
+wait 0.5
+cra://debug?tabCard=read&as=closed
+expect-log tab card closed: .* card closed$
+reject-log fault:

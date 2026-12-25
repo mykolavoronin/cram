@@ -6,6 +6,10 @@ leaves it alone.
 
 - **Autopilot…** in the command bar, or **Task** under Add, opens a page to write the task on, beside the page in front
   (`repeat://new-task`, `AutopilotStartView`). It works in that page, or in a tab of its own.
+- **Its chat** takes that page's place: the task, what it does now with the steps behind a click, Stop, and at the end the answer
+  under "Worked for" (`ChatSession.work`, `ChatSteps`). A question to allow something takes the field's place (`AutopilotAskCard`) and
+  gives it back with what was typed; one to be answered in words is answered in the field. A saved prompt opens the same chat. The
+  dialog comes only when a run has no chat in a tab, and Autopilot Tasks still has every run.
 - **New Repeating Task…**, or **Repeat** under Add, opens one for a task and its time in a sentence ("Every Friday at 9, …";
   `repeat://new`). The AI tool reads the time out of it (`AutopilotRequest`), a card shows what Cram understood, and only its
   Start Repeating keeps the task. A task starts on the page beside it only when the sentence is about that page.

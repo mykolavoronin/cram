@@ -169,9 +169,11 @@ public enum AddPaneMenu {
         }
     }
 
-    /// The menu's frame on screen (y up): under the button, right edges level, inside the screen.
-    public static func frame(button: CGRect, height: CGFloat, screen: CGRect) -> CGRect {
-        let x = max(screen.minX + inset, min(button.maxX, screen.maxX - inset) - width)
+    /// The menu's frame on screen (y up): under the button, right edges level, inside the screen. From a button too near
+    /// `window`'s left edge for that (the tab's pill), left edges level.
+    public static func frame(button: CGRect, height: CGFloat, screen: CGRect, window: CGRect? = nil) -> CGRect {
+        let left = button.maxX - width < (window?.minX ?? -.infinity)
+        let x = max(screen.minX + inset, min(left ? button.minX + width : button.maxX, screen.maxX - inset) - width)
         return CGRect(x: x, y: max(screen.minY + inset, button.minY - drop - height), width: width, height: height)
     }
 }

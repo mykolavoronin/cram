@@ -5,7 +5,7 @@ import CraEngine
 /// Views come and go (a tab put to sleep, a second window); an answer under way goes on without them.
 @MainActor
 final class ChatSession {
-    enum Phase: Equatable { case idle, reading, waiting, thinking, writing }
+    enum Phase: Equatable { case idle, reading, waiting, thinking, writing, working }
 
     private(set) var chat: Chat
     private(set) var phase = Phase.idle
@@ -23,7 +23,18 @@ final class ChatSession {
     private var started = Date()
     private var closed = false
 
-    init(_ chat: Chat) { self.chat = chat }
+    /// The Autopilot task under way in this chat.
+    private(set) var run: UUID?
+
+    init(_ chat: Chat) {
+        self.chat = chat
+        // The chat was closed, or Cra quit, while its task ran.
+        guard let open = chat.openRun, let known = AutopilotService.shared.library.run(open) else { return }
+        if known.outcome == nil {
+            (run, phase) = (open, .working)
+            follow(open)
+        } else if self.chat.report(known) { ChatFiles.save(self.chat) }
+    }
 
     var isAnswering: Bool { phase != .idle }
     var isWatched: Bool { !watchers.allObjects.isEmpty }
@@ -40,7 +51,7 @@ final class ChatSession {
 
     /// Asks `text` with the pages in `tabs`. False when it says nothing, or an answer is still being written.
     func ask(_ text: String, tabs: [ChatPages.Tab], engine: MaxEngine, settings: AppSettings) -> Bool {
-        guard !isAnswering, chat.ask(text, pages: tabs.map { $0.title.isEmpty ? $0.url : $0.title }) else { return false }
+        guard !isAnswering, chat.ask(text, pages: tabs.map { $0.title.isEmpty ? $0.url : $0.title }, at: Date()) else { return false }
         ChatFiles.save(chat)
         answer(tabs: tabs, engine: engine, settings: settings)
         return true
@@ -85,6 +96,45 @@ final class ChatSession {
         }
     }
 
+    // MARK: A task
+
+    /// Autopilot does `task` in the page this chat is about: its steps, questions and end show here.
+    func work(on task: String, run: UUID) {
+        guard !isAnswering else { return }
+        chat.give(task, run: run, at: Date())
+        ChatFiles.save(chat)
+        problem = nil
+        incoming = ""
+        (self.run, phase) = (run, .working)
+        follow(run)
+    }
+
+    /// The question the task waits on.
+    var ask: AutopilotAsk? { run.flatMap(AutopilotService.shared.ask(of:)) }
+
+    private struct Sight: Equatable {
+        let run: AutopilotRun?
+        let ask: AutopilotAsk?
+        let progress: AutopilotProgress?
+    }
+
+    /// Shows the run as it is, and again whenever it changes.
+    private func follow(_ id: UUID) {
+        let service = AutopilotService.shared
+        observeChanges(for: self, of: { _ in
+            let run = service.library.run(id)
+            return Sight(run: run, ask: service.ask(of: id), progress: run.map(service.progress(of:)))
+        }) { session, now in
+            guard session.run == id, !session.closed else { return }
+            if let run = now.run, run.outcome == nil { return session.changed() }
+            (session.run, session.phase) = (nil, .idle)
+            if let run = now.run { session.chat.report(run) }
+            ChatFiles.save(session.chat)
+            session.changed()
+            ChatFiles.letGo(session)
+        }
+    }
+
     private func move(to phase: Phase) {
         guard isAnswering, self.phase != phase else { return }
         self.phase = phase
@@ -94,6 +144,7 @@ final class ChatSession {
     /// Stop: the tool ends, and what it wrote stays.
     func stop() {
         guard isAnswering else { return }
+        if let run { return AutopilotService.shared.stop(run) }
         task?.cancel()
         finish(stopped: true)
     }
@@ -123,6 +174,8 @@ final class ChatSession {
     /// Deleted: nothing under way writes it back.
     func discard() {
         closed = true
+        if let run { AutopilotService.shared.stop(run) }
+        run = nil
         task?.cancel()
         task = nil
         phase = .idle
@@ -177,6 +230,8 @@ enum ChatPageReader {
     }
 
     private static func text(of tab: ChatPages.Tab) async -> AskOnPagePrompt.Page? {
+        // A note is a file of the person's own; it needs no tab awake.
+        if let note = Note.id(fromURL: tab.url) { return .init(url: tab.url, title: tab.title, text: NoteFiles.load(note)) }
         guard let app = NSApp.delegate as? AppDelegate, !app.store.isIncognito(item: tab.id),
               let browser = app.mainWindows.lazy.compactMap({ $0.browsers.runtime(for: tab.id) }).first(where: { !$0.discarded })?.browser,
               browser.isCreated, !browser.isClosed, !browser.isIncognito else { return nil }
@@ -211,6 +266,9 @@ enum ChatFiles {
         return store
     }
 
+    /// The open chat a task was given in, also once it is over.
+    static func session(of run: UUID) -> ChatSession? { sessions.values.first { $0.chat.turns.contains { $0.run == run } } }
+
     static func session(_ id: UUID) -> ChatSession {
         if let open = sessions[id] { return open }
         let exists = FileManager.default.fileExists(atPath: folder.appendingPathComponent(Chat.fileName(id)).path)
@@ -231,18 +289,27 @@ enum ChatFiles {
         if let tab = chat.tab, besideTab != nil { besideTab?[tab] = chat.id }
     }
 
+    /// Every chat's file with when it was last written, the newest first.
+    private static func dated() -> [(id: UUID, written: Date)] {
+        let keys: [URLResourceKey] = [.contentModificationDateKey]
+        let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: keys)) ?? []
+        return files.compactMap { url in
+            Chat.id(fromFileName: url.lastPathComponent).map { ($0, (try? url.resourceValues(forKeys: Set(keys)).contentModificationDate) ?? .distantPast) }
+        }.sorted { $0.1 > $1.1 }
+    }
+
+    private static func saved(_ id: UUID) -> Chat { sessions[id]?.chat ?? store(id).load(or: { Chat(id: id) }) }
+
+    /// The latest chats, for the search menu.
+    static func recent(limit: Int) -> [(id: UUID, title: String, written: Date)] {
+        dated().prefix(limit).map { ($0.id, saved($0.id).title, $0.written) }
+    }
+
     /// The chat that was opened beside `tab`, to go on with.
     static func chat(beside tab: UUID) -> UUID? {
         if besideTab == nil {
-            let keys: [URLResourceKey] = [.contentModificationDateKey]
-            let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: keys)) ?? []
-            let dated = files.compactMap { url in
-                Chat.id(fromFileName: url.lastPathComponent).map { ($0, (try? url.resourceValues(forKeys: Set(keys)).contentModificationDate) ?? .distantPast) }
-            }
             var found: [UUID: UUID] = [:]
-            for (id, _) in dated.sorted(by: { $0.1 < $1.1 }) {
-                if let home = (sessions[id]?.chat ?? store(id).load(or: { Chat(id: id) })).tab { found[home] = id }
-            }
+            for (id, _) in dated().reversed() { if let home = saved(id).tab { found[home] = id } }
             besideTab = found
         }
         return besideTab?[tab]
