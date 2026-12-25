@@ -207,7 +207,7 @@ public struct AutopilotPolicy: Equatable, Sendable {
 
     static func site(_ url: String) -> String { SiteKey.site(of: url) ?? url }
 
-    static func host(_ url: String) -> String { URL(string: url)?.host() ?? url }
+    public static func host(_ url: String) -> String { URL(string: url)?.host() ?? url }
 
     /// The same document, whatever its #fragment: such a link is a button as often as not.
     static func staysOnPage(_ href: String, pageURL: String) -> Bool {

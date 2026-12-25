@@ -180,6 +180,8 @@ extension SettingsIndex {
         SettingsEntry(tab: .ai, page: .max, section: "", title: "Add emoji to new tab groups", detail: "New tab groups get an emoji from their tab titles.", marked: true, keywords: "Dia"),
         SettingsEntry(tab: .ai, page: .max, section: "", title: "Add color to new tab groups", detail: "New tab groups get a color that fits their pages.", marked: true, keywords: "Dia"),
         SettingsEntry(tab: .ai, page: .max, section: "", title: "Notify Me", detail: "Cra watches a page for you and tells you when it changes.", marked: true),
+        SettingsEntry(tab: .ai, page: .max, section: "", title: "Autopilot", detail: "Clicks through pages and fills in forms for you, now or on a schedule. It asks before it sends, buys, posts or deletes anything.", marked: true),
+        SettingsEntry(tab: .ai, page: .max, section: "", title: "Autopilot Tasks", detail: "", marked: false),
         SettingsEntry(tab: .ai, page: .max, section: "", title: "5-Second Previews", detail: "Hover links on Google, X and Hacker News for a summary, or any link with Shift held.", marked: true),
         SettingsEntry(tab: .ai, page: .agents, section: "", title: "Profiles agents can access", detail: "", marked: true),
         SettingsEntry(tab: .ai, page: .agents, section: "", title: "Allow local agents to control Cra", detail: "", marked: false),

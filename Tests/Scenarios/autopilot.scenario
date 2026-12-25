@@ -1,0 +1,74 @@
+# Max ▸ Autopilot (Cram's own, after Dia's): a task runs in the tab step by step, asks before it sends, and every run ends in the
+# list with how it went. The stand-in for the AI tool (CRA_TIDY_FAKE_MODEL=1, `AutopilotScript`) takes its steps from the task
+# itself, so this tries Cram's side: reading the page, the panel, real clicks and typing, the questions, Stop, schedules and saved
+# prompts. The decisions are CraCore's (AutopilotPolicyTests, AutopilotRunTests), the loop is scripts/test-autopilot.sh's.
+budget rss=1200 stalls50=40
+pace 0.5
+home
+env CRA_TIDY_FAKE_MODEL=1
+
+cra://debug?windowSize=1200x800
+cra://open?url=${ORIGIN}/autopilot.html?n=form
+expect-log n=form HTTP
+wait 1
+
+# Off: no panel (Settings opens on its row instead) and nothing runs.
+cra://debug?autopilot=open&label=off
+expect-log autopilot panel off: none
+cra://debug?autopilot=state&label=off
+expect-log autopilot off: on=0 active=0 asks=0 question="" schedules=0 prompts=0 runs=0 unread=0 told=0
+
+# On: it opens a part of the page and types by itself, then asks before Send. No is no.
+cra://debug?autopilot=setting:on
+cra://debug?autopilot=open&label=on
+expect-log autopilot panel on: shown
+cra://debug?autopilot=start:click Show more ; fill Name = Ada ; click Send message ; done Finished here
+cra://debug?autopilot=settled&label=asks
+expect-log autopilot asks: on=1 active=1 asks=1 question="Let Autopilot send this on 127\.0\.0\.1\?"
+cra://debug?cdp=Runtime.evaluate&params={"expression":"document.getElementById('name').value+'/'+document.getElementById('more').hidden+'/'+document.getElementById('log').textContent"}
+expect-log Cra cdp Runtime.evaluate .*"value":"Ada/false/nothing sent"
+cra://debug?autopilot=deny
+cra://debug?autopilot=settled&label=denied
+expect-log autopilot denied: on=1 active=0 asks=0 .* runs=1 unread=1 told=1
+expect-log autopilot denied run: outcome=done problem=none answer="Finished here" steps=3 allowed=0
+cra://debug?cdp=Runtime.evaluate&params={"expression":"'log '+document.getElementById('log').textContent"}
+expect-log Cra cdp Runtime.evaluate .*"value":"log nothing sent"
+
+# Allowed, it is sent and listed as allowed.
+cra://debug?autopilot=save:click Send message ; done Sent it
+cra://debug?autopilot=runPrompt
+cra://debug?autopilot=settled&label=again
+expect-log autopilot again: on=1 active=1 asks=1 .* prompts=1
+cra://debug?autopilot=allow
+cra://debug?autopilot=settled&label=allowed
+expect-log autopilot allowed run: outcome=done problem=none answer="Sent it" steps=1 allowed=1
+cra://debug?cdp=Runtime.evaluate&params={"expression":"'log '+document.getElementById('log').textContent"}
+expect-log Cra cdp Runtime.evaluate .*"value":"log sent"
+
+# A password field is refused, whatever the task says.
+cra://debug?autopilot=open&label=password
+expect-log autopilot panel password: shown
+cra://debug?autopilot=start:fill Password = hunter2 ; done Looked
+cra://debug?autopilot=settled&label=password
+expect-log autopilot password run: outcome=done problem=none answer="Looked" steps=0 allowed=0
+
+# Stop ends a run while it asks.
+cra://debug?autopilot=runPrompt
+cra://debug?autopilot=settled&label=stopping
+expect-log autopilot stopping: on=1 active=1 asks=1
+cra://debug?autopilot=stop
+cra://debug?autopilot=settled&label=stopped
+expect-log autopilot stopped: on=1 active=0 asks=0
+expect-log autopilot stopped run: outcome=stopped
+
+# A schedule opens its own tab, and the result says so in the list.
+cra://debug?autopilot=daily:${ORIGIN}/autopilot.html?n=scheduled|click Show more ; done Read it
+cra://debug?autopilot=runSchedule
+expect-log n=scheduled HTTP
+cra://debug?autopilot=settled&label=scheduled
+expect-log autopilot scheduled: on=1 active=0 asks=0 question="" schedules=1
+expect-log autopilot scheduled run: outcome=done problem=none answer="Read it" steps=2 allowed=0
+cra://debug?autopilot=removeSchedules
+cra://debug?autopilot=window
+cra://debug?autopilot=state&label=window
+expect-log autopilot window: .* schedules=0 .* window=1

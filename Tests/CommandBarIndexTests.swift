@@ -33,6 +33,7 @@ enum CommandBarIndexTests {
         oneWordHostFollowsTheProfilesHistory()
         siteSearchSeedWaitsForTheRows()
         actionsListsEveryCommand()
+        savedPromptsAreCommands()
         arcsWordsFindCommands()
         searchTabsHoldsMoreThanItShows()
         changedSiteShortcutHoldsOnceSeeded()
@@ -582,6 +583,20 @@ enum CommandBarIndexTests {
         let missing = expected.filter { !all.contains("cmd:\($0.id)") }.map(\.id).filter { $0 != PageWatchCommand.id }
         check(missing.isEmpty && expected.count > 60, "Actions lists every command (missing \(missing))")
         check(ids("split").count > 5, "and every one the text names")
+    }
+
+    /// Autopilot's saved prompts are commands, found by their name or by "run".
+    @MainActor
+    private static func savedPromptsAreCommands() {
+        let store = AppComposition(clock: ManualScheduler()).store
+        let prompt = SavedPrompt(name: "Morning news", prompt: "Sum up the front page")
+        SuggestionEngine.savedPrompts = { [prompt] }
+        defer { SuggestionEngine.savedPrompts = { [] } }
+        let engine = SuggestionEngine(store: store, bindings: KeyBindingRegistry())
+        func ids(_ query: String) -> [String] { engine.suggestions(forActionsMatching: query, currentTabID: nil).items.map(\.id) }
+        let id = "cmd:\(AutopilotCommand.id(prompt))"
+        check(ids("morning").contains(id) && ids("run").contains(id), "a saved prompt is a command")
+        check(ids("autopilot").first == "cmd:\(AutopilotCommand.start)", "after Autopilot's own")
     }
 
     // promise: #2590

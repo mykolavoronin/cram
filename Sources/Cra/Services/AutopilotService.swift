@@ -20,6 +20,9 @@ protocol AutopilotBrowser: AnyObject {
     func end(run: UUID, closes: Bool)
 }
 
+/// No normal window is open to work in.
+struct AutopilotNoWindow: Error {}
+
 struct AutopilotDialog: Equatable {
     /// alert, confirm, prompt or beforeunload.
     let type: String
@@ -326,10 +329,10 @@ extension AutopilotService {
         var toolFailures = 0
 
         if job.tab == nil, let url = job.startURL {
-            guard AutopilotPolicy.canStart(on: url), let tab = try? await browser.open(url, space: job.space, front: job.isInteractive, run: id) else {
-                return finish(id, .failed, problem: .pageFailed)
+            guard AutopilotPolicy.canStart(on: url) else { return finish(id, .failed, problem: .pageFailed) }
+            do { jobs[id]?.tab = try await browser.open(url, space: job.space, front: job.isInteractive, run: id) } catch {
+                return finish(id, .failed, problem: error is AutopilotNoWindow ? .noWindow : .pageFailed)
             }
-            jobs[id]?.tab = tab
             note(id, L10n.tr("Opened \(URL(string: url)?.host() ?? url)"))
         }
 
@@ -497,6 +500,10 @@ extension AutopilotService {
             return ("\(AutopilotWords.step(action, target: target, pageURL: page.url)). \(said)", false)
         } catch {
             guard jobs[id] != nil else { return nil }
+            if error is AutopilotNoWindow {
+                finish(id, .failed, problem: .noWindow)
+                return nil
+            }
             return ("That didn't work: \(error.localizedDescription.prefix(300))", true)
         }
     }

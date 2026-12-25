@@ -874,6 +874,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
 
     let notifyMePopover = NotifyMePopover()
 
+    let autopilotPopover = AutopilotPopover()
+
     /// The space and tab the Site Control Center was opened on.
     var siteControlCenterOrigin: SiteControlCenterOrigin?
 

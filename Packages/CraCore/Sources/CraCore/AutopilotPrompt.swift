@@ -14,6 +14,23 @@ public struct AutopilotPage: Equatable, Sendable {
         self.controls = controls
         self.text = text
     }
+
+    /// A page snapshot's rows as the model reads them: `e12 button “Send” (disabled)`, one a line. A row without a ref can't be
+    /// acted on and is left out, and so is any value a field holds.
+    public static func controls(_ rows: [[String: Any]]) -> String {
+        rows.compactMap { row in
+            guard let ref = row["ref"] as? String, let role = row["role"] as? String else { return nil }
+            let states = ["checked", "selected", "expanded", "disabled", "focused", "required"].compactMap { key -> String? in
+                switch row[key] {
+                case let on as Bool: on ? key : key == "checked" || key == "expanded" ? "not \(key)" : nil
+                case let text as String where text != "false": text == "true" ? key : "\(key) \(AutopilotText.line(text, limit: 20))"
+                default: nil
+                }
+            }
+            let name = AutopilotText.line(row["name"] as? String ?? "", limit: 200)
+            return "\(ref) \(role) “\(name)”" + (states.isEmpty ? "" : " (\(states.joined(separator: ", ")))")
+        }.joined(separator: "\n")
+    }
 }
 
 /// The question asked before each step.
@@ -171,7 +188,7 @@ public enum AutopilotWords {
         case .noTool: L10n.tr("No AI tool was ready. Pick one in Settings ▸ Max ▸ Runs on.")
         case .gaveUp: L10n.tr("Autopilot couldn’t do this task.")
         case .noWindow: L10n.tr("No window was open to run it in.")
-        case .unanswered: L10n.tr("Nobody answered in time, so nothing was sent.")
+        case .unanswered: L10n.tr("Nobody answered in time, so it stopped there.")
         case .quit: L10n.tr("Cra quit before it finished.")
         case .notRunning: L10n.tr("Cra wasn’t open or this Mac was asleep at that time.")
         case .turnedOff: L10n.tr("Autopilot was turned off.")

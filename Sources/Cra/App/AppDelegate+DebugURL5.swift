@@ -1525,6 +1525,8 @@ extension AppDelegate {
         }
         // Notify Me's popover, checks and what they found (Tests/Scenarios/page-watch.scenario; NotifyMeDebug.swift).
         if let step = dict["pageWatch"] { main.debugPageWatch(step, label: dict["label"] ?? "now"); return true }
+        // Autopilot's runs, questions and schedules (Tests/Scenarios/autopilot.scenario; AutopilotDebug.swift).
+        if let step = dict["autopilot"] { main.debugAutopilot(step, label: dict["label"] ?? "now"); return true }
         // notifications=<label>: Cra's notification center, which Notify Me and Chromium's page banners share, and the
         // relay that keeps both on it (GitHub #1310; Tests/Scenarios/page-notification-center.scenario).
         if let label = dict["notifications"] {
