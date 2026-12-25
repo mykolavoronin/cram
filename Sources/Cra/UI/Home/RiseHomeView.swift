@@ -51,6 +51,8 @@ final class RiseHomeView: HomeDesignView {
     private var extras = HomeExtrasData()
     private let greetingLabel = NSTextField(labelWithString: "")
     private let spaceLabel = NSTextField(labelWithString: "")
+    /// Under the bar, over the sites: a chat, a note, a task (CraCore NewTabTiles).
+    private let newTiles = NewTabTileRow()
     /// What's New after an update: one line under the search (CraCore HomeWhatsNew).
     private let whatsNewLine = HomeNoteLine()
     /// At the page's foot while another browser opens the Mac's links (CraCore HomeDefaultBrowser).
@@ -61,7 +63,7 @@ final class RiseHomeView: HomeDesignView {
     /// False while the search's rows cover the extras under the sites: clicks go past them.
     private var extrasReachable = true
     /// The widgets under the sites, in the order they fill the grid: what's happening now first.
-    private var underSites: [NSView] { [whatsNewLine] }
+    private var underSites: [NSView] { [newTiles, whatsNewLine] }
     /// Every extra the intro brings in and the search's rows push back.
     private var extraViews: [NSView] {
         underSites + [greetingLabel, spaceLabel, tipLabel, defaultBar, themeButton]
@@ -242,7 +244,12 @@ final class RiseHomeView: HomeDesignView {
         go.frame = onPixels(NSRect(x: bw - RiseLayout.buttonInsets.right - fit.goWidth, y: cy, width: fit.goWidth, height: bh))
         mic.frame = fit.mic ? onPixels(NSRect(x: go.frame.minX - 8 - 30, y: cy + (bh - 30) / 2, width: 30, height: 30)) : .zero
         // The sites: one row under the bar's resting bottom (CraCore RiseLayout), as many as fit.
-        let sitesAt = RiseLayout.siteFrames(cardWidth: w, cardHeight: h, count: tiles.count)
+        // The new tab's tiles come between them and the bar.
+        let tilesAt = NewTabTiles.pageFrames(count: extras.tiles.count, box: RiseLayout.barFrame(cardWidth: w, cardHeight: h),
+                                             width: w, height: h, sites: !tiles.isEmpty)
+        newTiles.isHidden = tilesAt.isEmpty
+        newTiles.frame = tilesAt.first.map { NSRect(x: 0, y: $0.minY, width: w, height: $0.height) } ?? .zero
+        let sitesAt = RiseLayout.siteFrames(cardWidth: w, cardHeight: h, count: tiles.count, drop: tilesAt.isEmpty ? 0 : NewTabTiles.sitesDrop)
         for (i, t) in tiles.enumerated() where drag == nil {
             t.isHidden = i >= sitesAt.count
             if i < sitesAt.count { t.frame = sitesAt[i] }
@@ -318,6 +325,7 @@ final class RiseHomeView: HomeDesignView {
             HomeAnim.move(v, dy: back ? 12 : 0, HomeMotion.smooth)
         }
         extrasReachable = !back
+        newTiles.clickable = !back
     }
 
     override func viewDidChangeBackingProperties() {
@@ -473,6 +481,12 @@ final class RiseHomeView: HomeDesignView {
     func debugScroll(_ points: Int32) -> String {
         guard let list = listView else { return "no list" }
         return "first=\(list.debugScroll(deltaY: points))"
+    }
+
+    /// cra://debug?newTabTile= : the tiles' titles, or one pressed by its title.
+    func debugNewTabTile(_ step: String) -> String {
+        guard !newTiles.isHidden, newTiles.clickable else { return "none" }
+        return step == "list" ? newTiles.debugTitles : newTiles.debugPress(step) ? "pressed" : "no tile"
     }
 
     private func goPressed() {
@@ -1320,6 +1334,8 @@ extension RiseHomeView {
         greetingLabel.alignment = .center
         spaceLabel.font = .systemFont(ofSize: 13, weight: .medium)
         spaceLabel.alignment = .center
+        newTiles.isHidden = true
+        newTiles.onPick = { [weak self] in self?.host?.designExtra(.tile($0)) }
         whatsNewLine.onOpen = { [weak self] in self?.host?.designExtra(.whatsNew) }
         whatsNewLine.onClose = { [weak self] in self?.dismissWhatsNew() }
         defaultBar.onPrimary = { [weak self] in
@@ -1357,6 +1373,7 @@ extension RiseHomeView {
     fileprivate func gatherExtras() {
         extras = host?.designExtras() ?? HomeExtrasData()
         let on = extras.choices
+        newTiles.show(extras.tiles, accent: extras.tileAccent, line: nil)
         greetingLabel.stringValue = extras.greeting
         spaceLabel.stringValue = extras.spaceTitle
         greetingLabel.isHidden = !on.greeting
@@ -1410,7 +1427,8 @@ extension RiseHomeView {
                           h - 18 - 32 - 10)
         themeButton.frame = NSRect(x: w - 18 - 32, y: h - 18 - 32, width: 32, height: 32)
         let restBottom = f.minY + RiseLayout.barHeight
-        let top = (sitesAt.map(\.maxY).max() ?? restBottom) + (sitesAt.isEmpty ? RiseLayout.barToSites : 26)
+        let over = sitesAt.map(\.maxY).max() ?? (newTiles.isHidden ? nil : newTiles.frame.maxY)
+        let top = over.map { $0 + NewTabTiles.under } ?? restBottom + RiseLayout.barToSites
         // Line Under the Search: under the sites (or the bar), while it clears the foot.
         let lineW = min(whatsNewLine.fittingWidth, max(0, w - 48))
         whatsNewLine.frame = top + HomeNoteLine.height > footTop ? .zero

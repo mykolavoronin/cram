@@ -227,11 +227,11 @@ extension MainWindowController {
         openStartPage(RepeatTab.newRepeat, title: RepeatTab.newRepeatTitle, inNewTab: inNewTab)
     }
 
-    /// Beside the page in front, as a chat opens (openChat); in its place on an empty tab; else, or `inNewTab`, in a tab
-    /// of its own.
+    /// Beside the page in front, as a chat opens (openChat); in its place on an empty tab; else, or over a page
+    /// `inNewTab`, in a tab of its own.
     private func openStartPage(_ url: String, title: String, inNewTab: Bool) {
         guard AutopilotService.shared.isReady else { return app.showAutopilotSettings() }
-        guard !inNewTab, let current = selectedTabID, let item = store.item(current) else {
+        guard let current = selectedTabID, let item = store.item(current), !inNewTab || item.isEmptyTab else {
             _ = store.createTab(url: url, title: title, select: true, window: windowID)
             return refresh()
         }

@@ -131,31 +131,41 @@ extension MainWindowController {
 
     /// The tiles at the foot of the bar about to open (CraCore NewTabTiles), and what a click on one opens.
     private func setNewTabTiles(newTab: Bool, centred: Bool, in window: NSWindow) {
-        let frame = window.frame, settings = store.settings
+        let frame = window.frame, tiles = newTabTiles
         let top = CommandBarPlacement.top(windowMinY: Double(frame.minY), windowHeight: Double(frame.height))
-        let fits = NewTabTiles.fits(addButton: settings.showAddButton, newTab: newTab, centred: centred,
+        let fits = NewTabTiles.fits(count: tiles.count, addButton: store.settings.showAddButton, newTab: newTab, centred: centred,
+                                    width: Double(min(CraMetrics.commandBarWidth, frame.width - 80)),
                                     room: top - Double(frame.minY), bar: Double(CommandBarView.height(forRows: 5)))
-        commandBar.tiles = fits ? NewTabTiles.tiles(hidden: settings.addMenuHidden, incognito: isIncognito,
-                                                    hasAction: { KeyBindingRegistry.shared.action($0) != nil }) : []
-        commandBar.tileAccent = focusedSpace.theme.accentSource(systemDark: SystemAppearance.shared.isDark)
+        commandBar.tiles = fits ? tiles : []
+        commandBar.tileAccent = newTabTileAccent
         commandBar.onTile = { [weak self] in self?.openNewTabTile($0) }
     }
 
-    /// Each opens as the new tab the bar was asked for, not beside the page as Add's do.
-    private func openNewTabTile(_ item: AddPaneMenu.Item) {
-        commandBar.close()
+    /// The new tab's tiles by Add's choices, none in an incognito window, and the colour they are drawn in.
+    var newTabTiles: [AddPaneMenu.Row] {
+        NewTabTiles.tiles(hidden: store.settings.addMenuHidden, incognito: isIncognito || store.isIncognito(space: focusedSpaceID),
+                          hasAction: { KeyBindingRegistry.shared.action($0) != nil })
+    }
+    var newTabTileAccent: String { focusedSpace.theme.accentSource(systemDark: SystemAppearance.shared.isDark) }
+
+    /// Each opens as the new tab the bar was asked for, or in the empty one on screen, not beside the page as Add's do.
+    func openNewTabTile(_ item: AddPaneMenu.Item) {
+        if commandBar.isOpen { commandBar.close() }
+        let empty = selectedTab?.isEmptyTab == true
+        if empty, selectedTabID == homeTabID { homeTabID = nil }
         switch item {
         case .chat: newChatTab()
-        case .newNote: sidebarActions.performAction("newNote")
-        case .newEasel: sidebarActions.performAction("newEasel")
+        case .newNote: if empty { loadInSelectedTab(Note.url(UUID())) } else { sidebarActions.performAction("newNote") }
+        case .newEasel: if empty { loadInSelectedTab(EaselFiles.create().url) } else { sidebarActions.performAction("newEasel") }
         case .schedule: scheduleAutopilot(inNewTab: true)
         case .autopilot: showAutopilot(inNewTab: true)
         case .page, .note, .tab: break
         }
     }
 
-    /// Scenarios: the open bar's tiles ("list"), or the one with that title pressed.
+    /// Scenarios: the tiles of the open bar or of the home page ("list"), or the one with that title pressed.
     func debugNewTabTile(_ step: String) -> String {
+        if homeShown, !commandBar.isOpen || commandBarOnHome { return homePage.debugNewTabTile(step) }
         guard commandBar.isOpen, !commandBarOnHome else { return "closed" }
         commandHost.applyBeforeShowing()
         return step == "list" ? commandHost.debugTiles : commandHost.debugPressTile(step) ? "pressed" : "no tile"

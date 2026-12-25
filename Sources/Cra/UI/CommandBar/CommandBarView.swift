@@ -25,7 +25,7 @@ final class CommandBarView: NSView {
     private let info = CommandBarBadge()
     /// Arc's SearchSuggestionsPrivacyView, in the bottom row's place.
     private let notice = SearchSuggestionsBannerView()
-    private let tiles = CommandBarTiles()
+    private let tiles = NewTabTileRow()
     /// Scoped search: the scope's pill before the field, and "Search YouTube  Tab" (or "Tab or Space"
     /// when Space also triggers the keyword, #2048) at the end of the row while the typed text would enter it.
     private let pill = NSView()

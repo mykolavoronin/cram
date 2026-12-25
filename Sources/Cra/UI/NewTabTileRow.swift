@@ -1,11 +1,14 @@
 import AppKit
 
-/// What a new tab can be besides a page, at the foot of ⌘T's bar (CraCore NewTabTiles): Add's drawn tiles in a row.
+/// What a new tab can be besides a page (CraCore NewTabTiles): Add's drawn tiles in a row, under the home page's box or
+/// at the foot of ⌘T's bar.
 @MainActor
-final class CommandBarTiles: NSView {
+final class NewTabTileRow: NSView {
     var onPick: (AddPaneMenu.Item) -> Void = { _ in }
+    /// False while the page's search lists rows over them.
+    var clickable = true
     private let rule = NSView()
-    private var tiles: [CommandBarTile] = []
+    private var tiles: [NewTabTile] = []
     private var shown: (rows: [AddPaneMenu.Row], accent: String) = ([], "")
 
     init() {
@@ -20,15 +23,18 @@ final class CommandBarTiles: NSView {
     override var isFlipped: Bool { true }
     override var mouseDownCanMoveWindow: Bool { false }
 
-    /// `line`: the bar's divider, as a CGColor of its appearance now.
+    override func hitTest(_ point: NSPoint) -> NSView? { clickable ? super.hitTest(point) : nil }
+
+    /// `line`: the bar's divider, as a CGColor of its appearance now; nil on the page, which has none.
     func show(_ rows: [AddPaneMenu.Row], accent: String, line: CGColor?) {
+        rule.isHidden = line == nil
         rule.layer?.backgroundColor = line
         guard rows != shown.rows || accent != shown.accent else { return }
         shown = (rows, accent)
         tiles.forEach { $0.removeFromSuperview() }
         tiles = rows.compactMap { row in
             guard let icon = row.item.icon else { return nil }
-            let tile = CommandBarTile(title: row.title, icon: icon, accent: NSColor(hex: accent))
+            let tile = NewTabTile(title: row.title, icon: icon, accent: NSColor(hex: accent))
             tile.action = { [weak self] in self?.onPick(row.item) }
             addSubview(tile)
             return tile
@@ -39,7 +45,9 @@ final class CommandBarTiles: NSView {
     override func layout() {
         super.layout()
         rule.frame = NSRect(x: 16, y: 0, width: max(0, bounds.width - 32), height: 1)
-        for (tile, frame) in zip(tiles, NewTabTiles.frames(count: tiles.count, width: bounds.width)) { tile.frame = frame }
+        // In the bar the strip has room above and below; on the page the row is as tall as its tiles.
+        let places = NewTabTiles.frames(count: tiles.count, width: bounds.width, top: rule.isHidden ? 0 : NewTabTiles.inset)
+        for (tile, frame) in zip(tiles, places) { tile.frame = frame }
     }
 
     /// cra://debug?newTabTile= : the tiles' titles, and one pressed by its title.
@@ -49,17 +57,18 @@ final class CommandBarTiles: NSView {
     }
 }
 
-/// One tile: its picture leans and plays under the pointer, as in Add's menu. A click leaves the keys in the bar's field.
+/// One tile, on Dia's measures: its picture leans and plays under the pointer, as in Add's menu. A click leaves the keys in the bar's field.
 @MainActor
-private final class CommandBarTile: NSView, PointerHovering {
+private final class NewTabTile: NSView, PointerHovering {
     var action: () -> Void = {}
     private let picture: PartIconView
-    private let label = NSTextField.sidebarLabel(size: Design.TypeSize.tooltip, weight: .medium)
+    private let label = NSTextField.sidebarLabel(size: Design.TypeSize.body, weight: .regular)
     private(set) var pointerHovered = false
 
     init(title: String, icon: PartIcon, accent: NSColor) {
-        let tile = AddPaneMenu.tile, size = AddPaneMenu.picture
-        picture = PartIconView(icon, frame: NSRect(x: (tile.width - size.width) / 2, y: AddPaneMenu.pictureTop,
+        let tile = NewTabTiles.tile, scale = NewTabTiles.scale
+        let size = CGSize(width: AddPaneMenu.picture.width * scale, height: AddPaneMenu.picture.height * scale)
+        picture = PartIconView(icon, frame: NSRect(x: (tile.width - size.width) / 2, y: NewTabTiles.pictureTop,
                                                    width: size.width, height: size.height), accent: accent)
         super.init(frame: NSRect(origin: .zero, size: tile))
         wantsLayer = true
@@ -73,7 +82,7 @@ private final class CommandBarTile: NSView, PointerHovering {
         addSubview(picture)
         addSubview(label)
         let height = label.intrinsicContentSize.height
-        label.frame = NSRect(x: 3, y: tile.height - 16 - height / 2, width: tile.width - 6, height: height)
+        label.frame = NSRect(x: 3, y: NewTabTiles.nameMiddle - height / 2, width: tile.width - 6, height: height)
     }
 
     required init?(coder: NSCoder) { fatalError() }
