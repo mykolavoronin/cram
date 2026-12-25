@@ -19,7 +19,7 @@ struct PrivacyPane: View {
                                        : L10n.tr("Cra’s lists still block on pages in Safari’s engine, where uBlock Origin can’t run."),
                                    trailing: {
                     Picker(L10n.tr("Ad blocker"), selection: $store.settings.adBlocker) {
-                        Text(verbatim: "Cra").tag(AdBlocker.cra)
+                        Text(verbatim: ProductName.current).tag(AdBlocker.cra)
                         Text(verbatim: "uBlock Origin").tag(AdBlocker.uBlockOrigin)
                     }
                     .pickerStyle(.segmented).labelsHidden().fixedSize()

@@ -26,6 +26,14 @@ struct ProductNameTests {
         #expect(L10nCatalog(language: "en", strings: [:], productName: "Cra").text("Quit Cra?") == "Quit Cra?")
     }
 
+    /// Settings ▸ AI ▸ Agents names the command Cram installs, in every language.
+    @Test func theCommandsRowNamesCramsCommand() {
+        let russian = ["The cra command": "Команда cra"]
+        #expect(L10nCatalog(language: "ru", strings: russian, productName: "Cram").text("The cra command") == "Команда cram")
+        #expect(L10nCatalog(language: "en", strings: [:], productName: "Cram").text("The cra command") == "The cram command")
+        #expect(L10nCatalog(language: "ru", strings: russian, productName: "Cra").text("The cra command") == "Команда cra")
+    }
+
     /// A link to Cra's sponsors, Discord or help isn't Cram's: it keeps the name of where it goes.
     @Test func textsAboutCraItselfKeepItsName() {
         let danish = L10nCatalog(language: "da", strings: ["Support Cra…": "Støt Cra…"], productName: "Cram")
