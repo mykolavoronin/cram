@@ -75,6 +75,11 @@ final class AutopilotPages: AutopilotBrowser {
         return tab
     }
 
+    func adopt(_ tab: UUID, run: UUID) {
+        try? begin(run)
+        sessions[run]?.own.append(tab)
+    }
+
     func page(_ tab: UUID, run: UUID) async throws -> AutopilotPage {
         let id = tab.uuidString
         try await settle(tab, run: run)

@@ -13,6 +13,9 @@ extension AutopilotService {
                 return try await MaxCLI.shared.ask(AutopilotAction.self, instructions: instructions, prompt: prompt,
                                                    schema: AutopilotAction.schema, depth: .thorough)
             },
+            reader: { instructions, prompt in
+                try await MaxCLI.shared.ask(AutopilotRequest.self, instructions: instructions, prompt: prompt, schema: AutopilotRequest.schema)
+            },
             enabled: { (NSApp.delegate as? AppDelegate)?.store.settings.autopilot == true },
             obstacle: { TidyTabsService.fakeModel || MaxCLI.shared.isOn && MaxCLI.shared.isReady ? nil : .noTool },
             toolProblem: { MaxMasterSwitch.problem(MaxCLI.shared.engine, $0 as? MaxCLIError) ?? "" })

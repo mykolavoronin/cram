@@ -254,6 +254,17 @@ public struct AutopilotLibrary: Codable, Equatable, Sendable {
 
     public func runs(of scheduleID: UUID) -> [AutopilotRun] { runs.filter { $0.scheduleID == scheduleID } }
 
+    /// What a repeating task's page shows: its last finished run, the failed and missed ones too.
+    public func latest(of scheduleID: UUID) -> AutopilotRun? { runs.last { $0.scheduleID == scheduleID && $0.outcome != nil } }
+
+    /// There is something new to read: the dot on a repeating task's tab.
+    public func hasNews(_ scheduleID: UUID) -> Bool { runs.contains { $0.scheduleID == scheduleID && $0.isUnread } }
+
+    /// Its page was looked at.
+    public mutating func readAll(of scheduleID: UUID) {
+        for i in runs.indices where runs[i].scheduleID == scheduleID { runs[i].isUnread = false }
+    }
+
     public func run(_ id: UUID) -> AutopilotRun? { runs.first { $0.id == id } }
 
     public var unread: Int { runs.lazy.filter(\.isUnread).count }
