@@ -2076,15 +2076,17 @@ final class ShellView: NSView {
         layoutSubtreeIfNeeded()
     }
 
-    /// `alongside` runs on every frame of the slide with its progress, and `completion` once at its end: a
-    /// floating sidebar docking in place rides on this slide, so both move on one clock.
-    func animateSidebar(visible: Bool, floating: Bool, fullscreen: Bool, width: CGFloat, duration: TimeInterval = SidebarMotion.duration,
+    /// The sidebar takes its place on the shared Settle spring, from the speed a slide still running had (CraCore's
+    /// SidebarTravel), or over `duration`. `alongside` runs on every frame of the slide with its progress,
+    /// and `completion` once at its end: a floating sidebar docking in place rides on this slide, so both move on one clock.
+    func animateSidebar(visible: Bool, floating: Bool, fullscreen: Bool, width: CGFloat, duration: TimeInterval? = nil,
                         alongside: ((Double) -> Void)? = nil, completion: (() -> Void)? = nil) {
         // A slide still running is replaced: what rode along with it finishes now, once, after its readout, so a
         // dock that ends this way still says how far the page moved (on a slow machine the next slide came first,
         // and sidebar-dock-floating's "page moved 0 pt" went missing).
         finishPaneSlide()
-        if sidebarSlide != nil { endSlideReadout() }
+        let running = sidebarSlide
+        if running != nil { endSlideReadout() }
         finishSlideCompanions()
         slideAlongside = alongside
         slideCompletion = completion
@@ -2110,18 +2112,25 @@ final class ShellView: NSView {
         layoutContentChildren()
         startSlideReadout()
         animatingFrames = true
-        // CraCore SidebarMotion's curve: slower than Arc's 85 ms, so no frame moves more than about a
-        // quarter of the way at 60 Hz (#2191).
+        let now = CACurrentMediaTime()
+        // Turned around on its way, it goes on from the speed the page area's edge has.
+        let velocity = running.map { r in
+            r.motion.handedOn(now: now, covering: Double(r.toContent.width - r.fromContent.width),
+                              way: Double(target.content.width - contentContainer.frame.width))
+        } ?? 0
+        // A frozen page's card runs on Core Animation's clock: the curve, whatever was asked for.
+        let motion = SidebarTravel(started: now, slide: freeze ? duration ?? SidebarMotion.duration : duration, velocity: velocity,
+                                   reduceMotion: ReduceMotion.isOn)
         let c = SidebarMotion.curve
         let timing = CAMediaTimingFunction(controlPoints: Float(c.0), Float(c.1), Float(c.2), Float(c.3))
-        if freeze { onAnimatePaneFrames?(webTargets, duration, timing) }
+        if freeze { onAnimatePaneFrames?(webTargets, motion.duration, timing) }
         // Real frames each display frame: a layer animation left the toolbar and page at their final size.
-        // Timed from its first drawn frame (SidebarMotion.Slide / SettleClock, #1957) so a stall before the
+        // Timed from its first drawn frame (SettleClock, #1957) so a stall before the
         // display link's first tick doesn't skip past the slide and snap in a frame or two.
         sidebarSlide = SidebarSlide(fromSidebar: sidebarHost.frame, toSidebar: target.sidebar, fromContent: contentContainer.frame,
-                                    toContent: target.content, motion: SidebarMotion.Slide(started: CACurrentMediaTime(), duration: duration),
+                                    toContent: target.content, motion: motion,
                                     visible: visible, floating: floating, fullscreen: fullscreen)
-        guard duration > 0, window != nil else { return finishSidebarSlide() }
+        guard motion.duration > 0, window != nil else { return finishSidebarSlide() }
         if sidebarSlideLink == nil {
             let link = displayLink(target: self, selector: #selector(stepSidebarSlide))
             link.add(to: .main, forMode: .common)
@@ -2129,14 +2138,14 @@ final class ShellView: NSView {
         }
         // A display link stops when the window leaves the screen; the slide still ends.
         let id = sidebarSlide!.motion.clock.started
-        DispatchQueue.main.asyncAfter(deadline: .now() + duration + 0.25) { [weak self] in
+        DispatchQueue.main.asyncAfter(deadline: .now() + motion.duration + 0.25) { [weak self] in
             if self?.sidebarSlide?.motion.clock.started == id { self?.finishSidebarSlide() }
         }
     }
 
     private struct SidebarSlide {
         let fromSidebar: NSRect, toSidebar: NSRect, fromContent: NSRect, toContent: NSRect
-        var motion: SidebarMotion.Slide
+        var motion: SidebarTravel
         let visible: Bool, floating: Bool, fullscreen: Bool
     }
 
@@ -2199,7 +2208,8 @@ final class ShellView: NSView {
         layoutContentChildren()
         (window as? CraWindow)?.positionTrafficLights()
         sampleSlideLights()
-        slideAlongside?(p)
+        // Turning around, p starts below 0, which means nothing to a sidebar docking.
+        slideAlongside?(max(0, p))
         onSidebarSlideFrame?()
     }
 

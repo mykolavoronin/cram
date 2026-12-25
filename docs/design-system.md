@@ -61,7 +61,10 @@ file that loses one prompts `scripts/lint.py --update-baseline`. The baseline on
 4. **Nested shape?** `Design.Radius.concentric(outer:inset:)`, unless Arc measured otherwise (Arc's
    menu rows are 7 in a 12 menu at an 8 inset); then write the measurement down.
 5. **Something that moves?** `Design.Motion.moving(_:reduceMotion: ReduceMotion.isOn)`. A fade of
-   colour or opacity alone may keep its duration.
+   colour or opacity alone may keep its duration. Without a timing measured on Arc, it takes one of the shared
+   springs: `quick` for hover and press, `settle` for what takes its place (the sidebar, a dropped row), `lively` for
+   what appears or lands (a tab just opened). What is laid out frame by frame, or can be turned around on the way, uses
+   `Design.Spring`'s `value(at:velocity:)`, as `SidebarTravel` does.
 
 ## Known inconsistencies (audit, 21 Dec 2026)
 
