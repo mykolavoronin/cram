@@ -911,6 +911,8 @@ extension AppDelegate {
             menu.update()
             let items = menu.items.filter { !$0.isSeparatorItem }.map { "\($0.title)=\($0.isEnabled ? "on" : "off")" }
             CraLog.note("dock menu \(label): \(items.joined(separator: ", ")) from \(owner)")
+            // &run=<row>: picks it.
+            if let run = dict["run"], let row = menu.items.firstIndex(where: { $0.title == run }) { menu.performActionForItem(at: row) }
             return true
         }
         // launchShimmerEnabled=1|0: Settings ▸ System ▸ Environment ▸ "Show launch animation" switched (#2347).

@@ -489,6 +489,8 @@ enum ShortcutDescriptions {
         "addSplitView": L10n.key("Open another page beside this one."),
         "addRightSplit": L10n.key("Open another page to the right of the focused pane."),
         "addBottomSplit": L10n.key("Open another page below the focused pane."),
+        "addLeftSplit": L10n.key("Open another page to the left of the focused pane."),
+        "addTopSplit": L10n.key("Open another page above the focused pane."),
         "closeSplitPane": L10n.key("Close the focused split pane."),
         "separateFromSplit": L10n.key("Move the page out of the split view into its own tab."),
         "expandSplitPane": L10n.key("Give the focused split pane the window, leaving the other panes narrow."),

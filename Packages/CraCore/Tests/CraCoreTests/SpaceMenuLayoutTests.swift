@@ -120,6 +120,17 @@ struct SpaceMenuLayoutTests {
         }
     }
 
+    /// Arc's Share Space…, before Export, wherever the menu opens, in a space with something to share; never in an
+    /// incognito window.
+    @Test func aSpaceWithPinnedPagesOffersToShareThem() {
+        for origin: SpaceMenuLayout.Origin in [.header, .dock, .library] {
+            #expect(SpaceMenuLayout.sections(spaceCount: 3, from: origin, shares: true)[2] == [.share, .export], "\(origin)")
+            #expect(!SpaceMenuLayout.sections(spaceCount: 3, from: origin).joined().contains(.share), "\(origin)")
+        }
+        #expect(!SpaceMenuLayout.sections(spaceCount: 3, incognito: true, shares: true).joined().contains(.share))
+        #expect(!SpaceMenuLayout.opensSpaceFirst(.share, from: .dock, spaceIsOpen: false))
+    }
+
     /// Discussion #1749: a space on Default picks its default container from its menu, right after Set Profile; a space
     /// on a profile, or with no containers left, has no such row.
     @Test(.bug("https://github.com/crabrowser/cra/discussions/1749"))

@@ -5,7 +5,8 @@ import os
 /// Library ▸ Easels as Arc 1.172.1 lays it out (Victor's Arc, 8 Nov 2026, 2x stills): the media
 /// grid's tiles, two to a row, each holding a light card (white 3 pt rim, 8 pt corners) with the
 /// easel drawn small on it and, at its bottom left, Arc's pink squiggle over the title in bold.
-/// No day headers. Click opens the easel; right-click: Share Easel… (Cra's link, EaselShare), Delete.
+/// No day headers. Click opens the easel; right-click: Share Easel… (Cra's link, EaselShare), Export All
+/// Easels… (EaselExportRun), Delete.
 struct EaselEntry: Equatable {
     var id: UUID
     var title: String
@@ -16,6 +17,7 @@ final class EaselRowCell: NSView {
     private var tiles: [EaselTile] = []
     var open: (EaselEntry) -> Void = { _ in }
     var share: (EaselEntry) -> Void = { _ in }
+    var exportAll: () -> Void = {}
     var delete: (EaselEntry) -> Void = { _ in }
 
     override var isFlipped: Bool { true }
@@ -25,6 +27,7 @@ final class EaselRowCell: NSView {
             let t = EaselTile()
             t.open = { [weak self] in self?.open($0) }
             t.share = { [weak self] in self?.share($0) }
+            t.exportAll = { [weak self] in self?.exportAll() }
             t.delete = { [weak self] in self?.delete($0) }
             tiles.append(t)
             addSubview(t)
@@ -47,7 +50,10 @@ final class EaselRowCell: NSView {
 final class EaselTile: NSView {
     var open: (EaselEntry) -> Void = { _ in }
     var share: (EaselEntry) -> Void = { _ in }
+    var exportAll: () -> Void = {}
     var delete: (EaselEntry) -> Void = { _ in }
+    /// The card's paper, an exported easel's too.
+    nonisolated(unsafe) static let cardGrey = NSColor(white: 0.957, alpha: 1)
     private var entry: EaselEntry?
     private var ink: NSColor = .white
     private let card = CALayer()
@@ -62,7 +68,7 @@ final class EaselTile: NSView {
         wantsLayer = true
         layer?.cornerRadius = 10
         layer?.cornerCurve = .continuous
-        card.backgroundColor = NSColor(white: 0.957, alpha: 1).cgColor
+        card.backgroundColor = EaselTile.cardGrey.cgColor
         card.borderColor = NSColor.white.cgColor
         card.borderWidth = 3
         card.cornerRadius = 8
@@ -142,10 +148,14 @@ final class EaselTile: NSView {
         layer.zPosition = hovering ? 1 : 0
     }
 
-    /// cra://debug?easelTile=open|delete: a click on the tile (its Peek), or its menu's Delete.
+    /// cra://debug?easelTile=open|export|delete: a click on the tile (its Peek), or its menu's Export All Easels… or Delete.
     func debugPress(_ what: String) {
         guard let entry else { return }
-        if what == "delete" { delete(entry) } else { open(entry) }
+        switch what {
+        case "delete": delete(entry)
+        case "export": exportAll()
+        default: open(entry)
+        }
     }
 
     /// cra://debug?easelTileHover=1|0: the pointer over the tile, or gone; what it then shows.
@@ -194,6 +204,7 @@ final class EaselTile: NSView {
         let m = NSMenu()
         m.autoenablesItems = false
         MenuItems.add(m, L10n.tr("Share Easel…")) { [weak self] in self?.share(entry) }
+        MenuItems.add(m, L10n.tr("Export All Easels…")) { [weak self] in self?.exportAll() }
         m.addItem(.separator())
         MenuItems.add(m, L10n.tr("Delete")) { [weak self] in self?.delete(entry) }
         return m
@@ -242,13 +253,29 @@ enum EaselThumbnail {
         return nil
     }
 
+    /// Everything on the easel, at most `side` points long (Export All Easels…), drawn by `png(of:)`.
+    static func wholeDrawing(_ easel: Easel, side: Double) -> NSImage {
+        drawing(easel, items: easel.items, pictures: EaselFiles.picturesFolder(easel.id), side: CGFloat(side))
+    }
+
+    /// The drawing on the light card's grey, a margin round it: its dark ink shows in a dark viewer too.
+    nonisolated static func png(of drawing: NSImage) -> Data? {
+        let margin: CGFloat = 24, size = drawing.size
+        let sheet = NSImage(size: NSSize(width: size.width + 2 * margin, height: size.height + 2 * margin), flipped: false) { all in
+            EaselTile.cardGrey.setFill()
+            all.fill()
+            drawing.draw(in: NSRect(x: margin, y: margin, width: size.width, height: size.height))
+            return true
+        }
+        return render(sheet).flatMap { NSBitmapImageRep(cgImage: $0).representation(using: .png, properties: [:]) }
+    }
+
     /// The easel drawn small, as a drawing that runs when rendered (`render`): the fonts are looked up here, on the
     /// main thread, and each picture is decoded at its size on the thumbnail.
-    private static func drawing(_ easel: Easel, items: [Easel.Item], pictures folder: URL) -> NSImage {
+    private static func drawing(_ easel: Easel, items: [Easel.Item], pictures folder: URL, side: CGFloat = 220) -> NSImage {
         let minX = items.map(\.frame.x).min()!, minY = items.map(\.frame.y).min()!
         let maxX = items.map { $0.frame.x + $0.frame.width }.max()!, maxY = items.map { $0.frame.y + $0.frame.height }.max()!
         let box = NSRect(x: minX, y: minY, width: max(1, maxX - minX), height: max(1, maxY - minY))
-        let side: CGFloat = 220
         let scale = min(side / box.width, side / box.height, 1)
         let size = NSSize(width: max(1, box.width * scale), height: max(1, box.height * scale))
         let ink = NSColor(white: 0.2, alpha: 1)

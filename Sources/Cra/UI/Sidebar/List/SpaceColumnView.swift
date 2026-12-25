@@ -672,7 +672,7 @@ enum SpaceMenu {
             && !store.containers(forSpace: id).isEmpty
         let sections = SpaceMenuLayout.sections(spaceCount: store.orderedSpaces.count, incognito: store.isIncognito(space: id),
                                                 headerHidden: store.hidesSpaceHeader(id), from: origin, containers: containers,
-                                                spaceColor: true)
+                                                spaceColor: true, shares: SidebarMenus.spaceLink(space, store: store) != nil)
         for (i, section) in sections.enumerated() {
             if i > 0 { m.addItem(.separator()) }
             for item in section {
@@ -727,6 +727,8 @@ enum SpaceMenu {
             }
         case .liveFolders:
             SidebarMenus.addLiveFolderPlugins(to: MenuItems.submenu(m, L10n.tr("Live Folders")), space: id, store: store, window: anchor.sheetWindow)
+        case .share:
+            SidebarMenus.shareSpaceItem(m, space, store: store, actions: actions, window: anchor.sheetWindow)
         case .export:
             let cards = store.settings.folderCards
             let title = SpaceMenuTitle.named(space.title, in: TabGroupEdits.exportRow(cards: cards, space: L10nSlots.at(0)))
