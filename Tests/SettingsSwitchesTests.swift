@@ -100,12 +100,21 @@ struct SettingsSwitchesTests {
     @MainActor static func settingsChangeBuildsOnlyItsRow() {
         let store = OneValueStore()
         let (window, host) = shown(OneValuePage(store: store))
-        RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+        // Until no row has been built for a while: on a busy Mac, one change's builds came late and counted as the next's.
+        @MainActor func settle(_ quiet: TimeInterval) {
+            var last = SettingsRowBuilds.counts, since = Date()
+            let end = Date().addingTimeInterval(10)
+            while Date().timeIntervalSince(since) < quiet, Date() < end {
+                RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+                if SettingsRowBuilds.counts != last { (last, since) = (SettingsRowBuilds.counts, Date()) }
+            }
+        }
+        settle(0.5)
         @MainActor func built(_ change: () -> Void) -> [String] {
             SettingsRowBuilds.reset()
             change()
             host.layoutSubtreeIfNeeded()
-            RunLoop.main.run(until: Date().addingTimeInterval(0.15))
+            settle(0.3)
             return SettingsRowBuilds.counts.keys.sorted()
         }
         func views(_ v: NSView) -> [NSView] { [v] + v.subviews.flatMap(views) }
