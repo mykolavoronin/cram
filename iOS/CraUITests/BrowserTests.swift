@@ -1,4 +1,5 @@
 import CraCore
+import CryptoKit
 import XCTest
 import UIKit
 
@@ -2499,6 +2500,106 @@ final class SpacesTests: BrowserTestCase {
         keep("synced-file")
         app.buttons["space-tab-Inbox"].tap()
         waitForPage("Inbox")
+    }
+
+    /// A Mac's whole bundle, manifest and all, as it writes one.
+    private func writeMacBundle(in folder: URL) throws {
+        let files = ["sidebar.json": Data(Self.macSidebar.utf8), "settings.json": Data("{}".utf8)]
+        for (name, data) in files { try data.write(to: folder.appendingPathComponent(name)) }
+        let hashes = files.mapValues { SHA256.hash(data: $0).map { String(format: "%02x", $0) }.joined() }
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        try encoder.encode(SyncManifest(device: "Studio", deviceID: "studio", writtenAt: Date(), files: hashes))
+            .write(to: folder.appendingPathComponent("manifest.json"))
+    }
+
+    /// A folder shared with the Mac (SharedSyncFolder): one with no Mac's bundle is refused, the one the Mac syncs into
+    /// shows its Spaces from the sheet's own button, and Settings names it and lets it go.
+    func testTheMacsSpacesComeFromASharedFolder() throws {
+        let shared = FileManager.default.temporaryDirectory.appendingPathComponent("cra-shared-\(UUID().uuidString)", isDirectory: true)
+        let bundle = shared.appendingPathComponent("Cra", isDirectory: true)
+        try FileManager.default.createDirectory(at: bundle, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: shared) }
+        launch(["-CraOpenURL", Self.page("First"), "-CraSearch", "NO", "-CraPickSyncFolder", shared.path])
+        waitForPage("First")
+        app.buttons["bar-tabs"].tap()
+        XCTAssertTrue(app.buttons["bar-spaces"].waitForExistence(timeout: 5))
+        app.buttons["bar-spaces"].tap()
+        XCTAssertTrue(app.buttons["sync-have-mac"].waitForExistence(timeout: 10))
+        app.buttons["sync-have-mac"].tap()
+        let choose = app.buttons["sync-choose-folder"]
+        XCTAssertTrue(choose.waitForExistence(timeout: 5))
+        keep("sync-choose-folder")
+        choose.tap()
+        XCTAssertTrue(app.alerts["No Spaces in this folder"].waitForExistence(timeout: 5))
+        app.alerts.buttons["OK"].tap()
+
+        try writeMacBundle(in: bundle)
+        choose.tap()
+        let noThanks = app.buttons["share-prompt-no-thanks"]
+        XCTAssertTrue(noThanks.waitForExistence(timeout: 10), "the folder's Spaces didn't arrive")
+        noThanks.tap()
+        XCTAssertTrue(app.buttons["space-tab-Inbox"].waitForExistence(timeout: 5))
+        app.buttons["spaces-close"].tap()
+
+        XCTAssertTrue(app.buttons["bar-tabs"].waitForExistence(timeout: 5))
+        if !app.buttons["bar-settings"].exists { app.buttons["bar-tabs"].tap() }
+        XCTAssertTrue(app.buttons["bar-settings"].waitForExistence(timeout: 5))
+        app.buttons["bar-settings"].tap()
+        let row = app.buttons["setting-sync-folder"]
+        scrollUntilHittable(row)
+        XCTAssertTrue(row.label.contains(shared.lastPathComponent), row.label)
+        keep("setting-sync-folder")
+        row.tap()
+        let stop = app.buttons["Stop Using This Folder"]
+        XCTAssertTrue(stop.waitForExistence(timeout: 5))
+        stop.tap()
+        let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "NOT label CONTAINS %@", shared.lastPathComponent), object: row)
+        XCTAssertEqual(XCTWaiter.wait(for: [gone], timeout: 5), .completed, "the folder is let go")
+    }
+
+    /// The Mac's Spaces from the CloudKit zone (CloudZone) on a phone with no iCloud Documents container, as with iCloud
+    /// Drive off: the sheet shows them, a pin picked here is saved back in the zone, and the Mac's files stay as they were.
+    func testTheMacsSpacesComeFromTheCloudKitZone() throws {
+        let zone = FileManager.default.temporaryDirectory.appendingPathComponent("cra-zone-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: zone, withIntermediateDirectories: true)
+        let data = FileManager.default.temporaryDirectory.appendingPathComponent("cra-zone-data-\(UUID().uuidString)", isDirectory: true)
+        defer { for folder in [zone, data] { try? FileManager.default.removeItem(at: folder) } }
+        try writeMacBundle(in: zone)
+        let page = fixtureBase + "/plain"
+        app.launchArguments = ["-CraDataDir", data.path, "-CraOpenURL", page, "-CraSearch", "NO", "-CraZoneDir", zone.path]
+        app.launch()
+        waitForPage("Plain HTTP Fixture")
+        app.buttons["bar-tabs"].tap()
+        XCTAssertTrue(app.buttons["bar-spaces"].waitForExistence(timeout: 5))
+        app.buttons["bar-spaces"].tap()
+        let noThanks = app.buttons["share-prompt-no-thanks"]
+        XCTAssertTrue(noThanks.waitForExistence(timeout: 10), "the zone's Spaces didn't arrive")
+        noThanks.tap()
+        XCTAssertTrue(app.buttons["space-tab-Inbox"].waitForExistence(timeout: 5))
+        keep("zone-spaces")
+
+        // The next launch has the Spaces from its own copy, so the page menu can pin into them at once.
+        app.terminate()
+        app.launch()
+        waitForPage("Plain HTTP Fixture")
+        app.buttons["bar-menu"].tap()
+        let pin = app.buttons["menu-tile-pin"]
+        XCTAssertTrue(pin.waitForExistence(timeout: 5))
+        pin.tap()
+        XCTAssertTrue(app.staticTexts["Pin to Space:"].waitForExistence(timeout: 5), "the pin menu lists the zone's Spaces")
+        app.buttons["Work"].tap()
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        let sent = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            let names = (try? FileManager.default.contentsOfDirectory(atPath: zone.path)) ?? []
+            guard let name = names.first(where: { $0.hasPrefix("phone-pins-") }),
+                  let bytes = try? Data(contentsOf: zone.appendingPathComponent(name)),
+                  let requests = try? decoder.decode(PhonePins.self, from: bytes).requests else { return false }
+            return requests.map(\.action) == [.pin] && requests.first?.url == page
+        }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [sent], timeout: 10), .completed, "the pin is saved in the zone")
+        XCTAssertEqual(try Data(contentsOf: zone.appendingPathComponent("sidebar.json")), Data(Self.macSidebar.utf8), "the Mac's sidebar is never written")
     }
 
     // promise: #829

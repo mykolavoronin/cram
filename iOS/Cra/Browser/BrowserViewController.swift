@@ -2722,6 +2722,8 @@ final class BrowserViewController: UIViewController, SearchSheetDelegate, WebPag
 
     /// A read of the Mac's sidebar, or a pin: the Pin tile's menu follows, and a link saved to a Space is pinned.
     @objc func syncedSidebarChanged() {
+        // The Mac's Spaces arrived while the card that offers them was up.
+        switcher?.viewWithTag(SyncCardView.tag)?.removeFromSuperview()
         refreshMenu()
         takeSharedLinks()
     }
