@@ -542,7 +542,7 @@ final class CommandBarView: NSView {
             guard let r = rows[i] else { continue }
             r.isHidden = false
             let s = items[i]
-            let icon = s.faviconKey.flatMap { favicons.image(forKey: $0) }
+            let icon = FileIcons.image(for: s) ?? s.faviconKey.flatMap { favicons.image(forKey: $0) }
             // No icon, or only its host's, which another app on the host may have left (#909): ask for its section's.
             if !favicons.hasOwnImage(forKey: s.faviconKey), let url = s.url {
                 let incognito = c.store.window().isIncognito || s.tabID.map(c.store.isIncognito(item:)) == true
@@ -952,6 +952,9 @@ enum FaviconMarks {
         view.imageScaling = .scaleProportionallyUpOrDown
     }
 
+    /// A picture that is drawn as it is, however light: a file's icon.
+    static func keepAsPicture(_ image: NSImage) { marks.setObject(NSNumber(value: false), forKey: image) }
+
     static func isLightMark(_ image: NSImage) -> Bool {
         if let known = marks.object(forKey: image) { return known.boolValue }
         let answer = measure(image)?.isLightMark ?? false
@@ -1197,7 +1200,7 @@ final class CommandBarRowView: NSView {
     private static func detail(_ s: Suggestion) -> String {
         switch s.kind {
         case .switchToTab, .search, .command, .switchSpace, .moveToSpace, .moveToFolder: return ""
-        case .archived: return s.subtitle.isEmpty ? "" : " — \(s.subtitle)"
+        case .archived, .file: return s.subtitle.isEmpty ? "" : " — \(s.subtitle)"
         default:
             guard let url = s.url else { return "" }
             let human = SuggestionEngine.humanURL(url)

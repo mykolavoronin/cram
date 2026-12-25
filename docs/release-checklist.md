@@ -714,6 +714,11 @@ built release app with a test profile. Note anything that fails in the release's
 - **Continue from your other devices:** with the Mac and an iPhone syncing through one folder in iCloud Drive, open a page
   in Cra on the Mac, then Cra on the iPhone: its card offers the page. Then the other way round. Note how long the file
   takes to arrive; past 30 seconds after Cra opens, nothing is asked.
+- **Files in Twofold:** with Twofold on the Mac, right-click a download ▸ Show in Twofold: it is selected there, in the
+  window that shows its folder already. Again with Show in Twofold switched off in System Settings ▸ Keyboard ▸ Keyboard
+  Shortcuts ▸ Services. ⌘T, "files", Tab, part of a file's name: its files show with their icons; Return opens one and
+  ⌘Return shows it. Note whether macOS asks for access to a folder. Drag a file from Twofold onto a page's upload field and
+  onto the chat, and a download into a Twofold folder: each is copied, and the original stays.
 - **#745, Handoff to the iPhone:** with the release app in front on a web page, swipe up to the app
   switcher on an iPhone signed in to the same Apple Account. A Handoff suggestion at the bottom opens
   that page in the iPhone's default browser. Another tab's page replaces it; an incognito window or a

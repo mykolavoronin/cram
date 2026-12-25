@@ -432,6 +432,8 @@ extension MainWindowController {
             } else {
                 app.perform(id)
             }
+        case .file(let path):
+            FileShower.open(path)
         case .switchSpace(let id):
             store.focusSpace(id, window: windowID)
         case .moveToSpace(let id):
