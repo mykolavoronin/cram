@@ -17,6 +17,8 @@ public enum ExtensionActionMenu {
         /// The site access line for the page (`ExtensionSiteAccess`), then a separator; nothing when the
         /// extension asks for no site access.
         case siteAccess
+        /// Whether the extension also runs on the pages Safari's engine plays (WebKitExtensionPlan). Not in Arc.
+        case safariEngine(on: Bool)
         case options
         /// Remove the extension, after asking.
         case remove
@@ -31,6 +33,7 @@ public enum ExtensionActionMenu {
             switch self {
             case .name(let name, _): name
             case .separator, .ownItems, .siteAccess: ""
+            case .safariEngine: L10n.tr("Run on Safari’s Engine Pages")
             case .options: L10n.tr("Options")
             case .remove: L10n.tr("Remove from Cra")
             case .unpin: L10n.tr("Unpin")
@@ -44,8 +47,11 @@ public enum ExtensionActionMenu {
 
     /// `pinned`: whether the extension is in the toolbar. A pinned one's menu is the toolbar button's; one that isn't (its
     /// tile in the Site Control Center, #1769) offers Pin where Unpin was, and no Icon: it has no toolbar button to draw.
-    public static func rows(name: String, hasOptions: Bool, fromWebStore: Bool, pinned: Bool = true) -> [Row] {
+    /// `runsInSafariEngine`: nil where this Mac's WebKit runs no extensions (before macOS 15.4), so the row stays out.
+    public static func rows(name: String, hasOptions: Bool, fromWebStore: Bool, pinned: Bool = true,
+                            runsInSafariEngine: Bool? = nil) -> [Row] {
         [.name(name, opensWebStore: fromWebStore), .separator, .ownItems, .siteAccess]
+            + (runsInSafariEngine.map { [.safariEngine(on: $0)] } ?? [])
             + (hasOptions ? [.options] : [])
             + (pinned ? [.remove, .unpin, .separator, .manage, .webPermissions, .separator, .icon]
                       : [.remove, .pin, .separator, .manage, .webPermissions])

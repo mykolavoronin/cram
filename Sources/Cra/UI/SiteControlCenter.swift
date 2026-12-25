@@ -131,6 +131,9 @@ final class SiteControlCenterView: NSView {
     /// there (a popup), not the dimmed ones.
     var extensionCount: Int { pickableExtensions.count }
 
+    /// WebKit runs a copy of one of the profile's extensions on this page (WebKitExtensionPages).
+    private var someExtensionsRun: Bool { orderedExtensions.contains { WebKitExtensionPages.runs($0.extensionID) } }
+
     private var pickableExtensions: [ExtensionStore.Entry] {
         protectedMedia == nil ? orderedExtensions : orderedExtensions.filter(ExtensionStore.runsOnWebKitPage)
     }
@@ -220,9 +223,10 @@ final class SiteControlCenterView: NSView {
         }
         y += M.tile.height + 11
         if let service = protectedMedia {
-            // A WebKit page: no extension reaches the page, so the card says why (Arc has none). The grid follows:
-            // an extension with a popup still opens it (1Password's, to copy a login), the others dim.
-            let card = SiteProtectedMediaCard(service: service, width: w, colors: colors, learnMore: actions.learnAboutProtectedMedia)
+            // A WebKit page: Chrome's extensions don't reach it, so the card says why (Arc has none). The grid follows: one
+            // WebKit runs a copy of works, one with a popup still opens it (1Password's, to copy a login), the others dim.
+            let card = SiteProtectedMediaCard(service: service, someExtensionsRun: someExtensionsRun, width: w, colors: colors,
+                                              learnMore: actions.learnAboutProtectedMedia)
             card.frame.origin = NSPoint(x: x, y: y)
             addSubview(card)
             y += card.frame.height + 15
@@ -364,7 +368,8 @@ final class SiteControlCenterView: NSView {
     private func buildSafariPart(x: CGFloat, width w: CGFloat) {
         var y: CGFloat = 13
         if let service = protectedMedia {
-            let card = SiteProtectedMediaCard(service: service, width: w, colors: colors, learnMore: actions.learnAboutProtectedMedia)
+            let card = SiteProtectedMediaCard(service: service, someExtensionsRun: someExtensionsRun, width: w, colors: colors,
+                                              learnMore: actions.learnAboutProtectedMedia)
             card.frame.origin = NSPoint(x: x, y: y)
             addSubview(card)
             y += card.frame.height + 12
@@ -1206,7 +1211,7 @@ enum BoostGlyph {
 /// (docs/protected-media.md). Header like the other sections, a line of text, three facts with
 /// their glyphs, then "Learn more".
 private final class SiteProtectedMediaCard: NSView {
-    init(service: String, width: CGFloat, colors: SiteControlCenterColors, learnMore: @escaping () -> Void) {
+    init(service: String, someExtensionsRun: Bool, width: CGFloat, colors: SiteControlCenterColors, learnMore: @escaping () -> Void) {
         // "This site" and "This video" are Cra's words; a service's name has no translation and stays.
         let service = L10n.lookup(service)
         super.init(frame: NSRect(x: 0, y: 0, width: width, height: 10))
@@ -1225,8 +1230,8 @@ private final class SiteProtectedMediaCard: NSView {
         body.frame = NSRect(x: 0, y: y, width: width, height: bodyH)
         addSubview(body)
         y += bodyH + 9
-        for (symbol, text) in [("person.crop.circle", L10n.tr("You sign in here once")), ("puzzlepiece.extension", L10n.tr("Extensions can’t reach the page")),
-                               ("hammer", L10n.tr("Web Inspector instead of DevTools"))] {
+        let extensionsFact = someExtensionsRun ? L10n.tr("Some extensions work here, signed in separately") : L10n.tr("Extensions can’t reach the page")
+        for (symbol, text) in [("person.crop.circle", L10n.tr("You sign in here once")), ("puzzlepiece.extension", extensionsFact), ("hammer", L10n.tr("Web Inspector instead of DevTools"))] {
             let glyph = NSImageView(frame: NSRect(x: 0, y: y, width: 18, height: 18))
             glyph.image = SidebarSymbols.image(symbol, size: 13, weight: .medium)
             glyph.contentTintColor = colors.secondary
@@ -1250,7 +1255,9 @@ private final class SiteProtectedMediaCard: NSView {
         setFrameSize(NSSize(width: width, height: y))
         setAccessibilityElement(true)
         setAccessibilityRole(.group)
-        setAccessibilityLabel(L10n.tr("Protected Media. \(service) plays with Safari’s engine. You sign in here once, extensions don’t run here, Web Inspector instead of DevTools."))
+        setAccessibilityLabel(someExtensionsRun
+            ? L10n.tr("Protected Media. \(service) plays with Safari’s engine. You sign in here once, some extensions work here, signed in separately, Web Inspector instead of DevTools.")
+            : L10n.tr("Protected Media. \(service) plays with Safari’s engine. You sign in here once, extensions don’t run here, Web Inspector instead of DevTools."))
     }
 
     required init?(coder: NSCoder) { fatalError() }
