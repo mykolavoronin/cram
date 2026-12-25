@@ -124,7 +124,7 @@ final class TabRuntime {
     /// speaker, tab sleeping and the player read.
     var isAudible: Bool { browser.isAudible || audibleHold.audible }
     /// Its Reader is reading aloud: the tab stays awake, as one that plays does.
-    var isReadingAloud: Bool { (reader as? ReaderOverlayView)?.isReadingAloud == true }
+    var isReadingAloud: Bool { (reader as? ReadsAloud)?.isReadingAloud == true }
     /// Immediate sound state for music notes; the speaker's audible state has a 2 s hold.
     var soundPlaying = false
     var videoPlaying = false

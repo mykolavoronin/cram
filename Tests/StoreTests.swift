@@ -2761,7 +2761,7 @@ enum StoreTests {
         let open = store.createTab(url: "https://example.com/snooze-open", in: sid).id
         let away = store.createTab(url: "https://example.com/snooze-away", in: sid, select: false).id
         let closed = store.createTab(url: "https://example.com/snooze-closed", in: sid, select: false).id
-        let pinned = store.createTab(url: "https://example.com/snooze-pinned", pinned: true, in: sid, select: false).id
+        let pinned = store.createTab(url: "https://example.com/snooze-pinned", in: sid, pinned: true, select: false).id
         let empty = store.createTab(url: "", in: sid, select: false).id
         expect(store.canSnooze(away) && !store.canSnooze(pinned) && !store.canSnooze(empty), "a page in Today can be snoozed, not a pinned or an empty tab")
         expect(!store.snoozeTab(pinned, until: clock.now) && store.item(pinned) != nil, "a pinned tab stays")
