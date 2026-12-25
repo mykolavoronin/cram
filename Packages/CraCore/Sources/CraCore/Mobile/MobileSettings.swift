@@ -171,6 +171,9 @@ public struct MobileSettings: Codable, Equatable {
     /// App Settings ▸ Duo Layout (#1734, not in Arc Search): on an iPhone Duo, Cra's buttons in a column beside the
     /// camera (#1682) or in the bar along the bottom with pages the full width (`MobileDuoLayout`).
     public var duoLayout: MobileDuoLayout = .sideColumn
+    /// App Settings ▸ Continue from Other Devices (not in Arc Search): the page left on the Mac is offered here, and this
+    /// phone's there (`LastTab`).
+    public var asksToContinue = true
     /// App Settings ▸ Kagi Session Link (GitHub #1284, not in Arc Search): the token from Kagi's private session link.
     /// Never in settings.json (it isn't among the coding keys): the app keeps it in a file of its own
     /// (`KagiSessionLink.fileName`), as the Mac keeps it in the profile's folder.
@@ -196,7 +199,7 @@ public struct MobileSettings: Codable, Equatable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case searchEngine, archiveAfter, opensKeyboardOnLaunch, opensTo, sendsTabsToMac, openAppLinksIn, siteDefaults, siteOverrides, hasSeenOnboarding, searchesWithBrowseForMe, answerLanguage, customSearchURL, searchesWithCustom, hasSearched, hasSeenBlockTip, hasDismissedSyncCard, hasSeenSharePrompt, customBlocklists, appleIntelligence, darkWebsites, dismissedRecentTabs, duoLayout
+        case searchEngine, archiveAfter, opensKeyboardOnLaunch, opensTo, sendsTabsToMac, openAppLinksIn, siteDefaults, siteOverrides, hasSeenOnboarding, searchesWithBrowseForMe, answerLanguage, customSearchURL, searchesWithCustom, hasSearched, hasSeenBlockTip, hasDismissedSyncCard, hasSeenSharePrompt, customBlocklists, appleIntelligence, darkWebsites, dismissedRecentTabs, duoLayout, asksToContinue
     }
 
     public init(from decoder: Decoder) throws {
@@ -222,6 +225,7 @@ public struct MobileSettings: Codable, Equatable {
         darkWebsites = (try? c.decodeIfPresent(Bool.self, forKey: .darkWebsites)) ?? false
         dismissedRecentTabs = (try? c.decodeIfPresent([String: Date].self, forKey: .dismissedRecentTabs)) ?? [:]
         duoLayout = (try? c.decodeIfPresent(MobileDuoLayout.self, forKey: .duoLayout)) ?? .sideColumn
+        asksToContinue = (try? c.decodeIfPresent(Bool.self, forKey: .asksToContinue)) ?? true
         answerLanguage = (try? c.decodeIfPresent(String.self, forKey: .answerLanguage)).flatMap { MobileLanguages.codes.contains($0) ? $0 : nil }
     }
 

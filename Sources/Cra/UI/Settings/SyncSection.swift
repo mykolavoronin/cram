@@ -95,6 +95,14 @@ struct SyncSection: View {
                     }
                 }
             }
+            // Not in Arc: per Mac, like the switches above (TabContinuity).
+            SettingsCardDivider()
+            SettingsPlainRow("Continue from your other devices",
+                             detail: "When you move to another device, Cra there asks whether to open the page you just had here.",
+                             trailing: {
+                Toggle(L10n.tr("Continue from your other devices"), isOn: Binding(get: { sync.asksToContinue }, set: { sync.asksToContinue = $0 }))
+                    .settingsSwitch().labelsHidden()
+            })
             SettingsCardDivider()
             SettingsCardRow {
                 Text(L10n.tr("Settings file")).font(.system(size: 13))

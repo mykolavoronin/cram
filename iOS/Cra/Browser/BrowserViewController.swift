@@ -147,6 +147,8 @@ final class BrowserViewController: UIViewController, SearchSheetDelegate, WebPag
     var blockTip: BlockTipView?
     var fixPill: FixQuestionPill?
     var fixPending: UUID?
+    /// "Continue from your Mac?" (`ContinueTab.swift`).
+    let continuing = ContinueTabs()
     /// "Tap Browse for Me for a faster answer" over the sheet while the starter questions show.
     let coachMark = CoachMarkView()
     // Swipes (BrowserGestures.swift).
@@ -851,6 +853,7 @@ final class BrowserViewController: UIViewController, SearchSheetDelegate, WebPag
         barReveal.isHidden = !barCollapse.isClosed || isSearching || switcher != nil || shownPage == nil
         // The tip and the pill over the bar go with it too.
         placeBlockerNotices()
+        placeContinueCard()
         layoutBrowseToggle(barTop: barY, recheck: !everyFrame)
     }
 
@@ -1280,11 +1283,13 @@ final class BrowserViewController: UIViewController, SearchSheetDelegate, WebPag
         BrowseForMe.model.refresh()
         takeSharedLinks()
         BlockLists.shared.refreshDue()
+        cameBackForContinuing()
     }
 
     @objc func appWillResignActive() {
         captureSnapshot()
         store.saveNow()
+        leftForContinuing()
         // Before iOS takes its app switcher picture (#1190).
         coverPrivateScreen()
     }
@@ -2352,6 +2357,7 @@ final class BrowserViewController: UIViewController, SearchSheetDelegate, WebPag
             // Duo Layout moves the time between the rail and the page's top (#1734).
             self?.setNeedsStatusBarAppearanceUpdate()
             self?.applyDarkWebsites()
+            self?.continuingSettingChanged()
         }
         model.showArchive = { [weak self] in self?.showArchive() }
         model.showOnboarding = { [weak self] in self?.showOnboarding() }
@@ -2435,6 +2441,7 @@ final class BrowserViewController: UIViewController, SearchSheetDelegate, WebPag
         activity.webpageURL = url
         userActivity = activity
         activity.becomeCurrent()
+        pageChangedForContinuing()
     }
 
     // MARK: Downloads

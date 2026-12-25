@@ -39,6 +39,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     private var startUpPages: ExtensionStartUpPages?
     /// The front window's page offered to the user's iPhone through Handoff (#745).
     lazy var handoff = HandoffPublisher { [weak self] in self?.handoffPage() }
+    /// "Continue with this page from your iPhone?" (AppDelegate+Continuity).
+    lazy var continuity = makeContinuity()
+    var continuityWasOn: Bool?
+    var continuityMonitor: Any?
     private var pendingURLs: [String] = []
     /// Picked in Spotlight before Cra was up.
     private var pendingSpotlight: SpotlightEntry.Target?
@@ -358,6 +362,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         installSideButtonKeyMonitor()
         installCommandFileWatcher()
         handoff.start()
+        startContinuity()
         MCPServer.shared.start(app: self)
         composition.startPeriodicWork(autoArchived: { [weak self] in self?.noteAutoArchived($0) }) { [weak self] in self?.sleepIdleTabs() }
         composition.sync.keybindingsChanged = { [weak self] in self?.bindings.reloadOverrides() }
@@ -1191,6 +1196,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         showAutoArchiveNotice(becameActive: true)
         // Sync's poller looks every 5 minutes behind other apps, and once now (#2224).
         composition.sync.appBecame(active: true)
+        if bootstrapped { continuity.appBecame(active: true) }
         // Read now: a press on a Picture in Picture window brings Cra forward with the pointer down (#1275).
         let pointerDown = NSEvent.pressedMouseButtons != 0
         DispatchQueue.main.async { [self] in raiseBrowserWindowOnAnotherSpace(pointerDown: pointerDown) }
@@ -1244,6 +1250,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 
     func applicationDidResignActive(_ notification: Notification) {
         composition.sync.appBecame(active: false)
+        if bootstrapped { continuity.appBecame(active: false) }
         store.flushSavesAsync()
         PageHistoryStore.shared.flushAllAsync()
     }
@@ -3151,7 +3158,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     }
 
     /// The page Handoff offers: a Little Window's or Peek's while it is in front, else the active window's selected tab.
-    private func handoffPage() -> HandoffPublisher.Page? {
+    func handoffPage() -> HandoffPublisher.Page? {
         if let little = keyLittleWindow {
             return .init(address: little.state.url, title: little.state.title, offTheRecord: little.browser?.isIncognito ?? false)
         }

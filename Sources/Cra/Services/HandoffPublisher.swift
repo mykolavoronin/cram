@@ -13,6 +13,8 @@ final class HandoffPublisher {
     /// What the iPhone is offered now, nil for nothing; cra://debug?handoff logs it.
     var offered: URL? { current?.url }
     var offeredTitle: String? { current?.title }
+    /// Told when the page offered changes (TabContinuity).
+    var changed: (@MainActor () -> Void)?
     private var current: Offer?
     private var activity: NSUserActivity?
     private let page: @MainActor () -> Page?
@@ -41,6 +43,7 @@ final class HandoffPublisher {
     private func offer(_ offer: Offer?) {
         guard offer != current else { return }
         current = offer
+        defer { changed?() }
         guard let offer else {
             activity?.invalidate()
             activity = nil

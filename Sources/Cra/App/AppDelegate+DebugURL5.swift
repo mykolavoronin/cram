@@ -154,6 +154,12 @@ extension AppDelegate {
         if let label = dict["handoff"] { CraLog.note("handoff \(label): \(handoff.offered?.absoluteString ?? "none")"); return true }
         // handoffTitle=<label>: the title that goes with it (a Quick Note's Add Link).
         if let label = dict["handoffTitle"] { CraLog.note("handoff title \(label): \(handoff.offeredTitle ?? "none")"); return true }
+        // continueFrom=mac|phone|pad&url=…&title=…: the question about a page just used there, as when its file has arrived.
+        if let device = dict["continueFrom"].flatMap(LastTab.Device.init(rawValue:)) {
+            let tab = LastTab(address: dict["url"] ?? "", title: dict["title"] ?? "", device: device, offTheRecord: false, usedAt: Date())
+            if let tab { askToContinue(tab) } else { CraLog.note("continue: no page") }
+            return true
+        }
         // spotlight=<label>: what Spotlight is given now; spotlightOpen=<title>: that entry picked there.
         if let label = dict["spotlight"] {
             spotlight?.update()

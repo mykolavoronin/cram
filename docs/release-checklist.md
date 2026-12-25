@@ -711,6 +711,9 @@ built release app with a test profile. Note anything that fails in the release's
   Documents show under Import from iPhone or iPad, and the picture lands there. On an iPhone with Cra as its default
   browser, a page open in Cra on the Mac shows in the app switcher and opens in Cra; Control Center's gallery has Cra's
   Search and Voice Search.
+- **Continue from your other devices:** with the Mac and an iPhone syncing through one folder in iCloud Drive, open a page
+  in Cra on the Mac, then Cra on the iPhone: its card offers the page. Then the other way round. Note how long the file
+  takes to arrive; past 30 seconds after Cra opens, nothing is asked.
 - **#745, Handoff to the iPhone:** with the release app in front on a web page, swipe up to the app
   switcher on an iPhone signed in to the same Apple Account. A Handoff suggestion at the bottom opens
   that page in the iPhone's default browser. Another tab's page replaces it; an incognito window or a

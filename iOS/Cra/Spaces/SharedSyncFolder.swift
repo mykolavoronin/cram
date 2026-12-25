@@ -74,6 +74,17 @@ struct SharedSyncFolder: CloudZoneSource {
         } ?? [:]
     }
 
+    /// Asks for the devices' last tabs again, as iCloud Drive may have newer ones than the phone.
+    func names() async throws -> [String] {
+        try inBundle { bundle in
+            let names = try FileManager.default.contentsOfDirectory(atPath: bundle.path)
+            for name in LastTab.others(in: names, own: "") {
+                try? FileManager.default.startDownloadingUbiquitousItem(at: bundle.appendingPathComponent(name))
+            }
+            return names
+        } ?? []
+    }
+
     func save(_ data: Data, as path: String) async throws {
         let saved: Void? = try inBundle { bundle in
             try Self.coordinate { try data.write(to: $0, options: .atomic) } claim: { coordinator, error, body in
