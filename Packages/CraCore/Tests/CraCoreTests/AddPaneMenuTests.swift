@@ -40,10 +40,8 @@ struct AddPaneMenuTests {
                 == ["Page", "Chat", "Note", "Repeat", "Task"])
     }
 
-    /// Behind the "…" a tile is hidden and shown again; the menu never ends up without one.
+    /// Tiles hidden before Customize stay hidden; the menu never ends up without one.
     @Test func tilesAreChosen() throws {
-        #expect(AddPaneMenu.toggled("easel", hidden: ["easel"]) == [])
-        #expect(AddPaneMenu.toggled("note", hidden: ["easel"]) == ["easel", "note"])
         #expect(AddPaneMenu.tiles(hidden: ["page"], incognito: false).map(\.item) == [.newNote, .newEasel])
         #expect(AddPaneMenu.tiles(hidden: ["page", "note", "easel"], incognito: false).map(\.item) == [.page])
         #expect(AddPaneMenu.tiles(hidden: ["page"], incognito: true).map(\.item) == [.page])

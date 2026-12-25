@@ -177,6 +177,50 @@ extension MainWindowController {
         PaneFlight.launch(paper, over: window, pane: to, picture: from, opens: true, landing: shell.card(for: id))
     }
 
+    /// The pane in the way of a dragged divider will fold next (SplitDividerDrag): its page's picture is taken now, so the paper
+    /// can leave the moment it does.
+    func pictureSoon(_ id: UUID) {
+        if browsers.runtime(for: id) != nil { browsers.captureSnapshot(id) }
+    }
+
+    /// The dragged divider went past pane `id`, which folds, or came back, and it unfolds in its place. `shares`: what the panes
+    /// then on screen have. False when the tab can't do that.
+    func dividerPassed(_ id: UUID, folds: Bool, shares: [UUID: CGFloat]) -> Bool {
+        guard let selected = selectedTabID else { return false }
+        let place = folds ? paneFrameOnScreen(id) : shell.picture(of: id)?.frame
+        var sheet: CGImage?
+        if folds {
+            let picture = photographNow(id)
+            sheet = ReduceMotion.isOn ? nil : paper(picture, of: id)
+            PanePictures.keep(picture, of: id)
+        }
+        guard folds ? store.minimizePane(id, selected: selected, window: windowID) : store.unfoldPane(id, selected: selected) else { return false }
+        // The dragged widths before the panes show, so none jumps.
+        if let split = store.splitContaining(id), let data = split.split {
+            store.setSplitWidthFactors(split.id, data.widthFactors(resized: shares.mapValues { Double($0) }, panes: store.paneTabIDs(for: id)))
+        }
+        refresh()
+        shell.layoutSubtreeIfNeeded()
+        CraLog.note("divider \(folds ? "folds" : "unfolds") a pane, \(shell.paneCards.count) on screen")
+        guard !ReduceMotion.isOn, let window, let place else { return true }
+        if folds {
+            if let sheet, let to = shell.picture(of: id) { PaneFlight.launch(sheet, over: window, pane: place, picture: to.frame, opens: false, landing: to.view) }
+        } else if let to = paneFrameOnScreen(id), let sheet = paper(PanePictures.page(id), of: id) {
+            PaneFlight.launch(sheet, over: window, pane: to, picture: place, opens: true, landing: shell.card(for: id))
+        }
+        return true
+    }
+
+    /// The pane as it is about to be carried by its handle (PaneMoveDrag): at once with the last picture of its page, and again
+    /// once a fresh one is there.
+    func carriedPicture(of id: UUID, then show: @escaping (CGImage) -> Void) {
+        if let now = paper(photographNow(id), of: id) { show(now) }
+        guard browsers.runtime(for: id) != nil else { return }
+        photograph(id) { [weak self] picture in
+            if let picture, let fresh = self?.paper(picture, of: id) { show(fresh) }
+        }
+    }
+
     /// The whole pane as a picture, `page` under its bar and its corners round, for the flight.
     private func paper(_ page: NSImage?, of id: UUID) -> CGImage? {
         guard let card = shell.card(for: id), card.bounds.width > 1, card.bounds.height > 1 else { return nil }
@@ -217,15 +261,7 @@ extension MainWindowController {
     /// The pane as it looks now: a page's frame on screen, a note's or an easel's own drawing. nil when the page takes
     /// longer than `PanePicture.patience`, or has nothing to show.
     private func photograph(_ id: UUID, then done: @escaping (NSImage?) -> Void) {
-        let isNative = store.item(id)?.tab.map { SpaceListView.nativeGlyph($0) != nil } ?? false
-        if isNative || browsers.runtime(for: id) == nil {
-            guard let place = shell.card(for: id)?.webArea, place.bounds.width > 0,
-                  let rep = place.bitmapImageRepForCachingDisplay(in: place.bounds) else { return done(nil) }
-            place.cacheDisplay(in: place.bounds, to: rep)
-            let image = NSImage(size: place.bounds.size)
-            image.addRepresentation(rep)
-            return done(image)
-        }
+        if drawsItself(id) { return done(photographNow(id)) }
         var waiting = true
         let finish = { [weak self] in
             guard waiting else { return }
@@ -234,6 +270,22 @@ extension MainWindowController {
         }
         browsers.captureSnapshot(id) { finish() }
         DispatchQueue.main.asyncAfter(deadline: .now() + PanePicture.patience) { finish() }
+    }
+
+    private func drawsItself(_ id: UUID) -> Bool {
+        let isNative = store.item(id)?.tab.map { SpaceListView.nativeGlyph($0) != nil } ?? false
+        return isNative || browsers.runtime(for: id) == nil
+    }
+
+    /// The same without waiting: a page's last picture.
+    private func photographNow(_ id: UUID) -> NSImage? {
+        guard drawsItself(id) else { return browsers.runtime(for: id)?.snapshot }
+        guard let place = shell.card(for: id)?.webArea, place.bounds.width > 0,
+              let rep = place.bitmapImageRepForCachingDisplay(in: place.bounds) else { return nil }
+        place.cacheDisplay(in: place.bounds, to: rep)
+        let image = NSImage(size: place.bounds.size)
+        image.addRepresentation(rep)
+        return image
     }
 
     /// Scenarios: a pane shrunk or brought back as its buttons do it, and what shows then.

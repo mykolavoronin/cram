@@ -1324,17 +1324,22 @@ final class FavoritesGridView: NSView {
             for item in store.children(of: shownList) where item.isTab || item.isSplit {
                 let panes = item.isSplit ? store.children(of: item.id).filter(\.isTab) : [item]
                 guard !panes.isEmpty else { continue }
+                // With the Add button on it reads as one tab here too: its things' icons leaning on one uncut tile (not in Arc).
+                let folded = item.split?.minimized?.contains { id in panes.contains { $0.id == id } } == true
+                let shownPane = item.split?.focusTabID.flatMap { id in panes.first { $0.id == id } } ?? panes[0]
+                let stack = TabStack.isOneRow(panes: panes.count, folded: folded, addButton: store.settings.showAddButton)
+                    ? TabIcons.tileStack(TabContents.stacked(store.tabContents(of: shownPane.id))) : nil
                 // A split emits notes from its first playing music pane.
                 if let cell = panes.firstIndex(where: { p in
                     p.tab.map { MusicNotes.plays(url: $0.url, soundPlaying: soundPlaying.contains(p.id)) } ?? false
                 }) {
-                    playing[item.id] = Playing(cell: cell, count: panes.count, vertical: item.split?.orientation == .vertical)
+                    playing[item.id] = Playing(cell: stack == nil ? cell : 0, count: stack == nil ? panes.count : 1, vertical: item.split?.orientation == .vertical)
                 }
                 let open = panes.first {
                     lookedUp ? store.showsDraggedOutFavorite($0.id, window: ui.windowID)
                         : store.isSelected($0.id, inSpace: spaceID, window: ui.windowID)
                 }?.id
-                let cells = panes.map { p in
+                var cells = panes.map { p in
                     let key = p.tab?.iconKey
                     let icon = favicons.image(forKey: key)
                     if !favicons.hasOwnImage(forKey: key), let tab = p.tab {
@@ -1352,13 +1357,17 @@ final class FavoritesGridView: NSView {
                                                                                         awake: awake.contains(p.id),
                                                                                         selected: open != nil))
                 }
+                if let stack, let cell = cells.first(where: { $0.id == shownPane.id }) {
+                    cells = [FavoriteTileModel.Cell(id: cell.id, title: cell.title, icon: stack, selectionColors: cell.selectionColors,
+                                                    rimColor: cell.rimColor, stacked: true, fade: cells.map(\.fade).max() ?? 1)]
+                }
                 let peek = panes.lazy.compactMap { self.ui.peekBadges[$0.id] }.first.map { badge -> FavoriteTileModel.Peek in
                     let icon = favicons.image(forKey: badge.iconKey)
                     return .init(icon: icon, flip: icon != nil && favicons.glyphIsDark(forKey: badge.iconKey) == self.ui.shownPalette(of: space).isDark)
                 }
                 let title = item.isSplit && item.title == nil ? panes.map(\.displayTitle).joined(separator: " | ") : item.displayTitle
                 models.append((item.id, FavoriteTileModel(title: title, cells: cells, vertical: item.split?.orientation == .vertical,
-                                                          tileColor: item.tab?.tileColor, selected: open != nil, openCell: open,
+                                                          tileColor: item.tab?.tileColor, selected: open != nil, openCell: open.map { stack == nil ? $0 : shownPane.id },
                                                           unread: panes.contains(where: \.isUnread), focus: ui.keyboardFocusID == item.id,
                                                           glassOpacity: activeOnly && open == nil && !clearGlass ? nil : glassOpacity,
                                                           monochromeGlass: !clearGlass && monochromeTint && open != nil && glassOpacity != nil,
@@ -2123,6 +2132,8 @@ struct FavoriteTileModel: Equatable {
         var selectionColors: [String]?
         /// The icon's main colour, for Arc's rim on the open favorite (#1048) and its fill on a dark space (#1396).
         var rimColor: String?
+        /// `icon` is a tab of several things' leaning icons (TabIcons.tileStack), in the one cell of its tile.
+        var stacked = false
         /// Below 1, the icon is drawn faded: its pane has no live page ("Fade tabs that aren’t loaded" ▸ Favorites, #1715).
         var fade: Double = 1
     }
@@ -2427,6 +2438,8 @@ final class FavoriteTileView: NSView, ArcTooltipTarget, NSDraggingSource {
         if let url = previewURL, let store = grid?.store { FavoritePreviewCard.shared.hover(self, target: previewTarget(url, store: store)) }
         if let grid { TabHoverCardController.shared.hover(cardOpens ? self : nil, list: grid) }
     }
+    /// Scenarios (cra://debug?tabHoverCardTile=): a tab of several things is on it, its icons on leaning cards.
+    var holdsStack: Bool { model?.cells.first?.stacked == true }
     /// Scenarios (cra://debug?pointerOn=…&tile=1): whether the tile has the pointer (#527).
     var debugHovering: Bool { hovering }
     /// Scenarios (cra://debug?favoriteRims=): the open tile's rim colours and opacity, nil while it shows none (#1048).
@@ -2812,7 +2825,11 @@ final class FavoriteTileView: NSView, ArcTooltipTarget, NSDraggingSource {
         var faviconColors = colors
         faviconColors.isDark = dark
         for (f, c) in zip(favicons, m.cells) {
+            let size = c.stacked ? TabStack.Tile.size : CGSize(width: FavoriteTileMetrics.favicon, height: FavoriteTileMetrics.favicon)
+            if f.frame.size != size { f.setFrameSize(size); needsLayout = true }
             f.show(c.icon, flip: c.icon != nil && c.glyphDark == dark, colors: faviconColors, opacity: c.fade)
+            // The leaning cards have corners of their own.
+            if c.stacked { f.layer?.cornerRadius = 0; f.layer?.masksToBounds = false }
         }
         unreadDot.isHidden = !(m.unread && !m.selected)
         unreadDot.backgroundColor = (m.tileColor == nil ? colors.textPrimary : (dark ? NSColor.white : NSColor.black)).withAlphaComponent(0.6).cgColor
@@ -3046,8 +3063,9 @@ final class FavoriteTileView: NSView, ArcTooltipTarget, NSDraggingSource {
         // On whole device pixels at the cell's middle, as Arc's: floored in the tile's own points, an icon in a tile at a
         // fractional point blurred and sat up to a pixel left (#1763, giladgd's 1x captures).
         let scale = window?.backingScaleFactor ?? 2
-        for (f, r) in zip(favicons, cells) {
-            let centred = NSRect(x: r.midX - side / 2, y: r.midY - side / 2, width: side, height: side)
+        for (i, (f, r)) in zip(favicons, cells).enumerated() {
+            let size = model?.cells[i].stacked == true ? TabStack.Tile.size : CGSize(width: side, height: side)
+            let centred = NSRect(x: r.midX - size.width / 2, y: r.midY - size.height / 2, width: size.width, height: size.height)
             f.frame = convert(PixelGrid.snapped(convert(centred, to: nil), scale: scale), from: nil)
         }
         if cells.count > 1, layer?.mask != nil {
@@ -3396,7 +3414,7 @@ final class FavoriteTileView: NSView, ArcTooltipTarget, NSDraggingSource {
             return m
         }
         if item.isSplit, let m = model {
-            return SidebarMenus.split(id, panes: m.cells.map { ($0.id, $0.title) }, open: m.selected, store: store, ui: ui, actions: actions,
+            return SidebarMenus.split(id, panes: store.children(of: id).filter(\.isTab).map { ($0.id, $0.displayTitle) }, open: m.selected, store: store, ui: ui, actions: actions,
                                       window: window, leading: {
                 MenuItems.add($0, action: "favoriteTab", title: Self.removeTitle(id, store)) {
                     // A shared split is deleted (⌘Z brings it back, #806); a space's own goes to Pinned.
@@ -3569,7 +3587,8 @@ extension FavoriteTileView: PointerHovering {
     }
 }
 
-/// A favorite gets the tab's card too, but for one with a Previews card, a split's tile and one being dragged.
+/// A favorite gets the tab's card too, but for one with a Previews card, a split's cut tile and one being dragged. A tab of
+/// several things on one tile has the list of them.
 extension FavoriteTileView: TabHoverCardHost {
     var cardIsTile: Bool { true }
     var cardPointed: Bool { hovering }
@@ -3580,11 +3599,20 @@ extension FavoriteTileView: TabHoverCardHost {
             dragging: grid.ui.draggingID != nil, buttonDown: !SpaceListView.hasDebugPointer && NSEvent.pressedMouseButtons != 0))
     }
     var cardContent: TabHoverCardContent? {
-        guard let grid, let m = model, let cell = m.cells.first, let page = grid.store.item(itemID)?.tab else { return nil }
+        guard let grid, let m = model, let cell = m.cells.first else { return nil }
+        let page = grid.store.item(cell.id)?.tab
         let store = grid.store, window = grid.ui.windowID, space = store.spaceID(ofItem: itemID)
         let tab = TabHoverCard.Tab(
-            open: store.isSelected(itemID, window: window), canSplit: store.selectedTabID(window: window) != nil,
+            open: cell.stacked ? m.selected : store.isSelected(itemID, window: window), canSplit: store.selectedTabID(window: window) != nil,
             blank: store.isBlank(space: space), chat: KeyBindingRegistry.shared.action("openChat") != nil, favorite: true)
+        if cell.stacked {
+            var content = TabHoverCardContent(id: cell.id, title: m.title, url: "", icon: nil, flipIcon: false, tab: tab, store: store,
+                                              actions: grid.actions, ui: grid.ui)
+            content.app = nil
+            content.parts = Array(store.tabContents(of: cell.id).prefix(TabHoverCard.partLimit))
+            return content
+        }
+        guard let page else { return nil }
         return TabHoverCardContent(id: itemID, title: m.title, url: page.url, icon: cell.icon,
                                    flipIcon: cell.icon != nil && cell.glyphDark == SystemAppearance.shared.isDark, tab: tab,
                                    store: store, actions: grid.actions, ui: grid.ui)

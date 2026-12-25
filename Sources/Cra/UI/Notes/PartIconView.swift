@@ -3,7 +3,7 @@ import CraCore
 
 /// A part's picture with its parts on layers of their own, so they can move (PartIcon.moves).
 @MainActor
-final class PartIconView: NSView {
+final class PartIconView: LeaningPicture {
     private let icon: PartIcon
     private var layers: [String: CALayer] = [:]
 
@@ -33,31 +33,8 @@ final class PartIconView: NSView {
     }
 
     required init?(coder: NSCoder) { fatalError() }
-    override var isFlipped: Bool { true }
-
-    /// Under the pointer the picture leans and grows about its middle, from where it is, and its drawing plays once; it
-    /// stays put with Reduce Motion on.
-    func lean(_ leans: Bool) {
-        guard !ReduceMotion.isOn, let layer else { return }
-        let angle = CGFloat(leans ? AddPaneMenu.lean * .pi / 180 : 0), scale = CGFloat(leans ? AddPaneMenu.growth : 1)
-        let x = (0.5 - layer.anchorPoint.x) * layer.bounds.width, y = (0.5 - layer.anchorPoint.y) * layer.bounds.height
-        let up = leans ? -AddPaneMenu.rise : 0
-        let turned = CGAffineTransform(translationX: -x, y: -y).concatenating(CGAffineTransform(rotationAngle: angle))
-            .concatenating(CGAffineTransform(scaleX: scale, y: scale)).concatenating(CGAffineTransform(translationX: x, y: y + up))
-        let target = CATransform3DMakeAffineTransform(turned)
-        let move = CASpringAnimation(keyPath: "transform", spring: Design.Motion.quick)
-        move.fromValue = NSValue(caTransform3D: layer.presentation()?.transform ?? layer.transform)
-        move.toValue = NSValue(caTransform3D: target)
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        layer.transform = target
-        layer.add(move, forKey: "lean")
-        CATransaction.commit()
-        if leans { play() }
-    }
-
     /// The drawing's own movement, once. Nothing moves with Reduce Motion on.
-    func play() {
+    override func play() {
         guard !ReduceMotion.isOn else { return }
         for move in icon.moves { if let layer = layers[move.part] { play(move, on: layer) } }
     }

@@ -30,6 +30,7 @@ struct SplitPaneSlideTests {
         #expect(!SplitPaneSlide.applies(from: [a], to: [a], room: true))
         #expect(SplitPaneSlide.duration(from: [a, b], to: [b, a]) == SplitPaneLayout.Constants.dropSlotDuration)
         #expect(SplitPaneSlide.duration(from: [a, b], to: [a]) == SplitPaneSlide.roomDuration)
+        #expect(SplitPaneSlide.duration(from: [a, b], to: [b, a], room: true) == SplitPaneSlide.roomDuration)
     }
 
     @Test func panesGoFromTheirOldPlaceToTheNewOneEasingOut() {

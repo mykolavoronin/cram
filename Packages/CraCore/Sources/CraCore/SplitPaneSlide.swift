@@ -35,8 +35,9 @@ public struct SplitPaneSlide: Equatable, Sendable {
         return room && !before.isEmpty && !after.isEmpty && (before.isSubset(of: after) || after.isSubset(of: before))
     }
 
-    public static func duration(from old: [UUID], to new: [UUID]) -> TimeInterval {
-        Set(old) == Set(new) ? SplitPaneLayout.Constants.dropSlotDuration : roomDuration
+    /// `room`: the Add button is on, and panes that change places take their time as Dia's do.
+    public static func duration(from old: [UUID], to new: [UUID], room: Bool = false) -> TimeInterval {
+        Set(old) == Set(new) && !room ? SplitPaneLayout.Constants.dropSlotDuration : roomDuration
     }
 
     /// Moves on to the display's frame at `frame`, `interval` after the one before. False once the slide is over.

@@ -1139,8 +1139,11 @@ public struct AppSettings: Codable, Equatable {
     /// Settings ▸ Design ▸ "Show the Add button" (not in Arc; Dia's, Elena 25 Dec 2026): Add at the toolbar's end puts a
     /// page, note, easel or open tab beside the page (`AddPaneMenu`). Off, Arc's Add Split View button is there.
     public var showAddButton: Bool = true
-    /// The tiles of Add's menu picked away behind its "…" (`AddPaneMenu.Item.tileKey`).
+    /// The tiles of Add's menu picked away before there was an order (`AddPaneMenu.Item.tileKey`).
     public var addMenuHidden: [String] = AddPaneMenu.hiddenAtFirst
+    /// Add's tiles in the order picked in its Customize (`AddTileList`); nil until something is picked there, so older
+    /// settings stay as they were.
+    public var addMenuOrder: [String]?
     /// Settings ▸ Tabs ▸ Space header (not in Arc; SherpaScott on Discord, 30 Nov 2026): off, no space shows its
     /// header, with any number of spaces (SpaceHeaderVisibility). On by default.
     public var showSpaceHeader: Bool = true
@@ -1776,6 +1779,7 @@ extension AppSettings {
         showReaderButton = try c.decodeIfPresent(Bool.self, forKey: .showReaderButton) ?? false
         showAddButton = try c.decodeIfPresent(Bool.self, forKey: .showAddButton) ?? true
         addMenuHidden = (try? c.decodeIfPresent([String].self, forKey: .addMenuHidden)) ?? AddPaneMenu.hiddenAtFirst
+        addMenuOrder = try? c.decodeIfPresent([String].self, forKey: .addMenuOrder)
         showSpaceHeaderOnSingleSpace = try c.decodeIfPresent(Bool.self, forKey: .showSpaceHeaderOnSingleSpace) ?? true
         showSpaceHeader = (try? c.decodeIfPresent(Bool.self, forKey: .showSpaceHeader)) ?? true
         sharedFavorites = try c.decodeIfPresent(Bool.self, forKey: .sharedFavorites) ?? false

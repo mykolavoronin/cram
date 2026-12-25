@@ -410,6 +410,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
             guard self?.store.settings.hapticFeedbackOnReorder == true else { return }
             NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
         }
+        shell.onDividerNears = { [weak self] id in self?.pictureSoon(id) }
+        shell.onDividerFold = { [weak self] id, folds, shares in self?.dividerPassed(id, folds: folds, shares: shares) ?? false }
         shell.onPaneResizeEnded = { [weak self] factors in
             guard let self else { return }
             self.pageWindowsFollowLive = false

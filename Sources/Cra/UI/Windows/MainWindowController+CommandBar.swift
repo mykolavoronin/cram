@@ -143,7 +143,7 @@ extension MainWindowController {
 
     /// The new tab's tiles by Add's choices, none in an incognito window, and the colour they are drawn in.
     var newTabTiles: [AddPaneMenu.Row] {
-        NewTabTiles.tiles(hidden: store.settings.addMenuHidden, incognito: isIncognito || store.isIncognito(space: focusedSpaceID),
+        NewTabTiles.tiles(order: store.settings.addMenuOrder, hidden: store.settings.addMenuHidden, incognito: isIncognito || store.isIncognito(space: focusedSpaceID),
                           hasAction: { KeyBindingRegistry.shared.action($0) != nil })
     }
     var newTabTileAccent: String { focusedSpace.theme.accentSource(systemDark: SystemAppearance.shared.isDark) }
@@ -159,6 +159,9 @@ extension MainWindowController {
         case .newEasel: if empty { loadInSelectedTab(EaselFiles.create().url) } else { sidebarActions.performAction("newEasel") }
         case .schedule: scheduleAutopilot(inNewTab: true)
         case .autopilot: showAutopilot(inNewTab: true)
+        case .site(let key):
+            guard let page = SiteNewPage.named(key) else { return }
+            if empty { loadInSelectedTab(page.url) } else { openTab(page.url) }
         case .page, .note, .tab: break
         }
     }

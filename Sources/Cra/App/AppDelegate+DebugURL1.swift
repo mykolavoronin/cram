@@ -1506,6 +1506,13 @@ extension AppDelegate {
             CraLog.note("tab hover card \(label): one row, \(row.model?.shownTitle ?? "") \(row.model?.stacked == true ? "stacked" : "plain")")
             return true
         }
+        // tabHoverCardTile=<label>: the first favorite tile of a tab of several things, and its card's button.
+        if let label = dict["tabHoverCardTile"] {
+            let tile = MainWindowController.views(FavoriteTileView.self, in: debugWindow(dict).shell.sidebarHost).first { $0.holdsStack && !$0.isHiddenOrHasHiddenAncestor }
+            let content = tile?.cardContent
+            CraLog.note("tab hover card tile \(label): " + (content.map { "\($0.parts.count) things, \($0.slots.map(\.kind.rawValue).joined(separator: ","))" } ?? "none"))
+            return true
+        }
         if let kind = dict["tabHoverCardPress"] {
             CraLog.note("tab hover card press \(kind): \(TabHoverCardController.shared.debugPress(kind) ? 1 : 0)"); return true
         }

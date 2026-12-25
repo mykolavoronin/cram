@@ -188,6 +188,22 @@ public enum TabStack {
         public var center: CGPoint, side: CGFloat, lean: Double
     }
 
+    /// The same on a favorite's tile, where there is room to spread (Elena's 2x screenshots of Dia, 25 Dec 2026): 15 pt cards,
+    /// 10 pt and then 8 pt apart, all of them in the tile's middle.
+    public enum Tile {
+        public static let card: CGFloat = 15, icon: CGFloat = 10
+        public static let steps: [CGFloat] = [0, 10, 18]
+        public static let lean: [Double] = [7, -5, -15]
+        public static let size = CGSize(width: 40, height: 22)
+
+        public static func places(_ count: Int) -> [Place] {
+            let count = min(max(0, count), TabPill.icons)
+            guard count > 0 else { return [] }
+            let start = (size.width - steps[count - 1]) / 2
+            return (0..<count).map { Place(center: CGPoint(x: start + steps[$0], y: size.height / 2), side: card, lean: lean[$0]) }
+        }
+    }
+
     /// The cards, front first.
     public static func places(_ count: Int) -> [Place] {
         (0..<min(max(0, count), TabPill.icons)).map {

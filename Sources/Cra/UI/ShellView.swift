@@ -93,6 +93,11 @@ final class ShellView: NSView {
     /// The same for a stacked split: its stacks with their new sizes.
     var onStacksResizeEnded: ((SplitStacks) -> Void)?
     var onPaneResizeBegan: (() -> Void)?
+    /// A divider drag went past a pane, which folds, or back, and it unfolds (CraCore SplitDividerDrag): the pane, whether it
+    /// folds, and the shares of the panes then on screen. False when that can't be.
+    var onDividerFold: ((UUID, Bool, [UUID: CGFloat]) -> Bool)?
+    /// The pane that folds next stands at its minimum: time to take its picture.
+    var onDividerNears: ((UUID) -> Void)?
     /// A divider drag just snapped its two sides equal (#1417): the window plays the haptic tick.
     var onDividerSnap: (() -> Void)?
     /// Builds a pane's toolbar (the window controller owns the environment).
@@ -740,7 +745,7 @@ final class ShellView: NSView {
         guard structural else {
             for c in paneCards { c.hasPage = c.tabID != ShellView.noTabID && !empty.contains(c.tabID) }
             // A dragged pane's preview may change only the stacks. A slide on its way there already goes on.
-            if moving, slidesPanes, placesBefore != dropBaseFrames { return startPaneSlide(from: cardFrames) }
+            if moving, slidesPanes, placesBefore != dropBaseFrames { return startPaneSlide(from: cardFrames, duration: SplitPaneSlide.duration(from: previous, to: shownIDs, room: makesRoom)) }
             needsLayout = true
             return
         }
@@ -787,22 +792,34 @@ final class ShellView: NSView {
             c.hasPage = c.tabID != ShellView.noTabID && !empty.contains(c.tabID)
         }
         while handles.count < max(0, paneCards.count - 1) {
+            if let held = heldHandle, !handles.contains(where: { $0 === held }) {
+                held.alphaValue = 1
+                handles.append(held)
+                continue
+            }
             let h = SplitDraggerHandleView(frame: .zero)
             h.darkSpace = isDarkTheme
-            let index = handles.count
-            h.onDragBegan = { [weak self] in self?.beginPaneDrag(index) }
-            h.onDrag = { [weak self] d in self?.dragPane(index, delta: d) }
+            // Its place can change while it is dragged: a pane beside it folds or unfolds.
+            h.onDragBegan = { [weak self, weak h] in if let h { self?.beginPaneDrag(h) } }
+            h.onDrag = { [weak self] d in self?.dragPane(delta: d) }
             h.onDragEnded = { [weak self] in self?.endPaneDrag() }
-            h.onDoubleClick = { [weak self] in self?.evenPanes(beside: index) }
+            h.onDoubleClick = { [weak self, weak h] in
+                if let self, let index = self.handles.firstIndex(where: { $0 === h }) { self.evenPanes(beside: index) }
+            }
             contentContainer.addSubview(h, positioned: .below, relativeTo: sidePanel)
             handles.append(h)
         }
-        while handles.count > max(0, paneCards.count - 1) { handles.removeLast().removeFromSuperview() }
+        while handles.count > max(0, paneCards.count - 1) {
+            let h = handles.remove(at: handles.lastIndex { $0 !== heldHandle } ?? handles.count - 1)
+            // The one in hand gets the drag's events to its end, also with no pane left to divide.
+            if h === heldHandle { h.alphaValue = 0 } else { h.removeFromSuperview() }
+        }
 
         // The same panes in other places slide there. A page in a window of its own can't ride in its card.
-        if rearranged, animated, slidesPanes {
+        // Under a dragged divider they go with the pointer.
+        if rearranged, animated, slidesPanes, dividerDrag == nil {
             for c in removed { c.removeFromSuperview() }
-            return startPaneSlide(from: oldFrames, duration: SplitPaneSlide.duration(from: previous, to: shownIDs))
+            return startPaneSlide(from: oldFrames, duration: SplitPaneSlide.duration(from: previous, to: shownIDs, room: makesRoom))
         }
         if rearranged { finishPaneSlide() }
 
@@ -884,12 +901,14 @@ final class ShellView: NSView {
     /// does. Its card stays where it is laid out, clear: it holds the page, and the bar the drag's events go to.
     private(set) var liftedPaneID: UUID?
 
-    func liftPane(_ id: UUID?) {
+    /// `fades`: the pane comes back into sight, as a carried one that landed in its place needn't.
+    func liftPane(_ id: UUID?, fades: Bool = true) {
         guard id != liftedPaneID else { return }
         let landed = liftedPaneID.flatMap(card(for:))
         liftedPaneID = id
         if let id, let card = card(for: id) {
             dropRegion.isDark = isDarkTheme
+            dropRegion.isBare = makesRoom
             dropRegion.label = nil
             if dropRegion.superview !== contentContainer { contentContainer.addSubview(dropRegion, positioned: .below, relativeTo: sidePanel) }
             dropRegion.alphaValue = 1
@@ -897,7 +916,7 @@ final class ShellView: NSView {
         }
         if let landed {
             NSAnimationContext.runAnimationGroup { ctx in
-                ctx.duration = ReduceMotion.isOn ? 0 : 0.12
+                ctx.duration = ReduceMotion.isOn || !fades ? 0 : 0.12
                 // As an NSView: PaneCardView's own `alphaValue` is called directly, and the animator is not a card.
                 (landed as NSView).animator().alphaValue = 1
             } completionHandler: { [weak self] in
@@ -1019,7 +1038,7 @@ final class ShellView: NSView {
         // A grid needs room for its columns side by side.
         let grid = showsGrid ? SplitGridLayout.size(panes: paneCards.count, orientation: splitOrientation).columns
             : shownStackLines.map { lines in splitOrientation == .horizontal ? lines.count : lines.map(\.count).max() ?? 1 }
-        return ExtensionSidePanelWidth.pageMinimum(panes: grid ?? paneCards.count, paneMinimum: Double(SplitPaneLayout.Constants.minimumPaneLength),
+        return ExtensionSidePanelWidth.pageMinimum(panes: grid ?? paneCards.count, paneMinimum: Double(grid == nil ? paneMinimum(splitOrientation) : SplitPaneLayout.Constants.minimumPaneLength),
                                                    gap: Double(splitGap), sideBySide: grid != nil || splitOrientation == .horizontal)
     }
 
@@ -1029,6 +1048,11 @@ final class ShellView: NSView {
         let w = sidePanelShownWidth(in: bounds)
         guard w > 0 else { return bounds }
         return NSRect(x: bounds.minX, y: bounds.minY, width: bounds.width - w - splitGap, height: bounds.height)
+    }
+
+    /// Panes side by side go narrower with the Add button on, whose bars fold up for it (PaneBar).
+    private func paneMinimum(_ orientation: SplitOrientation) -> CGFloat {
+        makesRoom && orientation == .horizontal ? SplitDividerDrag.minimumPaneLength : SplitPaneLayout.Constants.minimumPaneLength
     }
 
     private func paneLayout(in bounds: NSRect) -> SplitPaneLayout.Result {
@@ -1066,6 +1090,7 @@ final class ShellView: NSView {
         }
         var layout = SplitPaneLayout(panes: panes, orientation: orientation, containerSize: size)
         layout.gap = splitGap
+        layout.minimumPaneLength = paneMinimum(orientation)
         layout.backingScaleFactor = window?.backingScaleFactor ?? 2
         layout.fullscreenPane = contentFullscreen ? contentFullscreenTabID : nil
         return layout.compute()
@@ -1111,6 +1136,7 @@ final class ShellView: NSView {
         dropPreview = preview
         if preview != nil, dropRegion.superview !== contentContainer {
             dropRegion.isDark = isDarkTheme
+            dropRegion.isBare = false
             contentContainer.addSubview(dropRegion, positioned: .below, relativeTo: sidePanel)
         }
         let target = paneLayout(in: contentContainer.bounds)
@@ -1204,8 +1230,19 @@ final class ShellView: NSView {
     /// Snaps the drag gave, for scenarios (`debug?dividerCursor`).
     private(set) var dividerSnapTicks = 0
 
-    private func beginPaneDrag(_ index: Int) {
+    /// The divider in hand, which one it was as the drag began, and with the Add button on what the drag folds.
+    private var heldHandle: SplitDraggerHandleView?
+    private var heldDivider = 0
+    private var dividerDrag: SplitDividerDrag?
+    private var nearing: UUID?
+
+    private func beginPaneDrag(_ handle: SplitDraggerHandleView) {
+        guard let index = handles.firstIndex(where: { $0 === handle }) else { return }
         finishPaneSlide()
+        heldHandle = handle
+        heldDivider = index
+        nearing = nil
+        dividerDrag = makesRoom && !showsStacks && !showsGrid ? SplitDividerDrag(layout: rowLayout(paneFactors), index: index) : nil
         dragStartFactors = paneFactors
         dragStartGrid = gridFactors
         dragStartStacks = showsStacks ? splitStacks : nil
@@ -1215,14 +1252,61 @@ final class ShellView: NSView {
         onPaneResizeBegan?()
     }
 
-    private func dragPane(_ index: Int, delta: CGFloat) {
-        guard let step = paneDrag(index, delta: delta) else { return }
+    /// The panes in their one row or column, with `factors`.
+    private func rowLayout(_ factors: [UUID: CGFloat]) -> SplitPaneLayout {
+        let panes = paneCards.map { SplitPaneLayout.Pane(id: $0.tabID, factor: factors[$0.tabID] ?? (1 / CGFloat(max(1, paneCards.count)))) }
+        var layout = SplitPaneLayout(panes: panes, orientation: splitOrientation, containerSize: paneArea(in: contentContainer.bounds).size)
+        layout.gap = splitGap
+        layout.minimumPaneLength = paneMinimum(splitOrientation)
+        return layout
+    }
+
+    /// The drag at `delta`, folding and unfolding the panes it passes. False when the panes changed under it.
+    private func foldingDrag(to delta: CGFloat) -> Bool {
+        guard var drag = dividerDrag, drag.shown == paneCards.map(\.tabID) else { return false }
+        if let next = drag.nears(delta), next != nearing {
+            nearing = next
+            onDividerNears?(next)
+        }
+        while let change = drag.move(to: delta) {
+            dividerDrag = drag
+            let shares = drag.factors(at: delta).factors
+            let done = switch change {
+            case .fold(let id): onDividerFold?(id, true, shares)
+            case .unfold(let id): onDividerFold?(id, false, shares)
+            }
+            nearing = nil
+            guard done == true, drag.shown == paneCards.map(\.tabID) else { return false }
+            // The divider in hand is the one now beside the dragged pane.
+            if let held = heldHandle, let place = drag.divider, let now = handles.firstIndex(where: { $0 === held }), now != place {
+                handles.insert(handles.remove(at: now), at: place)
+            }
+        }
+        dividerDrag = drag
+        let step = drag.factors(at: delta)
+        paneFactors = step.factors
+        layoutContentChildren()
+        tickSnap(step.snapped)
+        return true
+    }
+
+    private func dragPane(delta: CGFloat) {
+        if dividerDrag != nil {
+            if foldingDrag(to: delta) { return }
+            // The panes are others now: the rest of this drag does nothing.
+            dividerDrag = nil
+            heldDivider = -1
+        }
+        guard heldDivider >= 0, let step = paneDrag(heldDivider, delta: delta) else { return }
         step.apply()
         layoutContentChildren()
-        if snapTick.offer(snapped: step.snapped) {
-            dividerSnapTicks += 1
-            onDividerSnap?()
-        }
+        tickSnap(step.snapped)
+    }
+
+    private func tickSnap(_ snapped: Bool) {
+        guard snapTick.offer(snapped: snapped) else { return }
+        dividerSnapTicks += 1
+        onDividerSnap?()
     }
 
     /// What dragging divider `index` by `delta` from where the drag began gives: whether it snaps, and the change.
@@ -1245,14 +1329,14 @@ final class ShellView: NSView {
             let moved = start.draggingSnap(dividers[index], by: delta)
             return (moved.snapped, { [weak self] in self?.gridFactors = moved.factors })
         }
-        let panes = ids.map { SplitPaneLayout.Pane(id: $0, factor: dragStartFactors[$0] ?? (1 / CGFloat(max(1, ids.count)))) }
-        var layout = SplitPaneLayout(panes: panes, orientation: splitOrientation, containerSize: paneArea(in: contentContainer.bounds).size)
-        layout.gap = splitGap
-        let moved = layout.dragging(dividerAfter: index, by: delta)
+        let moved = rowLayout(dragStartFactors).dragging(dividerAfter: index, by: delta)
         return (moved.snapped, { [weak self] in self?.paneFactors = moved.factors })
     }
 
     private func endPaneDrag() {
+        dividerDrag = nil
+        if let held = heldHandle, !handles.contains(where: { $0 === held }) { held.removeFromSuperview() }
+        heldHandle = nil
         if dragStartStacks != nil, let stacks = splitStacks { dragStartStacks = nil; onStacksResizeEnded?(stacks); return }
         if showsGrid { onGridResizeEnded?(gridFactors) } else { onPaneResizeEnded?(paneFactors) }
     }

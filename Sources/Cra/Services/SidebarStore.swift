@@ -2462,6 +2462,17 @@ extension SidebarStore {
         return true
     }
 
+    /// `id` shows again in its place beside `selected`, which stays the open one; false when it wasn't folded.
+    @discardableResult
+    func unfoldPane(_ id: UUID, selected: UUID) -> Bool {
+        guard var split = splitContaining(selected), var s = split.split, s.minimized?.contains(id) == true else { return false }
+        s.restore(id)
+        split.data = .split(s)
+        items[split.id] = split
+        touch()
+        return true
+    }
+
     /// Put tabs into a new split, panes in the given order, at the place of
     /// `anchorID` (default: the first tab) in the sidebar. `inPlace` keeps a pinned anchor's split
     /// where the anchor is, with the tabs themselves as panes (a sidebar drop, `combineIntoSplit`).
@@ -2841,6 +2852,14 @@ extension SidebarStore {
         }
         guard let space = spaceID(ofItem: id).flatMap({ spaces[$0] }) else { return }
         moveItem(id, to: space.pinnedContainerID, index: nil)
+    }
+
+    /// A favorite goes back to the top of Recents, a pane with its whole split. A shared favorite goes to the window's space.
+    func moveToRecents(_ id: UUID, window: UUID) {
+        let id = splitContaining(id)?.id ?? id
+        let sid = spaceID(ofItem: id) ?? focusedSpaceID(window: window)
+        guard let space = spaces[sid] else { return }
+        moveItem(id, to: space.todayContainerID, index: 0)
     }
 
     // MARK: Shared favorites (#154)

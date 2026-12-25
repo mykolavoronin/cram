@@ -33,6 +33,39 @@ struct TabContentsTests {
         #expect(TabStack.places(0).isEmpty)
     }
 
+    @Test func onAFavoritesTileItsIconsSpreadInTheMiddle() {
+        for count in 1...3 {
+            let places = TabStack.Tile.places(count)
+            #expect(places.count == count)
+            #expect(abs((places[0].center.x + places[count - 1].center.x) / 2 - TabStack.Tile.size.width / 2) < 0.001)
+            for place in places {
+                let turn = abs(place.lean) * .pi / 180, half = place.side / 2 * CGFloat(cos(turn) + sin(turn))
+                #expect(place.center.x - half >= 0 && place.center.x + half <= TabStack.Tile.size.width)
+                #expect(place.center.y - half >= 0 && place.center.y + half <= TabStack.Tile.size.height)
+            }
+        }
+        #expect(TabStack.Tile.places(0).isEmpty && TabStack.Tile.places(9).count == TabPill.icons)
+    }
+
+    @Test func itsCardListsThemOverOneWideButton() {
+        let height = TabPartsCard.height(parts: 3, button: true)
+        #expect(height == 222)
+        let rows = (0..<3).map { TabPartsCard.frame($0, height: height) }
+        #expect(rows[0].maxY == height - TabPartsCard.top && rows[0].minY == rows[1].maxY && rows[1].minY == rows[2].maxY)
+        let button = TabHoverCard.buttonFrames(count: 1, width: TabHoverCardMetrics.width)
+        #expect(button == [CGRect(x: 8, y: 8, width: 184, height: 37)])
+        #expect(rows[2].minY >= button[0].maxY)
+        #expect(TabPartsCard.ruleFrame(over: 1, height: height).midY == rows[1].maxY)
+        #expect(TabPartsCard.height(parts: 2, button: false) < TabPartsCard.height(parts: 2, button: true))
+    }
+
+    @Test func theButtonPinsItAndOnItsTileBringsItBack() {
+        #expect(TabHoverCard.partsButtons(for: .init()).map(\.kind) == [.favorite])
+        #expect(TabHoverCard.partsButtons(for: .init(pinned: true)).map(\.kind) == [.favorite])
+        #expect(TabHoverCard.partsButtons(for: .init(favorite: true)).map(\.kind) == [.recents])
+        #expect(TabHoverCard.partsButtons(for: .init(blank: true)).isEmpty)
+    }
+
     @Test func eachPaneIsAThingOfItsKind() {
         let list = TabContents.list(panes, split: nil, selected: a)
         #expect(list.map(\.kind) == [.page, .note, .chat])

@@ -1,11 +1,11 @@
 import CoreGraphics
 
 /// What a new tab can be besides a page, in tiles under the home page's box and at the foot of ⌘T's bar, until something
-/// is typed (not in Arc, after Dia's new tab). Add's own tiles (`AddPaneMenu`), so what its "…" hides is gone here too.
+/// is typed (not in Arc, after Dia's new tab). Add's own tiles (`AddPaneMenu`), in the order picked in its Customize.
 public enum NewTabTiles {
     /// The bar's own box opens a page, so that tile stays out. One alone looks lost: then none show.
-    public static func tiles(hidden: [String], incognito: Bool, hasAction: (String) -> Bool = { _ in false }) -> [AddPaneMenu.Row] {
-        let tiles = AddPaneMenu.tiles(hidden: hidden, incognito: incognito, hasAction: hasAction).filter { $0.item != .page }
+    public static func tiles(order: [String]? = nil, hidden: [String], incognito: Bool, hasAction: (String) -> Bool = { _ in false }) -> [AddPaneMenu.Row] {
+        let tiles = AddPaneMenu.tiles(order: order, hidden: hidden, incognito: incognito, hasAction: hasAction).filter { $0.item != .page }
         return tiles.count > 1 ? tiles : []
     }
 
@@ -37,9 +37,10 @@ public enum NewTabTiles {
     static let foot: CGFloat = 60
 
     /// The tiles' frames in the middle of `width`, y down, their top at `top`: closer together where Dia's distance
-    /// doesn't fit, and none where they would overlap.
+    /// doesn't fit, and none where they would overlap. Of more than five, as many as fit.
     public static func frames(count: Int, width: CGFloat, top: CGFloat = 0) -> [CGRect] {
         guard count > 0 else { return [] }
+        let count = count > 5 ? min(count, max(5, Int((width - 32) / tile.width))) : count
         let step = min(pitch, ((width - 32) / CGFloat(count)).rounded(.down))
         guard step >= tile.width else { return [] }
         let first = (width - CGFloat(count - 1) * step - tile.width) / 2

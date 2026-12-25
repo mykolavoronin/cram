@@ -48,29 +48,48 @@ enum TabIcons {
     }
 
     private static var rowStacks: [[ObjectIdentifier?]: (icons: [NSImage?], image: NSImage)] = [:]
+    private static var tileStacks: [[ObjectIdentifier?]: (icons: [NSImage?], image: NSImage)] = [:]
 
     /// A tab of several things in its sidebar row (TabStack): leaning cards, a blank one for a thing whose icon isn't on
     /// hand. nil while none is.
     static func rowStack(_ contents: [TabContent]) -> NSImage? {
+        leaning(contents, places: TabStack.places, size: TabStack.size, share: TabStack.icon / TabStack.card, kept: &rowStacks)
+    }
+
+    /// The same on a favorite's tile (TabStack.Tile).
+    static func tileStack(_ contents: [TabContent]) -> NSImage? {
+        leaning(contents, places: TabStack.Tile.places, size: TabStack.Tile.size, share: TabStack.Tile.icon / TabStack.Tile.card, kept: &tileStacks)
+    }
+
+    private static func leaning(_ contents: [TabContent], places: (Int) -> [TabStack.Place], size: CGSize, share: CGFloat,
+                                kept: inout [[ObjectIdentifier?]: (icons: [NSImage?], image: NSImage)]) -> NSImage? {
         let icons = contents.prefix(TabPill.icons).map { icon($0.id) }
         guard icons.contains(where: { $0 != nil }) else { return nil }
         let key = icons.map { $0.map(ObjectIdentifier.init) }
-        if let kept = rowStacks[key] { return kept.image }
-        let image = NSImage(size: TabStack.size, flipped: false) { _ in
-            for (icon, place) in zip(icons, TabStack.places(icons.count)).reversed() {
+        if let old = kept[key] { return old.image }
+        let cards = Array(zip(icons, places(icons.count)))
+        let image = NSImage(size: size, flipped: false) { _ in
+            for (icon, place) in cards.reversed() {
                 NSGraphicsContext.saveGraphicsState()
                 let turn = NSAffineTransform()
                 turn.translateX(by: place.center.x, yBy: place.center.y)
                 turn.rotate(byDegrees: place.lean)
                 turn.concat()
-                drawCard(icon, in: NSRect(x: -place.side / 2, y: -place.side / 2, width: place.side, height: place.side), iconShare: TabStack.icon / TabStack.card)
+                drawCard(icon, in: NSRect(x: -place.side / 2, y: -place.side / 2, width: place.side, height: place.side), iconShare: share)
                 NSGraphicsContext.restoreGraphicsState()
             }
             return true
         }
-        if rowStacks.count > 200 { rowStacks = [:] }
-        rowStacks[key] = (icons, image)
+        if kept.count > 200 { kept = [:] }
+        kept[key] = (icons, image)
         return image
+    }
+
+    /// One thing's icon without a card, for the hover card: a glyph to tint, or the site's icon and whether it is one dark colour.
+    static func bare(_ id: UUID) -> (glyph: NSImage?, icon: NSImage?, dark: Bool?) {
+        guard let app = NSApp.delegate as? AppDelegate, let tab = app.store.item(id)?.tab else { return (nil, nil, nil) }
+        if let glyph = SpaceListView.nativeGlyph(tab) { return (glyph, nil, nil) }
+        return (nil, app.favicons.image(forKey: tab.iconKey), app.favicons.glyphIsDark(forKey: tab.iconKey))
     }
 
     private static var stacks: [[ObjectIdentifier]: (icons: [NSImage], image: NSImage)] = [:]

@@ -33,8 +33,7 @@ final class NewTabTileRow: NSView {
         shown = (rows, accent)
         tiles.forEach { $0.removeFromSuperview() }
         tiles = rows.compactMap { row in
-            guard let icon = row.item.icon else { return nil }
-            let tile = NewTabTile(title: row.title, icon: icon, accent: NSColor(hex: accent))
+            guard let tile = NewTabTile(row, accent: NSColor(hex: accent)) else { return nil }
             tile.action = { [weak self] in self?.onPick(row.item) }
             addSubview(tile)
             return tile
@@ -47,7 +46,10 @@ final class NewTabTileRow: NSView {
         rule.frame = NSRect(x: 16, y: 0, width: max(0, bounds.width - 32), height: 1)
         // In the bar the strip has room above and below; on the page the row is as tall as its tiles.
         let places = NewTabTiles.frames(count: tiles.count, width: bounds.width, top: rule.isHidden ? 0 : NewTabTiles.inset)
-        for (tile, frame) in zip(tiles, places) { tile.frame = frame }
+        for (index, tile) in tiles.enumerated() {
+            tile.isHidden = index >= places.count
+            if index < places.count { tile.frame = places[index] }
+        }
     }
 
     /// cra://debug?newTabTile= : the tiles' titles, and one pressed by its title.
@@ -61,20 +63,21 @@ final class NewTabTileRow: NSView {
 @MainActor
 private final class NewTabTile: NSView, PointerHovering {
     var action: () -> Void = {}
-    private let picture: PartIconView
+    private let picture: LeaningPicture
     private let label = NSTextField.sidebarLabel(size: Design.TypeSize.body, weight: .regular)
     private(set) var pointerHovered = false
 
-    init(title: String, icon: PartIcon, accent: NSColor) {
+    init?(_ row: AddPaneMenu.Row, accent: NSColor) {
         let tile = NewTabTiles.tile, scale = NewTabTiles.scale
         let size = CGSize(width: AddPaneMenu.picture.width * scale, height: AddPaneMenu.picture.height * scale)
-        picture = PartIconView(icon, frame: NSRect(x: (tile.width - size.width) / 2, y: NewTabTiles.pictureTop,
-                                                   width: size.width, height: size.height), accent: accent)
+        let place = NSRect(x: (tile.width - size.width) / 2, y: NewTabTiles.pictureTop, width: size.width, height: size.height)
+        guard let picture = LeaningPicture.make(row.item, frame: place, accent: accent) else { return nil }
+        self.picture = picture
         super.init(frame: NSRect(origin: .zero, size: tile))
         wantsLayer = true
         layer?.cornerRadius = Design.Radius.menuRow
         layer?.cornerCurve = .continuous
-        label.stringValue = title
+        label.stringValue = row.title
         label.textColor = .labelColor
         label.alignment = .center
         label.setAccessibilityElement(false)

@@ -8,6 +8,8 @@ public enum AddPaneMenu {
         case page, newNote, newEasel, note(UUID), tab(UUID)
         /// The chat's command and Autopilot's two, in the app only once they are registered under these ids.
         case chat, schedule, autopilot
+        /// A site's own "new" page (SiteNewPage), by its key.
+        case site(String)
 
         public var actionID: String? {
             switch self {
@@ -27,11 +29,12 @@ public enum AddPaneMenu {
             case .schedule: "repeat"
             case .autopilot: "task"
             case .newEasel: "easel"
+            case .site(let key): key
             case .note, .tab: nil
             }
         }
 
-        /// A tile's drawn picture; nil for a row.
+        /// A tile's drawn picture; nil for a row, and for a site's tile, which wears the site's icon.
         public var icon: PartIcon? {
             switch self {
             case .page: .page
@@ -40,7 +43,7 @@ public enum AddPaneMenu {
             case .schedule: .repeat
             case .autopilot: .task
             case .newEasel: .easel
-            case .note, .tab: nil
+            case .note, .tab, .site: nil
             }
         }
     }
@@ -65,33 +68,33 @@ public enum AddPaneMenu {
     /// The tiles left out until they are picked behind the "…" (`AppSettings.addMenuHidden`).
     public static let hiddenAtFirst = ["easel"]
 
-    /// Every tile there can be, in order. No note, easel, chat or task is made in an incognito window, as it would stay
-    /// on the Mac.
-    public static func allTiles(incognito: Bool, hasAction: (String) -> Bool = { _ in false }) -> [Row] {
+    /// The tile of that name in `AddTileList`.
+    public static func row(_ key: String) -> Row? {
+        switch key {
+        case "page": Row(.page, L10n.tr("Page"))
+        case "chat": Row(.chat, L10n.tr("Chat"))
+        case "note": Row(.newNote, L10n.tr("Note"))
+        case "repeat": Row(.schedule, L10n.tr("Repeat"))
+        case "task": Row(.autopilot, L10n.tr("Task"))
+        case "easel": Row(.newEasel, L10n.tr("Easel"))
+        default: SiteNewPage.named(key).map { Row(.site(key), $0.makes) }
+        }
+    }
+
+    /// The tiles that show, in the order picked in Customize, and never none. No note, easel, chat or task is made in an
+    /// incognito window, as it would stay on the Mac: a page alone there.
+    public static func tiles(order: [String]? = nil, hidden: [String], incognito: Bool, hasAction: (String) -> Bool = { _ in false }) -> [Row] {
         let page = Row(.page, L10n.tr("Page"))
         guard !incognito else { return [page] }
-        return [page, Row(.chat, L10n.tr("Chat")), Row(.newNote, L10n.tr("Note")), Row(.schedule, L10n.tr("Repeat")),
-                Row(.autopilot, L10n.tr("Task")), Row(.newEasel, L10n.tr("Easel"))]
-            .filter { $0.item.actionID.map(hasAction) ?? true }
-    }
-
-    /// The tiles that show: all but the hidden ones, and never none.
-    public static func tiles(hidden: [String], incognito: Bool, hasAction: (String) -> Bool = { _ in false }) -> [Row] {
-        let all = allTiles(incognito: incognito, hasAction: hasAction)
-        let shown = all.filter { row in !hidden.contains { $0 == row.item.tileKey } }
-        return shown.isEmpty ? Array(all.prefix(1)) : shown
-    }
-
-    /// `hidden` once the tile `key` is picked behind the "…": shown again if it was hidden, else hidden.
-    public static func toggled(_ key: String, hidden: [String]) -> [String] {
-        hidden.contains(key) ? hidden.filter { $0 != key } : hidden + [key]
+        let shown = AddTileList(order: order, hidden: hidden).shown.compactMap(row).filter { $0.item.actionID.map(hasAction) ?? true }
+        return shown.isEmpty ? [page] : shown
     }
 
     /// `tabs`: the space's tabs in sidebar order; `panes`: those showing now. A note open in a tab is listed as that
     /// tab.
     public static func sections(tabs: [Entry], panes: Set<UUID>, notes: [(id: UUID, title: String)], incognito: Bool,
-                                hidden: [String] = hiddenAtFirst, hasAction: (String) -> Bool = { _ in false }) -> [Section] {
-        let new = tiles(hidden: hidden, incognito: incognito, hasAction: hasAction)
+                                order: [String]? = nil, hidden: [String] = hiddenAtFirst, hasAction: (String) -> Bool = { _ in false }) -> [Section] {
+        let new = tiles(order: order, hidden: hidden, incognito: incognito, hasAction: hasAction)
         let open = Set(tabs.compactMap { Note.id(fromURL: $0.url) })
         let recent = incognito ? [] : notes.filter { !open.contains($0.id) }.prefix(noteLimit).map { Row(.note($0.id), $0.title) }
         let others = tabs.filter { !panes.contains($0.id) && !$0.url.isEmpty }.prefix(tabLimit).map { Row(.tab($0.id), $0.title) }

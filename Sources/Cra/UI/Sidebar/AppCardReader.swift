@@ -93,32 +93,42 @@ final class AppCardChatRow: NSView {
         setAccessibilityLabel([chat.name, chat.line, chat.count].filter { !$0.isEmpty }.joined(separator: ", "))
     }
 
-    /// One of a tab's things: its icon, its name over its site. One folded away is a little fainter.
-    init(part: TabContent, icon: NSImage?, frame: CGRect, tones: TabHoverCardTones, action: @escaping () -> Void) {
+    /// One of a tab's things (TabPartsCard): its icon and name over its site. One folded away is a little fainter.
+    init(part: TabContent, dark: Bool, frame: CGRect, tones: TabHoverCardTones, action: @escaping () -> Void) {
         self.action = action
         hoverFill = TabHoverCardController.color(tones.buttonFill).cgColor
         super.init(frame: frame)
         wantsLayer = true
         layer?.cornerRadius = AppCardMetrics.chatCorner
         layer?.cornerCurve = .continuous
-        let pad = AppCardMetrics.chatPad, side = AppCardMetrics.partIcon, small = icon ?? SidebarSymbols.image("globe", size: 12)
-        let picture = NSImageView(frame: NSRect(x: pad, y: (frame.height - side) / 2, width: side, height: side))
-        picture.imageScaling = .scaleProportionallyDown
-        picture.image = NSImage(size: NSSize(width: side, height: side), flipped: false) { rect in
-            TabIcons.drawCard(small, in: rect)
-            return true
+        let x = TabHoverCardMetrics.titleInset - TabHoverCardMetrics.buttonInset, side = TabHoverCardMetrics.iconSize
+        let nameY = frame.height - TabPartsCard.nameMidY, lineY = frame.height - TabPartsCard.lineMidY
+        let place = NSRect(x: x, y: nameY - side / 2, width: side, height: side), look = TabIcons.bare(part.id)
+        if let glyph = look.glyph {
+            let picture = NSImageView(frame: place)
+            picture.image = glyph
+            picture.imageScaling = .scaleProportionallyUpOrDown
+            picture.contentTintColor = TabHoverCardController.color(tones.site)
+            picture.setAccessibilityElement(false)
+            addSubview(picture)
+        } else {
+            var colors = SidebarColors()
+            colors.isDark = dark
+            colors.textTertiary = TabHoverCardController.color(tones.site)
+            let icon = SidebarFaviconView(size: side)
+            icon.frame = place
+            icon.show(look.icon, flip: look.icon != nil && look.dark == dark, colors: colors)
+            addSubview(icon)
         }
-        picture.setAccessibilityElement(false)
-        addSubview(picture)
-        let x = picture.frame.maxX + pad - SidebarText.inset
-        let gap = AppCardMetrics.chatName * 0.65
-        for (string, size, weight, ink, midY) in [(part.title, AppCardMetrics.chatName, NSFont.Weight.medium, tones.title, frame.height / 2 + gap),
-                                                  (part.subtitle, AppCardMetrics.chatLine, .regular, tones.site, frame.height / 2 - gap)] {
+        for (string, size, weight, ink, left, midY) in [
+            (part.title, TabHoverCardMetrics.titleSize, NSFont.Weight.medium, tones.title, x + TabHoverCardMetrics.iconColumn, nameY),
+            (part.subtitle, TabHoverCardMetrics.siteSize, .regular, tones.site, x, lineY),
+        ] {
             let label = NSTextField.sidebarLabel(size: size, weight: weight)
             label.stringValue = string
             label.textColor = TabHoverCardController.color(ink)
             let h = ceil(label.intrinsicContentSize.height)
-            label.frame = NSRect(x: x, y: midY - h / 2, width: max(0, frame.width - x - pad), height: h)
+            label.frame = NSRect(x: left - SidebarText.inset, y: midY - h / 2, width: max(0, frame.width - left - x + SidebarText.inset), height: h)
             addSubview(label)
         }
         if !part.onScreen { subviews.forEach { $0.alphaValue = AppCardMetrics.foldedPart } }

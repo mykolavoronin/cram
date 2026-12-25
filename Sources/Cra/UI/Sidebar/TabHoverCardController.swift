@@ -26,7 +26,7 @@ struct TabHoverCardContent {
     }
 
     @MainActor var slots: [TabHoverCard.Slot] {
-        if !parts.isEmpty { return [] }
+        if !parts.isEmpty { return TabHoverCard.partsButtons(for: tab) }
         return switch app {
         case .song(let song): song.buttons
         case .chats: []
@@ -85,7 +85,7 @@ extension SplitRowView: TabHoverCardHost {
         guard let list, let m = model, let first = m.cells.first?.id else { return nil }
         let id = list.store.item(m.id)?.split?.focusTabID ?? first
         var content = TabHoverCardContent(id: id, title: m.shownTitle, url: "", icon: nil, flipIcon: false,
-                                          tab: TabHoverCard.Tab(pinned: !m.today, open: m.selected), store: list.store, actions: list.actions, ui: list.ui)
+                                          tab: TabHoverCard.Tab(pinned: !m.today, open: m.selected, blank: list.store.isBlank(space: list.store.spaceID(ofItem: m.id))), store: list.store, actions: list.actions, ui: list.ui)
         content.app = nil
         content.parts = Array(list.store.tabContents(of: id).prefix(TabHoverCard.partLimit))
         return content
@@ -340,7 +340,10 @@ final class TabHoverCardController {
         case .pin:
             store.togglePinned(id)
             if store.isPinned(id) { AppSounds.play(.tabPinned) }
-        case .favorite: content.tab.favorite ? store.removeFromFavorites(id) : store.addToFavorites(id)
+        case .favorite:
+            content.tab.favorite ? store.removeFromFavorites(id) : store.addToFavorites(id)
+            if !content.parts.isEmpty { AppSounds.play(.tabPinned) }
+        case .recents: store.moveToRecents(id, window: content.ui.windowID)
         case .split: actions.performAction((open ? "addSplitView:" : "openInSplit:") + id.uuidString)
         case .ask: actions.performAction("find:\(id.uuidString)")
         // The chat opens beside its tab.
@@ -421,7 +424,7 @@ private final class TabHoverCardPanel: HoverCardPanel {
         title.isSelectable = false
         let inset = TabHoverCardMetrics.titleInset - 2
         // The name starts after the icon's column, and the site under the icon.
-        let textX = content.parts.isEmpty ? inset + TabHoverCardMetrics.iconColumn : inset
+        let textX = inset + TabHoverCardMetrics.iconColumn
         // The site under the name's last line, in the glyphs' grey (TabHoverCard.siteTop).
         site = TabHoverCard.site(url: content.url)
         let siteLabel = site.map { site in
@@ -441,7 +444,7 @@ private final class TabHoverCardPanel: HoverCardPanel {
         let h: CGFloat = switch content.app {
         case .song: TabHoverCardMetrics.height
         case .chats(let chats): AppCardMetrics.height(plain: plain, chats: chats.count)
-        case nil: content.parts.isEmpty ? plain : AppCardMetrics.height(plain: plain, chats: content.parts.count)
+        case nil: content.parts.isEmpty ? plain : TabPartsCard.height(parts: content.parts.count, button: !slots.isEmpty)
         }
         setCardSize(NSSize(width: w, height: h))
         if let layer = card.layer {
@@ -459,7 +462,7 @@ private final class TabHoverCardPanel: HoverCardPanel {
         }
         if case .song(let song) = content.app {
             addSong(song, artwork: content.artwork, height: h)
-        } else {
+        } else if content.parts.isEmpty {
             title.frame = NSRect(x: textX, y: h - TabHoverCardMetrics.titleTop - lines, width: textFrameWidth, height: lines)
             card.addSubview(title)
             if let label = siteLabel {
@@ -480,10 +483,14 @@ private final class TabHoverCardPanel: HoverCardPanel {
         if !content.parts.isEmpty {
             app = " parts=" + content.parts.map { "\($0.title):\($0.onScreen ? "on" : "folded")" }.joined(separator: ",")
             for (index, part) in content.parts.enumerated() {
-                let frame = AppCardMetrics.chatFrame(index, of: content.parts.count, width: w)
-                let row = AppCardChatRow(part: part, icon: TabIcons.icon(part.id), frame: frame, tones: tones) { openPart(part.id) }
+                let row = AppCardChatRow(part: part, dark: dark, frame: TabPartsCard.frame(index, height: h), tones: tones) { openPart(part.id) }
                 card.addSubview(row)
                 chatRows.append(row)
+                guard index > 0 else { continue }
+                let rule = NSView(frame: TabPartsCard.ruleFrame(over: index, height: h))
+                rule.wantsLayer = true
+                rule.layer?.backgroundColor = Self.color(tones.ring).cgColor
+                card.addSubview(rule)
             }
         }
         // The buttons in their filled cells. The card never becomes key, so each takes the first click.

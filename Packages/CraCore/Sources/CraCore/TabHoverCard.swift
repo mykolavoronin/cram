@@ -70,6 +70,8 @@ public enum TabHoverCard {
     /// One of the card's buttons, left to right.
     public struct Slot: Equatable, Sendable {
         public enum Kind: String, Sendable { case pin, favorite, split, ask, chat
+            /// A favorite of several things goes back to Recents.
+            case recents
             /// A playing tab's (AppCard.Song).
             case previous, play, next
         }
@@ -113,6 +115,15 @@ public enum TabHoverCard {
             slots.append(Slot(kind: .ask, enabled: true, symbol: "bubble.left", help: L10n.tr("Ask on Page")))
         }
         return slots
+    }
+
+    /// The one wide button under the list of a tab of several things, as Dia's: a pin, which makes the tab a favorite, and on
+    /// the favorite's tile an arrow back, which returns it to Recents. (The arrow was seen on Elena's screenshot of 25 Dec
+    /// 2026 but never pressed: that it is the pin's way back is Cra's reading.) None in a Blank Window.
+    public static func partsButtons(for tab: Tab) -> [Slot] {
+        if tab.blank { return [] }
+        return [tab.favorite ? Slot(kind: .recents, enabled: true, symbol: "arrow.uturn.backward", help: L10n.tr("Move to Recents"))
+                             : Slot(kind: .favorite, enabled: true, symbol: "pin", help: L10n.tr("Add to Favorites"))]
     }
 
     /// The line under the name: the page's site, as Dia 1.60's card shows it ("en.wikipedia.org" under "Arc (web browser)",
@@ -199,6 +210,34 @@ public enum TabHoverCardMetrics {
     /// Over a favorite's tile: this much of the tile's lower corner.
     public static let tileOverlap = CGSize(width: 6, height: 4)
     public static let windowInset: CGFloat = 6
+}
+
+/// The card of a tab of several things (Elena's 2x screenshot of Dia, 25 Dec 2026: 200 x 222 pt for three): each one's icon
+/// and name over a grey line, a hairline between them, and one wide button.
+public enum TabPartsCard {
+    /// From one to the next, and the first one's top.
+    public static let row: CGFloat = 57, top: CGFloat = 4
+    /// The name's and the line's middle below the row's top.
+    public static let nameMidY: CGFloat = 18.5, lineMidY: CGFloat = 39.5
+    /// Under the last one, to the button or the card's edge.
+    public static let gap: CGFloat = 2, end: CGFloat = 4
+    public static let rule: CGFloat = 0.5
+
+    public static func height(parts: Int, button: Bool) -> CGFloat {
+        top + CGFloat(parts) * row + (button ? gap + TabHoverCardMetrics.buttonHeight + TabHoverCardMetrics.buttonInset : end)
+    }
+
+    /// The `index`th one's row from the card's bottom left corner, the first on top; the card is `height` high.
+    public static func frame(_ index: Int, height: CGFloat) -> CGRect {
+        CGRect(x: TabHoverCardMetrics.buttonInset, y: height - top - CGFloat(index + 1) * row,
+               width: TabHoverCardMetrics.width - 2 * TabHoverCardMetrics.buttonInset, height: row)
+    }
+
+    /// The hairline over every row but the first.
+    public static func ruleFrame(over index: Int, height: CGFloat) -> CGRect {
+        CGRect(x: TabHoverCardMetrics.titleInset, y: frame(index, height: height).maxY - rule / 2,
+               width: TabHoverCardMetrics.width - 2 * TabHoverCardMetrics.titleInset, height: rule)
+    }
 }
 
 /// How the card comes and goes, measured on the same recording at 60 fps: 0.6 s after the pointer rests on a row and

@@ -112,23 +112,28 @@ final class ToolbarAddPill: NSView, PointerHovering {
 @MainActor
 final class AddPaneMenuView: NSView, ArcMenuContent {
     struct Item {
+        let pick: AddPaneMenu.Item
         let title: String
         let image: NSImage?
         /// A site's own icon keeps its colors; a glyph takes the menu's ink.
         var isGlyph = true
-        /// A tile's drawing, in `image`'s stead.
-        var part: PartIcon?
     }
+    typealias Section = (heading: String?, items: [Item])
 
-    private let items: [Item], headings: [String]
+    private var items: [Item] = [], headings: [String] = []
     /// The first `tiles` items stand in tiles.
-    private let tiles: Int
-    private let places: AddPaneMenu.Layout
+    private var tiles = 0
+    private var places = AddPaneMenu.Layout(counts: [])
     private let colors: SidebarCreationMenuColors
-    private let onPick: (Int?) -> Void
-    /// The "…" pressed, with its frame here.
-    var onMore: (NSRect) -> Void = { _ in }
-    private let more = NSImageView()
+    private let accent: NSColor
+    private let sections: () -> [Section]
+    private let onPick: (AddPaneMenu.Item?) -> Void
+    /// Customize behind the "…", made as it opens.
+    var customize: () -> AddPaneCustomizeView? = { nil }
+    /// Everything but Customize, so the two can slide.
+    private let page = AddPaneMenuPage()
+    private var customizing: AddPaneCustomizeView?
+    private var more = NSImageView()
     private var icons: [NSView] = []
     /// Behind the picked item.
     private let shade = NSView()
@@ -144,39 +149,52 @@ final class AddPaneMenuView: NSView, ArcMenuContent {
     /// The button's middle: the menu opens from there.
     var arrowX: CGFloat = AddPaneMenu.width
 
-    init(sections: [(heading: String?, items: [Item])], colors: SidebarCreationMenuColors, accent: NSColor, onPick: @escaping (Int?) -> Void) {
-        items = sections.flatMap(\.items)
-        headings = sections.compactMap(\.heading)
-        tiles = sections.first?.items.count ?? 0
-        places = AddPaneMenu.Layout(counts: sections.map(\.items.count))
-        self.colors = colors
-        self.onPick = onPick
-        super.init(frame: NSRect(x: 0, y: 0, width: AddPaneMenu.width, height: places.height))
+    /// `sections`: what there is to add now, asked again as Customize closes.
+    init(sections: @escaping () -> [Section], colors: SidebarCreationMenuColors, accent: NSColor,
+         onPick: @escaping (AddPaneMenu.Item?) -> Void) {
+        (self.sections, self.colors, self.accent, self.onPick) = (sections, colors, accent, onPick)
+        super.init(frame: NSRect(x: 0, y: 0, width: AddPaneMenu.width, height: 0))
         wantsLayer = true
         layer?.backgroundColor = colors.fill.cgColor
         layer?.cornerRadius = Design.Radius.menu
         layer?.cornerCurve = .continuous
+        layer?.masksToBounds = true
         setAccessibilityRole(.menu)
         shade.wantsLayer = true
         shade.layer?.backgroundColor = colors.hover.cgColor
         shade.layer?.cornerRadius = Design.Radius.menuRow
         shade.layer?.cornerCurve = .continuous
+        addSubview(page)
+        fill()
+        setFrameSize(page.frame.size)
+    }
+
+    private func fill() {
+        let shown = sections()
+        items = shown.flatMap(\.items)
+        headings = shown.compactMap(\.heading)
+        tiles = shown.first?.items.count ?? 0
+        places = AddPaneMenu.Layout(counts: shown.map(\.items.count))
+        selected = nil
+        icons = []
+        page.subviews.forEach { $0.removeFromSuperview() }
+        page.setFrameSize(NSSize(width: AddPaneMenu.width, height: places.height))
         shade.isHidden = true
-        addSubview(shade)
-        more.frame = places.more
+        page.addSubview(shade)
+        more = NSImageView(frame: places.more)
         more.image = SidebarSymbols.image("ellipsis", size: Design.TypeSize.body, weight: .semibold)
         more.imageScaling = .scaleNone
         more.contentTintColor = colors.shortcut
         more.toolTip = L10n.tr("Choose What Add Shows")
         more.setAccessibilityElement(true)
-        more.setAccessibilityRole(.menuButton)
+        more.setAccessibilityRole(.button)
         more.setAccessibilityLabel(L10n.tr("Choose What Add Shows"))
-        addSubview(more)
+        page.addSubview(more)
         for y in places.rules {
             let rule = NSView(frame: NSRect(x: 0, y: y, width: AddPaneMenu.width, height: 1))
             rule.wantsLayer = true
             rule.layer?.backgroundColor = colors.separator.cgColor
-            addSubview(rule)
+            page.addSubview(rule)
         }
         for (heading, frame) in zip(headings, places.headings) {
             addLabel(heading, in: frame.insetBy(dx: 10, dy: 0), ink: colors.shortcut, weight: .semibold)
@@ -191,11 +209,11 @@ final class AddPaneMenuView: NSView, ArcMenuContent {
             button.target = self
             button.action = #selector(choose(_:))
             button.tag = index
-            addSubview(button)
-            let icon = picture(item, in: frame, accent: accent)
+            page.addSubview(button)
+            let icon = picture(item, in: frame)
             icon.wantsLayer = true
             icon.setAccessibilityElement(false)
-            addSubview(icon)
+            page.addSubview(icon)
             icons.append(icon)
             if index < tiles {
                 addLabel(item.title, in: NSRect(x: frame.minX + 3, y: frame.maxY - 25, width: frame.width - 6, height: 18),
@@ -207,12 +225,60 @@ final class AddPaneMenuView: NSView, ArcMenuContent {
         }
     }
 
-    private func picture(_ item: Item, in frame: NSRect, accent: NSColor) -> NSView {
-        if let part = item.part {
-            let size = AddPaneMenu.picture
-            return PartIconView(part, frame: NSRect(x: frame.midX - size.width / 2, y: frame.minY + AddPaneMenu.pictureTop,
-                                                    width: size.width, height: size.height), accent: accent)
+    // MARK: Customize
+
+    /// The menu goes out to the left as Customize comes in from the right, and the card takes its height (Dia's, 0.25 s).
+    func openCustomize() {
+        guard customizing == nil, let sheet = customize() else { return }
+        selected = nil
+        sheet.onDone = { [weak self] in self?.closeCustomize() }
+        sheet.onHeight = { [weak self] in self?.resize(to: $0, seconds: AddTileList.settle) {} }
+        customizing = sheet
+        sheet.setFrameOrigin(NSPoint(x: AddPaneMenu.width, y: 0))
+        addSubview(sheet)
+        page.setAccessibilityHidden(true)
+        slide(page: -AddPaneMenu.width, sheet: sheet, to: 0, height: sheet.frame.height) {}
+    }
+
+    func closeCustomize() {
+        guard let sheet = customizing else { return }
+        customizing = nil
+        fill()
+        page.setAccessibilityHidden(false)
+        slide(page: 0, sheet: sheet, to: AddPaneMenu.width, height: places.height) { sheet.removeFromSuperview() }
+    }
+
+    private func slide(page x: CGFloat, sheet: NSView, to sheetX: CGFloat, height: CGFloat, done: @escaping () -> Void) {
+        let moves = !ReduceMotion.isOn
+        resize(to: height, seconds: AddTileList.slide) { [page] in
+            (moves ? page.animator() : page).setFrameOrigin(NSPoint(x: x, y: 0))
+            (moves ? sheet.animator() : sheet).setFrameOrigin(NSPoint(x: sheetX, y: 0))
+        } done: { done() }
+    }
+
+    /// The window's height with its top edge in place; `along` moves with it.
+    private func resize(to height: CGFloat, seconds: Double, along: @escaping () -> Void, done: @escaping () -> Void = {}) {
+        guard let window else { return done() }
+        var frame = window.frame
+        frame.origin.y = frame.maxY - height
+        frame.size.height = height
+        guard !ReduceMotion.isOn else {
+            along()
+            window.setFrame(frame, display: true)
+            return done()
         }
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = seconds
+            context.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+            along()
+            window.animator().setFrame(frame, display: true)
+        } completionHandler: { MainActor.assumeIsolated { done() } }
+    }
+
+    private func picture(_ item: Item, in frame: NSRect) -> NSView {
+        let size = AddPaneMenu.picture
+        let board = NSRect(x: frame.midX - size.width / 2, y: frame.minY + AddPaneMenu.pictureTop, width: size.width, height: size.height)
+        if let drawn = LeaningPicture.make(item.pick, frame: board, accent: accent) { return drawn }
         let icon = NSImageView(frame: NSRect(x: frame.minX + 10, y: frame.midY - 8, width: 16, height: 16))
         icon.image = item.image
         icon.imageScaling = .scaleProportionallyDown
@@ -228,7 +294,7 @@ final class AddPaneMenuView: NSView, ArcMenuContent {
         label.setAccessibilityElement(false)
         let height = label.intrinsicContentSize.height
         label.frame = NSRect(x: frame.minX, y: frame.midY - height / 2, width: frame.width, height: height)
-        addSubview(label)
+        page.addSubview(label)
     }
 
     required init?(coder: NSCoder) { fatalError() }
@@ -236,17 +302,20 @@ final class AddPaneMenuView: NSView, ArcMenuContent {
     override var acceptsFirstResponder: Bool { true }
     override var mouseDownCanMoveWindow: Bool { false }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
-    override func hitTest(_ point: NSPoint) -> NSView? { super.hitTest(point) == nil ? nil : self }
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        let hit = super.hitTest(point)
+        return customizing == nil && hit != nil ? self : hit
+    }
 
     func animate(opening: Bool, delegate: CAAnimationDelegate?) {
         ArcMenuMotion.animate(self, tip: convert(CGPoint(x: arrowX, y: 0), to: nil), opening: opening, delegate: delegate)
     }
 
     private func lean(_ index: Int, _ leans: Bool) {
-        if index < tiles { (icons[index] as? PartIconView)?.lean(leans) }
+        if index < tiles, icons.indices.contains(index) { (icons[index] as? LeaningPicture)?.lean(leans) }
     }
 
-    @objc private func choose(_ sender: NSButton) { onPick(sender.tag) }
+    @objc private func choose(_ sender: NSButton) { onPick(items[sender.tag].pick) }
 
     override func updateTrackingAreas() {
         super.updateTrackingAreas()
@@ -265,6 +334,7 @@ final class AddPaneMenuView: NSView, ArcMenuContent {
     }
 
     override func mouseMoved(with event: NSEvent) {
+        guard customizing == nil else { return }
         selected = index(at: event)
         more.contentTintColor = overMore(event) ? colors.ink : colors.shortcut
     }
@@ -274,18 +344,23 @@ final class AddPaneMenuView: NSView, ArcMenuContent {
         more.contentTintColor = colors.shortcut
     }
     override func mouseDown(with event: NSEvent) {
-        if overMore(event) { return onMore(places.more) }
+        if overMore(event) { return openCustomize() }
         pressed = index(at: event)
     }
     override func mouseUp(with event: NSEvent) {
-        if let pressed, index(at: event) == pressed { onPick(pressed) }
+        if let pressed, customizing == nil, index(at: event) == pressed { onPick(items[pressed].pick) }
         pressed = nil
     }
 
     func handleKey(_ event: NSEvent) -> Bool {
+        if customizing != nil {
+            guard [53, 36, 76].contains(event.keyCode) else { return true }
+            closeCustomize()
+            return true
+        }
         switch event.keyCode {
         case 53: onPick(nil)
-        case 36, 76: if let selected { onPick(selected) }
+        case 36, 76: if let selected { onPick(items[selected].pick) }
         case 123: selected = places.step(from: selected, dx: -1, dy: 0)
         case 124: selected = places.step(from: selected, dx: 1, dy: 0)
         case 125: selected = places.step(from: selected, dx: 0, dy: 1)
@@ -299,9 +374,21 @@ final class AddPaneMenuView: NSView, ArcMenuContent {
     var debugRows: String { items.map(\.title).joined(separator: "|") }
     func debugPick(_ title: String) -> Bool {
         guard let index = items.firstIndex(where: { $0.title == title }) else { return false }
-        onPick(index)
+        onPick(items[index].pick)
         return true
     }
+    /// "customize", "done", "reset", "+key" or "-key"; nil for anything else.
+    func debugCustomize(_ step: String) -> String? {
+        if step == "customize" { openCustomize() }
+        guard let sheet = customizing else { return nil }
+        if step == "done" { closeCustomize(); return debugRows }
+        return sheet.debugStep(step)
+    }
+}
+
+/// The menu's tiles and rows, y down.
+private final class AddPaneMenuPage: NSView {
+    override var isFlipped: Bool { true }
 }
 
 private final class AddPaneMenuCell: NSButtonCell {
@@ -314,63 +401,52 @@ extension MainWindowController {
     func showAddMenu(from anchor: NSView) {
         guard let parent = anchor.window, let current = selectedTabID else { return }
         ArcTooltipController.shared.dismiss()
-        let space = focusedSpace, hidden = store.settings.addMenuHidden
+        let space = focusedSpace
         let tabs = store.tabs(under: space.todayContainerID).compactMap { item in
             item.tab.map { (id: item.id, title: item.displayTitle, url: $0.url) }
         }
-        let sections = AddPaneMenu.sections(tabs: tabs, panes: Set(store.paneTabIDs(for: current)),
-                                            notes: isIncognito ? [] : NoteFiles.all(), incognito: isIncognito, hidden: hidden,
-                                            hasAction: { KeyBindingRegistry.shared.action($0) != nil })
-        let items = sections.flatMap { $0.rows.map(\.item) }
-        let menu = AddPaneMenuView(sections: sections.map { ($0.heading, $0.rows.map(addMenuItem)) },
-                                   colors: backForwardMenuColors(),
-                                   accent: NSColor(hex: space.theme.accentSource(systemDark: SystemAppearance.shared.isDark))) { [weak self] index in
+        let panes = Set(store.paneTabIDs(for: current)), notes = isIncognito ? [] : NoteFiles.all()
+        let menu = AddPaneMenuView(sections: { [weak self] in
+            guard let self else { return [] }
+            return AddPaneMenu.sections(tabs: tabs, panes: panes, notes: notes, incognito: self.isIncognito,
+                                        order: self.store.settings.addMenuOrder, hidden: self.store.settings.addMenuHidden,
+                                        hasAction: { KeyBindingRegistry.shared.action($0) != nil })
+                .map { ($0.heading, $0.rows.map(self.addMenuItem)) }
+        }, colors: backForwardMenuColors(), accent: NSColor(hex: space.theme.accentSource(systemDark: SystemAppearance.shared.isDark))) { [weak self] item in
             guard let self else { return }
             self.backForwardMenu.close()
-            if let index { self.addPane(items[index]) }
+            if let item { self.addPane(item) }
         }
         let button = parent.convertToScreen(anchor.convert(anchor.bounds, to: nil))
         let screen = parent.screen?.visibleFrame ?? button.insetBy(dx: -1000, dy: -1000)
         let frame = AddPaneMenu.frame(button: button, height: menu.frame.height, screen: screen, window: parent.frame)
         menu.arrowX = min(max(0, button.midX - frame.minX), frame.width)
-        menu.onMore = { [weak self, weak menu, weak anchor] place in
-            guard let self, let menu, let anchor else { return }
-            let choices = self.addTileChoices { [weak self, weak anchor] key in
-                guard let self, let anchor else { return }
-                self.store.settings.addMenuHidden = AddPaneMenu.toggled(key, hidden: self.store.settings.addMenuHidden)
-                self.backForwardMenu.close()
-                self.showAddMenu(from: anchor)
-            }
-            choices.popUp(positioning: nil, at: NSPoint(x: place.minX, y: place.maxY), in: menu)
+        menu.customize = { [weak self] in
+            guard let self else { return nil }
+            return AddPaneCustomizeView(
+                list: AddTileList(order: self.store.settings.addMenuOrder, hidden: self.store.settings.addMenuHidden),
+                offers: { AddPaneMenu.row($0)?.item.actionID.map { KeyBindingRegistry.shared.action($0) != nil } ?? true },
+                colors: self.backForwardMenuColors()) { [weak self] order in
+                    self?.store.settings.addMenuOrder = order
+                    if order == nil { self?.store.settings.addMenuHidden = AddPaneMenu.hiddenAtFirst }
+                }
         }
         backForwardMenu.present(menu, frame: frame, from: anchor)
     }
 
-    /// Behind the "…": every tile there can be, ticked when it shows.
-    private func addTileChoices(_ pick: @escaping (String) -> Void) -> NSMenu {
-        let menu = NSMenu(), hidden = store.settings.addMenuHidden
-        for row in AddPaneMenu.allTiles(incognito: isIncognito, hasAction: { KeyBindingRegistry.shared.action($0) != nil }) {
-            guard let key = row.item.tileKey else { continue }
-            let item = BlockMenuItem(title: row.title) { pick(key) }
-            item.state = hidden.contains(key) ? .off : .on
-            menu.addItem(item)
-        }
-        return menu
-    }
-
     private func addMenuItem(_ row: AddPaneMenu.Row) -> AddPaneMenuView.Item {
         func glyph(_ symbol: String, size: CGFloat) -> AddPaneMenuView.Item {
-            .init(title: row.title, image: SidebarSymbols.image(symbol, size: size, weight: .regular))
+            .init(pick: row.item, title: row.title, image: SidebarSymbols.image(symbol, size: size, weight: .regular))
         }
         switch row.item {
-        case .page, .chat, .newNote, .newEasel, .schedule, .autopilot:
-            return .init(title: row.title, image: nil, part: row.item.icon)
-        case .note: return .init(title: row.title, image: SpaceListView.noteGlyph)
+        case .page, .chat, .newNote, .newEasel, .schedule, .autopilot, .site:
+            return .init(pick: row.item, title: row.title, image: nil)
+        case .note: return .init(pick: row.item, title: row.title, image: SpaceListView.noteGlyph)
         case .tab(let id):
             guard let tab = store.item(id)?.tab else { return glyph("globe", size: Design.TypeSize.body) }
-            if let native = SpaceListView.nativeGlyph(tab) { return .init(title: row.title, image: native) }
+            if let native = SpaceListView.nativeGlyph(tab) { return .init(pick: row.item, title: row.title, image: native) }
             guard let icon = app.favicons.image(forKey: tab.iconKey) else { return glyph("globe", size: Design.TypeSize.body) }
-            return .init(title: row.title, image: icon, isGlyph: false)
+            return .init(pick: row.item, title: row.title, image: icon, isGlyph: false)
         }
     }
 
@@ -380,6 +456,7 @@ extension MainWindowController {
         case .page: addSplitPane()
         case .newNote: addPane(url: Note.url(UUID()))
         case .newEasel: addPane { EaselFiles.create().url }
+        case .site(let key): if let page = SiteNewPage.named(key) { addPane(url: page.url) }
         case .note(let id): addPane(url: Note.url(id))
         case .tab(let id): openTabInSplit(id)
         case .chat, .schedule, .autopilot: if let id = item.actionID { sidebarActions.performAction(id) }
@@ -396,12 +473,14 @@ extension MainWindowController {
         refresh()
     }
 
-    /// Scenarios: the Add button pressed ("open"), or the open menu's row with that title picked.
+    /// Scenarios: the Add button pressed ("open"), the open menu's row with that title picked, or a step in its Customize.
     func debugAddMenu(_ step: String) -> String {
         if step == "open" {
             guard shell.debugPressAdd() else { return "no button" }
             return (backForwardMenu.content as? AddPaneMenuView)?.debugRows ?? "no menu"
         }
-        return (backForwardMenu.content as? AddPaneMenuView)?.debugPick(step) == true ? "picked" : "no row"
+        let menu = backForwardMenu.content as? AddPaneMenuView
+        if let said = menu?.debugCustomize(step) { return said }
+        return menu?.debugPick(step) == true ? "picked" : "no row"
     }
 }
