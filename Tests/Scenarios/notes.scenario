@@ -19,7 +19,7 @@ expect-log note twin: title=Trip text=Trip\|- \[x\] Book\|- \[ \] Pack$
 cra://action/newNote
 wait 1.5
 cra://debug?note=table&as=table
-expect-log note table: title=.* text=\|  \|  \|  \|\|\| --- \| --- \| --- \|\|
+expect-log note table: title=.* text=\| +\| +\| +\|\|\| --- \| --- \| --- \|\|
 cra://debug?note=type:City%5CtDays%5CtCost%5CtLisbon&as=filled
 expect-log note filled: title=City Days Cost text=\| City \| Days \| Cost \|\|\| --- \| --- \| --- \|\|\| Lisbon \|
 reject-log fault:

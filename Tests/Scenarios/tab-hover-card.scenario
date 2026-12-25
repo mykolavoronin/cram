@@ -1,7 +1,7 @@
 # promise: #1262
 # Settings ▸ Tabs ▸ "Tab card on hover", after Dia (Cra's own, not in Arc; CraCore TabHoverCard). Off, a
 # resting pointer gives a tab row Arc's ✕ and its name tip, and no card. On, the card comes 0.6 s after the pointer rests
-# on a tab row, the open one too, its top 14 pt above the row's, and the row shows no name tip while its card is up or on its way.
+# on a tab row, the open one too, its top 14 pt above the row's (13 on a screen without Retina's half points), and the row shows no name tip while its card is up or on its way.
 # The card is 200 pt wide, and a longer name takes two lines (Dia, recorded 25 Dec 2026). Moving to another row leaves the
 # old card up for a short rest, as the pointer may be crossing that row on its way to the card, then the new one takes
 # its place. The row keeps Arc's ✕ under the card. A press on the row
@@ -41,13 +41,13 @@ cra://debug?tabHoverCardRow=n=one&label=on-rest
 expect-log tab hover card on-rest: none tip=0$
 wait 0.9
 cra://debug?tabHoverCard=one
-expect-log tab hover card one: 200x108 up=14 site=127\.0\.0\.1 icon=globe buttons=pin:1,favorite:1,split:1,chat:1 help=Pin Tab\|Add to Favorites\|Open in Split View\|Chat$
+expect-log tab hover card one: 200x108 up=1[34] site=127\.0\.0\.1 icon=globe buttons=pin:1,favorite:1,split:1,chat:1 help=Pin Tab\|Add to Favorites\|Open in Split View\|Chat$
 # The next row: the old card is still up through the grace, and the new one waits.
 cra://debug?tabHoverCardRow=n=two&label=early
-expect-log tab hover card early: 200x\d+ up=14 site=127\.0\.0\.1 icon=globe buttons=pin:1,favorite:1,split:1,chat:1 help=Pin Tab\|Add to Favorites\|Open in Split View\|Chat tip=0$
+expect-log tab hover card early: 200x\d+ up=1[34] site=127\.0\.0\.1 icon=globe buttons=pin:1,favorite:1,split:1,chat:1 help=Pin Tab\|Add to Favorites\|Open in Split View\|Chat tip=0$
 wait 0.9
 cra://debug?tabHoverCard=on
-expect-log tab hover card on: 200x\d+ up=14 site=127\.0\.0\.1 icon=globe buttons=pin:1,favorite:1,split:1,chat:1 help=Pin Tab\|Add to Favorites\|Add Split View\|Chat$
+expect-log tab hover card on: 200x\d+ up=1[34] site=127\.0\.0\.1 icon=globe buttons=pin:1,favorite:1,split:1,chat:1 help=Pin Tab\|Add to Favorites\|Add Split View\|Chat$
 cra://debug?rowControls=card&row=n=two&hover=1
 expect-log row controls card: close@\d+$
 # A press on the row, which may start a drag: the card is gone before the release.

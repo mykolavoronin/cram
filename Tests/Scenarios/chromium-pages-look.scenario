@@ -6,16 +6,17 @@ budget rss=900 stalls50=40
 cra://open?url=chrome%3A%2F%2Fsettings%2F
 expect-log loaded settings
 wait 3
+# No % codes in these: a line with a space or a bracket in it is encoded once more on its way, and a code then arrives as text.
 cra://debug?pageEval=card&js=getComputedStyle(document.documentElement).getPropertyValue('--cr-card-border-radius').trim()+' '+document.adoptedStyleSheets.length
 expect-log page eval card: 1[0-9]px [1-9]
-cra://debug?pageEval=parts&js=document.querySelector('settings-ui').shadowRoot.adoptedStyleSheets.some(s%3D%3E[...s.cssRules].some(r%3D%3Er.selectorText%3D%3D%3D'%3Ahost(cr-button)'))
+cra://debug?pageEval=parts&js=document.querySelector('settings-ui').shadowRoot.adoptedStyleSheets.some(s=>[...s.cssRules].some(r=>r.selectorText===':host(cr-button)'))
 expect-log page eval parts: (true|1)$
 
 # Port 9 is one Chromium never connects to: its error page.
 cra://open?url=http://127.0.0.1:9/?n=look
 expect-log failed to load: net error -312
 wait 2
-cra://debug?pageEval=error&js=getComputedStyle(document.querySelector('%23main-content')).textAlign+' '+getComputedStyle(document.querySelector('h1')).fontWeight
+cra://debug?pageEval=error&js=getComputedStyle(document.querySelector('[id=main-content]')).textAlign+' '+getComputedStyle(document.querySelector('h1')).fontWeight
 expect-log page eval error: center 600$
 
 cra://open?url=${PAGE}?n=site

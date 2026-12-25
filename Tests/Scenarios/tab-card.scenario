@@ -10,6 +10,8 @@ cra://open?url=${ORIGIN}/reader-article.html
 wait 2
 cra://debug?tabCard=read&as=alone
 expect-log tab card alone: 1 in it, 1 on screen, chat reads 1, name -, color -, pill no, card closed$
+cra://debug?showAddButton=on
+wait 0.5
 cra://debug?addMenu=open
 cra://debug?addMenu=Note
 wait 1.5
