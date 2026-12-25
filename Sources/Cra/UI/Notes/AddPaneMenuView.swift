@@ -251,7 +251,7 @@ final class AddPaneMenuView: NSView, ArcMenuContent {
         let turned = CGAffineTransform(translationX: -x, y: -y).concatenating(CGAffineTransform(rotationAngle: angle))
             .concatenating(CGAffineTransform(scaleX: scale, y: scale)).concatenating(CGAffineTransform(translationX: x, y: y + up))
         let target = CATransform3DMakeAffineTransform(turned)
-        let move = CASpringAnimation(keyPath: "transform", spring: Design.Motion.lively)
+        let move = CASpringAnimation(keyPath: "transform", spring: Design.Motion.quick)
         move.fromValue = NSValue(caTransform3D: layer.presentation()?.transform ?? layer.transform)
         move.toValue = NSValue(caTransform3D: target)
         CATransaction.begin()

@@ -1204,6 +1204,10 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
             ExtensionSidePanelController.route(request, tab: tab, app: app)
         }
         browsers.nowPlaying = sidebarUI.nowPlaying
+        sidebarUI.askPage = { [weak self] id, script, done in
+            guard let browser = self?.app.runtime(for: id)?.browser else { return done(nil) }
+            BrowserManager.ask(browser, script, then: done)
+        }
         sidebarUI.nowPlaying.perform = { [weak self] id, action in
             guard let self else { return }
             switch action {

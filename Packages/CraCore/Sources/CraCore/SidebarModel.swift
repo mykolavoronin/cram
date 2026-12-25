@@ -794,6 +794,8 @@ public struct AppSettings: Codable, Equatable {
     /// Whether `folderCards` was turned on once for this data folder (Elena, 25 Dec 2026: Dia's nested groups from the
     /// start). `adoptGroupCards` sets it, so a person who turns the cards off again keeps them off.
     public var groupCardsAdopted: Bool = false
+    /// The same mark for `tabHoverCard` (`adoptTabHoverCard`).
+    public var tabHoverCardAdopted: Bool = false
     /// Cra's own, not in Arc (after Dia's Link Rules), on by default: moving a site's tabs to another space offers an Air
     /// Traffic Control route that opens the site's links there from then on (`LinkRuleSuggestion`).
     public var suggestLinkRules: Bool = true
@@ -1639,6 +1641,7 @@ extension AppSettings {
         openPinnedTabsInToday = try c.decodeIfPresent(Bool.self, forKey: .openPinnedTabsInToday) ?? false
         folderCards = try c.decodeIfPresent(Bool.self, forKey: .folderCards) ?? false
         groupCardsAdopted = try c.decodeIfPresent(Bool.self, forKey: .groupCardsAdopted) ?? false
+        tabHoverCardAdopted = try c.decodeIfPresent(Bool.self, forKey: .tabHoverCardAdopted) ?? false
         suggestLinkRules = try c.decodeIfPresent(Bool.self, forKey: .suggestLinkRules) ?? true
         tabColors = try c.decodeIfPresent(Bool.self, forKey: .tabColors) ?? false
         manualTabHeaders = try c.decodeIfPresent(Bool.self, forKey: .manualTabHeaders) ?? false

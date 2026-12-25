@@ -22,6 +22,8 @@ final class TabPillView: NSView, PointerHovering {
     var showsName = true { didSet { if showsName != oldValue { needsLayout = true } } }
     private let label = NSTextField.sidebarLabel(size: Design.TypeSize.tooltip, weight: .medium)
     private let ownIcon = NSImageView()
+    /// The faint dark line just outside the pill's light edge.
+    private let outline = CALayer()
     private var cards: [CALayer] = []
     private var model: Model?
     private var hover = NSColor.clear
@@ -41,7 +43,12 @@ final class TabPillView: NSView, PointerHovering {
         wantsLayer = true
         layer?.cornerCurve = .continuous
         layer?.cornerRadius = TabPill.height / 2
-        layer?.borderWidth = 1
+        layer?.borderWidth = TabPill.edge
+        outline.borderWidth = TabPill.line
+        outline.borderColor = NSColor.black.withAlphaComponent(TabPill.lineAlpha).cgColor
+        outline.cornerCurve = .continuous
+        outline.cornerRadius = TabPill.height / 2 + TabPill.line
+        layer?.addSublayer(outline)
         label.lineBreakMode = .byTruncatingTail
         label.setAccessibilityElement(false)
         ownIcon.imageScaling = .scaleProportionallyDown
@@ -58,7 +65,9 @@ final class TabPillView: NSView, PointerHovering {
         self.hover = hover
         label.textColor = ink
         ownIcon.contentTintColor = ink
-        layer?.borderColor = hover.cgColor
+        // Light words mean a dark bar.
+        let dark = (ink.usingColorSpace(.sRGB)?.brightnessComponent ?? 0) > 0.5
+        layer?.borderColor = NSColor.white.withAlphaComponent(TabPill.edgeAlpha(dark: dark)).cgColor
         if m != model {
             let grew = model != nil && m.icons.count > (model?.icons.count ?? 0)
             model = m
@@ -106,6 +115,10 @@ final class TabPillView: NSView, PointerHovering {
 
     override func layout() {
         super.layout()
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        outline.frame = bounds.insetBy(dx: -TabPill.line, dy: -TabPill.line)
+        CATransaction.commit()
         var x = TabPill.side
         ownIcon.frame = NSRect(x: x, y: (bounds.height - TabPill.icon) / 2, width: TabPill.icon, height: TabPill.icon)
         x += ownWidth
@@ -131,7 +144,7 @@ final class TabPillView: NSView, PointerHovering {
                 let shown = card.presentation() ?? card
                 for (key, from, end) in [("position", NSValue(point: shown.position), NSValue(point: to)),
                                          ("transform", NSValue(caTransform3D: shown.transform), NSValue(caTransform3D: turn))] {
-                    let move = CASpringAnimation(keyPath: key, spring: Design.Motion.lively)
+                    let move = CASpringAnimation(keyPath: key, spring: Design.Motion.quick)
                     move.fromValue = from
                     move.toValue = end
                     card.add(move, forKey: key)

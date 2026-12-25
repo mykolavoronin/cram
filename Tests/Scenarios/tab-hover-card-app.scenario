@@ -1,0 +1,60 @@
+# A favorite's or pinned tab's hover card shows its app (Elena, 25 Dec 2026; CraCore AppCard, not in Arc). One that plays
+# shows the song its media session names, with previous, play or pause and next in the buttons' place; a press leaves the card up
+# and its button follows. Telegram shows the unread chats that aren't muted, and a click on one opens it. Read from the
+# tab's own page while the pointer rests on it: chats.html has the rows of Telegram's two web apps, read as
+# web.telegram.org's here. A tab that is neither pinned nor a favorite keeps the plain card.
+budget rss=1000 stalls50=30
+seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true, "askOnPage": false}
+cra://debug?windowSize=1280x800
+cra://debug?telegramHost=127.0.0.1
+cra://debug?tabHoverCardOn=1
+cra://open?url=${ORIGIN}/chats.html
+expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
+wait 1
+
+# Not pinned: the plain card.
+cra://debug?tabHoverCardRow=chats.html
+wait 1.5
+cra://debug?tabHoverCard=plain
+expect-log tab hover card plain: 200x108 up=-?\d+ site=127\.0\.0\.1 icon=globe buttons=pin:1,favorite:1,split:1 help=[^=]*$
+cra://debug?tabHoverCardRowPress=chats.html&label=gone
+
+# Pinned: the unread chats, without the muted ones and the one that is read.
+cra://action/pinTab
+wait 1
+cra://open?url=${PAGE}?n=other
+wait 2
+cra://debug?tabHoverCardRow=n=other
+cra://debug?tabHoverCardRow=chats.html
+wait 1.5
+cra://debug?tabHoverCard=chats
+expect-log tab hover card chats: 200x155 up=-?\d+ site=127\.0\.0\.1 icon=globe buttons= help= chats=Ada:2,Garden club:1\.2K$
+# A click on the second: the card goes, its tab comes to the front, and the page opens that chat.
+cra://debug?tabHoverCardChat=1
+expect-log tab hover card chat 1: 1$
+wait 1
+cra://debug?tabHoverCard=clicked
+expect-log tab hover card clicked: none$
+cra://debug?cdp=Runtime.evaluate&params={"returnByValue":true,"expression":"document.title"}
+expect-log "value":"Chats opened -104"
+
+# A pinned tab that plays: the song, and pause becomes play under a press, the card still up.
+cra://open?url=${ORIGIN}/now-playing.html
+expect-log GET /now-playing\.html
+wait 1
+cra://action/pinTab
+wait 1
+cra://debug?cdp=Runtime.evaluate&params={"userGesture":true,"awaitPromise":true,"returnByValue":true,"expression":"play()"}
+expect-log "value":"song:playing"
+cra://open?url=${PAGE}?n=third
+wait 3
+cra://debug?tabHoverCardRow=n=third
+cra://debug?tabHoverCardRow=now-playing.html
+wait 1.5
+cra://debug?tabHoverCard=song
+expect-log tab hover card song: 200x108 .* buttons=previous:[01],play:1,next:[01] help=Previous Track\|Pause\|Next Track song=Slow Tides/Harbour Lights$
+cra://debug?tabHoverCardPress=play
+expect-log tab hover card press play: 1$
+wait 1.5
+cra://debug?tabHoverCard=paused
+expect-log tab hover card paused: 200x108 .* help=Previous Track\|Play\|Next Track song=Slow Tides/Harbour Lights$

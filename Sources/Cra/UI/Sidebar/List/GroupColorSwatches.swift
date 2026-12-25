@@ -2,11 +2,11 @@ import AppKit
 
 extension GroupColor {
     /// The tone of a group's name and chevron over a dark or a light space; nil for neutral, which keeps the row's own.
-    func titleColor(dark: Bool) -> NSColor? { tones(dark: dark).title.map { NSColor(displayP3: $0) } }
+    func titleColor(dark: Bool) -> NSColor? { sidebarTones(dark: dark).title.map { NSColor(displayP3: $0) } }
 
     /// The box's fill over a dark or a light space: an open group's card, and the box a closed one gets.
     func boxFill(dark: Bool) -> NSColor {
-        let t = tones(dark: dark)
+        let t = sidebarTones(dark: dark)
         return NSColor(displayP3: t.box, alpha: t.boxAlpha)
     }
 }

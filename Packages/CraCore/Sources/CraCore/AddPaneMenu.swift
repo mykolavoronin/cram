@@ -114,7 +114,7 @@ public enum AddPaneMenu {
     public static let picture = PartIcon.board, pictureTop: CGFloat = 4
     /// From the button's bottom edge to the menu.
     public static let drop: CGFloat = 6
-    /// Under the pointer a tile's picture leans, grows and rises this much, on `Design.Motion.lively`.
+    /// Under the pointer a tile's picture leans, grows and rises this much, on `Design.Motion.quick`.
     public static let lean: Double = 5, growth: Double = 1.12, rise: Double = 2
 
     public struct Layout: Equatable, Sendable {

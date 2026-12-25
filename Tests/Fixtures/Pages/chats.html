@@ -1,0 +1,20 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Chats</title>
+<!-- The chat rows of Telegram's two web apps, by the class names in their source; every name is made up. -->
+<div class="chatlist">
+  <a class="chatlist-chat row-small" data-peer-id="101" href="#101"><div class="dialog-title"><span class="user-title">Ada</span></div>
+    <div class="dialog-subtitle"><span>See you at five</span><div class="dialog-subtitle-badge badge badge-22 dialog-subtitle-badge-unread unread">2</div></div></a>
+  <a class="chatlist-chat is-muted" data-peer-id="-102" href="#-102"><div class="dialog-title"><span class="user-title">Muted group</span></div>
+    <div class="dialog-subtitle"><span>Noise</span><div class="dialog-subtitle-badge badge dialog-subtitle-badge-unread">99</div></div></a>
+  <a class="chatlist-chat" data-peer-id="103" href="#103"><div class="dialog-title"><span class="user-title">Read chat</span></div>
+    <div class="dialog-subtitle"><span>Old</span></div></a>
+</div>
+<div class="ListItem Chat chat-item-clickable group"><a class="ListItem-button" href="/a/#-104"><div class="info"><div class="info-row"><div class="title"><h3 class="fullName">Garden club</h3></div></div>
+  <div class="subtitle"><p>Grace: the roses are in</p><div class="chat-badge-transition"><div class="x1y2">1.2K</div></div></div></div></a></div>
+<div class="ListItem Chat"><a class="ListItem-button" href="/a/#-105"><div class="info"><div class="info-row"><div class="title"><h3>Muted too</h3></div><i class="icon icon-muted"></i></div>
+  <div class="subtitle"><p>Hush</p><div class="chat-badge-transition">4</div></div></div></a></div>
+<script>
+  // Opening a chat puts its address in the title, as the scenario reads it.
+  document.addEventListener('click', e => { const a = e.target.closest('a'); if (a) { e.preventDefault(); document.title = 'Chats opened ' + a.getAttribute('href').replace(/^[^#]*#/, ''); } });
+</script>

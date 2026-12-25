@@ -317,8 +317,8 @@ loads in the tab in front (`LibraryCommandBarPick`, scenario command-bar-pick-cl
 been looked at.
 
 Cra's own, not in Arc (GitHub #971, after Dia, Victor 30 Nov 2026): Settings ▸ Tabs ▸ "Open folders on cards", off by
-default, puts an open folder and its rows on a rounded card in Dia 1.58.1's own colours (white 12 % on dark spaces,
-black 7 % on light ones, a 10 % hairline edge, no shadow, 10 pt corners, measured on a running Dia 30 Nov 2026); a folder
+default, puts an open folder and its rows on a rounded card in Dia 1.58.1's own colours (white 12 % on dark spaces, black 7 % on light
+ones, since 25 Dec 2026 Dia 1.59's 10 % and 5 % with a half-point edge at 15 %, `GroupColor.sidebarTones`, no shadow, 10 pt corners, measured on a running Dia 30 Nov 2026); a folder
 open inside it gets a card of its own that starts where its parent's rows start their fill, a level (20 pt) further in,
 and ends a pad inside it on the right, as Dia's group inside a group does (`SidebarFolderCards`). A Tidy Tabs group sits
 on a card too, its tabs one level in, behind the folder glyph; a click on its header opens or closes it as one on a
@@ -338,7 +338,8 @@ with no color of its own draws the nearest color around it and follows it, and a
 Dia; a second click on a group's own color removes it, which Dia has no way to do. Every swatch, box and name is
 measured on a running Dia 1.59 in a dark and a light appearance and drawn in Display P3, as Dia draws it: a box is the
 color's own tone laid over the space at its own share, about 15 % on a dark space and 12 to 19 % on a light one
-(`GroupColor.look`). Dia's look of a swatch under the pointer is not built. After the 8, Cra's own ring (Victor,
+(`GroupColor.look`). In the sidebar a colored card on a dark space takes two thirds of that share and its name is lightened
+until it reads, so no card outweighs the open tab (`GroupColor.sidebarTones`). Dia's look of a swatch under the pointer is not built. After the 8, Cra's own ring (Victor,
 Discussion #915) closes the menu and opens a picker beside the group: a Back button to the menu, a saturation and
 brightness square over a hue strip, the color's Display P3 hex, which takes one typed, More Colors… for the macOS color
 panel, and under Recent the last 3 custom colors picked, newest first, the group's own first and ringed
@@ -390,6 +391,9 @@ with the count, and Dia 1.60.1 floats the pressed row alone with the count (meas
 Off cards the drag is Arc's: the same stack with its count and its words floats on the row's own drag card, the picked
 rows stay in place, dimmed, no gap opens, and Arc's line shows where they land (`SidebarDragGap.look`, scenario
 sidebar-drag-picked-stack).
+A tab resting on another tab's middle goes into that tab, as in Dia (recorded 25 Dec 2026, 60 fps): the dragged row leaves the
+pointer and shrinks in 0.12 s into a slot at the row's right end, the row takes 60 % of the open tab's fill, and the gap stays
+right under it and says "Drop to Add". Off cards it is Arc's split preview (`SidebarAddSlot`, scenario sidebar-add-slot).
 A link dragged in from a page keeps Arc's line.
 
 On cards a group holds a group, a box in a box, in Today as in Pinned, as Dia's do. A folder let go in Today stays a
@@ -502,21 +506,20 @@ tip is under the middle of the extension's button, the body centred under it and
 bar, and it stays where it opened. It covers Chrome's popups and the window a popup's page opens in on a WebKit page or
 with no page (`ExtensionPopover`, scenario extension-popup-popover). Off, popups are Arc's window.
 
-Cra's own, not in Arc (after Dia, from Toni's screenshot of 30 Nov 2026): Settings ▸ Tabs ▸ "Tab card on hover"
-(`tabHoverCard`), off by default. A pointer resting on a tab row, the open one too, opens a card right of the sidebar,
-centred on the row, with the tab's full name over Dia's four buttons in Cra's words: Pin Tab (Unpin Tab on a pinned
-tab, which moves it to Today as ⌘D does), Add to Favorites for Dia's bookmark, Open in Split View (Add Split View on
-the open tab) and, for Dia's cloud chat, Ask on Page, shown only while it is on and the Mac's model is there. Under the
-name the card shows the page's host in the glyphs' grey, as Dia 1.60 does (a 2x capture of 5 Dec 2026:
-"en.wikipedia.org" under "Arc (web browser)"), under a name of two lines too, and a page with no host gets no line.
-The card is 91 pt tall, as in the 30 Nov screenshot, and one line taller where the site sits under a name of two
-lines. As in Dia 1.61 (measured 11 Dec 2026), the page's 16 pt icon sits left of the name, 14 pt in and centred on
-the name and the site, the row's globe for a page with none, and the name is 13 pt medium. The card is as wide as the
-name and the site with 14 pt on each side and 24 pt for the icon, 168 pt at least and 198 pt at most, where a longer
-name takes two lines and a longer site is cut. The card comes 0.25 s after the pointer rests and goes 0.15 s
-after it leaves the row and the card, the timing of Arc's Previews card, since Dia's isn't measured. A pinned tab with
-a Previews card keeps that card, and the row keeps Arc's close button and shows no name tip while the card is up
-(`TabHoverCard`, scenario tab-hover-card).
+Cra's own, not in Arc (after Dia; the look and the timing are Elena's recording of 25 Dec 2026): Settings ▸ Tabs ▸ "Tab
+card on hover" (`tabHoverCard`), turned on once per data folder (`AppSettings.adoptTabHoverCard`). A pointer resting 0.6 s
+on a tab row, the open one too, opens a card 4 pt beside the sidebar, its top 14 pt above the row's; resting 0.85 s on a
+favorite, one over the tile's lower corner. It shows the page's 16 pt icon and the tab's full name in 13 pt medium, two
+lines at most, the page's host under both, and buttons in filled cells: Pin Tab (Unpin Tab on a pinned tab, which moves
+it to Today as ⌘D does), Add to Favorites (Remove from Favorites on a favorite), Open in Split View (Add Split View on
+the open tab), and Chat, or while there is none Ask on Page, shown only while it is on and the Mac's model is there. The
+card is 200 pt wide and 108 pt tall, a line taller for a name of two. It fades in and grows from 93 % out of its corner in
+0.2 s and fades out in 0.1 s, 0.15 s after the pointer left it and its row; the next tab's takes its place after a short
+rest, without growing. A tab or favorite with a Previews card keeps that card, and there is no name tip while the card is
+up (`TabHoverCard`, scenario tab-hover-card). A
+favorite's or pinned tab's card shows its app where there is something to show: the song a tab plays, with previous, play and
+next, or Telegram's unread chats, up to four and none that is muted, where a click opens the chat. Both are read from the tab's
+own loaded page while the pointer rests on it, and nothing is kept (`AppCard`, scenario tab-hover-card-app).
 
 ## 5. Animations and styling
 
@@ -1103,12 +1106,12 @@ Behaviour and timing only, read from arc.net, Dia's release notes and a recordin
 
 | Dia, arc.net | Cra | Off switch |
 |---|---|---|
-| Groups on colored cards, inside each other | *Deviation:* Open folders on cards is on from the start, once per data folder (`AppSettings.adoptGroupCards`). On cards a folder opens and closes on the shared settle spring, its rows unrolling from its name and folding back under it, and a closed one that takes a tab opens its folder and shuts it, or its icon springs (`GroupMotion`). A dragged one leans 1.5° at 1.02 of its size (`SidebarDragTilt`; level with Reduce Motion) | Settings ▸ Design ▸ Sidebar ▸ Open folders on cards |
+| Groups on colored cards, inside each other | *Deviation:* Open folders on cards is on from the start, once per data folder (`AppSettings.adoptGroupCards`). On cards a folder opens and closes in 0.18 s without a bounce, its rows unrolling from its name and folding back under it, and a closed one that takes a tab opens its folder and shuts it, or its icon springs (`GroupMotion`). | Settings ▸ Design ▸ Sidebar ▸ Open folders on cards |
 | Link Rules suggested as tabs move | Moving a site's tabs to another space offers to always open it there (`LinkRuleSuggestion`), an Air Traffic Control route with Undo. Once per site and space since launch; never where a route matches already | Settings ▸ Tabs ▸ Suggest rules when you move tabs |
 | Eight colors and a knob from a light wash to 11 | *Deviation:* Space Color… under Edit Theme Color… in the space menu, and in the command bar (`SpaceColorDial`), with the theme editor's nine bright colors. The Spaces menu keeps Arc's rows (#471). It sets the theme Edit Theme Color… does | |
 | Notes, in a tab or beside a page | New Note (⌃⇧N, Arc's key before 1.172 dropped its Notes; the command bar, the Add menu): a page of text on dotted paper named by its first line, with headings, lists, checkboxes, quotes, bold, italic, code (`NoteText`) and tables (`NoteTable`: Tab and Return go from cell to cell and add rows; columns from Text Style). One Markdown file each in the data folder's Notes, not synced between Macs. A note's row menu copies it as Markdown or puts it in the Trash. Not in an incognito window. No tables, unlike Dia | |
 | Chat, beside a page or in a tab | *Cram's own, after Dia's:* Open Chat (⌃⇧C, the command bar) puts a chat beside the page, which it reads; a question in the command bar offers Ask, which flies into the chat. It runs on the AI tool installed on the Mac (`MaxCLI`), with the tool's own file and command access off. The + menu picks the pages, model and thinking. One JSON file each in the data folder's `Chats`. Never in incognito, and it never reads an incognito page. Decisions in `Chat`, `ChatReveal`, `ChatMarkdown`. |
-| + Add at the toolbar's end | *Deviation:* in Add Split View's place, in the space's accent color; a plain + in a split pane. Its menu (`AddPaneMenu`) puts a page, note, recent note or open tab beside the page, and a chat, a repeating task or an Autopilot task where those exist; "…" picks the tiles, the easel off at first. Tile and shade are after a recording of Dia (25 Dec 2026); a tile's picture leans on the shared lively spring; the menu opens with Arc's menu motion | Settings ▸ Design ▸ Show the Add button |
+| + Add at the toolbar's end | *Deviation:* in Add Split View's place, in the space's accent color; a plain + in a split pane. Its menu (`AddPaneMenu`) puts a page, note, recent note or open tab beside the page, and a chat, a repeating task or an Autopilot task where those exist; "…" picks the tiles, the easel off at first. Tile and shade are after a recording of Dia (25 Dec 2026); a tile's picture leans on the shared quick spring; the menu opens with Arc's menu motion | Settings ▸ Design ▸ Show the Add button |
 | Naming a split | *Deviation:* a double-click on a split's row renames it, as on a tab's, and a split without a name is offered what is in it, "Trip + Flights" (`SplitName`), where Arc offers "2 Tabs" | always |
 | A split's pane as a picture beside Add | *Deviation:* a pane's − shrinks it to a 56 × 22 pt picture of itself before Add, its icon on the corner, and the other panes take its room (`MinimizedPanes`). A click on the picture, or on the pane in the sidebar, brings it back in its place and at its size. The picture flies there and back on the shared settle spring; with Reduce Motion on it doesn't. The bar stays while there is a picture, also with the toolbar off | With the Add button |
 | A tab that holds several things | *Deviation:* a split is one tab with a list of what is in it (`TabContents`), folded panes included, up to 12 with the split's own limit on screen. The first pane's bar has a pill (`TabPill`) with the tab's name, if it has one, and its things' icons, which fan out under the pointer. Its card (`TabCard`, on Dia's measures of 25 Dec 2026) names the tab, gives it one of the eight group colors and an icon, shows what is in it, takes a thing out, and adds open tabs and notes folded. A tab with a folded pane shows as one row: the stacked icons and one name | With the Add button |

@@ -49,9 +49,10 @@ class HoverCardPanel: NSPanel {
 
     /// Keep the card just above its parent. Ordering it to the front also raised the browser
     /// over the app in use when a meeting reminder appeared (#758).
-    func open() {
+    /// `grows` false: it takes another card's place, there at once.
+    func open(grows: Bool = true) {
         if let parent { order(.above, relativeTo: parent.windowNumber) } else { orderFront(nil) }
-        guard let layer = card.layer else { return }
+        guard grows, let layer = card.layer else { return }
         setAnchor(layer)
         let fade = CABasicAnimation(keyPath: "opacity")
         fade.fromValue = 0

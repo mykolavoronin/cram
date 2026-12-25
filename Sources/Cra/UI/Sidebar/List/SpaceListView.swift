@@ -208,7 +208,11 @@ final class SpaceListView: NSView, NSDraggingSource {
         var session: NSDraggingSession?
         var item: NSDraggingItem?
         weak var over: SpaceListView?
+        /// The dragged tab shows in a row's slot (SidebarAddSlot), so the pointer carries nothing.
+        var inSlot = false
     }
+    /// Where the floating row was as it went into the slot, in the document; nil for a scenario's kept drag.
+    private var slotFrom: CGRect?
     private let jumpPill = SidebarJumpPill()
     /// The jump button's click is scrolling the open tab in (#1747).
     private var jumpScrolling = false
@@ -708,6 +712,8 @@ final class SpaceListView: NSView, NSDraggingSource {
         var items: Int
         /// Where the lifted rows were, where 5 or more fold (SidebarDragGap.ownPlace).
         var own: SidebarDragGap.Place?
+        /// The drop goes into the tab over the gap, which says so (SidebarAddSlot).
+        var adds = false
     }
 
     /// The last build's model maker, for rows that get a view after it (scrolling, `materialize`).
@@ -783,10 +789,13 @@ final class SpaceListView: NSView, NSDraggingSource {
             switch drop.target {
             case .into(let t)? where t == id:
                 let folder = store.item(id)?.isFolder == true
-                guard !(folder && gapping) else { break }
+                guard !gapping else {
+                    d.addSlot = !folder
+                    break
+                }
                 d.badge = folder ? .init(symbol: "folder", label: L10n.tr("Move to Folder")) : .init(symbol: "rectangle.split.3x1", label: L10n.tr("Add to Split"))
             case .split(let t, let leading)? where t == id:
-                d.splitLeading = leading
+                if gapping { d.addSlot = true } else { d.splitLeading = leading }
             // A link on a tab's middle, or a file, has no place in the list.
             case nil: d.springLit = springLit == id
             default: break
@@ -1037,17 +1046,21 @@ final class SpaceListView: NSView, NSDraggingSource {
         let dragged = ui.group(for: drop.draggedID, in: store)
         let lifted = SidebarDragGap.lifted(Set(dragged), rows: list)
         var place: SidebarDragGap.Place?
+        var adds = false
         switch drop.target {
         case .insert(let parent, let index)?:
             place = SidebarDragGap.place(insertAt: index, children: store.item(parent)?.children ?? [], parent: parent, rows: list,
                                          start: starts[parent])
         case .into(let id)? where store.item(id)?.isFolder == true:
             place = SidebarDragGap.place(into: id, open: store.isExpanded(id, window: ui.windowID), rows: list)
-        default:
+        case .into(let id)?, .split(let id, _)?:
+            place = SidebarDragGap.place(under: id, rows: list)
+            adds = place != nil
+        case nil:
             break
         }
         let own = SidebarDragGap.ownPlace(lifted: lifted, rows: list)
-        return (place ?? own).map { GapPlan(lifted: lifted, place: $0, items: dragged.count, own: own) }
+        return (place ?? own).map { GapPlan(lifted: lifted, place: $0, items: dragged.count, own: own, adds: adds) }
     }
 
     /// An easel's glyph, where its row would show a favicon (Arc's EaselCellView): one image for the easel's row and a
@@ -1503,6 +1516,7 @@ final class SpaceListView: NSView, NSDraggingSource {
                 guard let i else {
                     var r = Row(key: .gap, kind: .gap, depth: place.depth)
                     r.height = height
+                    if gap.adds { r.decor.addHint = CGFloat(place.depth) * CraMetrics.indent }
                     drawn.append(r)
                     continue
                 }
@@ -1659,13 +1673,13 @@ final class SpaceListView: NSView, NSDraggingSource {
     }
 
     /// Dia 1.58.1's own colours for an open tab group (BoostBrowser_TabUI's asset catalog, measured on a running Dia
-    /// on 30 Nov 2026): TabGroupNeutralBackgroundEmphasized, white 12 % over a dark space and black 7 % over a light
-    /// one, edged with TabGroupSidebarStroke, white or black 10 %, 1 pt. No shadow: Dia's card lies flat. A group's
+    /// on 30 Nov 2026): TabGroupNeutralBackgroundEmphasized, white 10 % over a dark space and black 5 % over a light
+    /// one (GroupColor.sidebarTones). The edge is Elena's Dia screenshots' (25 Dec 2026): half a point, black 15 % (white on a dark space). No shadow: Dia's card lies flat. A group's
     /// color fills it with its own tone instead. The fill is the color's box (GroupColor), neutral's too.
     static func paintCard(_ layer: CALayer, dark: Bool, color: GroupColor) {
         layer.backgroundColor = color.boxFill(dark: dark).cgColor
-        layer.borderColor = (dark ? NSColor.white : NSColor.black).withAlphaComponent(0.1).cgColor
-        layer.borderWidth = 1
+        layer.borderColor = (dark ? NSColor.white : NSColor.black).withAlphaComponent(GroupCardEdge.alpha).cgColor
+        layer.borderWidth = GroupCardEdge.width
         layer.shadowOpacity = 0
     }
 
@@ -2467,9 +2481,10 @@ final class SpaceListView: NSView, NSDraggingSource {
             return " float=l" + String(format: "%g r%g h%g", Double(f.frame.minX), Double(l.rowsWidth - f.frame.maxX), Double(f.frame.height))
                 + fill
         } ?? ""
+        let adds = l.rows.first { $0.decor.addSlot }.map { " adds=\(title($0))" } ?? ""
         let room = gap.key == .gap ? "gap \(Int(gap.frame.height + CraMetrics.rowSpacing))" : "pin box"
         return "\(room) d\(gap.depth) after \(above) before \(below) "
-            + "moved=\(moved.isEmpty ? "none" : moved.joined(separator: ","))\(box)\(float) line=\(line)"
+            + "moved=\(moved.isEmpty ? "none" : moved.joined(separator: ","))\(box)\(float)\(adds) line=\(line)"
     }
 
     /// cra://debug?dragGap=: the fill the floating row's image shows at `level`, read from the image as drawn, 2 pt
@@ -2977,7 +2992,8 @@ final class SpaceListView: NSView, NSDraggingSource {
             open: store.isSelected(m.id, window: ui.windowID),
             canSplit: store.selectedTabID(window: ui.windowID) != nil && space == store.focusedSpaceID(window: ui.windowID),
             blank: store.isBlank(space: space), askOnPage: ask,
-            appleIntelligence: ask && TidyTabsService.shared.modelAvailable && AskOnPageLocalModel.isAvailable)
+            appleIntelligence: ask && TidyTabsService.shared.modelAvailable && AskOnPageLocalModel.isAvailable,
+            chat: KeyBindingRegistry.shared.action("openChat") != nil)
     }
 
     // MARK: Clicks
@@ -3080,8 +3096,7 @@ final class SpaceListView: NSView, NSDraggingSource {
         let item = NSDraggingItem(pasteboardWriter: pb)
         // The row follows the pointer at its own size, as in Arc (#942).
         if let floating {
-            let shown = Self.leaning(floating.image, floating.frame, folder: store.item(id)?.isFolder == true)
-            item.setDraggingFrame(shown.frame, unscaled: shown.image)
+            item.setDraggingFrame(floating.frame, unscaled: floating.image)
         } else if let stacked {
             item.setDraggingFrame(stacked.frame, unscaled: stacked.image)
         } else {
@@ -3126,21 +3141,6 @@ final class SpaceListView: NSView, NSDraggingSource {
             self?.edgePager.stop()
             done()
         }
-    }
-
-    /// The floating row and its frame as they follow the pointer: a folder or group leans (SidebarDragTilt).
-    private static func leaning(_ image: NSImage, _ frame: NSRect, folder: Bool) -> (image: NSImage, frame: NSRect) {
-        guard SidebarDragTilt.leans(folder: folder, cards: true, reduceMotion: ReduceMotion.isOn) else { return (image, frame) }
-        let box = SidebarDragTilt.frame(frame), size = frame.size
-        let leaning = NSImage(size: box.size, flipped: false) { r in
-            guard let ctx = NSGraphicsContext.current?.cgContext else { return false }
-            ctx.translateBy(x: r.midX, y: r.midY)
-            ctx.rotate(by: SidebarDragTilt.degrees * .pi / 180)
-            ctx.scaleBy(x: SidebarDragTilt.scale, y: SidebarDragTilt.scale)
-            image.draw(in: NSRect(x: -size.width / 2, y: -size.height / 2, width: size.width, height: size.height))
-            return true
-        }
-        return (leaning, box)
     }
 
     /// The row as it looks at rest, on a rounded card.
@@ -3418,9 +3418,54 @@ final class SpaceListView: NSView, NSDraggingSource {
         }
         guard let session = drag.session else { return }
         let pointer = document.convert(window.convertPoint(fromScreen: session.draggingLocation), from: nil)
+        let slotted = rows.contains { $0.decor.addSlot }
+        if slotted != drag.inSlot { Self.floating?.inSlot = slotted }
+        if slotted {
+            guard !drag.inSlot else { return }
+            let height = SidebarDragGap.floatingHeight(row: drag.row.rowHeight)
+            let level = drag.row.level.isNull ? drag.row.began : drag.row.level
+            slotFrom = CGRect(x: level.minX, y: pointer.y - SidebarDragGap.lift - height / 2, width: level.width, height: height)
+            session.enumerateDraggingItems(options: [], for: document, classes: [NSPasteboardItem.self], searchOptions: [:]) { item, _, _ in
+                item.setDraggingFrame(item.draggingFrame, unscaled: NSImage(size: item.draggingFrame.size, flipped: false) { _ in true })
+            }
+            Self.floating?.row.level = .null
+            return
+        }
+        // Off the slot with no gap in this list (out over the page): the row floats again as it began.
+        if drag.inSlot, dropRoom == nil, let image = floatingRowImage(drag.row, width: drag.row.began.width, depth: 0) {
+            let height = SidebarDragGap.floatingHeight(row: drag.row.rowHeight)
+            let row = CGRect(x: drag.row.began.minX, y: pointer.y - SidebarDragGap.lift - height / 2, width: drag.row.began.width, height: height)
+            session.enumerateDraggingItems(options: [], for: document, classes: [NSPasteboardItem.self], searchOptions: [:]) { item, _, _ in
+                item.setDraggingFrame(Self.floatingFrame(drag.row, row: row), unscaled: image)
+            }
+            Self.floating?.row.level = drag.row.began
+            return
+        }
         session.enumerateDraggingItems(options: [], for: document, classes: [NSPasteboardItem.self], searchOptions: [:]) { item, _, _ in
             if let moved = self.refloat(item, drag.row, pointerY: pointer.y) { Self.floating?.row = moved }
         }
+    }
+
+    /// What a row a drag rests on shows (SidebarAddSlot): its own icon and name, and the dragged tab going into its slot.
+    func addSlotView(for row: SidebarRowView) -> AddSlotView? {
+        guard case .item(let id) = row.key, let target = store.item(id), let dragged = ui.listDrop?.draggedID, let item = store.item(dragged)
+        else { return nil }
+        func shown(_ item: SidebarItem) -> AddSlotView.Shown {
+            if item.isSplit {
+                let panes = store.children(of: item.id).filter(\.isTab)
+                return .init(icon: panes.first.flatMap { TabIcons.stack(TabContents.stacked(store.tabContents(of: $0.id))) },
+                             title: item.title ?? SplitName.offered(panes.map { Self.shownTitle($0) }) ?? "")
+            }
+            if let glyph = item.tab.flatMap(Self.nativeGlyph) { return .init(icon: glyph, title: Self.shownTitle(item)) }
+            let key = item.tab?.iconKey
+            return .init(icon: favicons.image(forKey: key), flip: favicons.glyphIsDark(forKey: key) == palette.isDark, title: Self.shownTitle(item))
+        }
+        var small = shown(item)
+        let picks = ui.group(for: dragged, in: store).compactMap { store.item($0) }
+        if let words = SidebarDragGap.stackTitle(picks.map { Self.shownTitle($0) }) { small.title = words }
+        let from = slotFrom.map { row.convert($0, from: document).offsetBy(dx: -row.fillRect.minX, dy: -row.fillRect.minY) }
+        slotFrom = nil
+        return AddSlotView(target: shown(target), dragged: small, from: from, colors: colors)
     }
 
     /// The drag's pointer is over this list: from now on its gap's level is the one the floating row takes, at once and
@@ -3440,9 +3485,7 @@ final class SpaceListView: NSView, NSDraggingSource {
         guard let level = floatingLevel(pointerY: pointerY),
               abs(level.frame.minX - f.level.minX) >= 0.5 || abs(level.frame.width - f.level.width) >= 0.5,
               let image = floatingRowImage(f, width: level.frame.width, depth: level.depth) else { return nil }
-        // A scenario's kept drag, which has an item of its own, stays level, so its frame reads as the row's.
-        let shown = Self.leaning(image, Self.floatingFrame(f, row: level.frame), folder: f.header && Self.floating?.item == nil)
-        item.setDraggingFrame(shown.frame, unscaled: shown.image)
+        item.setDraggingFrame(Self.floatingFrame(f, row: level.frame), unscaled: image)
         var moved = f
         moved.level = level.frame
         return moved
@@ -3794,7 +3837,7 @@ final class SpaceListView: NSView, NSDraggingSource {
                 // the split holds reorder instead (SplitDropPicks).
                 holding = rid
                 var hold = splitHold
-                target = hold.over(rid, at: now) ? .split(with: rid, leading: p.x < r.frame.midX) : (f < 0.5 ? before : after)
+                target = hold.over(rid, at: now) ? .split(with: rid, leading: !folderCards && p.x < r.frame.midX) : (f < 0.5 ? before : after)
             } else if middle && isTab && item.isSplit {
                 // A full split takes no more (#498): Arc's four, or eight with more panes on. Picked tabs go in
                 // together or not at all (SplitDropPicks).
@@ -3917,7 +3960,7 @@ enum SidebarListMetrics {
 
     /// Arc 1.177 opens folders in 0.2 s with ease-out and closes them with Core Animation's default 0.25 s curve.
     /// The list, glyph and card share the chosen motion. A drag gap uses Dia's slide.
-    /// On cards a group opens and closes on the shared settle spring (GroupMotion).
+    /// On cards a group opens and closes in 0.18 s, without a bounce (GroupMotion).
     static func motion(slide: Bool, folderExpanded: Bool?, cards: Bool) -> SidebarRowMotion {
         if slide { return SidebarRowMotion(duration: gapSlide, timing: gapTiming) }
         if folderExpanded != nil, cards { return .group }
@@ -3930,7 +3973,39 @@ enum SidebarListMetrics {
 
 /// Dia's gap in the list while a drag is over it on cards (SidebarDragGap): an empty row the pointer passes through.
 final class DragGapRowView: SidebarRowView {
+    private var hint: NSTextField?
+
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+    /// Under a row that takes the drag it says so (SidebarAddSlot).
+    override func applyDecor(_ d: DropDecor, animated: Bool) {
+        let was = decor.addHint != nil
+        super.applyDecor(d, animated: animated)
+        guard (d.addHint != nil) != was else { return needsLayout = true }
+        let fades = animated && !ReduceMotion.isOn
+        if d.addHint != nil {
+            let label = Self.hint(colors: colors)
+            hint = label
+            addSubview(label)
+            needsLayout = true
+            guard fades else { return }
+            label.alphaValue = 0
+            NSAnimationContext.runAnimationGroup { ctx in
+                ctx.duration = SidebarAddSlot.fade
+                label.animator().alphaValue = 1
+            }
+        } else {
+            hint?.removeFromSuperview()
+            hint = nil
+        }
+    }
+
+    override func layout() {
+        super.layout()
+        guard let hint else { return }
+        let inset = decor.addHint ?? 0, height = hint.intrinsicContentSize.height
+        hint.frame = NSRect(x: inset, y: (bounds.height - height) / 2, width: max(0, bounds.width - inset), height: height)
+    }
 }
 
 /// The scroll view of every list in the sidebar: a space's tabs and the Library's pages. Space

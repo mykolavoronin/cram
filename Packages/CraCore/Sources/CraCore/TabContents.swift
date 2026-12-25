@@ -128,6 +128,11 @@ extension SplitData {
     }
 }
 
+/// The line round an open group's card in the sidebar.
+public enum GroupCardEdge {
+    public static let width: CGFloat = 0.5, alpha: CGFloat = 0.15
+}
+
 /// The tab's pill in the toolbar: its name and its things' icons stacked as small cards, which fan out under the pointer.
 public enum TabPill {
     public static let icons = 3
@@ -139,6 +144,10 @@ public enum TabPill {
     /// The cards lean in turn, in degrees.
     public static let lean: [Double] = [-5, 4, -3]
     public static let nameWidth: CGFloat = 130
+    /// No shadow: a light edge inside and a faint dark line outside (Elena's Dia screenshots, 25 Dec 2026). A dark bar's
+    /// light edge is fainter.
+    public static let edge: CGFloat = 1, line: CGFloat = 0.5, lineAlpha: CGFloat = 0.1
+    public static func edgeAlpha(dark: Bool) -> CGFloat { dark ? 0.14 : 0.8 }
     /// A bar narrower than this shows the icons alone.
     public static let roomForName: CGFloat = 520
 
