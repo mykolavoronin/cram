@@ -1,8 +1,8 @@
 # promise: #1025
 # ⌘T and "whats new", "what's new", "changelog" or "release notes" offers Release Notes, as Arc's command bar did
 # (Arc 1.174.3's MainMenu.nib: the row "Release Notes", action resourcesReleaseNotes, icon clock, keywords
-# "Changelog;Whats new;What's new;arc updates"). Return opens Cra's release notes in a new tab, as Help ▸ Release
-# Notes does.
+# "Changelog;Whats new;What's new;arc updates"). Return opens Cram's version history in a window of its own, as
+# Help ▸ Release Notes does (Elena, 25 Dec 2026; a web page in a new tab before).
 budget rss=900 stalls50=40
 seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true}
 cra://open?url=${PAGE}?n=start
@@ -39,5 +39,5 @@ cra://debug?commandBarRows=changelog
 expect-log Cra command bar rows changelog: open=1 mode=newTab selected=0 other:Release Notes
 cra://debug?key=%0D,36,0
 wait 1.5
-cra://debug?split=opened
-expect-log split opened: panes=none selected=https://github\.com/mykolavoronin/cram/releases
+cra://debug?whatsNew=opened
+expect-log what's new opened: visible=1 open=[0-9.]+ earlier=\S+ features=[1-9]

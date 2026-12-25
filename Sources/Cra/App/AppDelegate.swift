@@ -3506,6 +3506,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             dialog.close()
             return
         }
+        // The version history in front closes on ⌘W, not the tab in the window behind it.
+        if let whatsNew = WhatsNewWindow.shared.window, NSApp.keyWindow === whatsNew, ["closeTab", "closeWindow"].contains(id) {
+            whatsNew.close()
+            return
+        }
         store.recordCommandUse(id)
         // A shortcut that moves the window to another tab closes the command bar over it, as Arc's does when the
         // focus moves (#1428): ⌘Y, ⌘1, ⌃Tab. One that works in the bar keeps it, and so does a space switch, which
@@ -3722,11 +3727,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
                 self?.settingsController?.show(SettingsPlace(.shortcuts))
             }
         case "revealData": NSWorkspace.shared.activateFileViewerSelecting([AppPaths.supportDir])
-        // Arc's Release Notes (#1025): Cra's, in a new tab, from the Help menu or the ⌘T bar.
-        case "releaseNotes":
-            useNormalWindow()
-            store.createTab(url: OwnSite.releaseNotes(from: .helpMenu), select: true)
-            main.showWindow(nil)
+        // Arc's Release Notes (#1025): Cram's version history in a window of its own, from the Help menu or the ⌘T bar.
+        case "releaseNotes": SoftwareUpdater.shared.openReleaseNotes()
         case "copyAppInfo":
             copy(appInfo())
             main.showToast(L10n.tr("Copied Cra Info!"))  // Arc's `basicInfoCopied` toast, "Copied Arc Info!"

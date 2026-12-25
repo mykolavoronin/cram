@@ -1,0 +1,27 @@
+# The version history (CHANGELOG.md) in a window of its own, Cram's own: Help ▸ Release Notes opens it any time, and it
+# opens by itself once after an update that brought a feature, never on an ordinary or a first launch.
+budget rss=600 stalls50=10
+seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true}
+cra://open?url=${PAGE}?n=start
+wait 2
+cra://debug?whatsNew=start
+expect-log what's new start: visible=0$
+cra://action/releaseNotes
+wait 1
+cra://debug?whatsNew=menu
+expect-log what's new menu: visible=1 open=[0-9.]+ earlier=\S+ features=[1-9][0-9]* lists=\S+$
+cra://debug?whatsNew=closed&press=close
+expect-log what's new closed: visible=0$
+
+# Launches: an ordinary one, a first one, and the one after an update to 1.0.0, whose entry has features.
+cra://debug?whatsNewLaunch=1.0.0&seen=1.0.0&updated=0
+expect-log what's new launch 1\.0\.0 from 1\.0\.0: stays closed$
+cra://debug?whatsNewLaunch=1.0.0&updated=0
+expect-log what's new launch 1\.0\.0 from none: stays closed$
+cra://debug?whatsNew=stillclosed
+expect-log what's new stillclosed: visible=0$
+cra://debug?whatsNewLaunch=1.0.0&seen=0.9.0
+expect-log what's new launch 1\.0\.0 from 0\.9\.0: opens$
+wait 1
+cra://debug?whatsNew=updated
+expect-log what's new updated: visible=1 open=1\.0\.0 earlier=\S+ features=[1-9]

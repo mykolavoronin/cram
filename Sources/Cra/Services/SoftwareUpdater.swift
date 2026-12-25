@@ -27,6 +27,10 @@ final class SoftwareUpdater: NSObject {
         didSet { if updatedTo != nil, oldValue == nil { updatedRows = UpdatedCardRow.rows(app?.store.settings ?? AppSettings()) } }
     }
 
+    /// The version that ran here before this launch, nil when none kept it.
+    @ObservationIgnored private var seenVersion: String?
+    @ObservationIgnored private var whatsNewWaits: NSObjectProtocol?
+
     /// The "Cra updated!" card's rows (UpdatedCardRow.rows).
     private(set) var updatedRows: [UpdatedCardRow] = UpdatedCardRow.allCases
 
@@ -181,6 +185,7 @@ extension SoftwareUpdater {
         static let pendingBuild = "updateSummaryPendingBuild"
         static let autoRelaunch = "automaticUpdateWillRelaunchApp"
         static let channel = "updateChannel"
+        static let seenVersion = "releaseNotesSeenVersion"
     }
 
     /// Arc's feed override: a feed URL for testing (e.g. a local appcast).
@@ -234,6 +239,7 @@ extension SoftwareUpdater {
         // never replace themselves with a release.
         guard !ProcessInfo.processInfo.arguments.contains("--disable-software-updater"),
               feedOverride != nil || Bundle.main.object(forInfoDictionaryKey: "SUFeedURL") != nil else { return }
+        noteVersion(app: app)
         let u = SPUUpdater(hostBundle: .main, applicationBundle: .main, userDriver: self, delegate: self)
         do {
             try u.start()
@@ -424,10 +430,52 @@ extension SoftwareUpdater {
         openCardRow(.star)
     }
 
-    /// The updated banner's "What's new" row. The card stays so Sponsor Cra is still there
-    /// after reading; only its ✕ (or the next launch) puts it away.
+    /// The version history (WhatsNewWindow): Help ▸ Release Notes, the new tab page's line and the updated banner's "What's
+    /// new" row. The card stays so Sponsor Cra is still there after reading; only its ✕ (or the next launch) puts it away.
+    /// Without an entry to show, the web page.
     func openReleaseNotes() {
+        if !WhatsNewWindow.shared.show(seen: seenVersion, openWeb: { [weak self] in self?.openReleasePage() }) { openReleasePage() }
+    }
+
+    /// The same notes on GitHub, and the offered version's, which this build's own history doesn't have yet.
+    func openReleasePage() {
         openCardRow(.whatsNew)
+    }
+
+    /// This build's version, "1.0.0".
+    nonisolated static let appVersion = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
+
+    /// Keeps which version runs here, and opens the version history once when this one brought a feature.
+    private func noteVersion(app: AppDelegate) {
+        let d = UserDefaults.standard
+        seenVersion = d.string(forKey: Keys.seenVersion)
+        d.set(Self.appVersion, forKey: Keys.seenVersion)
+        guard WhatsNewWindow.history.opensByItself(seen: seenVersion, current: Self.appVersion, updated: updatedTo != nil,
+                                                   onboarding: app.isOnboarding) else { return }
+        showWhatsNewWhenHere()
+    }
+
+    /// Opens it once Cra is in front: an update that installed itself while the person was away waits for them. The new
+    /// tab page's line then has nothing left to say.
+    private func showWhatsNewWhenHere() {
+        guard NSApp.isActive else {
+            whatsNewWaits = NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.showWhatsNewWhenHere() }
+            }
+            return
+        }
+        if let waits = whatsNewWaits { NotificationCenter.default.removeObserver(waits) }
+        whatsNewWaits = nil
+        app?.store.settings.homePage.whatsNewDismissed = Self.appVersion
+        openReleaseNotes()
+        CraLog.note("what's new: opened by itself")
+    }
+
+    /// cra://debug?whatsNewLaunch=<version>&seen=<version>: a launch of that version after an update from `seen`.
+    func debugWhatsNewLaunch(_ current: String, seen: String?, updated: Bool) {
+        let opens = WhatsNewWindow.history.opensByItself(seen: seen, current: current, updated: updated, onboarding: false)
+        CraLog.note("what's new launch \(current) from \(seen ?? "none"): \(opens ? "opens" : "stays closed")")
+        if opens { WhatsNewWindow.shared.show(seen: seen, current: current, openWeb: { [weak self] in self?.openReleasePage() }) }
     }
 
     /// A card row's page in a new tab, through Air Traffic Control (#1334): a route to a space opens it there and

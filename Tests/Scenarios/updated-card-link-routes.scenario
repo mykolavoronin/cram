@@ -1,6 +1,6 @@
 # promise: #1334
 # The "Cra updated!" card's links go through Air Traffic Control (cysazi on GitHub #1334): a route that matches
-# What's new's address opens it in the route's space and the window goes there, as for a URL typed in ⌘T (#421);
+# the release notes' address opens it in the route's space and the window goes there, as for a URL typed in ⌘T (#421);
 # Sponsor Cra goes by crabrowser.app/go/sponsor to GitHub, and a route on GitHub's address moves the new tab
 # there once the redirect lands, as for a link from another app (#868). 0.1.67 opened both in the space in use.
 budget rss=600 stalls50=10
@@ -13,8 +13,14 @@ expect-log Cra browser windows start: kind=normal space=Home .*open=\S*n=home
 cra://debug?banner=0.1.98
 wait 1
 
-# What's new: its route sends it to Work, and the window follows.
+# What's new opens the version history in its own window (Elena, 25 Dec 2026). Its See on GitHub goes to the release
+# notes' page: its route sends that to Work, and the window follows.
 cra://debug?updatedCard=x&press=whatsNew
+wait 1
+cra://debug?whatsNew=card
+expect-log what's new card: visible=1 open=\S+
+cra://debug?whatsNew=github&press=github
+expect-log what's new github: visible=0$
 wait 2
 cra://debug?browserWindows=whatsnew
 expect-log Cra browser windows whatsnew: kind=normal space=Work .*open=https://github\.com/mykolavoronin/cram/releases\S*

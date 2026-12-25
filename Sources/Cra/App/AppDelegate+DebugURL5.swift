@@ -502,6 +502,18 @@ extension AppDelegate {
             return true
         }
         if let v = dict["banner"] { SoftwareUpdater.shared.debugUpdated(v == "none" ? nil : v); return true }
+        // whatsNew=<label>: what the version history window shows ("what's new <label>: visible=1 open=1.0.0 …");
+        // press=github|close presses that button. whatsNewLaunch=<version>&seen=<version>: a launch of that version after an
+        // update, or without one with &updated=0.
+        if let label = dict["whatsNew"] {
+            if let press = dict["press"] { WhatsNewWindow.shared.debugPress(press) }
+            CraLog.note("what's new \(label): \(WhatsNewWindow.shared.readout)")
+            return true
+        }
+        if let version = dict["whatsNewLaunch"] {
+            SoftwareUpdater.shared.debugWhatsNewLaunch(version, seen: dict["seen"], updated: dict["updated"] != "0")
+            return true
+        }
         // updatedCard=<label>: the "Cra updated!" card's rows ("updated card <label>: …"); press=<row>
         // (whatsNew, star, sponsor) presses one as a click does.
         if let label = dict["updatedCard"] {

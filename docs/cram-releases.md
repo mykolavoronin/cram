@@ -62,6 +62,12 @@ on GitHub it is also the repository secret `SPARKLE_PRIVATE_KEY`. Never commit i
 (`scripts/changelog.py release <version>`). It starts with Cram's first release; Cra's versions aren't in it. A tag
 without an entry stops the Release workflow.
 
+The app carries the file and shows it in its own window (`WhatsNewWindow`, read by CraCore's `VersionHistory`): from
+Help ▸ Release Notes, ⌘T, the "Cram updated!" card and the new tab page's line. It opens by itself once after an update
+whose entry has a New section; everything since the version that ran before is open, the rest are rows. An update that
+only mends things shows the card alone. The update window lists the offered version's notes from its GitHub release.
+The landscape (`resources/whats-new`) is the first launch's painting.
+
 Write the entry before the tag, for people who use the app and not for developers:
 
 - `## 1.0.0 (2026-12-25)`, newest first, then one line that sums the version up.
