@@ -14,8 +14,13 @@ public final class MaxCLI {
     /// What went wrong with the last request, for Settings; an answer clears it.
     public private(set) var problem: MaxCLIError?
 
-    @ObservationIgnored private let directories: () -> [String]
-    @ObservationIgnored private let timeout: TimeInterval
+    /// The models each tool offers, once `loadModels` has asked it.
+    public internal(set) var models: [MaxEngine: [MaxModel]] = [:]
+
+    @ObservationIgnored let directories: () -> [String]
+    @ObservationIgnored let timeout: TimeInterval
+    /// The person's own, where a tool's sign-in is.
+    @ObservationIgnored let home: String
     @ObservationIgnored private let now: () -> Date
     @ObservationIgnored private var pausedUntil: Date?
     @ObservationIgnored private var running = 0
@@ -26,13 +31,15 @@ public final class MaxCLI {
     /// How long background requests rest after a failure that lasts, such as a tool that is signed out.
     static let pause: TimeInterval = 60
 
-    public init(directories: (() -> [String])? = nil, timeout: TimeInterval = 75, now: @escaping () -> Date = Date.init) {
+    public init(directories: (() -> [String])? = nil, timeout: TimeInterval = 75, home: String = NSHomeDirectory(),
+                now: @escaping () -> Date = Date.init) {
         self.directories = directories ?? {
             MaxEngine.searchDirectories(home: NSHomeDirectory(), path: ProcessInfo.processInfo.environment["PATH"]) {
                 (try? FileManager.default.contentsOfDirectory(atPath: $0)) ?? []
             }
         }
         self.timeout = timeout
+        self.home = home
         self.now = now
     }
 
@@ -64,7 +71,8 @@ public final class MaxCLI {
             if depth == .quick, let pausedUntil, now() < pausedUntil { throw problem ?? .failed }
             try await takeTurn()
             defer { endTurn() }
-            let result = try await MaxCLIProcess.run(executable, MaxCLIInvocation(engine, request), directories: directories(), timeout: timeout)
+            let result = try await MaxCLIProcess.run(executable, MaxCLIInvocation(engine, request), directories: directories(), timeout: timeout,
+                                                     home: home)
             let data = try MaxCLIOutput.answer(engine, status: result.status, output: result.output, errors: result.errors)
             guard let answer = try? JSONDecoder().decode(Answer.self, from: data) else { throw MaxCLIError.failed }
             if engine == self.engine { problem = nil; pausedUntil = nil }
