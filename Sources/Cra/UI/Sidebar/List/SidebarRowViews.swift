@@ -2197,6 +2197,11 @@ struct TabRowModel: Equatable {
 final class TabRowView: SidebarRowView, ArcTooltipTarget, NSTextFieldDelegate {
     private(set) var model: TabRowModel?
     private let favicon = SidebarFaviconView.tabRow()
+    /// The page's icon as drawn and where (screen rect), for its flight when Clear takes the tab; nil for a tab without one.
+    var iconOnScreen: (image: NSImage, frame: NSRect)? {
+        guard let image = favicon.drawnPicture, let window, !favicon.isHiddenOrHasHiddenAncestor else { return nil }
+        return (image, window.convertToScreen(favicon.convert(favicon.bounds, to: nil)))
+    }
     private let titleLabel = NSTextField.sidebarLabel(size: CraMetrics.titleSize)
     private let subtitleLabel = NSTextField.sidebarLabel(size: 11)
     private var renameField: NSTextField?

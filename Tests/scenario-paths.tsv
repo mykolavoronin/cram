@@ -28,6 +28,8 @@
 ^Sources/Cra/UI/NotifyMe(Popover|Debug)\.swift	page-watch,notify-me-error-line
 ^(Sources/Cra/Services/(UBlockOriginInstall|ExtensionStore)|Packages/CraCore/Sources/CraCore/(ExtensionSource|SharedExtensions))\.swift	ublock-origin-shared,ublock-origin-shared-refused,extension-shared-managed
 ^(Sources/Cra/UI/Sidebar/SidebarMorePanel|Packages/CraCore/Sources/CraCore/SidebarHeaderLayout)\.swift	sidebar-more-developer-rows,floating-sidebar-more-keeps
+^(Sources/Cra/UI/Sidebar/(SearchMenuPanel|ClearFlightLayer)|Packages/CraCore/Sources/CraCore/(SearchMenu|ClearFlight))\.swift	search-menu
+^(Sources/Cra/UI/Sidebar/FavoritesInviteTile|Packages/CraCore/Sources/CraCore/FavoritesInvite)\.swift	favorites-invite
 ^Packages/CraCore/Sources/CraCore/CommandBarTones\.swift	command-bar-liquid-glass,command-bar-glass-black-space
 ^Sources/Cra/UI/Windows/(AgentGlow|MainWindowController\+AgentPills)\.swift	agent-page-glow,agent-page-glow-per-page
 ^Packages/CraCore/Sources/CraCore/ToolbarAutoHide\.swift	toolbar-auto-hide,toolbar-auto-hide-find-bar

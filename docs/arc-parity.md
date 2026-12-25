@@ -277,6 +277,13 @@ A dashed place after one to three favorites asks for the next (Elena, 25 Dec 202
 one open fills it, the fourth favorite or its card's Dismiss takes it away. With none, Arc's empty card asks
 (`FavoritesInvite`, scenario favorites-invite).
 
+A magnifying glass ends the sidebar's title row (Elena, 25 Dec 2026, as Dia), after the toggle where ← → ↻ take that end and
+the sidebar is wide enough, and beside the toggle in the page's bar while the sidebar is hidden. It, or ⇧⌘A, opens a menu at
+once: a field, the open tabs, the ones closed last, and Files, History and Bookmarks (Favorites and Pinned) beside their rows
+after 0.2 s; typing finds in all of them, and Return on nothing found searches the web (`SearchMenu`, scenario search-menu).
+Clear shows where its tabs went: each one's icon flies there in an arc in 0.42 s (`ClearFlight`, followed frame by frame on
+Elena's recording of Dia); with Reduce Motion the rows only close up.
+
 Cra's own, beyond Arc's "Clear unselected Today tabs" (PR #1612, Victor 13 Dec 2026): once Clear has taken every other Today
 tab, the next Clear (↓ Clear or ⇧⌘K) takes the selected tab too, after its page's "Leave site?" if it asks; never one playing sound,
 shown in another window or sharing a split or group (`TodayClear.remainingSelected`). Each Clear is one ⌘Z: the background tabs

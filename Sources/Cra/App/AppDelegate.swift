@@ -3633,6 +3633,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         case "useSelectionForFind": main.useSelectionForFind()
         case "jumpToSelection": main.jumpToSelection()
         case "toggleSidebar": main.toggleSidebar()
+        case "searchMenu": main.toggleSearchMenu()
         case "toggleToolbar": store.settings.showToolbar.toggle()
         case "toggleDeveloperMode": if let url = store.selectedTab?.tab?.url { store.settings.toggleDeveloperMode(url: url) }
         // A site picked to refresh ignoring the cache in Developer Mode's ⌄ menu does so on ⌘R and ↻ too (#942).

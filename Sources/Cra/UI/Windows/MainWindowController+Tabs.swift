@@ -315,7 +315,9 @@ extension MainWindowController {
                window.store.clearToday(sid, playing: window.sidebarUI.audibleTabIDs, windowID: window.windowID)
                if fromSidebar { window.focusChromeAfterSidebarClear() }
            }) { return }
+        let takeOff = ClearFlights.prepare(tabs, ui: sidebarUI)
         store.clearToday(sid, playing: sidebarUI.audibleTabIDs, windowID: windowID)
+        takeOff()
         if fromSidebar { focusChromeAfterSidebarClear() }
     }
 

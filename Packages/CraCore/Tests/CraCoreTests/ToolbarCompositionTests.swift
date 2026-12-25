@@ -279,4 +279,16 @@ struct ReloadGlyphSizeTests {
         #expect(ToolbarComposition.reloadGlyphPointSize < ToolbarComposition.navigationGlyphPointSize)
         #expect(ToolbarComposition.navigationGlyphPointSize == 15.5)
     }
+
+    /// The search button goes with the toggle into the page's bar (SearchMenu; Elena, 25 Dec 2026), the toggle at the edge.
+    @Test func searchStandsBesideTheToggle() {
+        func bar(_ side: SidebarSide, sidebar: Bool = false, split: Bool = false) -> ToolbarComposition {
+            ToolbarComposition(kind: .normal, inSplit: split, sidebarVisible: sidebar, sidebarSide: side, focusedPane: true, canGoBack: true,
+                               canGoForward: false, isLoading: false, pinnedExtensions: [], search: true)
+        }
+        #expect(Array(bar(.left).left.prefix(2)) == [.toggleSidebar, .search])
+        #expect(Array(bar(.right).right.suffix(2)) == [.search, .toggleSidebar])
+        #expect(!bar(.left, sidebar: true).left.contains(.search))
+        #expect(!bar(.left, split: true).left.contains(.search))
+    }
 }

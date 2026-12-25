@@ -460,6 +460,7 @@ enum ShortcutDescriptions {
         "findNext": L10n.key("Jump to the next match."),
         "findPrevious": L10n.key("Jump to the previous match."),
         "toggleSidebar": L10n.key("Show or hide the sidebar."),
+        "searchMenu": L10n.key("Find an open or closed tab, a file or a page you visited."),
         "toggleToolbar": L10n.key("Show or hide the toolbar above the page."),
         "readerMode": L10n.key("Show the page’s article alone as clean text, or go back to the page."),
         "toggleDarkWebsites": L10n.key("Turn Dark websites on or off: light sites drawn dark while websites are in dark mode."),

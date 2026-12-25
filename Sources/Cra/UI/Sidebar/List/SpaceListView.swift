@@ -351,6 +351,16 @@ final class SpaceListView: NSView, NSDraggingSource {
         all.allObjects.first { $0.ui === ui && $0.window != nil && $0.showsNewTab && $0.store.showsSpace($0.spaceID, in: $0, window: ui.windowID) }
     }
 
+    /// The icons of `tabs` whose rows are in sight in the shown list, top to bottom (ClearFlights).
+    static func shownIcons(of tabs: [UUID], ui: SidebarUIState) -> [(image: NSImage, frame: NSRect)] {
+        guard let l = shownList(ui: ui) else { return [] }
+        let wanted = Set(tabs)
+        return l.rows.compactMap { row -> (image: NSImage, frame: NSRect)? in
+            guard let id = row.itemID, wanted.contains(id), let v = l.views[row.key] as? TabRowView, v.visibleRect.height > 0 else { return nil }
+            return v.iconOnScreen
+        }
+    }
+
     /// Measure only in the window that initiated the pin, using its layout at completion time.
     static func tidyTitleLayout(for id: UUID, window windowID: UUID) -> TidyTitleLayout? {
         for list in all.allObjects where TidyTitles.usesSidebarLayout(windowID: list.ui.windowID,
