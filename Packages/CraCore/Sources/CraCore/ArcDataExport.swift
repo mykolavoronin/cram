@@ -35,7 +35,8 @@ public enum ArcDataExport {
             children(id).flatMap { item -> [String] in
                 if item.isSplit { return links(in: item.id, current: current) }
                 // What only Cram can open stays out: another browser has no page for it.
-                guard let tab = item.tab, !item.isEmptyTab, Easel.id(fromURL: tab.url) == nil, Note.id(fromURL: tab.url) == nil, Chat.id(fromURL: tab.url) == nil, RepeatTab.page(fromURL: tab.url) == nil else { return [] }
+                guard let tab = item.tab, !item.isEmptyTab, Easel.id(fromURL: tab.url) == nil, Note.id(fromURL: tab.url) == nil, Chat.id(fromURL: tab.url) == nil,
+                      RepeatTab.page(fromURL: tab.url) == nil, !ConnectPage.isPage(tab.url) else { return [] }
                 let url = current || tab.savedURL.isEmpty ? tab.url : tab.savedURL
                 return url.isEmpty ? [] : [url]
             }

@@ -18,12 +18,22 @@ cra://debug?chat=ask:Summarize%20it&as=asked
 expect-log chat asked: .* busy=true typed= turns=Q:Summarize it$
 until-log cra://debug?chat=state&as=answered chat answered: title=Summarize it .*busy=false typed= turns=Q:Summarize it\|A:\*\*Answer 1\*\* to Summarize it\..*Pages: .* \(read\)$
 cra://debug?chat=menu&as=menu
-expect-log chat menu: Read\|This Tab\|All Open Tabs\|No Pages\|-
+expect-log chat menu: Read\|This Tab\|All Open Tabs\|No Pages\|-\|Attach Files…\|-
 # No page goes along once the person says so.
 cra://debug?chat=reads:nothing&as=nothing
 expect-log chat nothing: .*reads=- 
 cra://debug?chat=ask:And%20then&as=second
 until-log cra://debug?chat=state&as=again chat again: .*\|Q:And then\|A:\*\*Answer 2\*\* to And then\..*Pages: none$
+# An attached file goes along with every question until it is taken off.
+cra://debug?chat=attach:${FIXTURES}/Pages/reader-article.html&as=attached
+expect-log chat attached: files=reader-article.html$
+cra://debug?chat=ask:About%20the%20file&as=third
+until-log cra://debug?chat=state&as=file chat file: .*\|A:\*\*Answer 3\*\* to About the file\..*Pages: File: reader-article.html \(read\)$
+# A picture goes along itself, to a tool that can look at one.
+cra://debug?chat=attach:${FIXTURES}/HomeBackground/night.png&as=picture
+expect-log chat picture: files=reader-article.html,night.png$
+cra://debug?chat=ask:And%20this&as=fourth
+until-log cra://debug?chat=state&as=seen chat seen: .*\|A:\*\*Answer 4\*\* to And this\..*night.png \(seen\)$
 # ⌘T: a question asks on Return, in a tab of its own.
 cra://commandbar
 wait 1

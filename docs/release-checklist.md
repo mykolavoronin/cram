@@ -792,6 +792,9 @@ built release app with a test profile. Note anything that fails in the release's
   the form in and send it. It types by itself, and the question before Send shows what it typed. Take Over stops it. Schedule a
   task a few minutes ahead, put another app in front, and the result comes as a notification that opens Autopilot Tasks on it.
   The `autopilot` scenario runs Cram's side with a scripted tool; only this shows a real one follows the rules and finishes.
+- **Max ▸ "Your AI accounts" (Cram's own):** in Settings ▸ Max ▸ Manage…, paste a real key of Claude, OpenAI and Gemini, pick each under
+  "Runs on" and ask one Ask on Page question; a wrong key must say so and not be kept. Continue with ChatGPT on a Plus or Pro account, answer
+  one question, then Sign Out and see the app gone from ChatGPT's own settings. The tests use a stand-in for the providers.
 - **Max ▸ Notify Me (Cra's own):** on a release build with Apple Intelligence on, watch a real page (a product page, a
   status page) for a sentence, and press Check Now in Settings ▸ Max ▸ Watched Pages once the page says it. The macOS notification shows as a banner with the page's name and the page's own line (or the amounts compared), with Cra behind another
   app, and clicking it brings Cra forward and shows the page (the tab already open, else a new one in the watch's profile).

@@ -119,6 +119,7 @@ enum MaxCLIProcess {
                                 _ folder: URL) throws -> (Process, input: Pipe, output: Pipe, errors: Pipe) {
         let files = FileManager.default
         for (name, text) in invocation.files { try Data(text.utf8).write(to: folder.appendingPathComponent(name)) }
+        for (name, data) in invocation.pictures { try data.write(to: folder.appendingPathComponent(name)) }
         var variables = invocation.environment
         if let home = invocation.home {
             let own = folder.appendingPathComponent("home"), real = URL(fileURLWithPath: realHome).appendingPathComponent(home.folder)

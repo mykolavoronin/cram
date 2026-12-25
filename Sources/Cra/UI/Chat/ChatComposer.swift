@@ -11,16 +11,22 @@ final class ChatComposer: NSView, NSTextViewDelegate {
     var makeMenu: () -> NSMenu = { NSMenu() }
     var onDropPages: () -> Void = {}
     /// What the + holds; an Autopilot page says its own.
-    var menuHelp = L10n.tr("Pages, Model and Thinking") { didSet { applyColors() } }
+    var menuHelp = L10n.tr("Pages, Files, Model and Thinking") { didSet { applyColors() } }
     /// The chip pressed: what the tab holds, in its card.
     var onOpenPages: (NSView) -> Void = { _ in }
+
+    var onDropFiles: () -> Void = {}
+    var onOpenFiles: (NSView) -> Void = { _ in }
+    /// Files dropped on the field.
+    var onAttach: ([URL]) -> Void = { _ in }
 
     let field: ChatField
     private let scroll = NSScrollView()
     private let plus = ToolbarGlyphButton()
     private let send = ChatSendButton()
-    private let chip = ChatPageChip()
+    private let chip = ChatPageChip(), fileChip = ChatPageChip()
     private var pages: String?
+    private var files: [ChatFile] = []
     private var answering = false
 
     init() {
@@ -42,7 +48,14 @@ final class ChatComposer: NSView, NSTextViewDelegate {
         }
         chip.onRemove = { [weak self] in self?.onDropPages() }
         chip.onOpen = { [weak self] in self.map { $0.onOpenPages($0.chip) } }
-        [scroll, plus, send, chip].forEach(addSubview)
+        fileChip.removeHelp = L10n.tr("Remove the Files")
+        fileChip.isHidden = true
+        fileChip.onRemove = { [weak self] in self?.onDropFiles() }
+        fileChip.onOpen = { [weak self] in self.map { $0.onOpenFiles($0.fileChip) } }
+        [scroll, plus, send, chip, fileChip].forEach(addSubview)
+        registerForDraggedTypes([.fileURL])
+        // The words take text; a file dropped on them is the composer's.
+        field.unregisterDraggedTypes()
         applyColors()
         update()
     }
@@ -63,6 +76,31 @@ final class ChatComposer: NSView, NSTextViewDelegate {
         update()
         needsLayout = true
         if resized { onHeight() }
+    }
+
+    func show(files: [ChatFile]) {
+        guard files != self.files else { return }
+        let resized = files.isEmpty != self.files.isEmpty
+        self.files = files
+        fileChip.isHidden = files.isEmpty
+        if let label = ChatFile.label(files) {
+            fileChip.show(label, icons: files.prefix(TabPill.icons).map { NSWorkspace.shared.icon(forFile: $0.path) })
+        }
+        needsLayout = true
+        if resized { onHeight() }
+    }
+
+    // MARK: Files dropped
+
+    private func urls(_ sender: NSDraggingInfo) -> [URL] {
+        sender.draggingPasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL] ?? []
+    }
+    override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation { urls(sender).isEmpty ? [] : .copy }
+    override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
+        let urls = urls(sender)
+        guard !urls.isEmpty else { return false }
+        onAttach(urls)
+        return true
     }
 
     private func update() {
@@ -98,7 +136,7 @@ final class ChatComposer: NSView, NSTextViewDelegate {
 
     private static let rowHeight = ChatLook.buttonSide + 2 * ChatLook.fieldInset
 
-    private var chipSpace: CGFloat { pages == nil ? 0 : ChatLook.chipHeight + 4 }
+    private var chipSpace: CGFloat { pages == nil && files.isEmpty ? 0 : ChatLook.chipHeight + 4 }
 
     private func fieldWidth(_ width: CGFloat) -> CGFloat { max(40, width - ChatLook.textInset - 2 * ChatLook.buttonSide - 2 * ChatLook.buttonGap - ChatLook.fieldInset) }
 
@@ -111,7 +149,10 @@ final class ChatComposer: NSView, NSTextViewDelegate {
         super.layout()
         let inset = ChatLook.fieldInset, side = ChatLook.buttonSide
         let foot = bounds.height - inset - side
-        chip.frame = NSRect(x: inset, y: inset, width: min(chip.width, bounds.width - 2 * inset), height: ChatLook.chipHeight)
+        // Both chips share a narrow field.
+        let room = bounds.width - 2 * inset, both = pages != nil && !files.isEmpty, most = both ? (room - ChatLook.buttonGap) / 2 : room
+        chip.frame = NSRect(x: inset, y: inset, width: min(chip.width, most), height: ChatLook.chipHeight)
+        fileChip.frame = NSRect(x: pages == nil ? inset : chip.frame.maxX + ChatLook.buttonGap, y: inset, width: min(fileChip.width, most), height: ChatLook.chipHeight)
         send.frame = NSRect(x: bounds.width - inset - side, y: foot, width: side, height: side)
         plus.frame = NSRect(x: send.frame.minX - ChatLook.buttonGap - side, y: foot, width: side, height: side)
         let pad = (Self.rowHeight - field.lineHeight) / 2
@@ -282,6 +323,7 @@ final class ChatSendButton: NSView {
 final class ChatPageChip: NSView, PointerHovering {
     var onRemove: () -> Void = {}
     var onOpen: () -> Void = {}
+    var removeHelp = L10n.tr("Don’t Read the Page") { didSet { applyColors() } }
     private var icons: [NSImage] = []
     private let icon = NSImageView(), label = NSTextField(labelWithString: ""), remove = ToolbarGlyphButton()
     private var hovering = false { didSet { if hovering != oldValue { fill(animated: true) } } }
@@ -295,7 +337,8 @@ final class ChatPageChip: NSView, PointerHovering {
         needsLayout = true
     }
 
-    private static func stack(_ icons: [NSImage]) -> NSImage {
+    /// `icons` on their cards, one over the next.
+    static func stack(_ icons: [NSImage]) -> NSImage {
         let side = TabPill.card, step = TabPill.step
         return NSImage(size: NSSize(width: side + step * CGFloat(icons.count - 1), height: side), flipped: false) { _ in
             for (n, icon) in icons.enumerated().reversed() { TabIcons.drawCard(icon, in: NSRect(x: CGFloat(n) * step, y: 0, width: side, height: side)) }
@@ -334,7 +377,7 @@ final class ChatPageChip: NSView, PointerHovering {
     private func applyColors() {
         fill(animated: false)
         let hover = Design.Ink.glyphHover(light: !NoteEditorView.dark)
-        remove.configure(symbol: "xmark", image: nil, help: L10n.tr("Don’t Read the Page"), enabled: true, width: ChatLook.chipHeight,
+        remove.configure(symbol: "xmark", image: nil, help: removeHelp, enabled: true, width: ChatLook.chipHeight,
                          iconSize: Design.TypeSize.badge, tint: .tertiaryLabelColor, hover: NSColor(white: hover.white, alpha: hover.alpha))
     }
 

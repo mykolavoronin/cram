@@ -11,6 +11,9 @@ final class ChatSession {
     private(set) var phase = Phase.idle
     /// The answer so far, while one is written.
     private(set) var incoming = ""
+    /// The connected app being read for it, and those read so far.
+    private(set) var app: ConnectedApp.ID?
+    private(set) var used: [ConnectedApp.ID] = []
     /// Why the last question has no whole answer, in a sentence.
     private(set) var problem: String?
     /// A question from the command bar, asked by the view once it is on screen with its page.
@@ -50,36 +53,46 @@ final class ChatSession {
     // MARK: Asking
 
     /// Asks `text` with the pages in `tabs`. False when it says nothing, or an answer is still being written.
-    func ask(_ text: String, tabs: [ChatPages.Tab], engine: MaxEngine, settings: AppSettings) -> Bool {
-        guard !isAnswering, chat.ask(text, pages: tabs.map { $0.title.isEmpty ? $0.url : $0.title }, at: Date()) else { return false }
+    func ask(_ text: String, tabs: [ChatPages.Tab], apps: MaxChat.Apps?, engine: MaxEngine, settings: AppSettings) -> Bool {
+        guard !isAnswering, chat.ask(text, pages: tabs.map { $0.title.isEmpty ? $0.url : $0.title } + chat.files.map(\.name), at: Date()) else { return false }
         ChatFiles.save(chat)
-        answer(tabs: tabs, engine: engine, settings: settings)
+        answer(tabs: tabs, apps: apps, engine: engine, settings: settings)
         return true
     }
 
     /// Try Again: the last question once more, with the pages the chat reads now.
-    func retry(tabs: [ChatPages.Tab], engine: MaxEngine, settings: AppSettings) {
+    func retry(tabs: [ChatPages.Tab], apps: MaxChat.Apps?, engine: MaxEngine, settings: AppSettings) {
         guard !isAnswering else { return }
         chat.dropLastAnswer()
-        answer(tabs: tabs, engine: engine, settings: settings)
+        answer(tabs: tabs, apps: apps, engine: engine, settings: settings)
     }
 
-    private func answer(tabs: [ChatPages.Tab], engine: MaxEngine, settings: AppSettings) {
+    private func answer(tabs: [ChatPages.Tab], apps: MaxChat.Apps?, engine: MaxEngine, settings: AppSettings) {
         guard let messages = chat.messages else { return }
         problem = nil
         incoming = ""
+        (app, used) = (nil, [])
         started = Date()
-        phase = tabs.isEmpty ? .waiting : .reading
+        phase = tabs.isEmpty && chat.files.isEmpty ? .waiting : .reading
         changed()
         let choice = settings.maxChatModels[engine.rawValue] ?? .init()
+        let files = chat.files
         task = Task { [weak self] in
-            let pages = await ChatPageReader.read(tabs)
+            let read = await ChatFileReader.read(files, picturesToo: engine.takesPictures)
+            let pages = await ChatPageReader.read(tabs) + read.pages
             guard !Task.isCancelled else { return }
             self?.move(to: .waiting)
             do {
-                for try await event in ChatModel.stream(messages, pages: pages, engine: engine, choice: choice) {
+                for try await event in ChatModel.stream(messages, pages: pages, pictures: read.pictures, engine: engine, choice: choice, apps: apps) {
                     guard !Task.isCancelled, let self else { return }
                     switch event {
+                    case .reading(let id):
+                        app = id
+                        changed()
+                    case .read(let id), .couldNotRead(let id):
+                        app = nil
+                        if case .read = event, !used.contains(id) { used.append(id) }
+                        changed()
                     case .thinking: if incoming.isEmpty { move(to: .thinking) }
                     case .text(let piece):
                         incoming += piece
@@ -151,7 +164,8 @@ final class ChatSession {
 
     private func finish(problem: String? = nil, stopped: Bool = false) {
         task = nil
-        chat.answer(incoming, seconds: Date().timeIntervalSince(started), stopped: stopped)
+        chat.answer(incoming, seconds: Date().timeIntervalSince(started), stopped: stopped, apps: used)
+        app = nil
         self.problem = problem
         incoming = ""
         phase = .idle
@@ -165,6 +179,20 @@ final class ChatSession {
     func setReads(_ reads: Chat.Reads) {
         guard chat.reads != reads else { return }
         chat.reads = reads
+        if !chat.turns.isEmpty { ChatFiles.save(chat) }
+        changed()
+    }
+
+    /// Attaches what can be read of `urls`; a sentence says what was left out.
+    func attach(_ urls: [URL]) -> String? {
+        let (files, problem) = ChatFile.attaching(urls.map(ChatFileReader.candidate), to: chat.files)
+        setFiles(files)
+        return problem
+    }
+
+    func setFiles(_ files: [ChatFile]) {
+        guard chat.files != files else { return }
+        chat.files = files
         if !chat.turns.isEmpty { ChatFiles.save(chat) }
         changed()
     }
@@ -185,14 +213,19 @@ final class ChatSession {
 /// Where the answers come from: the person's installed tool, or in the scenarios words of our own.
 @MainActor
 enum ChatModel {
-    static func stream(_ messages: [MaxChat.Message], pages: [MaxChat.Page], engine: MaxEngine,
-                       choice: MaxModelChoice) -> AsyncThrowingStream<MaxChat.Event, Error> {
-        guard TidyTabsService.fakeModel else { return MaxCLI.shared.chat(messages, pages: pages, engine: engine, choice: choice) }
+    static func stream(_ messages: [MaxChat.Message], pages: [MaxChat.Page], pictures: [MaxChat.Picture] = [], engine: MaxEngine,
+                       choice: MaxModelChoice, apps: MaxChat.Apps? = nil) -> AsyncThrowingStream<MaxChat.Event, Error> {
+        guard TidyTabsService.fakeModel else { return MaxCLI.shared.chat(messages, pages: pages, engine: engine, choice: choice, apps: apps, pictures: pictures) }
         // Deterministic, and it says what it was given: how many questions, and the pages with their text's length.
-        let read = pages.map { "\($0.title) (\($0.text.isEmpty ? "empty" : "read"))" }.joined(separator: ", ")
+        let read = (pages.map { "\($0.title) (\($0.text.isEmpty ? "empty" : "read"))" } + pictures.map { "\($0.name) (seen)" }).joined(separator: ", ")
         let pieces = ["**Answer \(messages.filter { $0.role == .person }.count)** to ", messages.last?.text ?? "", ".\n\n- Pages: ", read.isEmpty ? "none" : read]
         return AsyncThrowingStream { continuation in
             let writing = Task {
+                for app in apps?.ids ?? [] {
+                    continuation.yield(.reading(app))
+                    try? await Task.sleep(for: .milliseconds(120))
+                    continuation.yield(.read(app))
+                }
                 for piece in pieces {
                     try? await Task.sleep(for: .milliseconds(120))
                     continuation.yield(.text(piece))
@@ -206,11 +239,14 @@ enum ChatModel {
     /// The tool that answers, nil until the person picks one.
     static func engine(_ settings: AppSettings) -> MaxEngine? {
         if TidyTabsService.fakeModel { return .claude }
-        return ChatEngine.pick(chosen: settings.maxChatEngine, max: settings.maxEngine, installed: Set(MaxCLI.shared.installed.keys))
+        return ChatEngine.pick(chosen: settings.maxChatEngine, max: settings.maxEngine, installed: Set(tools))
     }
 
     /// Whether any tool on this Mac could answer, picked or not: the command bar offers Ask.
-    static var canAnswer: Bool { TidyTabsService.fakeModel || !MaxCLI.shared.installed.isEmpty }
+    static var canAnswer: Bool { TidyTabsService.fakeModel || !tools.isEmpty }
+
+    /// What can answer here: the installed tools first, then the services the person gave a key to or signed in to.
+    static var tools: [MaxEngine] { MaxCLI.shared.available.filter { $0 != .appleIntelligence } }
 }
 
 /// Reads the text of open tabs for a chat, through the isolated world Ask on Page reads in. Never a page in an incognito
@@ -279,7 +315,7 @@ enum ChatFiles {
 
     /// Its last view went: the session goes too, unless an answer is under way or a question waits for a view.
     static func letGo(_ session: ChatSession) {
-        guard !session.isWatched, !session.isAnswering, session.question == nil else { return }
+        guard !session.isWatched, !session.isAnswering, session.question == nil, !(session.chat.turns.isEmpty && !session.chat.files.isEmpty) else { return }
         sessions[session.chat.id] = nil
     }
 

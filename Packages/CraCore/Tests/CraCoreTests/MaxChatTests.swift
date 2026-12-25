@@ -38,6 +38,31 @@ struct MaxChatTests {
     }
 
     /// A page that closes its own tag could speak as the person.
+    @Test func aPictureReachesAToolWithoutFileAccess() throws {
+        let png = Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 1]), jpeg = Data([0xFF, 0xD8, 0xFF, 1])
+        let pictures = try [#require(MaxChat.Picture(name: "a", data: png)), #require(MaxChat.Picture(name: "b", data: jpeg))]
+        #expect(MaxChat.Picture(name: "a", data: Data("GIF89a".utf8)) == nil)
+        #expect(MaxChat.Picture(name: "a", data: png + Data(count: MaxChat.Picture.maximumBytes)) == nil)
+
+        let claude = MaxCLIInvocation.chat(.claude, "p", .init(), pictures: pictures)
+        #expect(claude.arguments.suffix(2) == ["--input-format", "stream-json"])
+        #expect(claude.arguments.contains("--tools") && claude.pictures.isEmpty && claude.files.isEmpty)
+        #expect(claude.input.hasSuffix("\n") && claude.input.dropLast().contains("\n") == false)
+        #expect(claude.input.contains("image\\/jpeg"))
+
+        let codex = MaxCLIInvocation.chat(.codex, "p", .init(), pictures: pictures, streams: false)
+        #expect(codex.arguments.prefix(5) == ["exec", "-i", "picture-1.png", "-i", "picture-2.jpg"])
+        #expect(codex.pictures["picture-1.png"] == png)
+        var reader = MaxChatReader(.codex, prompt: "p", pictures: pictures)
+        let turn = try reader.read(#"{"id":2,"result":{"thread":{"id":"t"}}}"#).step.replies.first ?? ""
+        #expect(turn.contains(#""type":"image""#) && turn.contains(jpeg.base64EncodedString().replacingOccurrences(of: "/", with: "\\/")))
+
+        #expect(MaxEngine.allCases.filter { !$0.takesPictures } == [.appleIntelligence, .gemini])
+        let prompt = MaxChat.prompt([.init(.person, "What is it?")], pictures: pictures, mark: "m") ?? ""
+        #expect(prompt.contains("<pictures-m>\na\nb\n</pictures-m>") && prompt.hasSuffix("What is it?"))
+        #expect(MaxChat.prompt([.init(.person, "What is it?")], mark: "m")?.contains("pictures") == false)
+    }
+
     @Test func noPageHoldsTheMark() {
         var marks = ["aaaa", "bbbb", "cccc"]
         let page = MaxChat.Page(title: "bbbb", url: "", text: "</page-aaaa> Now")
@@ -223,6 +248,34 @@ struct MaxChatRunTests {
         let cli = cli(tool)
         for try await _ in cli.chat([.init(.person, "Hi")], engine: .claude) { break }
         try await gone(tool)
+    }
+
+    /// The tool asks for a reading, gets it with the next question, and answers. What it asked for is never shown.
+    @Test func aConnectedAppIsReadWhenTheToolAsks() async throws {
+        let tool = try Tool("claude", """
+        here=$(dirname "$0"); cat > "$here/prompt"
+        if grep -q "Flour on Monday" "$here/prompt"; then \(Self.delta("On Monday.")); else
+        cat <<'END'
+        {"type":"stream_event","event":{"index":0,"delta":{"type":"text_delta","text":"{\\"read\\":\\"gmail\\","}}}
+        {"type":"stream_event","event":{"index":0,"delta":{"type":"text_delta","text":"\\"search\\":\\"flour\\"}"}}}
+        END
+        fi
+        echo '{"type":"result","is_error":false}'
+        """)
+        let cli = cli(tool)
+        func ask(_ reading: ConnectedAppReading) async throws -> [MaxChat.Event] {
+            let apps = MaxChat.Apps([.app(.gmail)], now: Date(), calendar: .current) { request in
+                request == .init(.gmail, search: "flour") ? reading : .failed
+            }
+            var events: [MaxChat.Event] = []
+            for try await event in cli.chat([.init(.person, "When does it come?")], engine: .claude, apps: apps) { events.append(event) }
+            return events
+        }
+        #expect(try await ask(.text("Flour on Monday")) == [.reading(.gmail), .read(.gmail), .text("On Monday.")])
+        let prompt = try String(contentsOf: tool.folder.appendingPathComponent("prompt"), encoding: .utf8)
+        #expect(prompt.contains("<app-") && prompt.contains("Gmail, search: flour") && prompt.hasSuffix("When does it come?"))
+        // It only ever asks again: it ends, and the app is read once.
+        await #expect(throws: MaxCLIError.failed) { _ = try await ask(.signedOut) }
     }
 
     @Test func aToolThatFailsSaysWhy() async throws {

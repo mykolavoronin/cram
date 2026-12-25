@@ -418,6 +418,7 @@ extension LittleWindowController {
         guard !isIncognito else { return }
         BrowserManager.watchDeletedPages(browser, store: store)
         store.recordVisit(url: url, title: title, profile: state.profileID)
+        if state.containerID == nil { store.siteVisited(url, state.profileID) }
     }
 
     func browser(_ browser: CraBrowser, didLoadFavicon image: NSImage, forURL iconURL: String) {

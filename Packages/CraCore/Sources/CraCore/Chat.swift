@@ -28,11 +28,13 @@ public struct Chat: Codable, Equatable, Identifiable, Sendable {
         public var run: UUID?
         /// What Autopilot did for this answer, under "Worked for".
         public var steps: [AutopilotRun.Step]
+        /// The connected apps that were read for an answer.
+        public var apps: [ConnectedApp.ID]
 
         public init(id: UUID = UUID(), _ role: MaxChat.Message.Role, _ text: String, seconds: Double? = nil, stopped: Bool = false,
-                    pages: [String] = [], date: Date? = nil, run: UUID? = nil, steps: [AutopilotRun.Step] = []) {
+                    pages: [String] = [], date: Date? = nil, run: UUID? = nil, steps: [AutopilotRun.Step] = [], apps: [ConnectedApp.ID] = []) {
             (self.id, self.role, self.text, self.seconds, self.stopped, self.pages, self.date) = (id, role, text, seconds, stopped, pages, date)
-            (self.run, self.steps) = (run, steps)
+            (self.run, self.steps, self.apps) = (run, steps, apps)
         }
 
         public init(from decoder: Decoder) throws {
@@ -46,17 +48,21 @@ public struct Chat: Codable, Equatable, Identifiable, Sendable {
             date = try c.decodeIfPresent(Date.self, forKey: .date)
             run = try? c.decodeIfPresent(UUID.self, forKey: .run)
             steps = (try? c.decodeIfPresent([AutopilotRun.Step].self, forKey: .steps)) ?? []
+            // An app a newer Cram knows is left out.
+            apps = (try c.decodeIfPresent([String].self, forKey: .apps) ?? []).compactMap(ConnectedApp.ID.init)
         }
     }
 
     public let id: UUID
     public var turns: [Turn]
     public var reads: Reads
+    /// Attached by the person; they go along with every question until taken off.
+    public var files: [ChatFile]
     /// The tab it was opened beside: Open Chat there finds this one again.
     public var tab: UUID?
 
-    public init(id: UUID = UUID(), turns: [Turn] = [], reads: Reads = .page, tab: UUID? = nil) {
-        (self.id, self.turns, self.reads, self.tab) = (id, turns, reads, tab)
+    public init(id: UUID = UUID(), turns: [Turn] = [], reads: Reads = .page, files: [ChatFile] = [], tab: UUID? = nil) {
+        (self.id, self.turns, self.reads, self.files, self.tab) = (id, turns, reads, files, tab)
     }
 
     public init(from decoder: Decoder) throws {
@@ -64,6 +70,7 @@ public struct Chat: Codable, Equatable, Identifiable, Sendable {
         id = try c.decode(UUID.self, forKey: .id)
         turns = try c.decodeIfPresent([Turn].self, forKey: .turns) ?? []
         reads = (try? c.decodeIfPresent(Reads.self, forKey: .reads)) ?? .page
+        files = try c.decodeIfPresent([ChatFile].self, forKey: .files) ?? []
         tab = try c.decodeIfPresent(UUID.self, forKey: .tab)
     }
 
@@ -111,10 +118,10 @@ public struct Chat: Codable, Equatable, Identifiable, Sendable {
     }
 
     /// What came as the answer, whole or stopped. With nothing in it the question waits on, to be tried again.
-    public mutating func answer(_ text: String, seconds: Double, stopped: Bool = false) {
+    public mutating func answer(_ text: String, seconds: Double, stopped: Bool = false, apps: [ConnectedApp.ID] = []) {
         let answer = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !answer.isEmpty, turns.last?.role == .person else { return }
-        turns.append(Turn(.answer, answer, seconds: seconds, stopped: stopped))
+        turns.append(Turn(.answer, answer, seconds: seconds, stopped: stopped, apps: apps))
     }
 
     /// The task the chat waits for: its run, until `report` says how that ended.

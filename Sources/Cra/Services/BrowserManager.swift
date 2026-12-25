@@ -2943,6 +2943,7 @@ final class BrowserManager: NSObject, @preconcurrency CraBrowserDelegate, WebKit
             ExtensionStore.shared.installFromWebStore(using: browser, profile: store.profileDirectoryName(item: id))
             // …and it gets the shared extensions it lacks, or loses one taken out of it (discussion #595).
             ExtensionStore.shared.reconcileShared(profile: store.profileDirectoryName(item: id), using: browser)
+            store.siteVisited(url, store.profileID(item: id))
         }
         if url.hasPrefix("chrome://settings") { watchClearBrowsingData(browser, item: id) }
         Self.watchDeletedPages(browser, store: store)

@@ -9,7 +9,9 @@ The first Cram. It is built on Cra, with its spaces, pinned tabs, favorites, com
 
 ### New
 
-- **Chat beside the page.** Ask about what you are reading and the answer appears next to it. The chat uses the AI tool already on your Mac: Claude Code, Codex or Gemini CLI. Open it with ⌃⇧C. <!-- bubble.left.and.text.bubble.right -->
+- **Chat beside the page.** Ask about what you are reading and the answer appears next to it. The chat uses the AI tool already on your Mac (Claude Code, Codex or Gemini CLI), a key of your own, or your ChatGPT Plus or Pro plan. Open it with ⌃⇧C. <!-- bubble.left.and.text.bubble.right -->
+- **Files and pictures in a chat.** Attach a PDF, a Word file, a text or a picture and ask about it. <!-- paperclip -->
+- **Connect your apps.** The chat can look things up in Gmail, Google Calendar, Google Drive, GitHub, Jira, Confluence, Telegram and Spotify where you are signed in. It only reads, only when your question needs it, and you can disconnect each one. <!-- app.connected.to.app.below.fill -->
 - **Notes.** A page of text with headings, lists, checkboxes and tables, right beside a web page. Press ⌃⇧N. <!-- note.text -->
 - **One tab, several things.** Put pages, notes and chats together in one tab with the Add button. Shrink the ones you don't need right now to a small picture. <!-- plus.square.on.square -->
 - **A first look around.** The first launch opens with light and a little sound, sets Cram up with you, then shows you around if you like. Help ▸ Welcome to Cram plays it again. <!-- sparkles -->
@@ -28,7 +30,7 @@ The first Cram. It is built on Cra, with its spaces, pinned tabs, favorites, com
 - Spaces have drawn icons in their own color instead of emoji.
 - Hovering over a tab shows a card with its details, and the song or unread chats when it has them.
 - Groups fold and unfold with their card, and can hold other groups.
-- Max can run on Claude Code, Codex or Gemini CLI as well as on Apple Intelligence.
+- Max can run on Claude Code, Codex or Gemini CLI, or on your own Claude, OpenAI or Gemini key, as well as on Apple Intelligence.
 - Live folders show Bitbucket pull requests, and pull request cards show their review state.
 - Password managers and other extensions can work on Netflix and similar sites.
 - Spotlight finds your spaces and the tabs in them.
@@ -39,4 +41,6 @@ The first Cram. It is built on Cra, with its spaces, pinned tabs, favorites, com
 ### Good to know
 
 - Cram is a separate app. It runs beside Cra, starts fresh and takes nothing over from it.
+- Keys and the ChatGPT sign-in are kept in this Mac's keychain and never sync. After an update macOS may ask once for each whether Cram can use it.
+- What you ask, with the pages, files and apps it reads, goes to the AI service you picked.
 - This version isn't signed by Apple, so passwords and cookies saved in Cram aren't protected by your Mac's keychain. Keep important passwords in a password manager.

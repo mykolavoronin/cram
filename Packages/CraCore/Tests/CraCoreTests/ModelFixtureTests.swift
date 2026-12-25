@@ -518,6 +518,13 @@ struct ModelFixtureTests {
         #expect(loaded.runs[0].steps.map(\.approved) == [false, true])
     }
 
+    /// connected-apps.json: an app this Cram doesn't know, and an address that isn't the app's own, are left out.
+    @Test func connectedAppsLoadAsRecorded() throws {
+        let (loaded, recorded) = try Self.load("connected-apps.json", as: ConnectedApps.self)
+        #expect(loaded == recorded && loaded.isAutomatic && loaded.links.map(\.app) == [.gmail, .drive, .spotify])
+        #expect(try Self.roundTrips(loaded))
+    }
+
     /// page-watches.json (Notify Me): a watch's snapshot is saved normalised; a watch from before a key existed loads
     /// with its default (the registration page: no title, sentence or history, a daily interval for one it can't
     /// read); a watch without an address and a history event it can't read are left out, not the file. The reading of

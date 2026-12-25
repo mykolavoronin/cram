@@ -6,13 +6,15 @@ import SwiftUI
 /// data goes. Cra's features run on the Mac's own Apple Intelligence model, so that line says
 /// the model sends nothing (and, with Instant Links on, that its searches go to the search engine).
 /// While Apple Intelligence can't run, "Enable Max" says why and how to turn it on (#1964).
-/// "Runs on", Cram's own row, gives Max's requests to an installed AI command-line tool instead (MaxCLI); the line under
-/// the card then says what leaves the Mac.
+/// "Runs on", Cram's own row, gives Max's requests to an installed AI command-line tool instead (MaxCLI), or to a provider
+/// whose key or sign-in "Your AI accounts" keeps (AIAccountsView); the line under the card then says what leaves the Mac.
 struct MaxPane: View {
     let nav: SettingsNavigation
+    let actions: SettingsActions
     @Environment(SidebarStore.self) private var store
     private var service: TidyTabsService { TidyTabsService.shared }
     private var cli: MaxCLI { MaxCLI.shared }
+    @State private var showsAccounts = false
     private var notifier: PageWatchNotifier { PageWatchNotifier.shared }
     /// Max's mark in Arc's tile: Apple's, or sparkles before macOS 15.1.
     static var glyph: String { SettingsTab.ai.symbol }
@@ -78,7 +80,7 @@ struct MaxPane: View {
                         SettingsCardRow {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(L10n.tr("Runs on")).font(.system(size: Design.TypeSize.body))
-                                if let detail = MaxMasterSwitch.engineDetail(cli.engine, installed: cli.isReady, anyInstalled: !cli.installed.isEmpty,
+                                if let detail = MaxMasterSwitch.engineDetail(cli.engine, installed: cli.isReady, anyInstalled: !cli.available.isEmpty,
                                                                              problem: cli.problem) {
                                     Text(detail)
                                         .font(.system(size: Design.TypeSize.caption)).foregroundStyle(.secondary)
@@ -87,11 +89,23 @@ struct MaxPane: View {
                             }
                         } trailing: {
                             SettingsMenu("Runs on", selection: $store.settings.maxEngine,
-                                         values: MaxEngine.allCases.filter { $0 == .appleIntelligence || $0 == store.settings.maxEngine || cli.installed[$0] != nil }) {
+                                         values: MaxEngine.allCases.filter { $0 == .appleIntelligence || $0 == store.settings.maxEngine || cli.has($0) }) {
                                 $0 == .appleIntelligence ? L10n.tr("Apple Intelligence") : $0.title
                             }
                         }
                         .settingsSearchTarget("Runs on")
+                        SettingsCardDivider()
+                        SettingsCardRow {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(L10n.tr("Your AI accounts")).font(.system(size: Design.TypeSize.body))
+                                Text(L10n.tr("Use your ChatGPT plan, or a key from Claude, OpenAI or Gemini."))
+                                    .font(.system(size: Design.TypeSize.caption)).foregroundStyle(.secondary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                        } trailing: {
+                            Button(L10n.tr("Manage…")) { showsAccounts = true }
+                        }
+                        .settingsSearchTarget("Your AI accounts")
                     }
                     .padding(.top, 20)
                     SettingsFeatureCard {
@@ -213,6 +227,7 @@ struct MaxPane: View {
             }
         }
         .scrollIndicators(.automatic)
+        .sheet(isPresented: $showsAccounts) { AIAccountsView(open: actions.openURL) }
         // Coming back from System Settings brings Cra to the front, which reads the status again;
         // a model still downloading gets there without that.
         // The window is kept when it closes, so the pane is still there then.

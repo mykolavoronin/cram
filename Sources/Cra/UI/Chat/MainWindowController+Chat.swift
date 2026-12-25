@@ -49,6 +49,21 @@ extension MainWindowController {
         refresh()
     }
 
+    /// Ask Cram About This File: a new chat with `files` attached and the cursor in its empty field. Nothing is sent until the
+    /// person asks. What a chat can't read is left out with a sentence.
+    func askChat(about files: [URL]) {
+        guard !isIncognito else { return showToast(L10n.tr("Chats aren’t available in an incognito window")) }
+        let session = ChatFiles.session(UUID()), problem = session.attach(files)
+        guard !session.chat.files.isEmpty else {
+            if let problem { showToast(problem) }
+            return
+        }
+        _ = store.createTab(url: Chat.url(session.chat.id), title: session.chat.title, select: true, window: windowID)
+        refresh()
+        if let problem { showToast(problem) }
+        DispatchQueue.main.async { [weak self] in self?.chatView?.focus() }
+    }
+
     /// Where the command bar's field was on screen, for the question to fly from.
     var commandBarFieldOnScreen: NSRect? {
         if commandBarOnHome { return homePage.boxOnScreen }
@@ -81,6 +96,12 @@ extension MainWindowController {
         return ChatPages.read(chat.reads, beside: shown ? store.chatContents(of: current).compactMap { tab($0.id) } : [],
                               home: chat.tab.flatMap { here.contains($0) ? nil : tab($0) },
                               open: store.tabs(under: space.todayContainerID).filter { !here.contains($0.id) }.compactMap { tab($0.id) })
+    }
+
+    /// The connected apps a question here may read: those of the profile the tab in front is in, none in a container.
+    var chatApps: MaxChat.Apps? {
+        guard !isIncognito, let current = selectedTabID, store.container(ofItem: current) == nil else { return nil }
+        return ConnectedAppsService.shared.source(profile: store.profileID(item: current), incognito: store.isIncognito(item: current))
     }
 
     /// Find Related Pages in a tab's card: open tabs of its space and pages visited in its profile, compared here on the Mac
