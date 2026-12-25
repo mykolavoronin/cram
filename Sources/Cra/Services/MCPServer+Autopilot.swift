@@ -1,4 +1,5 @@
 import AppKit
+import CraEngine
 
 /// Autopilot's hands: a run is one more session of Cram's own agent tools (MCPServer), so it works in the tab with real clicks
 /// and keys, shows the agents' face, pointer and pill with Take Over, and reaches neither incognito windows nor profiles closed
