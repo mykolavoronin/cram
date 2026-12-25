@@ -1,3 +1,4 @@
+import AppKit
 import Carbon.HIToolbox
 
 /// The characters the current keyboard layout types without ⌥, on a key alone or with Shift.
@@ -53,5 +54,14 @@ enum KeyboardLayoutCharacters {
             }
             return out
         }
+    }
+}
+
+extension NSEvent {
+    /// The Latin letter a key-down means, on a layout that types none (Ukrainian ⌘Ц is ⌘W): KeyChord.latinKey.
+    /// Empty for any other event: charactersIgnoringModifiers throws on flagsChanged.
+    @MainActor var latinKey: String {
+        guard type == .keyDown, let typed = charactersIgnoringModifiers else { return "" }
+        return KeyChord.latinKey(characters: typed, keyCode: keyCode, typable: KeyboardLayoutCharacters.types)
     }
 }

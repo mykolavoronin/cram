@@ -1060,7 +1060,7 @@ final class EaselSheetView: NSView, NSTextFieldDelegate, NSMenuItemValidation {
             picked = []
             // Arc: Escape with a tool in hand goes back to the pointer.
             if tool != .pointer { onToolKey(.pointer) }
-        } else if let picked = Easel.Tool.picked(byKey: Shortcut.latinKey(event),
+        } else if let picked = Easel.Tool.picked(byKey: event.latinKey,
                                                  command: event.modifierFlags.contains(.command),
                                                  control: event.modifierFlags.contains(.control),
                                                  option: event.modifierFlags.contains(.option)) {

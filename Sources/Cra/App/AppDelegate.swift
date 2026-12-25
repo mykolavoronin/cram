@@ -3104,7 +3104,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         guard let json = CraEngineRuntime.preference("extensions.commands", forProfile: path) else { return false }
         let bindings = ExtensionCommands.bindings(prefJSON: json)
         guard !bindings.isEmpty,
-              let binding = ExtensionCommands.binding(in: bindings, characters: Shortcut.latinKey(event),
+              let binding = ExtensionCommands.binding(in: bindings, characters: event.latinKey,
                                                       keyCode: event.keyCode, modifiers: event.modifierFlags.rawValue) else { return false }
         extensionCommandPress = event.timestamp
         noteExtensionUse(profile: main.profileDirectoryName)
