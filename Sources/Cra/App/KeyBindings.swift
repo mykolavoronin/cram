@@ -538,6 +538,9 @@ extension KeyBindingRegistry {
                       triggers: ["language", "languages", "preferred language", "accept language"], symbol: "globe"),
             KeyAction(id: "checkForUpdates", name: L10n.key("Check for Updates…"), section: .app, shortcuts: [],
                       triggers: ["update", "upgrade", "new version"], symbol: "arrow.down.circle"),
+            // Not in Arc: the opening and the tour again (WelcomeWindow; Elena, 25 Dec 2026).
+            KeyAction(id: "welcome", name: L10n.key("Welcome to Cra"), section: .help, shortcuts: [],
+                      triggers: ["welcome", "tour", "show me around", "getting started", "intro"], symbol: "sparkles"),
             // Arc: Help ▸ Essential Keyboard Shortcuts.
             KeyAction(id: "essentialShortcuts", name: L10n.key("Essential Keyboard Shortcuts"), section: .help, shortcuts: [],
                       triggers: ["shortcuts", "keyboard shortcuts", "hotkeys"], symbol: "keyboard"),

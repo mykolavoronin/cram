@@ -51,7 +51,7 @@ module and header keep the name `CraEngine`.
   space themes, Arc theme import, the favorites grid), visible in every `Sources/Cra` file.
   The layer rules are in [CLAUDE.md](../CLAUDE.md)
 - `Tests/` — the harnesses that compile production files against fakes, and the smoke test
-- `resources/` — app icon, brand PNGs, Cram's sounds (made by `scripts/make-sounds.py`), the ad and tracker blocklist with its licence notices
+- `resources/` — app icon, brand PNGs, Cram's sounds (made by `scripts/make-sounds.py`; the welcome window's in `resources/music` by `scripts/make-welcome-sounds.py`), the ad and tracker blocklist with its licence notices
 - `scripts/` — build, release, engine and test tooling; `scripts/clips` records release clips
 - `docs/arc-reverse-engineering.md` — what was learned from Arc and how
 - `docs/release.md` — signing, notarization and the release workflow

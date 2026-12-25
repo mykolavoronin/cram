@@ -67,8 +67,7 @@ design-raw-duration	UI/CommandBar/CommandBarView.swift	2
 design-raw-duration	UI/Home/RiseHomeView.swift	2
 design-raw-duration	UI/LinkSummaryPreview.swift	2
 design-raw-duration	UI/LoadingIndicatorView.swift	2
-design-raw-duration	UI/Onboarding/ImportFlow.swift	1
-design-raw-duration	UI/Onboarding/ImportFlowArt.swift	5
+design-raw-duration	UI/Onboarding/ImportFlowArt.swift	4
 design-raw-duration	UI/Onboarding/ImportFlowViews.swift	5
 design-raw-duration	UI/Onboarding/OnboardingSteps.swift	3
 design-raw-duration	UI/PaneToolbarView.swift	2
@@ -116,8 +115,8 @@ design-raw-font-size	UI/LinkSummaryPreview.swift	8
 design-raw-font-size	UI/LinkSummaryShareImage.swift	5
 design-raw-font-size	UI/NotifyMePopover.swift	5
 design-raw-font-size	UI/Onboarding/ImportFlowArt.swift	13
-design-raw-font-size	UI/Onboarding/ImportFlowViews.swift	32
-design-raw-font-size	UI/Onboarding/OnboardingSteps.swift	25
+design-raw-font-size	UI/Onboarding/ImportFlowViews.swift	31
+design-raw-font-size	UI/Onboarding/OnboardingSteps.swift	22
 design-raw-font-size	UI/Onboarding/SkippedList.swift	6
 design-raw-font-size	UI/Overlays.swift	4
 design-raw-font-size	UI/PaneToolbarView.swift	1
@@ -224,7 +223,7 @@ design-raw-ink	UI/Home/RiseHomeView.swift	19
 design-raw-ink	UI/LinkSummaryPreview.swift	7
 design-raw-ink	UI/NotifyMePopover.swift	7
 design-raw-ink	UI/Onboarding/ImportColors.swift	17
-design-raw-ink	UI/Onboarding/ImportFlowArt.swift	7
+design-raw-ink	UI/Onboarding/ImportFlowArt.swift	6
 design-raw-ink	UI/Onboarding/OnboardingSteps.swift	6
 design-raw-ink	UI/Overlays.swift	1
 design-raw-ink	UI/PaneToolbarView.swift	16

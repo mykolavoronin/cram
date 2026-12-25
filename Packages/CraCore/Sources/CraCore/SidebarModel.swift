@@ -704,6 +704,9 @@ public struct AppSettings: Codable, Equatable {
     /// The first launch's intro (FirstLaunchIntro, GitHub #1877) has played on this Mac: it plays once, even when
     /// that launch quit before onboarding was done.
     public var introPlayed: Bool = false
+    /// The opening with sound and its tour (WelcomeWindow) was shown on this Mac: someone who was here before them sees
+    /// them once, after the update that brought them.
+    public var welcomeSeen: Bool = false
     /// Arc's per-site Developer Mode (⌃D): the toolbar shows the full URL in
     /// monospace with the developer icons, and the nav buttons move to the sidebar.
     public var developerHosts: Set<String> = []
@@ -1609,6 +1612,7 @@ extension AppSettings {
         peekClosesOnBack = try c.decodeIfPresent(Bool.self, forKey: .peekClosesOnBack) ?? false
         hasSeenImportPrompt = try c.decodeIfPresent(Bool.self, forKey: .hasSeenImportPrompt) ?? false
         introPlayed = try c.decodeIfPresent(Bool.self, forKey: .introPlayed) ?? false
+        welcomeSeen = try c.decodeIfPresent(Bool.self, forKey: .welcomeSeen) ?? false
         developerHosts = try c.decodeIfPresent(Set<String>.self, forKey: .developerHosts) ?? []
         disabledDefaultDeveloperHosts = try c.decodeIfPresent(Set<String>.self, forKey: .disabledDefaultDeveloperHosts) ?? []
         ignoreCacheHosts = try c.decodeIfPresent(Set<String>.self, forKey: .ignoreCacheHosts) ?? []

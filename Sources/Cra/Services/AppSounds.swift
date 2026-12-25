@@ -30,6 +30,17 @@ enum AppSounds {
         }
     }
 
+    /// Runs `play` on the main thread if sound is welcome now, by the rules above: what isn't a system sound asks here,
+    /// macOS' "Play user interface sound effects" included.
+    static func whenFree(_ play: @escaping @MainActor () -> Void) {
+        let effects = CFPreferencesCopyAppValue("com.apple.sound.uiaudio.enabled" as CFString, kCFPreferencesAnyApplication) as? Int
+        guard enabled, !busy(), effects != 0 else { return }
+        queue.async {
+            guard !microphoneInUse() else { return }
+            DispatchQueue.main.async { MainActor.assumeIsolated { play() } }
+        }
+    }
+
     private nonisolated static func soundID(of file: String) -> SystemSoundID? {
         if let id = ids[file] { return id }
         var id: SystemSoundID = 0

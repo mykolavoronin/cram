@@ -373,6 +373,7 @@ public extension AppSettings {
         s.downloadLocations = [:]
         s.hasSeenImportPrompt = false
         s.introPlayed = false
+        s.welcomeSeen = false
         s.chromeEngine = AppSettings().chromeEngine
         s.language = nil
         s.perfRecording = AppSettings.perfRecordingDefault
@@ -400,6 +401,7 @@ public extension AppSettings {
         s.downloadLocations = downloadLocations
         s.hasSeenImportPrompt = hasSeenImportPrompt
         s.introPlayed = introPlayed
+        s.welcomeSeen = welcomeSeen
         s.chromeEngine = chromeEngine
         s.language = language
         s.perfRecording = perfRecording
