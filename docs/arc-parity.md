@@ -505,21 +505,17 @@ tip is under the middle of the extension's button, the body centred under it and
 bar, and it stays where it opened. It covers Chrome's popups and the window a popup's page opens in on a WebKit page or
 with no page (`ExtensionPopover`, scenario extension-popup-popover). Off, popups are Arc's window.
 
-Cra's own, not in Arc (after Dia, from Toni's screenshot of 30 Nov 2026): Settings ▸ Tabs ▸ "Tab card on hover"
-(`tabHoverCard`), off by default. A pointer resting on a tab row, the open one too, opens a card right of the sidebar,
-centred on the row, with the tab's full name over Dia's four buttons in Cra's words: Pin Tab (Unpin Tab on a pinned
-tab, which moves it to Today as ⌘D does), Add to Favorites for Dia's bookmark, Open in Split View (Add Split View on
-the open tab) and, for Dia's cloud chat, Ask on Page, shown only while it is on and the Mac's model is there. Under the
-name the card shows the page's host in the glyphs' grey, as Dia 1.60 does (a 2x capture of 5 Dec 2026:
-"en.wikipedia.org" under "Arc (web browser)"), under a name of two lines too, and a page with no host gets no line.
-The card is 91 pt tall, as in the 30 Nov screenshot, and one line taller where the site sits under a name of two
-lines. As in Dia 1.61 (measured 11 Dec 2026), the page's 16 pt icon sits left of the name, 14 pt in and centred on
-the name and the site, the row's globe for a page with none, and the name is 13 pt medium. The card is as wide as the
-name and the site with 14 pt on each side and 24 pt for the icon, 168 pt at least and 198 pt at most, where a longer
-name takes two lines and a longer site is cut. The card comes 0.25 s after the pointer rests and goes 0.15 s
-after it leaves the row and the card, the timing of Arc's Previews card, since Dia's isn't measured. A pinned tab with
-a Previews card keeps that card, and the row keeps Arc's close button and shows no name tip while the card is up
-(`TabHoverCard`, scenario tab-hover-card).
+Cra's own, not in Arc (after Dia; the look and the timing are Elena's recording of 25 Dec 2026): Settings ▸ Tabs ▸ "Tab
+card on hover" (`tabHoverCard`), turned on once per data folder (`AppSettings.adoptTabHoverCard`). A pointer resting 0.6 s
+on a tab row, the open one too, opens a card 4 pt beside the sidebar, its top 14 pt above the row's; resting 0.85 s on a
+favorite, one over the tile's lower corner. It shows the page's 16 pt icon and the tab's full name in 13 pt medium, two
+lines at most, the page's host under both, and buttons in filled cells: Pin Tab (Unpin Tab on a pinned tab, which moves
+it to Today as ⌘D does), Add to Favorites (Remove from Favorites on a favorite), Open in Split View (Add Split View on
+the open tab), and Chat, or while there is none Ask on Page, shown only while it is on and the Mac's model is there. The
+card is 200 pt wide and 108 pt tall, a line taller for a name of two. It fades in and grows from 93 % out of its corner in
+0.2 s and fades out in 0.1 s, 0.15 s after the pointer left it and its row; the next tab's takes its place after a short
+rest, without growing. A tab or favorite with a Previews card keeps that card, and there is no name tip while the card is
+up (`TabHoverCard`, scenario tab-hover-card).
 
 ## 5. Animations and styling
 

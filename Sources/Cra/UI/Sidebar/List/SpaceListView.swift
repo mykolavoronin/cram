@@ -2981,7 +2981,8 @@ final class SpaceListView: NSView, NSDraggingSource {
             open: store.isSelected(m.id, window: ui.windowID),
             canSplit: store.selectedTabID(window: ui.windowID) != nil && space == store.focusedSpaceID(window: ui.windowID),
             blank: store.isBlank(space: space), askOnPage: ask,
-            appleIntelligence: ask && TidyTabsService.shared.modelAvailable && AskOnPageLocalModel.isAvailable)
+            appleIntelligence: ask && TidyTabsService.shared.modelAvailable && AskOnPageLocalModel.isAvailable,
+            chat: KeyBindingRegistry.shared.action("openChat") != nil)
     }
 
     // MARK: Clicks

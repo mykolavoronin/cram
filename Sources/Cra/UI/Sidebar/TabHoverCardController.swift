@@ -1,21 +1,62 @@
 import AppKit
 
-/// Dia's card beside a resting sidebar tab (Settings ▸ Tabs ▸ "Tab card on hover", Cra's own, off by default; CraCore
-/// TabHoverCard). It shows a moment after the pointer rests on a tab row, right of the sidebar and centred on the row,
-/// with the page's icon, the tab's full name and its site over Pin, Add to Favorites, Split View and (with Ask on Page on)
-/// Ask on Page.
+/// What a card shows and acts on, read once as it opens.
+struct TabHoverCardContent {
+    var id: UUID
+    var title: String
+    var url: String
+    var icon: NSImage?
+    /// The icon is one-colour and drawn for the other appearance than the card's.
+    var flipIcon = false
+    var tab: TabHoverCard.Tab
+    var store: SidebarStore
+    var actions: SidebarActions
+    var windowID: UUID
+}
+
+/// A sidebar view a card can open for: a tab's row, or a favorite's tile.
+@MainActor
+protocol TabHoverCardHost: NSView {
+    var cardIsTile: Bool { get }
+    var cardPointed: Bool { get }
+    /// The list or grid it is in.
+    var cardList: NSView? { get }
+    /// Whether the card may open now.
+    var cardOpens: Bool { get }
+    var cardContent: TabHoverCardContent? { get }
+}
+
+extension TabRowView: TabHoverCardHost {
+    var cardIsTile: Bool { false }
+    var cardPointed: Bool { isHovered }
+    var cardList: NSView? { list }
+    var cardOpens: Bool { list?.tabHoverCardOpens(self) == true }
+    var cardContent: TabHoverCardContent? {
+        guard let list, let m = model, let tab = list.tabHoverCardTab(self) else { return nil }
+        let page = list.store.item(m.id)?.tab
+        // The row's icon, which is nil where the page has none. A one-colour glyph flips for the card's fill, as the row's
+        // does for the sidebar's, which may be the other appearance.
+        let flip = m.icon != nil && list.favicons.glyphIsDark(forKey: page?.iconKey) == SystemAppearance.shared.isDark
+        return TabHoverCardContent(id: m.id, title: m.title, url: page?.url ?? "", icon: m.icon, flipIcon: flip, tab: tab,
+                                   store: list.store, actions: list.actions, windowID: list.ui.windowID)
+    }
+}
+
+/// Dia's card beside a resting sidebar tab or favorite (Settings ▸ Tabs ▸ "Tab card on hover", Cra's own; CraCore
+/// TabHoverCard). It shows a moment after the pointer rests on the row or tile, with the page's icon, the tab's full name
+/// and its site over Pin, Add to Favorites, Split View and Chat (or Ask on Page, while that is on).
 /// It takes the pointer, and goes once the pointer has left both the row and the card; a click on a button, a press on
 /// the row, its menu, a scroll, the row leaving the list, Cra going to the back or the row's window closing take it away
-/// at once. The timing is Arc's Previews card's (TabHoverCardMotion) until Dia's is measured.
+/// at once.
 @MainActor
 final class TabHoverCardController {
     static let shared = TabHoverCardController()
 
     private var panel: TabHoverCardPanel?
     /// The row whose card is up.
-    private weak var anchor: TabRowView?
+    private weak var anchor: (any TabHoverCardHost)?
     /// The row whose card waits for the pointer to rest.
-    private weak var next: TabRowView?
+    private weak var next: (any TabHoverCardHost)?
     private var showWork: DispatchWorkItem?
     private var closeWork: DispatchWorkItem?
     private var observers: [NSObjectProtocol] = []
@@ -23,7 +64,7 @@ final class TabHoverCardController {
     private var slots: [TabHoverCard.Slot] = []
 
     /// The row whose card is up or on its way: it shows no Arc name tip meanwhile.
-    var row: TabRowView? { next ?? anchor }
+    var row: NSView? { next ?? anchor }
     var isShown: Bool { panel != nil }
 
     private init() {
@@ -37,7 +78,7 @@ final class TabHoverCardController {
             center.addObserver(forName: NSWindow.willCloseNotification, object: nil, queue: .main) { [weak self] note in
                 MainActor.assumeIsolated {
                     guard let self, let closing = note.object as? NSWindow else { return }
-                    let hangsFrom = { (row: TabRowView?) in row?.window.map { $0 === closing || $0.parent === closing } ?? false }
+                    let hangsFrom = { (row: NSView?) in row?.window.map { $0 === closing || $0.parent === closing } ?? false }
                     if hangsFrom(self.anchor) || hangsFrom(self.next) { self.dismiss() }
                 }
             },
@@ -46,14 +87,13 @@ final class TabHoverCardController {
 
     // MARK: Pointer
 
-    /// The list's hovered row changed, or the list has rested after a scroll. `row`: a tab row whose card opens
-    /// (TabHoverCard.opens); nil: the pointer left the rows or rests where no card opens. A card up for another row goes
-    /// through the grace, as when the pointer leaves that row: the pointer may be crossing this row on its way to the
-    /// card's buttons, which sit lower than the next row's top, and reaching the card keeps it. This row's card waits the
-    /// full rest.
-    func hover(_ row: TabRowView?, list: SpaceListView) {
+    /// The hovered row or tile changed, or the list has rested after a scroll. `row`: one whose card opens
+    /// (TabHoverCard.opens); nil: the pointer left them or rests where no card opens. While a card is up it stays until the
+    /// next one takes its place, a short rest later: the pointer may be crossing this row on its way to the card's
+    /// buttons, which sit lower than the next row's top, and reaching the card keeps it.
+    func hover(_ row: (any TabHoverCardHost)?, list: NSView) {
         guard let row else {
-            if self.row?.list === list { leave() }
+            if (next ?? anchor)?.cardList === list { leave() }
             return
         }
         if row === anchor, panel != nil {
@@ -64,7 +104,7 @@ final class TabHoverCardController {
         }
         if row === next, showWork != nil { return }
         cancelShow()
-        if panel != nil { scheduleClose() }
+        closeWork?.cancel()
         next = row
         let work = DispatchWorkItem { [weak self, weak row] in
             MainActor.assumeIsolated {
@@ -72,12 +112,12 @@ final class TabHoverCardController {
                 self.showWork = nil
                 // Asked again as the rest ends: the row may have started a rename, or a drag may have begun, under a
                 // pointer that never left it.
-                guard row.isHovered, row.list?.tabHoverCardOpens(row) == true else { return self.cancelShow() }
+                guard row.cardPointed, row.cardOpens else { return self.leave() }
                 self.show(row)
             }
         }
         showWork = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + TabHoverCardMotion.showDelay, execute: work)
+        DispatchQueue.main.asyncAfter(deadline: .now() + TabHoverCardMotion.delay(tile: row.cardIsTile, up: panel != nil), execute: work)
     }
 
     /// The pointer left the rows, or rests where no card opens: a card on its way doesn't come, and one that is up goes
@@ -89,20 +129,24 @@ final class TabHoverCardController {
 
     /// A row was pressed, its menu opened or it left the list: if its card is up or on its way, the card goes at once,
     /// with any other one up or on its way.
-    func cancel(_ row: SidebarRowView) {
+    func cancel(_ row: NSView) {
         guard row === anchor || row === next else { return }
         dismiss()
     }
 
     /// The card, and one on its way, go at once. `list`: only if one of their rows is in that list (the list scrolled).
     func dismiss(in list: SpaceListView? = nil) {
-        if let list, anchor?.list !== list, next?.list !== list { return }
+        if let list, anchor?.cardList !== list, next?.cardList !== list { return }
         cancelShow()
         close(animated: false)
     }
 
     // The background scenario's pointer stays in the list, even when the real pointer crosses the card.
-    fileprivate func pointerEnteredCard() { if !SpaceListView.hasDebugPointer { closeWork?.cancel() } }
+    fileprivate func pointerEnteredCard() {
+        guard !SpaceListView.hasDebugPointer else { return }
+        cancelShow()
+        closeWork?.cancel()
+    }
     fileprivate func pointerLeftCard() { if !SpaceListView.hasDebugPointer { scheduleClose() } }
 
     private func cancelShow() {
@@ -120,7 +164,7 @@ final class TabHoverCardController {
                 guard let self else { return }
                 self.closeWork = nil
                 if !SpaceListView.hasDebugPointer, let panel = self.panel, panel.cardFrame.contains(NSEvent.mouseLocation) { return }
-                if self.anchor?.isHovered == true { return }
+                if self.anchor?.cardPointed == true { return }
                 self.close(animated: true)
             }
         }
@@ -143,32 +187,24 @@ final class TabHoverCardController {
 
     /// The rested row's card. A card still up for another row goes first. No window to show it in (the row left its
     /// window, or the window is closing): nothing is up or on its way.
-    private func show(_ row: TabRowView) {
+    private func show(_ row: any TabHoverCardHost) {
         next = nil
+        let replaces = panel != nil
         close(animated: false)
-        guard let list = row.list, let window = row.window, window.isVisible, window.takesHoverPanels, let m = row.model,
-              let tab = list.tabHoverCardTab(row) else { return dismiss() }
+        guard let list = row.cardList, let window = row.window, window.isVisible, window.takesHoverPanels,
+              let content = row.cardContent else { return dismiss() }
         let side = window.sidebarSide
-        let id = m.id, slots = TabHoverCard.buttons(for: tab), page = list.store.item(id)?.tab
-        let dark = SystemAppearance.shared.isDark
-        // The row's icon, which is nil where the page has none. A one-colour glyph flips for the card's fill, as the row's
-        // does for the sidebar's, which may be the other appearance.
-        let flip = m.icon != nil && list.favicons.glyphIsDark(forKey: page?.iconKey) == dark
-        let p = TabHoverCardPanel(title: m.title, url: page?.url ?? "", icon: m.icon, flipIcon: flip, slots: slots, dark: dark,
-                                  growsFromRight: side == .right) {
+        let id = content.id, slots = TabHoverCard.buttons(for: content.tab)
+        let p = TabHoverCardPanel(content, slots: slots, dark: SystemAppearance.shared.isDark, growsFromRight: side == .right) {
             [weak self] kind in self?.press(kind, on: id)
         }
-        // Right of the sidebar (left of one on the right, #464), centred on the row, kept inside the window, as a folder's
-        // preview is. A floating sidebar's rows are in its own panel: the browser window under it bounds the card.
-        let rowRect = window.convertToScreen(row.convert(row.bounds, to: nil))
-        let sidebarRect = window.convertToScreen(list.convert(list.bounds, to: nil))
-        let bounds = window.parent?.frame ?? window.frame
-        let x = side.cardMinX(beside: sidebarRect, gap: FolderPreviewMetrics.gapFromSidebar, width: p.cardFrame.width)
-        let top = TabHoverCard.cardTop(rowMidY: rowRect.midY, height: p.cardFrame.height, windowMinY: bounds.minY,
-                                       windowMaxY: bounds.maxY, inset: FolderPreviewMetrics.windowInset)
-        p.place(cardTopLeft: NSPoint(x: x, y: top))
+        // A floating sidebar's rows are in its own panel: the browser window under it bounds the card.
+        let at = TabHoverCard.cardTopLeft(of: window.convertToScreen(row.convert(row.bounds, to: nil)), tile: row.cardIsTile,
+                                          sidebar: window.convertToScreen(list.convert(list.bounds, to: nil)), right: side == .right,
+                                          card: p.cardFrame.size, window: window.parent?.frame ?? window.frame)
+        p.place(cardTopLeft: at)
         window.addChildWindow(p, ordered: .above)
-        p.open()
+        p.open(grows: !replaces)
         panel = p
         anchor = row
         self.slots = slots
@@ -181,14 +217,18 @@ final class TabHoverCardController {
     /// as it is pressed, not as the card showed: a tab opened from the keyboard since, under a pointer that stayed on its
     /// row, gets Add Split View, where Open in Split View would do nothing.
     private func press(_ kind: TabHoverCard.Slot.Kind, on id: UUID) {
-        guard let row = anchor, let list = row.list else { return }
-        let store = list.store, actions = list.actions, open = list.tabHoverCardTab(row)?.open == true
+        guard let content = anchor?.cardContent else { return }
+        let store = content.store, actions = content.actions, open = content.tab.open
         dismiss()
         switch kind {
         case .pin: store.togglePinned(id)
-        case .favorite: store.addToFavorites(id)
+        case .favorite: content.tab.favorite ? store.removeFromFavorites(id) : store.addToFavorites(id)
         case .split: actions.performAction((open ? "addSplitView:" : "openInSplit:") + id.uuidString)
         case .ask: actions.performAction("find:\(id.uuidString)")
+        // The chat opens beside its tab.
+        case .chat:
+            store.selectTab(id, window: content.windowID)
+            actions.performAction("openChat")
         }
     }
 
@@ -196,7 +236,7 @@ final class TabHoverCardController {
     /// offer now, so Split View says Add Split View on a tab opened from the keyboard while the card was up, and Open in
     /// Split View on the tab that was open. A button that comes or goes (Ask on Page turned on) leaves the card as it is.
     func refresh(in list: SpaceListView) {
-        guard let panel, let row = anchor, row.list === list, let tab = list.tabHoverCardTab(row) else { return }
+        guard let panel, let row = anchor, row.cardList === list, let tab = row.cardContent?.tab else { return }
         let now = TabHoverCard.buttons(for: tab)
         guard now != slots, now.map(\.kind) == slots.map(\.kind) else { return }
         slots = now
@@ -210,16 +250,16 @@ final class TabHoverCardController {
         return panel.press(kind)
     }
 
-    /// cra://debug?tabHoverCard=<label>: "none", or the card as shown, "<w>x<h> dy=<its middle less its row's>
-    /// site=<the line under the name|none> icon=<favicon|globe> buttons=<kind:enabled,…> help=<tip|…>". dy is cut to
-    /// whole points toward 0: on whole pixels at 1x, the card, 91 or 107 pt tall, centres within half a point.
+    /// cra://debug?tabHoverCard=<label>: "none", or the card as shown, "<w>x<h> up=<its top above its row's or tile's>
+    /// site=<the line under the name|none> icon=<favicon|globe> buttons=<kind:enabled,…> help=<tip|…>". up is cut to
+    /// whole points toward 0.
     var readout: String {
         guard let panel else { return "none" }
         let card = panel.cardFrame
-        let dy = anchor.flatMap { r in r.window.map { card.midY - $0.convertToScreen(r.convert(r.bounds, to: nil)).midY } } ?? 0
+        let up = anchor.flatMap { r in r.window.map { card.maxY - $0.convertToScreen(r.convert(r.bounds, to: nil)).maxY } } ?? 0
         let buttons = slots.map { "\($0.kind.rawValue):\($0.enabled ? 1 : 0)" }.joined(separator: ",")
         let help = slots.map(\.help).joined(separator: "|")
-        return "\(Int(card.width))x\(Int(card.height)) dy=\(Int(dy.rounded(.towardZero))) site=\(panel.site ?? "none") icon=\(panel.icon) buttons=\(buttons) help=\(help)"
+        return "\(Int(card.width))x\(Int(card.height)) up=\(Int(up.rounded(.towardZero))) site=\(panel.site ?? "none") icon=\(panel.icon) buttons=\(buttons) help=\(help)"
     }
 }
 
@@ -229,18 +269,18 @@ private final class TabHoverCardPanel: HoverCardPanel {
     private let favicon = SidebarFaviconView(size: TabHoverCardMetrics.iconSize)
     private let tones: TabHoverCardTones
     private var buttons: [TabHoverCard.Slot.Kind: SidebarGlyphButton] = [:]
-    /// Each button with its centre's distance from the card's left edge, placed on whole pixels by `place`.
-    private var buttonCenters: [(SidebarGlyphButton, CGFloat)] = []
+    /// The buttons' cells, placed on whole pixels by `place`.
+    private var cells: [NSView] = []
     /// The site line under the name, nil where the card shows none (TabHoverCard.site).
     private(set) var site: String?
     /// What the icon shows: "favicon", or "globe" for a page with none.
     var icon: String { favicon.drawnPicture == nil ? "globe" : "favicon" }
 
-    init(title text: String, url: String, icon: NSImage?, flipIcon: Bool, slots: [TabHoverCard.Slot], dark: Bool,
-         growsFromRight: Bool, press: @escaping (TabHoverCard.Slot.Kind) -> Void) {
+    init(_ content: TabHoverCardContent, slots: [TabHoverCard.Slot], dark: Bool, growsFromRight: Bool,
+         press: @escaping (TabHoverCard.Slot.Kind) -> Void) {
         tones = TabHoverCardTones(dark: dark)
-        // Grow from the middle of the edge beside the sidebar.
-        super.init(anchor: CGPoint(x: growsFromRight ? 1 : 0, y: 0.5),
+        // Grow from the top corner by the sidebar.
+        super.init(anchor: CGPoint(x: growsFromRight ? 1 : 0, y: 1),
                    opening: (TabHoverCardMotion.openScale, TabHoverCardMotion.openDuration),
                    closing: (TabHoverCardMotion.closeScale, TabHoverCardMotion.closeDuration),
                    onEnter: { TabHoverCardController.shared.pointerEnteredCard() },
@@ -248,17 +288,17 @@ private final class TabHoverCardPanel: HoverCardPanel {
         // The name in Dia 1.61's medium, two lines at most, cut at the end of the second. A label draws its text 2 pt in
         // from its frame.
         let font = NSFont.systemFont(ofSize: TabHoverCardMetrics.titleSize, weight: .medium)
-        let title = NSTextField(wrappingLabelWithString: text)
+        let title = NSTextField(wrappingLabelWithString: content.title)
         title.font = font
         title.textColor = Self.color(tones.title)
         title.maximumNumberOfLines = TabHoverCardMetrics.titleLines
         title.cell?.truncatesLastVisibleLine = true
         title.isSelectable = false
         let inset = TabHoverCardMetrics.titleInset - 2
-        // The name and the site start after the icon's column.
+        // The name starts after the icon's column, and the site under the icon.
         let textX = inset + TabHoverCardMetrics.iconColumn
         // The site under the name's last line, in the glyphs' grey (TabHoverCard.siteTop).
-        site = TabHoverCard.site(url: url)
+        site = TabHoverCard.site(url: content.url)
         let siteLabel = site.map { site in
             let label = NSTextField(labelWithString: site)
             label.font = NSFont.systemFont(ofSize: TabHoverCardMetrics.siteSize)
@@ -266,11 +306,7 @@ private final class TabHoverCardPanel: HoverCardPanel {
             label.lineBreakMode = .byTruncatingTail
             return label
         }
-        // As wide as the name and the site on one line each, between Dia's 168 and 198 pt (TabHoverCard.width). Each
-        // label's own size on one line, less its 2 pt on each side, so a name that fits gets its line.
-        let oneLine = NSRect(x: 0, y: 0, width: CGFloat.greatestFiniteMagnitude, height: .greatestFiniteMagnitude)
-        func textWidth(_ label: NSTextField?) -> CGFloat { max((label?.cell?.cellSize(forBounds: oneLine).width ?? 0) - 4, 0) }
-        let w = TabHoverCard.width(name: textWidth(title), site: textWidth(siteLabel))
+        let w = TabHoverCardMetrics.width
         let lineHeight = NSLayoutManager().defaultLineHeight(for: font)
         let lines = ceil(lineHeight * CGFloat(TabHoverCardMetrics.titleLines))
         let textFrameWidth = w - textX - inset
@@ -295,33 +331,37 @@ private final class TabHoverCardPanel: HoverCardPanel {
         card.addSubview(title)
         if let label = siteLabel {
             let height = ceil(NSLayoutManager().defaultLineHeight(for: label.font ?? font))
-            label.frame = NSRect(x: textX, y: h - TabHoverCard.siteTop(titleLines: titleLines, lineHeight: lineHeight) - height,
-                                 width: textFrameWidth, height: height)
+            label.frame = NSRect(x: inset, y: h - TabHoverCard.siteTop(titleLines: titleLines, lineHeight: lineHeight) - height,
+                                 width: w - 2 * inset, height: height)
             card.addSubview(label)
         }
-        // The buttons, each in the middle of an equal share of the width, placed once the panel knows its screen. The card
-        // never becomes key, so each takes the first click.
+        // The buttons in their filled cells. The card never becomes key, so each takes the first click.
         var colors = SidebarColors()
         colors.isDark = dark
         colors.hoverFill = Self.color(tones.buttonHover)
         // The icon, beside the name and the site (TabHoverCard.iconMidY), on whole pixels once placed. The row's globe for a
         // page with no icon is in the glyphs' grey, as Dia's is; the buttons set their own tint.
-        colors.textTertiary = Self.color(tones.glyph)
+        colors.textTertiary = Self.color(tones.site)
         let iconSize = TabHoverCardMetrics.iconSize
-        let iconMid = TabHoverCard.iconMidY(titleLines: titleLines, showsSite: site != nil, lineHeight: lineHeight)
+        let iconMid = TabHoverCard.iconMidY(titleLines: titleLines, lineHeight: lineHeight)
         favicon.frame = NSRect(x: TabHoverCardMetrics.titleInset, y: h - iconMid - iconSize / 2, width: iconSize, height: iconSize)
-        favicon.show(icon, flip: flipIcon, colors: colors)
+        favicon.show(content.icon, flip: content.flipIcon, colors: colors)
         card.addSubview(favicon)
-        let size = TabHoverCardMetrics.buttonSize
-        for (slot, x) in zip(slots, TabHoverCard.slotCenters(count: slots.count, width: w)) {
-            let b = SidebarGlyphButton(symbol: slot.symbol, size: size, iconSize: TabHoverCardMetrics.glyphSize, weight: .regular,
-                                       help: slot.help, colors: colors) { press(slot.kind) }
+        for (slot, cell) in zip(slots, TabHoverCard.buttonFrames(count: slots.count, width: w)) {
+            let back = NSView(frame: cell)
+            back.wantsLayer = true
+            back.layer?.cornerRadius = TabHoverCardMetrics.buttonCorner
+            back.layer?.cornerCurve = .continuous
+            back.layer?.backgroundColor = Self.color(tones.buttonFill).cgColor
+            let b = SidebarGlyphButton(symbol: slot.symbol, size: cell.width, height: cell.height, iconSize: TabHoverCardMetrics.glyphSize,
+                                       weight: .regular, help: slot.help, colors: colors) { press(slot.kind) }
             b.takesFirstClick = true
             b.enabled = slot.enabled
             b.tint = Self.color(slot.enabled ? tones.glyph : tones.glyphOff)
-            card.addSubview(b)
+            back.addSubview(b)
+            card.addSubview(back)
             buttons[slot.kind] = b
-            buttonCenters.append((b, x))
+            cells.append(back)
         }
     }
 
@@ -342,19 +382,14 @@ private final class TabHoverCardPanel: HoverCardPanel {
         return true
     }
 
-    /// The card's top left corner at `point`, the card and its buttons on whole pixels of the screen the panel lands on
-    /// (reviewing.md, "Pixel-aligned at 1x"): a 91 pt card centred on a row has its top on a half point, and a button's
-    /// 28 pt square centred 18.5 pt above the bottom starts 4.5 pt up, both between two pixels at 1x.
+    /// The card's top left corner at `point`, the card, its icon and its buttons on whole pixels of the screen the panel lands
+    /// on (reviewing.md, "Pixel-aligned at 1x").
     override func place(cardTopLeft point: NSPoint) {
         super.place(cardTopLeft: point)
         let scale = backingScaleFactor
         func px(_ v: CGFloat) -> CGFloat { (v * scale).rounded() / scale }
         setFrameOrigin(NSPoint(x: px(frame.minX), y: px(frame.minY)))
-        favicon.setFrameOrigin(NSPoint(x: px(favicon.frame.minX), y: px(favicon.frame.minY)))
-        let half = TabHoverCardMetrics.buttonSize / 2
-        for (b, x) in buttonCenters {
-            b.setFrameOrigin(NSPoint(x: px(x - half), y: px(TabHoverCardMetrics.buttonCenterY - half)))
-        }
+        for v in [favicon] + cells { v.setFrameOrigin(NSPoint(x: px(v.frame.minX), y: px(v.frame.minY))) }
     }
 
     static func color(_ i: TabHoverCardTones.Ink) -> NSColor {
