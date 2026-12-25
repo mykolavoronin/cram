@@ -254,7 +254,7 @@ public struct TabHoverCardTones: Equatable, Sendable {
             glyphOff = Ink(RGB(0x9D / 255, 0x9D / 255, 0x9D / 255), 0.4)
             buttonHover = Ink(RGB(1, 1, 1), 0.08)
             buttonFill = Ink(RGB(1, 1, 1), 0.07)
-            shadow = 0.35
+            shadow = Design.Shadow.hoverCard.opacity
         } else {
             fill = Ink(RGB(0xFA / 255, 0xFA / 255, 0xFA / 255))
             ring = Ink(RGB(0, 0, 0), 0.1)
@@ -264,7 +264,7 @@ public struct TabHoverCardTones: Equatable, Sendable {
             glyphOff = Ink(RGB(0, 0, 0), 0.2)
             buttonHover = Ink(RGB(0, 0, 0), 0.06)
             buttonFill = Ink(RGB(0, 0, 0), 0.06)
-            shadow = 0.12
+            shadow = Design.Shadow.hoverCard.opacity
         }
     }
 }

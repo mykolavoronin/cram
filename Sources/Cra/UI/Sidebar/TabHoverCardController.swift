@@ -454,8 +454,8 @@ private final class TabHoverCardPanel: HoverCardPanel {
             layer.borderColor = Self.color(tones.ring).cgColor
             layer.shadowColor = NSColor.black.cgColor
             layer.shadowOpacity = Float(tones.shadow)
-            layer.shadowRadius = 10
-            layer.shadowOffset = CGSize(width: 0, height: -4)
+            layer.shadowRadius = Design.Shadow.hoverCard.radius
+            layer.shadowOffset = CGSize(width: 0, height: Design.Shadow.hoverCard.y)
             layer.shadowPath = CGPath(roundedRect: card.bounds, cornerWidth: TabHoverCardMetrics.corner,
                                       cornerHeight: TabHoverCardMetrics.corner, transform: nil)
         }
