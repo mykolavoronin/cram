@@ -14,7 +14,7 @@ name: Release
 #   APPLE_API_KEY_P8             optional, preferred: an App Store Connect API key (.p8 text) with the
 #   APPLE_API_KEY_ID             Developer role, its key id and the issuer id. notarize.sh uses it in
 #   APPLE_API_ISSUER             place of the Apple ID, which breaks with a revoked app password.
-#   SPARKLE_PRIVATE_KEY          EdDSA key that signs updates (generate_keys --account cra -x),
+#   SPARKLE_PRIVATE_KEY          EdDSA key that signs updates (generate_keys --account cram -x),
 #                                required: installed copies only accept updates it signed
 #   MACOS_PROVISIONING_PROFILE   base64 of the Developer ID provisioning profile for dk.kildahl.cra,
 #                                needed by a signed release: passkeys, iCloud sync, and CloudKit and
