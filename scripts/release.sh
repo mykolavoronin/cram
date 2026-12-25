@@ -2,8 +2,8 @@
 # Full distributable build: build, sign, notarize, package, notarize the DMG, and
 # write the Sparkle appcast for the update archive, once per CPU.
 #   CRA_VERSION=0.1.0 CRA_SIGN_IDENTITY="Developer ID Application: …" scripts/release.sh
-# Every release ships Apple silicon (Cra.dmg, Cra.zip, appcast.xml, appcast-stable.xml) and Intel
-# (Cra-Intel.dmg, Cra-Intel.zip, appcast-intel.xml, appcast-stable-intel.xml). CRA_ARCHS="arm64" (or "x86_64")
+# Every release ships Apple silicon (Cram.dmg, Cram.zip, appcast.xml, appcast-stable.xml) and Intel
+# (Cram-Intel.dmg, Cram-Intel.zip, appcast-intel.xml, appcast-stable-intel.xml). CRA_ARCHS="arm64" (or "x86_64")
 # builds one; the Release workflow runs one per job and merges them.
 # Without CRA_SIGN_IDENTITY it still produces an ad-hoc build and packages, so
 # the pipeline can be exercised before certificates exist. The appcast needs the
@@ -55,9 +55,9 @@ for ARCH in $ARCHS; do
     cp "$RESUME/$ARCH"/*.dmg "$RESUME/$ARCH"/*.dmg.submission build/dist/
     scripts/fetch-sparkle.sh   # build.sh fetches it; the appcast below signs with it
     SUFFIX="$(scripts/asset-suffix.sh "$APP")"
-    [ -s "$RESUME/$ARCH/Cra$SUFFIX-dSYMs.zip" ] ||
-      { echo "Release stopped: missing Cra$SUFFIX-dSYMs.zip in $RESUME/$ARCH" >&2; exit 1; }
-    cp "$RESUME/$ARCH/Cra$SUFFIX-dSYMs.zip" "build/dist/Cra$SUFFIX-dSYMs.zip"
+    [ -s "$RESUME/$ARCH/Cram$SUFFIX-dSYMs.zip" ] ||
+      { echo "Release stopped: missing Cram$SUFFIX-dSYMs.zip in $RESUME/$ARCH" >&2; exit 1; }
+    cp "$RESUME/$ARCH/Cram$SUFFIX-dSYMs.zip" "build/dist/Cram$SUFFIX-dSYMs.zip"
   else
     CRA_ARCH="$ARCH" scripts/build.sh release
     # A signed release claims Touch ID and iCloud Keychain passkeys and iCloud sync, as its profile grants, before
@@ -67,13 +67,13 @@ for ARCH in $ARCHS; do
         { echo "Release stopped (CRA_SKIP_ENTITLEMENTS=\"<why>\" to release anyway)" >&2; exit 1; }
     fi
     SUFFIX="$(scripts/asset-suffix.sh "$APP")"
-    for dsym_bin in Cra CraPluginHost CraPinchHelper CraDockTile; do
+    for dsym_bin in Cram CraPluginHost CraPinchHelper CraDockTile; do
       [ -s "$DSYMS/$dsym_bin.dSYM/Contents/Resources/DWARF/$dsym_bin" ] ||
         { echo "Release stopped: missing dSYM $DSYMS/$dsym_bin.dSYM/Contents/Resources/DWARF/$dsym_bin" >&2; exit 1; }
     done
-    rm -f "build/dist/Cra$SUFFIX-dSYMs.zip"
-    ditto -c -k --keepParent "$DSYMS" "build/dist/Cra$SUFFIX-dSYMs.zip"
-    rm -f "build/dist/Cra$SUFFIX.dmg.submission"
+    rm -f "build/dist/Cram$SUFFIX-dSYMs.zip"
+    ditto -c -k --keepParent "$DSYMS" "build/dist/Cram$SUFFIX-dSYMs.zip"
+    rm -f "build/dist/Cram$SUFFIX.dmg.submission"
     # The DMG holds the app as signed; its notarization covers both, and notarize-dist.sh packs it again stapled.
     scripts/package.sh "$APP"
   fi
@@ -108,17 +108,17 @@ for ARCH in $ARCHS; do
   if [ "$IDENTITY" != "-" ]; then
     # Two submissions per CPU (notarize-dist.sh): the DMG as packaged, whose ticket goes on the app, then the DMG
     # packed again with that stapled app. An install from the DMG then carries its ticket offline (GitHub #720).
-    scripts/notarize-dist.sh "$APP" "build/dist/Cra$SUFFIX.dmg"
+    scripts/notarize-dist.sh "$APP" "build/dist/Cram$SUFFIX.dmg"
     # The DMG and the app inside it both carry their tickets, or the release stops.
     MNT="$(mktemp -d)"
-    hdiutil attach -nobrowse -readonly -mountpoint "$MNT" "build/dist/Cra$SUFFIX.dmg" > /dev/null
-    if xcrun stapler validate -q "$MNT/Cra.app"; then IN_DMG=stapled; else IN_DMG=missing; fi
+    hdiutil attach -nobrowse -readonly -mountpoint "$MNT" "build/dist/Cram$SUFFIX.dmg" > /dev/null
+    if xcrun stapler validate -q "$MNT/Cram.app"; then IN_DMG=stapled; else IN_DMG=missing; fi
     hdiutil detach -quiet "$MNT" || true
-    [ "$IN_DMG" = stapled ] || { echo "Release stopped: Cra.app in Cra$SUFFIX.dmg has no notarization ticket" >&2; exit 1; }
-    xcrun stapler validate -q "build/dist/Cra$SUFFIX.dmg" ||
-      { echo "Release stopped: Cra$SUFFIX.dmg has no notarization ticket" >&2; exit 1; }
+    [ "$IN_DMG" = stapled ] || { echo "Release stopped: Cram.app in Cram$SUFFIX.dmg has no notarization ticket" >&2; exit 1; }
+    xcrun stapler validate -q "build/dist/Cram$SUFFIX.dmg" ||
+      { echo "Release stopped: Cram$SUFFIX.dmg has no notarization ticket" >&2; exit 1; }
     # Zip the stapled app: Sparkle updates and scripts/install.sh carry the ticket offline.
-    ditto -c -k --keepParent "$APP" "build/dist/Cra$SUFFIX.zip"
+    scripts/zip-app.sh "$APP" "build/dist/Cram$SUFFIX.zip"
     # On its own line so set -e fails the release when Gatekeeper rejects the app.
     spctl --assess --type execute --verbose=2 "$APP"
     echo "Gatekeeper accepts $APP"
@@ -163,13 +163,13 @@ for ARCH in $ARCHS; do
   fi
   # Installed copies update from the zip; the appcast must sign the final one.
   # A resumed run may have patches left from an earlier attempt.
-  rm -f "build/dist/Cra$SUFFIX-from-"*.delta
+  rm -f "build/dist/Cram$SUFFIX-from-"*.delta
   BASES="${CRA_DELTA_PREV_APPS:-}"
   if [ -z "$BASES" ] && [ "${CRA_DELTAS:-1}" = 1 ]; then
     BASES="$(scripts/delta-bases.sh "$STABLE_DIR/$ARCH" "$SUFFIX")"
   fi
-  CRA_DELTA_PREV_APPS="$BASES" scripts/appcast.sh "build/dist/Cra$SUFFIX.zip" "$APP" "${CRA_RELEASE_NOTES:-}"
+  CRA_DELTA_PREV_APPS="$BASES" scripts/appcast.sh "build/dist/Cram$SUFFIX.zip" "$APP" "${CRA_RELEASE_NOTES:-}"
 done
-(cd build/dist && shopt -s nullglob && shasum -a 256 Cra*.zip Cra*.dmg Cra*.delta > SHA256SUMS.txt)
+(cd build/dist && shopt -s nullglob && shasum -a 256 Cram*.zip Cram*.dmg Cram*.delta > SHA256SUMS.txt)
 echo "Release artifacts in build/dist:"
 ls -la build/dist

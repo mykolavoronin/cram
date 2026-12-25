@@ -3,5 +3,5 @@
 #1841  Packages/CraCore/Tests/CraCoreTests/FloatingSidebarUnderSheetTests.swift::theOutlineDimsWithTheSidebar  5870a0ff83e8
 #1841  Packages/CraCore/Tests/CraCoreTests/FloatingSidebarUnderSheetTests.swift::theSheetBeingHungAnswersBeforeItIsAttached  7f148b66fb65
 #1841  Tests/FloatingSidebarTests.swift::aSheetSendsTheSidebarAway  5105cc1865f9
-#1841  Tests/Scenarios/floating-sidebar-quit-sheet-hides.scenario  9721bc514625
+#1841  Tests/Scenarios/floating-sidebar-quit-sheet-hides.scenario  ae93d30156fc
 #1841  Tests/Scenarios/floating-sidebar-sheet-dims.scenario  44f69679d285

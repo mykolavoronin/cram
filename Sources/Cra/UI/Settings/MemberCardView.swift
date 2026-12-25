@@ -158,7 +158,7 @@ private struct MemberCardColumn: View {
         guard let image = Self.render(card), let tiff = image.tiffRepresentation,
               let png = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:]) else { return }
         let panel = NSSavePanel()
-        panel.nameFieldStringValue = "My Cra Card.png"
+        panel.nameFieldStringValue = ProductName.apply("My Cra Card.png")
         panel.allowedContentTypes = [.png]
         guard panel.runModal() == .OK, let url = panel.url else { return }
         try? png.write(to: url)

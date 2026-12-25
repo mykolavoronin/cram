@@ -31,7 +31,7 @@ public enum MobileCloudZone {
         return zone.isAtOrAfter(documents) ? .zone : .documents
     }
 
-    /// The folder with a Mac's bundle in one picked on the phone: the Mac makes a `Cra` folder in the folder chosen there,
+    /// The folder with a Mac's bundle in one picked on the phone: the Mac makes a `Cram` folder in the folder chosen there,
     /// and either may be picked here. Nil when neither `holds` a manifest.
     public static func bundleFolder(picked: URL, holds: (URL) -> Bool) -> URL? {
         [picked.appendingPathComponent(SettingsSync.folderName, isDirectory: true), picked].first(where: holds)

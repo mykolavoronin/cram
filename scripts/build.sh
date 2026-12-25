@@ -18,6 +18,8 @@
 #                               takes the engine from a local scripts/build-chromium.sh build instead
 #   CRA_ENGINE_TEST=1           a test app of its own (dk.kildahl.cra.engine, executable CraEngine,
 #                               build/engine/Cra.app) that never meets an installed Cra
+# The app is Cram: its name, bundle ID, executable and data folder come from scripts/stamp-identity.py. It stays Cra.app
+# in build/, where every script and test looks for it; scripts/package.sh ships it as Cram.app.
 # Dev builds are version 0.0.0-dev and stay unregistered with LaunchServices, so
 # opening Cra (or a cra:// link) always picks the installed release.
 set -euo pipefail
@@ -40,7 +42,7 @@ if [ "$ARCH" = "$(uname -m)" ]; then
 else
   FINAL_APP="$ROOT/build/$ARCH/Cra.app"
 fi
-EXE=Cra
+EXE="$(python3 -I scripts/stamp-identity.py print name)"
 ENGINE_CPU=$([ "$ARCH" = x86_64 ] && echo x64 || echo arm64)
 if [ -n "${CRA_ENGINE_OUT:-}" ]; then
   FRAMEWORKS="$CRA_ENGINE_OUT/Cra.app/Contents/Frameworks"
@@ -92,8 +94,9 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" "$APP/Contents/Framewor
 cp -c "$BIN/Cra" "$APP/Contents/MacOS/$EXE" 2>/dev/null || cp "$BIN/Cra" "$APP/Contents/MacOS/$EXE"
 cp -c "$BIN/CraPluginHost" "$APP/Contents/MacOS/CraPluginHost" 2>/dev/null || cp "$BIN/CraPluginHost" "$APP/Contents/MacOS/CraPluginHost"
 sed -e "s/__VERSION__/$VERSION/" -e "s/__BUILD__/$BUILD_NUMBER/" resources/Info.plist > "$APP/Contents/Info.plist"
+python3 -I scripts/stamp-identity.py app "$APP/Contents/Info.plist"
 # CRA_BUNDLE_ID builds under another identifier: a test build signed with one's own team and
-# a provisioning profile for it (docs/release.md, "iCloud sync"). The data folder stays Cra's,
+# a provisioning profile for it (docs/release.md, "iCloud sync"). The data folder stays Cram's,
 # so run such a build with CRA_DATA_DIR.
 [ -n "${CRA_BUNDLE_ID:-}" ] && /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier $CRA_BUNDLE_ID" "$APP/Contents/Info.plist"
 # Only release builds (scripts/release.sh) check the update feed; a dev build would
@@ -145,6 +148,7 @@ cp -R "$LAYERED_OUT/"*.prefPane "$LAYERED_OUT/"*.png "$APP/Contents/Resources/ap
 cp -R resources/l10n "$APP/Contents/Resources/l10n"
 # macOS asks for a permission in the words of <language>.lproj/InfoPlist.strings, which it reads itself.
 python3 -I scripts/l10n.py infoplist resources/Info.plist "$APP/Contents/Resources"
+python3 -I scripts/stamp-identity.py strings "$APP/Contents/Resources"
 cp -R resources/sounds "$APP/Contents/Resources/sounds"
 [ -d resources/fonts ] && cp -R resources/fonts "$APP/Contents/Resources/fonts"
 cp -R resources/live-folder-plugins "$APP/Contents/Resources/live-folder-plugins"
@@ -153,7 +157,11 @@ IDENTITY="${CRA_SIGN_IDENTITY:--}"
 REUSE_FW=0
 REUSE_SPARKLE=0
 FW_NAME="Cra Framework"
-ENGINE_STAMP_SRC="$CRA_ENGINE_FRAMEWORKS/.cra-source"
+# The engine and what gives it this app's name: a changed script takes the engine's files afresh.
+ENGINE_STAMP_SRC="$STAGE/engine-source"
+if [ -f "$CRA_ENGINE_FRAMEWORKS/.cra-source" ]; then
+  { cat "$CRA_ENGINE_FRAMEWORKS/.cra-source"; shasum < scripts/stamp-identity.py; } > "$ENGINE_STAMP_SRC"
+fi
 if [ "$IDENTITY" = "-" ] && [ -f "$ENGINE_STAMP_SRC" ] && \
    [ -d "$FINAL_APP/Contents/Frameworks/$FW_NAME.framework" ] && \
    cmp -s "$ENGINE_STAMP_SRC" "$FINAL_APP/Contents/Resources/.engine-source" 2>/dev/null; then
@@ -168,6 +176,7 @@ else
     rm -f "$helper/Contents/Resources/Assets.car"
     /usr/libexec/PlistBuddy -c "Delete :CFBundleIconName" "$helper/Contents/Info.plist" 2>/dev/null || true
   done
+  python3 -I scripts/stamp-identity.py engine "$APP/Contents/Frameworks/$FW_NAME.framework"
   # What the next ad-hoc build compares to reuse this signed copy; never in a Developer ID build.
   if [ "$IDENTITY" = "-" ] && [ -f "$ENGINE_STAMP_SRC" ]; then cp "$ENGINE_STAMP_SRC" "$APP/Contents/Resources/.engine-source"; fi
 fi
@@ -205,6 +214,7 @@ sed -e "s/__VERSION__/$VERSION/" -e "s/__BUILD__/$BUILD_NUMBER/" resources/DockT
 # The app that takes pinches over Picture in Picture while another app is in front (#2400).
 PINCH_HELPER="$APP/Contents/Helpers/CraPinchHelper.app"
 scripts/pinch-helper.sh "$BIN/CraPinchHelper" "$APP" "$VERSION" "$BUILD_NUMBER"
+python3 -I scripts/stamp-identity.py part "$DOCK_TILE/Contents/Info.plist" "$PINCH_HELPER/Contents/Info.plist"
 
 # Every executable must run on the CPU this build is for (Sparkle was thinned above).
 for exe in "$APP/Contents/MacOS/$EXE" "$APP/Contents/MacOS/CraPluginHost" \
@@ -399,7 +409,7 @@ if [ -n "${CRA_PROVISIONING_PROFILE:-}" ] && [ "$IDENTITY" != "-" ]; then
     fi
     $PB -c "Add :NSUbiquitousContainers dict" -c "Add :NSUbiquitousContainers:$CONTAINER dict" \
         -c "Add :NSUbiquitousContainers:$CONTAINER:NSUbiquitousContainerIsDocumentScopePublic bool false" \
-        -c "Add :NSUbiquitousContainers:$CONTAINER:NSUbiquitousContainerName string Cra" \
+        -c "Add :NSUbiquitousContainers:$CONTAINER:NSUbiquitousContainerName string Cram" \
         -c "Add :NSUbiquitousContainers:$CONTAINER:NSUbiquitousContainerSupportedFolderLevels string Any" "$APP/Contents/Info.plist"
   else
     echo "Note: the provisioning profile grants no iCloud container; iCloud sync stays off" >&2

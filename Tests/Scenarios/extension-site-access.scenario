@@ -15,7 +15,7 @@ wait 3
 cra://debug?pinExtension=${COMMANDS_EXTENSION_ID}
 wait 2
 cra://debug?extensionMenu=${COMMANDS_EXTENSION_ID}&label=rows
-expect-log extension menu rows: Cra Commands Fixture \(off\) \| - \| Say hello \| - \| This Can Read and Change Site Data ▸ \| - \| Remove from Cra \| Unpin \|
+expect-log extension menu rows: Cra Commands Fixture \(off\) \| - \| Say hello \| - \| This Can Read and Change Site Data ▸ \| - \| Remove from Cram \| Unpin \|
 cra://debug?extensionMenu=${COMMANDS_EXTENSION_ID}&label=choices&submenu=This%20Can%20Read%20and%20Change%20Site%20Data
 expect-log extension menu choices: When You Click the Extension \| On 127\.0\.0\.1 ✓ \| On All Sites \(off\) \| - \| Learn More About Site Access$
 cra://debug?extensionMenu=${COMMANDS_EXTENSION_ID}&label=pick&submenu=This%20Can%20Read%20and%20Change%20Site%20Data&press=When%20You%20Click%20the%20Extension
@@ -29,4 +29,4 @@ expect-log extension menu granted: When You Click the Extension \| On 127\.0\.0\
 cra://open?url=chrome://version
 wait 3
 cra://debug?extensionMenu=${COMMANDS_EXTENSION_ID}&label=restricted
-expect-log extension menu restricted: Cra Commands Fixture \(off\) \| - \| Say hello \| - \| Can't Read or Change Site's Data \(off\) \| - \| Remove from Cra
+expect-log extension menu restricted: Cra Commands Fixture \(off\) \| - \| Say hello \| - \| Can't Read or Change Site's Data \(off\) \| - \| Remove from Cram

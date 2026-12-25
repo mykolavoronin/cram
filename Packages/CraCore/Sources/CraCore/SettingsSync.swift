@@ -69,7 +69,8 @@ public struct SyncManifest: Codable, Equatable {
 public enum SettingsSync {
     /// The subfolder Cra makes inside the folder the user picks, so a folder with other files
     /// in it is never written over.
-    public static let folderName = "Cra"
+    /// Cram's own: an installed Cra syncing through the same folder keeps its "Cra" beside it.
+    public static let folderName = "Cram"
     public static let manifestName = "manifest.json"
     public static let sidebarName = "sidebar.json"
     public static let settingsName = "settings.json"

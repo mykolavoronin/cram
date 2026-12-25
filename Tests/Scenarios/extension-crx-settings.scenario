@@ -12,7 +12,7 @@ reject-log crx install: .*opening chrome://extensions
 cra://debug?installCrx=${FIXTURES}/DroppedMV2.crx
 expect-log crx install: DroppedMV2\.crx: opening chrome://extensions
 expect-log crx install: DroppedMV2\.crx: dropped on chrome://extensions
-expect-log extension install asked Cra Dropped MV2 CRX: title=Add the “Cra Dropped MV2 CRX” extension to Cra\? .*add=off
+expect-log extension install asked Cra Dropped MV2 CRX: title=Add the “Cra Dropped MV2 CRX” extension to Cram\? .*add=off
 # Add Extension takes a click a moment after Cra's sheet shows (#998, engine .74-4), as Chromium's Add did.
 wait 1
 cra://debug?answerDialog=Add Extension

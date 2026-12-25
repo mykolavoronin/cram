@@ -1,5 +1,5 @@
 #!/bin/bash
-# Print one verified Cra.app path per previous build, for one CPU. No base is required
+# Print one verified Cram.app path per previous build, for one CPU. No base is required
 # for a full update. Keep downloads and extracted apps outside the publish directory.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -21,9 +21,9 @@ fetch_base() {
   [[ "$url" == "$OLD_ROOT/"* ]] && root="$OLD_ROOT"
   version="${url#"$root/download/v"}"
   version="${version%/*}"
-  [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] && [ "$url" = "$root/download/v$version/Cra$SUFFIX.zip" ] && [ -n "$sig" ] || return 1
+  [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] && [ "$url" = "$root/download/v$version/Cram$SUFFIX.zip" ] && [ -n "$sig" ] || return 1
   dest="$DIR/$version"
-  [ "$version" != "$CRA_VERSION" ] && [ ! -d "$dest/Cra.app" ] || return 0
+  [ "$version" != "$CRA_VERSION" ] && [ ! -d "$dest/Cram.app" ] || return 0
   archive="$DIR/base.zip"
   curl -fsSL --retry 2 --max-time 180 -o "$archive" "$url" || return 1
   if [ -n "${SPARKLE_PRIVATE_KEY:-}" ]; then
@@ -32,8 +32,8 @@ fetch_base() {
     "$SIGN" --verify --account "$CRA_SPARKLE_ACCOUNT" "$archive" "$sig" >&2 || return 1
   fi
   ditto -x -k "$archive" "$dest" || return 1
-  [ "$(scripts/asset-suffix.sh "$dest/Cra.app" || echo invalid)" = "$SUFFIX" ] || return 1
-  printf '%s\n' "$dest/Cra.app"
+  [ "$(scripts/asset-suffix.sh "$dest/Cram.app" || echo invalid)" = "$SUFFIX" ] || return 1
+  printf '%s\n' "$dest/Cram.app"
 }
 
 mkdir -p "$DIR"

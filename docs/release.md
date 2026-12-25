@@ -42,6 +42,8 @@ steps in `.github/release-notes-unsigned.md`.
 
 ## Installing unsigned builds
 
+For Cram, the files and the command are in [cram-releases.md](cram-releases.md).
+
 Gatekeeper only checks files carrying the quarantine flag, which browsers set and curl
 does not. So the friction-free path for an ad-hoc build is `scripts/install.sh`, run as
 

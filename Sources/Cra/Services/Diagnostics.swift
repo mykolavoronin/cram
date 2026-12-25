@@ -78,7 +78,7 @@ enum Diagnostics {
             f.dateFormat = "yyyy-MM-dd HH.mm"
             return f.string(from: Date())
         }()
-        let name = "Cra Diagnostics \(stamp)"
+        let name = "\(ProductName.current) Diagnostics \(stamp)"
         guard let destination = chosen ?? askWhere(name + ".zip") else { return }
 
         let fm = FileManager.default
@@ -175,7 +175,7 @@ enum Diagnostics {
         // Chromium switches part of its window tracking off under Stage Manager (crbug 448103577).
         let stageManager = UserDefaults.standard.persistentDomain(forName: "com.apple.WindowManager")?["GloballyEnabled"] as? Bool ?? false
         var lines = [
-            "Cra \(info?["CFBundleShortVersionString"] as? String ?? "?") (\(info?["CFBundleVersion"] as? String ?? "?"))",
+            "\(ProductName.current) \(info?["CFBundleShortVersionString"] as? String ?? "?") (\(info?["CFBundleVersion"] as? String ?? "?"))",
             EngineVersion.label(chromium: CraEngineRuntime.chromiumVersion()),
             "macOS \(os.majorVersion).\(os.minorVersion).\(os.patchVersion), \(String(cString: model)), \(ProcessInfo.processInfo.physicalMemory >> 30) GB, \(ProcessInfo.processInfo.activeProcessorCount) cores",
             DisplayDiagnostics.summary(displays),

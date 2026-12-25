@@ -26,18 +26,18 @@ gh release view -R "$REPO" "v$VERSION" --json tagName >/dev/null || { echo "No r
 if [ -z "${CRA_PROMOTE_UNTESTED:-}" ]; then
   GATE="$(mktemp -d /tmp/cra-promote-gate.XXXXXX)"
   if ! gh release download -R "$REPO" "v$VERSION" -p "web-features-arm64.txt" -D "$GATE" --clobber 2>/dev/null; then
-    echo "Cra $VERSION has no web-features-arm64.txt: its web features were never run (CRA_PROMOTE_UNTESTED=\"<why>\")" >&2
+    echo "Cram $VERSION has no web-features-arm64.txt: its web features were never run (CRA_PROMOTE_UNTESTED=\"<why>\")" >&2
     rm -rf "$GATE"; exit 1
   fi
   cat "$GATE/web-features-arm64.txt"
   grep -qx "result: passed" "$GATE/web-features-arm64.txt" ||
-    { echo "Cra $VERSION failed its web features: not promoted" >&2; rm -rf "$GATE"; exit 1; }
+    { echo "Cram $VERSION failed its web features: not promoted" >&2; rm -rf "$GATE"; exit 1; }
   rm -rf "$GATE"
 else
   echo "Promoting without web features: $CRA_PROMOTE_UNTESTED"
 fi
 if [ "$(printf '%s\n%s\n' "$VERSION" "$NEWEST" | sort -V | tail -1)" != "$NEWEST" ]; then
-  echo "Cra $VERSION is newer than the latest release ($NEWEST)" >&2
+  echo "Cram $VERSION is newer than the latest release ($NEWEST)" >&2
   exit 1
 fi
 
@@ -68,9 +68,9 @@ printf '%s\n' "$VERSION" > "$CRA_STABLE_FILE"
 # Stable version can't be left behind. Pushing stays yours: the next release reads cram-stable-version from main.
 if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
   git add -- "$CRA_STABLE_FILE"   # new the first time
-  git commit -q -m "Stable is Cra $VERSION" -m "scripts/promote.sh: feeds on $LATEST; their download counts before the upload are in scripts/feed-counts.tsv." \
+  git commit -q -m "Stable is Cram $VERSION" -m "scripts/promote.sh: feeds on $LATEST; their download counts before the upload are in scripts/feed-counts.tsv." \
     -- "$CRA_STABLE_FILE" scripts/feed-counts.tsv
-  echo "Stable is Cra $VERSION (feeds on $LATEST), committed as $(git rev-parse --short HEAD). Push main before the next release."
+  echo "Stable is Cram $VERSION (feeds on $LATEST), committed as $(git rev-parse --short HEAD). Push main before the next release."
 else
-  echo "Stable is Cra $VERSION (feeds on $LATEST). Commit $CRA_STABLE_FILE and scripts/feed-counts.tsv."
+  echo "Stable is Cram $VERSION (feeds on $LATEST). Commit $CRA_STABLE_FILE and scripts/feed-counts.tsv."
 fi

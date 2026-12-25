@@ -14,7 +14,7 @@ wait 3
 cra://debug?pinExtension=${COMMANDS_EXTENSION_ID}
 wait 2
 cra://debug?extensionMenu=${COMMANDS_EXTENSION_ID}&label=rows
-expect-log extension menu rows: Cra Commands Fixture \(off\) \| - \| Say hello \| - \| This Can Read and Change Site Data ▸ \| - \| Remove from Cra \| Unpin \| - \| Manage Extension \| View Web Permissions \| - \| Icon ▸$
+expect-log extension menu rows: Cra Commands Fixture \(off\) \| - \| Say hello \| - \| This Can Read and Change Site Data ▸ \| - \| Remove from Cram \| Unpin \| - \| Manage Extension \| View Web Permissions \| - \| Icon ▸$
 cra://debug?extensionMenu=${COMMANDS_EXTENSION_ID}&label=hello&press=Say%20hello
 expect-log "GET /page\.html\?n=commands-menu-cra-hello-menu-page HTTP
 cra://debug?extensionRemove=${COMMANDS_EXTENSION_ID}

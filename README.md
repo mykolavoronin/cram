@@ -1,36 +1,27 @@
 <p align="center">
-  <img src="brand/cra-segments-icon.svg" alt="Cra logo" width="128" height="128">
+  <img src="brand/cra-segments-icon.svg" alt="Cram logo" width="128" height="128">
 </p>
 
-<h1 align="center">Cra</h1>
+<h1 align="center">Cram</h1>
 
 <p align="center">
   A native macOS browser with a sidebar instead of a tab strip.<br>
-  Free and open-source, built to replace Arc one to one.
+  A personal version of <a href="https://github.com/crabrowser/cra">Cra</a>, the free and open-source browser built to replace Arc.
 </p>
 
 <p align="center">
-  <a href="https://github.com/crabrowser/cra/releases/latest/download/Cra.dmg"><b>Download for macOS</b></a> ·
-  <a href="https://github.com/crabrowser/cra/releases/latest/download/Cra-Intel.dmg">Intel Mac</a> ·
-  <a href="https://apps.apple.com/app/id6834101298">iPhone (App Store)</a> ·
-  <a href="https://crabrowser.app">crabrowser.app</a> ·
-  <a href="https://crabrowser.app/release-notes">What's new</a> ·
-  <a href="https://crabrowser.app/help">Help</a> ·
-  <a href="https://discord.gg/nQMSBTgFRy">Discord</a>
+  <a href="https://github.com/mykolavoronin/cram/releases/latest/download/Cram.dmg"><b>Download for macOS</b></a> ·
+  <a href="https://github.com/mykolavoronin/cram/releases/latest/download/Cram-Intel.dmg">Intel Mac</a> ·
+  <a href="https://github.com/mykolavoronin/cram/releases">Releases</a>
 </p>
 
-<p align="center">
-  <a href="https://github.com/crabrowser/cra/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/crabrowser/cra?label=release"></a>
-  <img alt="macOS 14+, Apple silicon and Intel" src="https://img.shields.io/badge/macOS-14%2B%20·%20Apple%20silicon%20%26%20Intel-lightgrey">
-  <a href="LICENSE"><img alt="MIT licence" src="https://img.shields.io/github/license/crabrowser/cra"></a>
-</p>
+Cram is made from [Cra](https://github.com/crabrowser/cra) by Victor Kildahl and its contributors, who wrote most of what
+is described here. It is a separate app with its own name, data folder and updates, and runs beside an installed Cra. It isn't
+affiliated with Cra: please don't report Cram's problems there. The original is at
+[crabrowser.app](https://crabrowser.app), and so are its help, its Discord and its iPhone app.
+[docs/cram-releases.md](docs/cram-releases.md) says what differs.
 
-<p align="center">
-  <a href="https://youtu.be/6S7i6Ilytaw"><img src="docs/screenshots/cra-1-0-video.jpg" alt="This is Cra 1.0, a one-minute video of Cra" width="760"></a><br>
-  <sub><a href="https://youtu.be/6S7i6Ilytaw">Watch the Cra 1.0 video</a></sub>
-</p>
-
-Arc ends on 22 December 2026. Cra keeps the parts of it worth keeping: spaces, pinned tabs
+Arc ends on 22 December 2026. Cram keeps the parts of it worth keeping: spaces, pinned tabs
 that remember where they started, favorites, a command bar that searches everything,
 Today tabs that archive themselves, split view, Little Windows and Arc's keyboard
 shortcuts. Import your Arc sidebar in one go and carry on where you left off.
@@ -40,24 +31,20 @@ layer built in, so sites and Chrome extensions work as they do in Chrome.
 
 ## Install
 
-<p align="center">
-  <a href="https://github.com/crabrowser/cra/releases/latest/download/Cra.dmg"><img alt="Download for Mac" src="docs/assets/download.png" width="272" height="60"></a>
-</p>
+In Terminal:
 
-<p align="center">
-  Open the DMG and drag Cra to Applications.<br>
-  It's signed and notarized by Apple, and keeps itself up to date.<br>
-  On an Intel Mac, download <a href="https://github.com/crabrowser/cra/releases/latest/download/Cra-Intel.dmg">Cra-Intel.dmg</a> instead.
-</p>
+```sh
+curl -fsSL https://raw.githubusercontent.com/mykolavoronin/cram/main/scripts/install.sh | bash
+```
 
-<p align="center">
-  Or with Homebrew, on either kind of Mac:<br>
-  <code>brew install --cask cra</code>
-</p>
+Or open [Cram.dmg](https://github.com/mykolavoronin/cram/releases/latest/download/Cram.dmg)
+([Intel](https://github.com/mykolavoronin/cram/releases/latest/download/Cram-Intel.dmg)) and drag Cram to Applications. Cram
+isn't notarized by Apple, so macOS blocks a copy downloaded in a browser the first time: allow it under
+System Settings ▸ Privacy & Security. It keeps itself up to date from this repository.
 
 ## Coming from Arc
 
-| Arc feature | Cra |
+| Arc feature | Cram |
 |---|:---:|
 | Spaces | ✅ |
 | Pinned tabs | ✅ |
@@ -90,16 +77,16 @@ The [roadmap](https://crabrowser.app/roadmap) lists what's next.
 
 ## Import
 
-On first launch, or later from Cra ▸ Import from Arc or Dia…, Cra brings over:
+On first launch, or later from Cram ▸ Import from Arc or Dia…, Cram brings over:
 
 - **Arc:** spaces, pinned tabs, folders, favorites and the archive, plus passwords and
   sign-ins.
 - **Yab and Ardia:** spaces, pinned tabs, folders and favorites, plus sign-ins and
-  extensions, and Ardia's passwords. A space with sign-ins of its own lands on a Cra profile.
+  extensions, and Ardia's passwords. A space with sign-ins of its own lands on a Cram profile.
 - **Phi:** spaces, pinned tabs, folders and favorites, plus passwords, sign-ins and
-  extensions. A space on another Phi profile lands on a Cra profile.
+  extensions. A space on another Phi profile lands on a Cram profile.
 - **Crest:** spaces, favorites, pinned tabs, folders, open tabs and archived tabs, plus
-  passwords, sign-ins and extensions. Each space after the first lands on a Cra profile, as
+  passwords, sign-ins and extensions. Each space after the first lands on a Cram profile, as
   each Crest space has sign-ins of its own.
 - **Dia, Chrome, Brave, Edge, Opera, Vivaldi, Chromium, Helium:** tabs, bookmarks, history,
   passwords, sign-ins and extensions.
@@ -113,7 +100,7 @@ step can be skipped.
 
 ## Keyboard
 
-Cra uses Arc's defaults, and every one can be changed in Settings ▸ Shortcuts. The ones
+Cram uses Arc's defaults, and every one can be changed in Settings ▸ Shortcuts. The ones
 you'll use most:
 
 | Shortcut | Action |
@@ -142,7 +129,7 @@ with ⌘ or ⌃. Text fields keep ⌃ and ⌃⇧ for editing. To jump while typi
 shortcut with ⌘. The shortcut follows the tab when you rename it or move it to another space.
 Unpinning the tab pauses its shortcut. You can remove it under **Unavailable Tabs**.
 
-Pages get the first chance at shortcuts Cra doesn't reserve, like in Chrome, so ⌘F in
+Pages get the first chance at shortcuts Cram doesn't reserve, like in Chrome, so ⌘F in
 Google Docs works. The [full list](https://crabrowser.app/shortcuts) is on the site.
 
 ## How Cra is built and tested
@@ -161,23 +148,18 @@ The rules are in [docs/testing.md](docs/testing.md).
 
 ## Privacy and security
 
-Cra has no account, and it shares nothing about how you use it unless you turn that on:
-anonymous daily usage stats and crash reports, never the sites you visit
-([what they hold](docs/sharing.md)). To count its users, it sends a random ID once a day with
-its version and chip; Settings ▸ Privacy ▸ Send anonymous data to Cra turns that and everything
-else Cra sends off. Spaces, tabs and the archive are plain JSON in
-`~/Library/Application Support/Cra`. A built-in blocker stops
+Cram has no account and sends no usage stats, crash reports or check-ins to anyone. Spaces, tabs and the archive are plain JSON in
+`~/Library/Application Support/Cram`. A built-in blocker stops
 requests to more than 22,000 ad and tracker domains.
 
-Pages run in Chromium's sandbox with site isolation, passwords and cookies are encrypted
-with a key in your Keychain, and Chrome's security fixes are checked hourly and shipped
-as signed updates. [crabrowser.app/security](https://crabrowser.app/security) says what is
-and isn't covered. To report a vulnerability, see [SECURITY.md](SECURITY.md).
+Pages run in Chromium's sandbox with site isolation. Cram's builds aren't signed by Apple yet, so their saved passwords and
+cookies aren't protected by a secret in your Keychain, as Cra's are: another program running under your account could read
+them. A password manager, such as Apple Passwords, keeps passwords out of Cram's reach. Chrome's security fixes reach Cram when a release carries a newer engine.
 
 ## Support Cra
 
-Cra is free and open source and has no investors or ads. If it earns a place on your Mac,
-sponsoring it pays for the Chromium updates, the Apple signing and the time it takes to
+Cra is free and open source and has no investors or ads. If Cram earns a place on your Mac,
+sponsoring Cra pays for the Chromium updates, the Apple signing and the time it takes to
 keep a browser going. It unlocks nothing in the app, and every feature stays free for
 everyone.
 
@@ -211,5 +193,5 @@ layout, scripting hooks and test instances.
 
 ## Licence
 
-MIT, see [LICENSE](LICENSE). Arc is a trademark of The Browser Company. Cra is an
-independent project and is not affiliated with it.
+MIT, see [LICENSE](LICENSE). Arc is a trademark of The Browser Company. Cra and Cram are
+independent projects and are not affiliated with it.

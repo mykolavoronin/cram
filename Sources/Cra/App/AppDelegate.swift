@@ -1739,11 +1739,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             ContainerLinkOpen.offer(url, over: normal.window, from: "another app")
             return
         }
-        if let u = URL(string: url), u.scheme?.lowercased() == "cra" {
+        if let u = URL(string: url), ["cra", "cram"].contains(u.scheme?.lowercased()) {
             if Self.isUserFacing(u) || UserDefaults.standard.bool(forKey: "scriptingURLs") {
                 handleInternalURL(u)
             } else {
-                NSLog("Cra: ignored %@ from another app (defaults write dk.kildahl.cra scriptingURLs -bool YES allows it)", url)
+                NSLog("Cra: ignored %@ from another app (defaults write %@ scriptingURLs -bool YES allows it)", url, Bundle.main.bundleIdentifier ?? "dk.kildahl.cra")
             }
             return
         }
@@ -3725,7 +3725,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         // Arc's Release Notes (#1025): Cra's, in a new tab, from the Help menu or the ⌘T bar.
         case "releaseNotes":
             useNormalWindow()
-            store.createTab(url: SiteLinks.tagged("https://crabrowser.app/release-notes", from: .helpMenu), select: true)
+            store.createTab(url: OwnSite.releaseNotes(from: .helpMenu), select: true)
             main.showWindow(nil)
         case "copyAppInfo":
             copy(appInfo())
@@ -4123,7 +4123,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         nativePageShortcuts.removeAll()
         let menubar = NSMenu()
 
-        let appMenu = NSMenu(title: "Cra")
+        let appMenu = NSMenu(title: ProductName.current)
         appMenu.addItem(withTitle: L10n.tr("About Cra"), action: #selector(showAbout), keyEquivalent: "").target = self
         appMenu.addItem(.separator())
         // Arc's rows and sections (AppMenu): Settings…, Share Arc, Set as Default Browser, then the import and updates.
@@ -4149,7 +4149,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         appMenu.addItem(std(L10n.tr("Show All"), #selector(NSApplication.unhideAllApplications(_:))))
         appMenu.addItem(.separator())
         appMenu.addItem(std(L10n.tr("Quit Cra"), #selector(NSApplication.terminate(_:)), "q", beforePage: true))
-        menubar.addItem(submenu: appMenu, title: "Cra")
+        menubar.addItem(submenu: appMenu, title: ProductName.current)
 
         // Arc's File menu, its sections and rows (FileMenu, #279).
         let file = NSMenu(title: L10n.tr("File"))
@@ -4312,7 +4312,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         let version = info?["CFBundleShortVersionString"] as? String ?? ""
         let build = info?["CFBundleVersion"] as? String ?? ""
         NSApp.orderFrontStandardAboutPanel(options: [
-            .applicationName: "Cra",
+            .applicationName: ProductName.current,
             .applicationVersion: version,
             .version: "\(build) · Chromium \(CraEngineRuntime.chromiumVersion())",
         ])

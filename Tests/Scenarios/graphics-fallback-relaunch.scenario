@@ -40,12 +40,12 @@ cra://debug?dialogField=again
 expect-log dialog field again: no dialog
 # Another question is up as the graphics go: that one stays, and this one comes after it.
 cra://debug?dialogLook=busy&hold=1
-expect-log dialog look busy: Quit Cra\?
+expect-log dialog look busy: Quit Cram\?
 cra://debug?cdp=Cra.debugCrashGpu
 expect-log graphics: Chromium draws on the CPU until Cra restarts
 wait 1
 cra://debug?dialogField=busy
-expect-log dialog field busy: Quit Cra\?
+expect-log dialog field busy: Quit Cram\?
 cra://debug?answerDialog=Cancel
 until-log cra://debug?dialogField=relaunching dialog field relaunching: Graphics are running slowly\. input=-
 relaunch cra://debug?answerDialog=Relaunch

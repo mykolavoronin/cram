@@ -182,11 +182,11 @@ jobs:
       - name: Checksums for both CPUs
         run: |
           cd dist
-          for f in Cra.dmg Cra.zip Cra-dSYMs.zip appcast.xml appcast-stable.xml Cra-Intel.dmg Cra-Intel.zip Cra-Intel-dSYMs.zip appcast-intel.xml appcast-stable-intel.xml; do
+          for f in Cram.dmg Cram.zip Cram-dSYMs.zip appcast.xml appcast-stable.xml Cram-Intel.dmg Cram-Intel.zip Cram-Intel-dSYMs.zip appcast-intel.xml appcast-stable-intel.xml; do
             [ -f "$f" ] || { echo "Missing $f" >&2; exit 1; }
           done
           shopt -s nullglob
-          sha256sum Cra*.zip Cra*.dmg Cra*.delta > SHA256SUMS.txt
+          sha256sum Cram*.zip Cram*.dmg Cram*.delta > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
       - name: Upload artifacts
@@ -202,17 +202,17 @@ jobs:
           SIGNED: ${{ needs.build.outputs.signed == 'true' }}
         run: |
           NOTES="$RUNNER_TEMP/notes.md"
-          echo "Cra ${CRA_VERSION} for macOS 14 and later, on Apple silicon and Intel." > "$NOTES"
+          echo "Cram ${CRA_VERSION} for macOS 14 and later, on Apple silicon and Intel." > "$NOTES"
           echo >> "$NOTES"
           # Unsigned builds stay regular releases: releases/latest (the website and
           # scripts/install.sh) skips pre-releases.
           if [ "$SIGNED" = "true" ]; then
-            echo "Download \`Cra.dmg\` (Apple silicon) or \`Cra-Intel.dmg\` (Intel) below, open it and drag Cra to Applications." >> "$NOTES"
+            echo "Download \`Cram.dmg\` (Apple silicon) or \`Cram-Intel.dmg\` (Intel) below, open it and drag Cram to Applications." >> "$NOTES"
           else
             cat .github/release-notes-unsigned.md >> "$NOTES"
           fi
           gh release create "${{ github.ref_name }}" dist/* \
-            --title "Cra ${CRA_VERSION}" --notes-file "$NOTES" --verify-tag
+            --title "Cram ${CRA_VERSION}" --notes-file "$NOTES" --verify-tag
 
       # The Cra bot announces it in Discord's #announcements once the release notes page is up.
       - name: Announce on Discord

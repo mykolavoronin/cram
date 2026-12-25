@@ -39,10 +39,10 @@ public struct MemberCard: Equatable, Sendable {
         stamps = Self.stamps(since: since, now: now, calendar: calendar)
     }
 
-    /// The name on the card: macOS's full name for the user, or "Cra Member" when it has none.
+    /// The name on the card: macOS's full name for the user, or ProductName.apply("Cra Member") when it has none.
     public static func displayName(_ fullName: String) -> String {
         let trimmed = fullName.split(whereSeparator: \.isWhitespace).joined(separator: " ")
-        return trimmed.isEmpty ? "Cra Member" : trimmed
+        return trimmed.isEmpty ? ProductName.apply("Cra Member") : trimmed
     }
 
     /// The early stamp first, then in the first year the months stamp (its latest milestone only), after it the
@@ -105,7 +105,7 @@ public struct MemberCard: Equatable, Sendable {
 /// the user copies the link or hands it to the system share menu.
 public enum ShareCra {
     public static var message: String { L10n.tr("Here’s a link to download Cra, the browser I was telling you about!") }
-    public static var link: String { SiteLinks.tagged("https://crabrowser.app/move-from-arc", from: .share) }
+    public static var link: String { OwnSite.share() }
     /// The app menu's and the command bar's row, as Arc's app menu reads "Share Arc".
     public static let menuTitle = L10n.key("Share Cra")
     /// What the system share menu and the member card's Share… send.

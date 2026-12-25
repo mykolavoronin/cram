@@ -27,7 +27,7 @@
 #2154  Tests/EaselCanvasTests.swift::captureText  f3aab655c84c
 #2154  Tests/Scenarios/capture-editor-text.scenario  0f56e71d9f4b
 #2154  Tests/Scenarios/capture-menu-stays.scenario  b0210124d110
-#2154  Tests/Scenarios/capture-save-to-library.scenario  96fd5505cc14
+#2154  Tests/Scenarios/capture-save-to-library.scenario  ec27631642cb
 #2154  Tests/Scenarios/site-controls-capture-name.scenario  8c24dcf55e1e
 #2154  Tests/Scenarios/tooltip-keys-sink.scenario  9bf877cd77e5
 #2154  Tests/Scenarios/tooltip-live-keys-page.scenario  dbb2f2d5bc5d

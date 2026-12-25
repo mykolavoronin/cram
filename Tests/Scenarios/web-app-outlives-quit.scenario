@@ -23,14 +23,14 @@ expect-log download guards open: quit=none autoUpdate=an installed site's app is
 # ⌘Q (Cra ▸ Quit) with the app open asks as any quit does (Warn before quitting, on by default); Cancel changes nothing.
 cra://debug?clickNextDialog=Cancel
 cra://debug?quit=menuClick
-expect-log next dialog Quit Cra\?: Cancel answered
+expect-log next dialog Quit Cram\?: Cancel answered
 wait 1
 cra://debug?appsAlone=cancelled
 expect-log apps alone cancelled: launchers=1 staying=0 away=0 heldBack=0 dock=regular browser shown=1 of 1
 # Quit: the browser goes, Cra stays, out of the Dock.
 cra://debug?clickNextDialog=Quit
 cra://debug?quit=menuClick
-expect-log next dialog Quit Cra\?: Quit answered
+expect-log next dialog Quit Cram\?: Quit answered
 expect-log apps: quit \(appMenu\) keeps Cra running for 1 open app
 wait 1
 cra://debug?appsAlone=stayed
@@ -57,7 +57,7 @@ expect-log apps alone reopened: launchers=1 staying=0 away=0 heldBack=0 dock=reg
 # Quit again. The app closes while a Little Window from it is still open: that window keeps Cra, which goes with it.
 cra://debug?clickNextDialog=Quit
 cra://debug?quit=menuClick
-expect-log next dialog Quit Cra\?: Quit answered
+expect-log next dialog Quit Cram\?: Quit answered
 wait 1
 cra://debug?appsAlone=stayedAgain
 expect-log apps alone stayedAgain: launchers=1 staying=1 away=1 heldBack=0 dock=accessory browser shown=0 of 1

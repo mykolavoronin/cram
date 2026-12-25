@@ -20,6 +20,8 @@ public struct L10nCatalog: @unchecked Sendable {
     /// The counted texts each of those files has in a form that reads one whole number (`L10nPlurals.safeKeys`).
     let pluralKeys: Set<String>
     let englishPluralKeys: Set<String>
+    /// The name that stands for "Cra" in every text this catalog gives (ProductName).
+    let productName: String
 
     /// The pseudo-language (`CRA_PSEUDO_L10N=1`): every looked-up text comes back accented, longer and in brackets,
     /// so text that skips the lookup, or gets cut off, stands out.
@@ -28,12 +30,14 @@ public struct L10nCatalog: @unchecked Sendable {
     /// Cra in English: every lookup returns its key's English.
     public static let english = L10nCatalog(language: "en", strings: [:])
 
-    public init(language: String, strings: [String: String], pluralBundle: Bundle? = nil, englishPluralBundle: Bundle? = nil) {
+    public init(language: String, strings: [String: String], pluralBundle: Bundle? = nil, englishPluralBundle: Bundle? = nil,
+                productName: String = ProductName.current) {
         self.language = language
+        self.productName = productName
         var kept: [String: String] = [:]
         var rejected: [String] = []
         for (key, value) in strings {
-            if L10nFormat.fits(value, key: key) { kept[key] = value } else { rejected.append(key) }
+            if L10nFormat.fits(value, key: key) { kept[key] = ProductName.apply(value, key: key, name: productName) } else { rejected.append(key) }
         }
         self.strings = kept
         self.rejected = rejected.sorted()
@@ -59,9 +63,14 @@ public struct L10nCatalog: @unchecked Sendable {
 
     /// The text for `english` in this language: its translation filled with its values, else the English.
     public func text(_ english: L10nString) -> String {
-        if isPseudo { return L10nFormat.fill(L10nPseudo.transform(english.key), english.args) ?? english.english }
-        return translation(of: english) ?? english.english
+        if isPseudo { return L10nFormat.fill(L10nPseudo.transform(named(english.key)), english.args) ?? english.english }
+        if let translated = translation(of: english) { return translated }
+        // The name goes in before the values do: a page or a space called "Cra" keeps its own.
+        let key = named(english.key)
+        return key == english.key ? english.english : L10nFormat.fill(key, english.args) ?? english.english
     }
+
+    private func named(_ text: String) -> String { ProductName.apply(text, key: text, name: productName) }
 
     /// `english`'s own translation with its values, nil without one.
     func translation(of english: L10nString) -> String? {
@@ -97,14 +106,14 @@ public struct L10nCatalog: @unchecked Sendable {
 
     /// The translation of `key`, else `english`: for a word that needs a translation of its own (L10n.lookup).
     public func lookup(_ key: String, english: String) -> String {
-        isPseudo ? lookup(english) : strings[key] ?? english
+        isPseudo ? lookup(english) : strings[key] ?? named(english)
     }
 
     /// Counted text, as `%lld tabs` with `count`: the language's `.stringsdict` form for that count, else English's,
     /// else the key with the count in it.
     public func plural(_ key: String, one: String? = nil, _ count: Int) -> String {
         let format = pluralFormat(key, one: count == 1 ? one : nil)
-        let text = String(format: format.text, locale: Locale(identifier: format.language), Int64(count))
+        let text = String(format: named(format.text), locale: Locale(identifier: format.language), Int64(count))
         return isPseudo ? L10nPseudo.transform(text) : text
     }
 

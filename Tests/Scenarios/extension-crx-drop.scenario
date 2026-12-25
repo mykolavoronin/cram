@@ -13,11 +13,11 @@ cra://debug?dropFile=${FIXTURES}/DroppedCrx2.crx
 expect-log dropFile: entered=.* performed=true
 expect-log info bars: Package is invalid: 'CRX_HEADER_INVALID'
 cra://debug?dropFile=${FIXTURES}/Dropped.crx
-expect-log extension install asked Cra Dropped CRX: title=Add the “Cra Dropped CRX” extension to Cra\? .*add=off
+expect-log extension install asked Cra Dropped CRX: title=Add the “Cra Dropped CRX” extension to Cram\? .*add=off
 # Add Extension takes a click a moment after the sheet shows, as Chromium's Add did.
 wait 1
 cra://debug?extensionInstall=drop
-expect-log extension install drop: title=Add the “Cra Dropped CRX” extension to Cra\? .*add=on frame=.* onScreen=1
+expect-log extension install drop: title=Add the “Cra Dropped CRX” extension to Cram\? .*add=on frame=.* onScreen=1
 cra://debug?answerDialog=Add Extension
 expect-log extension install Cra Dropped CRX answered true
 wait 3

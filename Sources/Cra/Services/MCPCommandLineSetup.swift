@@ -13,8 +13,13 @@ enum MCPCommandLineSetup {
 
     /// cra, or cra-dev for the development build.
     static var command: String { MCPCommandLineInstall.commandName(bundleIdentifier: Bundle.main.bundleIdentifier) }
+    static func named(_ text: String) -> String { MCPCommandLineInstall.named(text, command: command) }
     static var executable: String { Bundle.main.executablePath ?? CommandLine.arguments[0] }
-    static var skill: String { MCPCommandLine.skill(command: command) }
+    /// Under this app's name, with the marker as every copy knows it.
+    static var skill: String {
+        ProductName.apply(MCPCommandLine.skill(command: command))
+            .replacingOccurrences(of: ProductName.apply(MCPCommandLineInstall.skillMarker), with: MCPCommandLineInstall.skillMarker)
+    }
 
     struct Report: Equatable {
         var ok: Bool

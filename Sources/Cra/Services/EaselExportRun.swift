@@ -30,7 +30,7 @@ enum EaselExportRun {
         let panel = NSSavePanel()
         panel.title = L10n.tr("Export All Easels")
         panel.message = L10n.tr("A picture of every Easel, and a page to look through them in any browser.")
-        panel.nameFieldStringValue = "Cra Easels.zip"
+        panel.nameFieldStringValue = "\(ProductName.current) Easels.zip"
         panel.allowedContentTypes = [.zip]
         panel.canCreateDirectories = true
         let done: (NSApplication.ModalResponse) -> Void = { response in

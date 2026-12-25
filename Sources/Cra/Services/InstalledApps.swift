@@ -39,7 +39,7 @@ final class InstalledApps {
     /// app's name), or nil when it isn't there.
     static func launcher(named name: String) -> URL? {
         guard let apps = FileManager.default.urls(for: .applicationDirectory, in: .userDomainMask).first else { return nil }
-        let url = apps.appendingPathComponent("Cra Apps.localized", isDirectory: true).appendingPathComponent(name + ".app", isDirectory: true)
+        let url = apps.appendingPathComponent(ProductName.apply("Cra Apps.localized"), isDirectory: true).appendingPathComponent(name + ".app", isDirectory: true)
         return FileManager.default.fileExists(atPath: url.appendingPathComponent("Contents/MacOS/app_mode_loader").path) ? url : nil
     }
 

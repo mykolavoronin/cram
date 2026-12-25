@@ -11,7 +11,7 @@ wait 2
 cra://debug?shareExtension=${EXTENSION_ID}
 expect-log shared extension ${EXTENSION_ID}: shared with every profile
 cra://debug?extensionSections=group-titles
-expect-log extension sections group-titles: Shared across Profiles \[${EXTENSION_ID}\]; Added to Cra \[[a-p]{32}\]$
+expect-log extension sections group-titles: Shared across Profiles \[${EXTENSION_ID}\]; Added to Cram \[[a-p]{32}\]$
 cra://action/settings
 wait 1
 cra://debug?settingsPane=extensions

@@ -149,7 +149,7 @@ for name in Cra CraPluginHost CraDockTile; do
 done
 
 # 3. Every binary of ours in the bundle (the ones build.sh checks the SDK of) is stripped, and a release wants its dSYM.
-names_after() { sed -n "/^ *$1/,/[^\\\\]\$/p" "$2" | grep -oE 'MacOS/(\$EXE|Cra[A-Za-z]+)' | sed -e 's|MacOS/||' -e 's|\$EXE|Cra|' | sort -u; }
+names_after() { sed -n "/^ *$1/,/[^\\\\]\$/p" "$2" | grep -oE 'MacOS/(\$EXE|Cra[A-Za-z]+)' | sed -e 's|MacOS/||' -e 's|\$EXE|Cram|' | sort -u; }
 OURS="$(names_after 'scripts\/check-sdk-version.sh' scripts/build.sh)"
 STRIPPED="$(names_after 'scripts\/strip-release-binaries.sh' scripts/build.sh)"
 WANTED="$(sed -n 's/^ *for dsym_bin in \(.*\); do$/\1/p' scripts/release.sh | tr ' ' '\n' | sort -u)"
