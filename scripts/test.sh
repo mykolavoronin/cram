@@ -88,6 +88,7 @@ if [ "${1:-}" != core ]; then
   suite "Overlays drawn in the browser window (#1927)" scripts/test-in-window-panel.sh
   suite "Space pages mask" scripts/test-pager-mask.sh
   suite "Space pager window" scripts/test-space-pager.sh
+  suite "Sidebar lists see their window shown (crash-sidebar-empty-after-relaunch)" scripts/test-window-show-watch.sh
   suite "Sidebar button repeated presses (crash-sidebar-button-press-loop)" scripts/test-repeat-press.sh
   suite "Sidebar row layers and jump pill" scripts/test-sidebar-row-layers.sh
   suite "Global shortcut next to Chrome's (crash-global-hotkey-chrome-listener)" scripts/test-global-hotkey.sh

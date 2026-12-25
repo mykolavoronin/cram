@@ -591,6 +591,17 @@ final class ChatView: NSView {
             return "card=\(card == nil ? 0 : 1) field=\(composer.isHidden ? 0 : 1) asks=\(wondering == nil ? 0 : 1) busy=\(session.isAnswering) steps=\(line?.count ?? 0) open=\(line?.isOpen == true ? 1 : 0)"
         }
         if step.hasPrefix("type:") { composer.text = String(step.dropFirst(5)) }
+        if step == "words" {
+            layoutSubtreeIfNeeded()
+            var labels: [NSTextField] = [], views: [NSView] = [self]
+            while let view = views.popLast() {
+                guard !view.isHidden else { continue }
+                if let label = view as? NSTextField, !label.stringValue.isEmpty { labels.append(label) }
+                views += view.subviews
+            }
+            let cut = labels.filter { $0.isCut && (($0.superview as? ChatPageChip)?.width ?? 0) < ChatPageChip.widest }
+            return "pills=\(pills.count) labels=\(labels.count) cut=\(cut.map(\.stringValue).joined(separator: "|"))"
+        }
         if step == "menu" { return makeMenu().items.map { $0.isSeparatorItem ? "-" : $0.title }.joined(separator: "|") }
         let turns = session.chat.turns.map { ($0.role == .person ? "Q:" : "A:") + $0.text.replacingOccurrences(of: "\n", with: "/") }
         return "title=\(title) reads=\(ChatPages.label(tabs) ?? "-") busy=\(session.isAnswering) typed=\(composer.text) turns=\(turns.joined(separator: "|"))"

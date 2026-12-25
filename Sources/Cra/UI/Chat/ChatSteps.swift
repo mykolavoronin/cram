@@ -61,7 +61,7 @@ final class ChatSteps: NSView {
     override func layout() {
         super.layout()
         let line = label.intrinsicContentSize, room = ChatLook.chevronGap + ChatLook.chevron.width
-        label.frame = NSRect(x: 0, y: 0, width: min(ceil(line.width), max(0, bounds.width - room)), height: line.height)
+        label.frame = NSRect(x: 0, y: 0, width: min(label.wholeWidth, max(0, bounds.width - room)), height: line.height)
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         chevron.position = CGPoint(x: label.frame.maxX + ChatLook.chevronGap + ChatLook.chevron.width / 2, y: label.frame.midY)

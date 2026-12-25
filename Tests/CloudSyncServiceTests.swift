@@ -213,7 +213,7 @@ enum CloudSyncServiceTests {
         expect(b.sync.enableICloud() == .downloading, "the second Mac waits for its first round")
         await b.settle()
         expect(b.sync.pendingChoice?.device == "Studio", "the first Mac's bundle came down, and the second Mac is asked about it")
-        let copied = container.appendingPathComponent("Documents/Cra/\(SettingsSync.manifestName)")
+        let copied = container.appendingPathComponent("Documents/\(SettingsSync.folderName)/\(SettingsSync.manifestName)")
         expect(FileManager.default.fileExists(atPath: copied.path),
                "with iCloud Drive on, the bundle is also in the Documents container, where the iPhone reads it")
         b.sync.useRemote()
@@ -681,7 +681,7 @@ enum CloudSyncServiceTests {
         let server = InMemoryCloudSyncTransport.Server()
         let start = Date(timeIntervalSince1970: 1_800_100_000)
         let container = data.appendingPathComponent("container-older", isDirectory: true)
-        let documents = container.appendingPathComponent("Documents/Cra", isDirectory: true)
+        let documents = container.appendingPathComponent("Documents/\(SettingsSync.folderName)", isDirectory: true)
         try? FileManager.default.removeItem(at: AppPaths.file("sidebar.json"))
 
         // Two Macs on CloudKit: one with iCloud Drive off, one with it on (which keeps the Documents container).
@@ -761,7 +761,7 @@ enum CloudSyncServiceTests {
     private static func aTestZoneStaysOutOfTheDocumentsContainerAndCanBeDeleted(_ data: URL) async {
         let start = Date(timeIntervalSince1970: 1_800_500_000)
         let container = data.appendingPathComponent("container-test-zone", isDirectory: true)
-        let documents = container.appendingPathComponent("Documents/Cra", isDirectory: true)
+        let documents = container.appendingPathComponent("Documents/\(SettingsSync.folderName)", isDirectory: true)
         try? FileManager.default.removeItem(at: AppPaths.file("sidebar.json"))
         setenv("CRA_SYNC_ICLOUD_DIR", container.path, 1)
         defer { unsetenv("CRA_SYNC_ICLOUD_DIR") }
@@ -904,7 +904,7 @@ enum CloudSyncServiceTests {
         let server = InMemoryCloudSyncTransport.Server()
         let start = Date(timeIntervalSince1970: 1_800_200_000)
         let container = data.appendingPathComponent("container-phone", isDirectory: true)
-        let documents = container.appendingPathComponent("Documents/Cra", isDirectory: true)
+        let documents = container.appendingPathComponent("Documents/\(SettingsSync.folderName)", isDirectory: true)
         try? FileManager.default.removeItem(at: AppPaths.file("sidebar.json"))
 
         let a = Mac("Desk", server: server, data: data, drive: false, push: true, clock: ManualScheduler(now: start))
@@ -1320,7 +1320,7 @@ enum CloudSyncServiceTests {
         let server = InMemoryCloudSyncTransport.Server()
         let start = Date(timeIntervalSince1970: 1_800_600_000)
         let container = data.appendingPathComponent("container-switch", isDirectory: true)
-        let documents = container.appendingPathComponent("Documents/Cra", isDirectory: true)
+        let documents = container.appendingPathComponent("Documents/\(SettingsSync.folderName)", isDirectory: true)
         try? FileManager.default.removeItem(at: AppPaths.file("sidebar.json"))
         try? FileManager.default.removeItem(at: AppPaths.file("sync.json"))
 
@@ -1488,7 +1488,7 @@ enum CloudSyncServiceTests {
         let server = InMemoryCloudSyncTransport.Server()
         let start = Date(timeIntervalSince1970: 1_800_800_000)
         let container = data.appendingPathComponent("container-default", isDirectory: true)
-        let documents = container.appendingPathComponent("Documents/Cra", isDirectory: true)
+        let documents = container.appendingPathComponent("Documents/\(SettingsSync.folderName)", isDirectory: true)
         try? FileManager.default.removeItem(at: AppPaths.file("sidebar.json"))
         try? FileManager.default.removeItem(at: AppPaths.file("sync.json"))
 

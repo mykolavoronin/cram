@@ -385,6 +385,13 @@ extension NSTextField {
         l.cell?.truncatesLastVisibleLine = true
         return l
     }
+
+    /// What a one-line label needs to show all of its text: its cell's size, which adds the padding on both sides of
+    /// the string. The intrinsic width leaves it out, so a label given exactly that cut its last letters.
+    var wholeWidth: CGFloat { ceil(cell?.cellSize.width ?? intrinsicContentSize.width) }
+
+    /// Whether the label shows its text cut off, as AppKit sees it.
+    var isCut: Bool { cell.map { !$0.expansionFrame(withFrame: bounds, in: self).isEmpty } ?? false }
 }
 
 extension NSView {

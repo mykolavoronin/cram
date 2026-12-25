@@ -225,7 +225,7 @@ final class SpaceListView: NSView, NSDraggingSource {
     private var synced = false
     /// Changes while hidden or paged offscreen defer rebuilds until this list comes into sight.
     private var stale = false
-    private var windowObservers: [NSObjectProtocol] = []
+    private let windowShown = WindowShowWatch()
     private(set) var pagerVisible = true
 
     @discardableResult
@@ -635,15 +635,8 @@ final class SpaceListView: NSView, NSDraggingSource {
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
-        windowObservers.forEach(NotificationCenter.default.removeObserver)
-        windowObservers = []
         catchUp()
-        guard let window else { return }
-        for name in [NSWindow.didChangeOcclusionStateNotification, NSWindow.didDeminiaturizeNotification, NSWindow.didBecomeMainNotification] {
-            windowObservers.append(NotificationCenter.default.addObserver(forName: name, object: window, queue: .main) { [weak self] _ in
-                MainActor.assumeIsolated { self?.catchUp() }
-            })
-        }
+        windowShown.watch(window) { [weak self] in _ = self?.catchUp() }
     }
 
     override func viewDidUnhide() {

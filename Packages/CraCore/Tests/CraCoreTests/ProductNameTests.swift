@@ -26,6 +26,14 @@ struct ProductNameTests {
         #expect(L10nCatalog(language: "en", strings: [:], productName: "Cra").text("Quit Cra?") == "Quit Cra?")
     }
 
+    /// Settings ▸ AI ▸ Agents names the command Cram installs, in every language.
+    @Test func theCommandsRowNamesCramsCommand() {
+        let russian = ["The cra command": "Команда cra"]
+        #expect(L10nCatalog(language: "ru", strings: russian, productName: "Cram").text("The cra command") == "Команда cram")
+        #expect(L10nCatalog(language: "en", strings: [:], productName: "Cram").text("The cra command") == "The cram command")
+        #expect(L10nCatalog(language: "ru", strings: russian, productName: "Cra").text("The cra command") == "Команда cra")
+    }
+
     /// A link to Cra's sponsors, Discord or help isn't Cram's: it keeps the name of where it goes.
     @Test func textsAboutCraItselfKeepItsName() {
         let danish = L10nCatalog(language: "da", strings: ["Support Cra…": "Støt Cra…"], productName: "Cram")
@@ -47,6 +55,8 @@ struct ProductNameTests {
     @Test func theCommandsStandBesideCras() {
         #expect(MCPCommandLineInstall.commandName(bundleIdentifier: "io.github.mykolavoronin.cram") == "cram")
         #expect(MCPCommandLineInstall.commandName(bundleIdentifier: "io.github.mykolavoronin.cramtest") == "cram-test")
+        #expect(MCPCommandLineInstall.commandName(bundleIdentifier: "io.github.mykolavoronin.cram.scenarios") == "cram")
+        #expect(MCPCommandLineInstall.commandName(bundleIdentifier: "dk.kildahl.cra.scenarios") == "cra")
         #expect(MCPCommandLineInstall.named("Usage: cra [--json] schema <tool>", command: "cram", product: "Cram") == "Usage: cram [--json] schema <tool>")
         #expect(MCPCommandLineInstall.named("Run `cra tools`; cra.help() lists Cra's", command: "cram", product: "Cram")
             == "Run `cram tools`; cra.help() lists Cram's")

@@ -1161,7 +1161,7 @@ final class FavoritesGridView: NSView {
     private let extensionsObservation = ObservationGate()
     /// A change came while the grid's window wasn't on screen: it syncs when the window shows (#1077).
     private var stale = false
-    private var windowObservers: [NSObjectProtocol] = []
+    private let windowShown = WindowShowWatch()
     /// Keep notes above the tiles and pinned extensions so they can drift over the row above.
     private let notesHost = MusicNotesHost()
     private var notes: [UUID: MusicNotesView] = [:]
@@ -1238,15 +1238,8 @@ final class FavoritesGridView: NSView {
     /// A stale grid catches up as its window comes on screen (ordered in, out of the Dock), or moves to another window.
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
-        windowObservers.forEach(NotificationCenter.default.removeObserver)
-        windowObservers = []
         catchUp()
-        guard let window else { return }
-        for name in [NSWindow.didChangeOcclusionStateNotification, NSWindow.didDeminiaturizeNotification, NSWindow.didBecomeMainNotification] {
-            windowObservers.append(NotificationCenter.default.addObserver(forName: name, object: window, queue: .main) { [weak self] _ in
-                MainActor.assumeIsolated { self?.catchUp() }
-            })
-        }
+        windowShown.watch(window) { [weak self] in self?.catchUp() }
     }
 
     private func catchUp() {
