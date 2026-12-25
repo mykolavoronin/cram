@@ -14,6 +14,8 @@ final class HomeDialogButton: NSView {
     var title = "" { didSet { if title != oldValue { update() } } }
     var enabled = true { didSet { if enabled != oldValue { update() } } }
     var light = true { didSet { if light != oldValue { update() } } }
+    /// Go's fill while there is something to go to, the colour of Add and of the chat's send (after Dia); nil: grey.
+    var accent: String? { didSet { if accent != oldValue { update() } } }
     /// On a narrow bar the chip shows its arrow alone, its title as the tooltip (RiseLayout.buttonRow).
     var compact = false {
         didSet {
@@ -48,12 +50,15 @@ final class HomeDialogButton: NSView {
     }()
 
     /// The bar's colours: ink on the bar's white or #191919, as RiseCapsule drew them.
-    static func colors(_ role: Role, light: Bool, enabled: Bool) -> DialogButton.Colors {
+    static func colors(_ role: Role, light: Bool, enabled: Bool, accent: String? = nil) -> DialogButton.Colors {
         let ink: Color = light ? .black : .white
         switch role {
         case .chip:
             return .init(fill: .clear, edge: ink.opacity(light ? 0.12 : 0.15), label: ink.opacity(0.6), key: .clear, badge: .clear,
                          hover: ink.opacity(0.07))
+        case .go where enabled && accent != nil:
+            let fill = accent ?? "", on: Color = ToolbarColor.isLight(hex: fill) ? .black : .white
+            return .init(fill: Color(hex: fill), edge: .clear, label: on, key: on.opacity(0.7), badge: .clear, hover: on.opacity(0.1))
         case .go where enabled:
             // Dia's grey on both appearances: #4C4C4C on light, #D5D5D5 on dark (#1840).
             let on: Color = light ? .white : .black
@@ -72,9 +77,13 @@ final class HomeDialogButton: NSView {
     }
 
     private func update() {
-        let button = DialogButton(title: compact ? "" : title, key: role == .go ? "↩" : "", enabled: enabled,
-                                  style: role == .go ? .accent : .secondary, colors: Self.colors(role, light: light, enabled: enabled),
-                                  symbol: role == .chip ? "arrow.up.right" : nil, height: Self.height) { [weak self] in
+        // Dia's: a round arrow until something is typed, then a pill that says where Return goes.
+        let waits = role == .go && !enabled
+        let button = DialogButton(title: compact || waits ? "" : title, key: role == .go && enabled ? "↩" : "", enabled: enabled,
+                                  style: role == .go ? .accent : .secondary, colors: Self.colors(role, light: light, enabled: enabled, accent: accent),
+                                  symbol: role == .chip ? "arrow.up.right" : waits ? "arrow.up" : nil, height: Self.height,
+                                  radius: RiseLayout.buttonRadius, width: waits ? Self.height : nil,
+                                  symbolSize: waits ? Design.TypeSize.body : Design.TypeSize.badge) { [weak self] in
             self?.onPress?()
         }
         host.rootView = AnyView(button

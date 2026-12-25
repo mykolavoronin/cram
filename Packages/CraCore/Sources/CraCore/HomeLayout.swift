@@ -81,11 +81,11 @@ public enum RiseLayout {
     /// Half a point of rim, the 60 pt field row, `dividerGap`, the 32 pt buttons (Cra's DialogButton), `dividerGap` again
     /// and the other half point.
     public static let barHeight: CGFloat = 117
-    /// 12 pt, as Cra's other panels over a page have them (the floating sidebar, popovers, menus, the tab hover card), not
-    /// 20 (ikoshura's tighter corners, Discord #ideas 12 Dec 2026, in Cra's own measures).
-    public static let barRadius: CGFloat = 12
-    /// The bar's buttons (the chip, the mic, Go): 8 pt, as rows and buttons inside Cra's 12 pt panels have them.
-    public static let buttonRadius: CGFloat = 8
+    /// The chat's field is the same box: Dia's corner (24 on Elena's screenshot of 25 Dec 2026), where Cra had 12 (ikoshura's
+    /// tighter corners, Discord #ideas 12 Dec 2026).
+    public static let barRadius: CGFloat = ChatLook.fieldRadius
+    /// The bar's buttons (the chip, the mic, Go) are 32 pt tall and round at their ends, as Dia's.
+    public static let buttonRadius: CGFloat = 16
     public static let markSize: CGFloat = 100
     /// How much of the mark shows above the bar (its bottom is clipped by the bar).
     public static let markAboveBar: CGFloat = 84

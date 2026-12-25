@@ -58,6 +58,10 @@ struct DialogButton: View {
     var symbol: String?
     /// Arc's sheet buttons are 37 pt tall; the home bar's are lower.
     var height: CGFloat = 37
+    var radius = Design.Radius.dialogButton
+    /// A button of its symbol alone, this wide.
+    var width: CGFloat?
+    var symbolSize: CGFloat = 10
     let action: () -> Void
     @State private var hovered = false
     @Environment(\.displayScale) private var displayScale
@@ -68,7 +72,8 @@ struct DialogButton: View {
     }
 
     init(title: String, key: String, enabled: Bool, style: Style, badge: CGSize? = nil, colors: Colors? = nil, symbol: String? = nil,
-         height: CGFloat = 37, action: @escaping () -> Void) {
+         height: CGFloat = 37, radius: CGFloat = Design.Radius.dialogButton, width: CGFloat? = nil, symbolSize: CGFloat = 10,
+         action: @escaping () -> Void) {
         self.title = title
         self.key = key
         self.enabled = enabled
@@ -77,6 +82,9 @@ struct DialogButton: View {
         self.colors = colors
         self.symbol = symbol
         self.height = height
+        self.radius = radius
+        self.width = width
+        self.symbolSize = symbolSize
         self.action = action
     }
 
@@ -133,7 +141,7 @@ struct DialogButton: View {
         Button(action: action) {
             HStack(spacing: bareKey ? 6 : 9) {
                 HStack(spacing: 6) {
-                    if let symbol { Image(systemName: symbol).font(.system(size: 10, weight: .medium)) }
+                    if let symbol { Image(systemName: symbol).font(.system(size: symbolSize, weight: .medium)) }
                     if !title.isEmpty { Text(title).font(.system(size: 13, weight: .medium)) }
                 }
                 .foregroundStyle(labelColor)
@@ -155,13 +163,13 @@ struct DialogButton: View {
                         .overlay(RoundedRectangle(cornerRadius: badge == nil ? 5 : 3, style: .continuous).strokeBorder(badgeEdge, lineWidth: 1))
                 }
             }
-            .padding(.leading, colors == nil ? 12.5 : 14)
-            .padding(.trailing, colors == nil ? 12 : 14)
-            .frame(height: height)
-            .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(fillColor))
-            .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(edgeColor, lineWidth: 1))
-            .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(lipColor).offset(y: 1.5))
-            .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous)
+            .padding(.leading, width != nil ? 0 : colors == nil ? 12.5 : 14)
+            .padding(.trailing, width != nil ? 0 : colors == nil ? 12 : 14)
+            .frame(width: width, height: height)
+            .background(RoundedRectangle(cornerRadius: radius, style: .continuous).fill(fillColor))
+            .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous).strokeBorder(edgeColor, lineWidth: 1))
+            .background(RoundedRectangle(cornerRadius: radius, style: .continuous).fill(lipColor).offset(y: 1.5))
+            .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous)
                 .fill(hovered && enabled ? hoverColor : .clear)
                 .allowsHitTesting(false))
         }
