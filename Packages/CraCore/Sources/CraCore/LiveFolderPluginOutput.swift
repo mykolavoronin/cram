@@ -197,14 +197,21 @@ public struct LiveFolderPluginItem: Codable, Equatable, Identifiable {
                 }
             }
         }
+        /// Where a pull request's review stands; a state this Cra doesn't know is left out.
+        public enum Review: String, Codable, Sendable {
+            case approved, changesRequested, required, awaitingYou
+        }
         public var draft: Bool?
+        public var review: Review?
         public var commentCount: Int?
         public var labels: [Label]?
         public var tasks: Tasks?
-        public init(draft: Bool? = nil, commentCount: Int? = nil, labels: [Label]? = nil, tasks: Tasks? = nil) {
+        public init(draft: Bool? = nil, commentCount: Int? = nil, labels: [Label]? = nil, tasks: Tasks? = nil,
+                    review: Review? = nil) {
+            self.review = review
             self.draft = draft; self.commentCount = commentCount; self.labels = labels; self.tasks = tasks
         }
-        private enum CodingKeys: String, CodingKey { case draft, commentCount, labels, tasks }
+        private enum CodingKeys: String, CodingKey { case draft, review, commentCount, labels, tasks }
         private struct SoftLabel: Decodable {
             var value: Label?
             init(from decoder: Decoder) { value = try? Label(from: decoder) }
@@ -212,6 +219,7 @@ public struct LiveFolderPluginItem: Codable, Equatable, Identifiable {
         public init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: CodingKeys.self)
             draft = try? c.decode(Bool.self, forKey: .draft)
+            review = try? c.decode(Review.self, forKey: .review)
             commentCount = (try? c.decode(Int.self, forKey: .commentCount)).flatMap { $0 >= 0 ? $0 : nil }
             labels = (try? c.decode([SoftLabel].self, forKey: .labels))?.compactMap(\.value)
             tasks = try? c.decode(Tasks.self, forKey: .tasks)
