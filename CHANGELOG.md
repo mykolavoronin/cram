@@ -42,7 +42,7 @@ The first Cram. It is built on Cra, with its spaces, pinned tabs, favorites, com
 - Password managers and other extensions can work on Netflix and similar sites.
 - Spotlight finds your spaces and the tabs in them.
 - Tabs, history and saved passwords can sync between Macs through a folder you choose.
-- Cram is available in French, and searching ignores accents in every language.
+- Every text is translated into French, Japanese, Russian, Turkish, Ukrainian and both kinds of Chinese, and searching ignores accents in every language.
 - Closing a tab, pinning one or finishing a download has its own quiet sound.
 
 ### Good to know
@@ -51,3 +51,4 @@ The first Cram. It is built on Cra, with its spaces, pinned tabs, favorites, com
 - Keys and the ChatGPT sign-in are kept in this Mac's keychain and never sync. After an update macOS may ask once for each whether Cram can use it.
 - What you ask, with the pages, files and apps it reads, goes to the AI service you picked.
 - This version isn't signed by Apple, so passwords and cookies saved in Cram aren't protected by your Mac's keychain. Keep important passwords in a password manager.
+- Many translations are new and haven't been read by a native speaker yet, so some wording may sound odd.
