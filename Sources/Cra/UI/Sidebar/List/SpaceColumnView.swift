@@ -1487,7 +1487,8 @@ final class FavoritesGridView: NSView {
         let ext = ExtensionStore.shared
         let tint = appearance.tint.map(NSColor.init) ?? .secondaryLabelColor
         let restFill = appearance.restFill.map(NSColor.init) ?? .clear
-        let hover = appearance.dark ? NSColor.white.withAlphaComponent(0.15) : NSColor.black.withAlphaComponent(0.09)
+        let tone = SidebarTones.pillHover(dark: appearance.dark)
+        let hover = NSColor(white: tone.white ? 1 : 0, alpha: tone.alpha)
         for (i, p) in pins.enumerated() {
             let id = p.id
             let oldPin = orderChanged ? oldPinsByID[id] : extensionPins[i]
@@ -2230,6 +2231,9 @@ final class FavoritePeekBadge: NSView {
     private func move(in entering: Bool) {
         guard let layer else { return }
         layer.speed = 1 / max(Self.debugSlow, 1)
+        // With Reduce Motion on it fades where it sits.
+        let still = ReduceMotion.isOn
+        let small = still ? CATransform3DIdentity : small
         let (from, to) = entering ? (small, CATransform3DIdentity) : (layer.presentation()?.transform ?? CATransform3DIdentity, small)
         let fromOpacity = entering ? 0 : layer.presentation()?.opacity ?? 1
         let toOpacity: Float = entering ? 1 : 0
@@ -2238,7 +2242,7 @@ final class FavoritePeekBadge: NSView {
         for (key, a, b) in [("transform", NSValue(caTransform3D: from), NSValue(caTransform3D: to)),
                             ("opacity", NSNumber(value: fromOpacity), NSNumber(value: toOpacity))] as [(String, Any, Any)] {
             let animation: CABasicAnimation
-            if entering {
+            if entering, !still {
                 let spring = CASpringAnimation(keyPath: key)
                 spring.mass = 1
                 spring.stiffness = FavoritePeekBadgeMotion.inStiffness
@@ -2247,7 +2251,7 @@ final class FavoritePeekBadge: NSView {
                 animation = spring
             } else {
                 animation = CABasicAnimation(keyPath: key)
-                animation.duration = FavoritePeekBadgeMotion.outDuration
+                animation.duration = still ? Design.Motion.fade : FavoritePeekBadgeMotion.outDuration
                 animation.timingFunction = CAMediaTimingFunction(name: .easeOut)
             }
             animation.fromValue = a

@@ -169,7 +169,7 @@ struct DialogButton: View {
         .buttonStyle(.plain)
         .disabled(!enabled)
         .onHover { hovered = $0 }
-        .animation(.easeOut(duration: 0.1), value: hovered)
+        .animation(.easeOut(duration: Design.Motion.hover), value: hovered)
         .accessibilityLabel(title)
         .fixedSize()
         .clickTarget(title)

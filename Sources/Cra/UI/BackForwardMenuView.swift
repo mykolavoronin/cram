@@ -96,7 +96,7 @@ final class BackForwardMenuView: NSView, ArcMenuContent {
 
     override func draw(_ dirtyRect: NSRect) {
         colors.fill.setFill()
-        NSBezierPath(roundedRect: L.fillRect(rows: items.count), xRadius: L.cornerRadius, yRadius: L.cornerRadius).fill()
+        NSBezierPath(continuousRect: L.fillRect(rows: items.count), radius: L.cornerRadius).fill()
         let tail = NSBezierPath()
         tail.move(to: NSPoint(x: arrowX - L.tailHalfWidth, y: L.margin + L.tailHeight))
         tail.line(to: NSPoint(x: arrowX, y: L.margin))
@@ -105,7 +105,7 @@ final class BackForwardMenuView: NSView, ArcMenuContent {
         tail.fill()
         if let selected {
             colors.hover.setFill()
-            NSBezierPath(roundedRect: L.rowRect(selected), xRadius: L.rowCornerRadius, yRadius: L.rowCornerRadius).fill()
+            NSBezierPath(continuousRect: L.rowRect(selected), radius: L.rowCornerRadius).fill()
         }
         let attributes: [NSAttributedString.Key: Any] = [.font: Self.titleFont, .foregroundColor: colors.ink]
         for (index, item) in items.enumerated() {

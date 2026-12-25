@@ -74,46 +74,45 @@ on screen, so it needs before and after pictures. Bugs come first.
    (`peek-bar-hover.scenario`).
 2. *Fixed 22 Dec 2026* for toasts, Peek, the link summary card and the update banners, which moved with
    Reduce Motion on (`reduce-motion-overlays.scenario`, `test-shiny-toast.sh`, `test-link-summary-panel.sh`).
-   Still moving: the Peek badge, the Easel tiles, and list row insert, remove and reorder (only folder
-   toggles check it). The lift and press of the round buttons beside a Peek stay on purpose: Arc's run
+   *Fixed 25 Dec 2026* for the Peek badge, the Easel tiles, and list row insert, remove and reorder
+   (`SidebarListMotionTests`, `easel-tile-reduce-motion.scenario`). The lift and press of the round buttons beside a Peek stay on purpose: Arc's run
    under Reduce Motion too (#385).
-3. **Eight views read Reduce Motion directly**, so scenarios can't switch it (see `reduce-motion-direct-read`
-   in the baseline).
+3. **Two views read Reduce Motion directly**, so scenarios can't switch it: `AskOnPageCard` and `MemberCardView`
+   (see `reduce-motion-direct-read` in the baseline). The others moved to `ReduceMotion.isOn` on 25 Dec 2026.
 
 **Corners**
 
-4. **The Library's item card is 12** (`LibraryItemCell`), but `DownloadsTrayRow.corner`
+4. **The Library's item card is 12** (`LibraryItemCell`), measured on Arc 1.177, but `DownloadsTrayRow.corner`
    says it is 10.
-5. **Settings cards:** AgentsPane is 12 and the MCP agent tiles are 10, next to Arc's 5.5 card. The
-   selected row is 8 in Shortcuts and 6 in Profiles, and the 8 is rounder than the card it sits in.
+5. *Fixed 25 Dec 2026:* the Agents card (12), the MCP agent tiles (10) and the selected row in Shortcuts (8) and
+   Profiles (6) are Arc's 5.5 Settings card.
 6. **Circular corners beside continuous ones:**
-   - Arc menus drawn with `NSBezierPath` (back/forward, + menu, … menu) while popovers, toasts and
-     hover cards are continuous.
-   - `NSImage.roundedMask` (FolderPreview's blur, the style editor's blur under a continuous 22 pt
-     card).
+   - *Fixed 25 Dec 2026* (`ContinuousCorners.swift`) for the Arc menus drawn with `NSBezierPath` (back/forward,
+     + menu, … menu), `NSImage.roundedMask` and the folder preview's shade, rims and shadow.
    - The pinned/Today highlight and the space header in the sidebar.
-7. **Dialog text field:** AppDialog is 6, Edit Pinned URL is 5.5 (Arc), at the same height.
+7. *Fixed 25 Dec 2026:* AppDialog's text field was 6; it is 5.5 (Arc), as in Edit Pinned URL.
 8. **The toolbar's glyph buttons are 7** with no measurement recorded. The sidebar's header and dock are 6,
    measured on Arc 1.177, so those are right; measure the toolbar's.
 
 **Inks and fills**
 
-9. **URL-field pin hover is hardcoded at 0.15 / 0.09** (`SpaceColumnView.swift:1459`), next to
-   `SidebarTones.pillHover` (0.145 / 0.09).
-10. **Light glyph hover on bars:** 0.05 measured in the toolbar; the find bar, the Little Arc strip
-    and the extension side panel use 0.06, 0.06 and 0.08, none of them measured.
+9. *Fixed 25 Dec 2026:* the URL-field pin hover reads `SidebarTones.pillHover`.
+10. **Light glyph hover on bars:** 0.05 measured in the toolbar; the find bar and the Little Arc strip use 0.06,
+    not measured. The extension side panel (0.08) took the toolbar's on 25 Dec 2026.
 11. **Library rows use three text-ink pairs** (0.82 / 0.55, 0.82 / 0.5, 0.85 / 0.5).
 12. **Folder preview vs favorite preview card** (dark): row hover 0.078 vs 0.07, title 0.83 vs 0.9.
-13. **Library grid tiles:** a Media tile hovers to 0.13 and scale 1.05; an Easel tile to 0.08 and 1.06.
+13. **Library grid tiles:** a Media tile hovers to 0.13 and scale 1.05 (Arc 1.177); an Easel tile to 0.08 and 1.06
+    (Arc 1.173.1). Both are measured, so they stay different.
 14. **Shadows:** six variants for a popover's elevation; three near-copies for hover cards.
 15. **Destructive red** comes from six sources; `DialogPalette.destructiveFill` should be the one.
 16. **Disabled ink** at ×0.4, ×0.45, ×0.55 and 0.5.
 
 **Motion and type**
 
-17. **Hover fades outside the sidebar** run at 0.10, 0.12 and 0.20 with no measurement; the measured control
-    hover is 0.15.
+17. **Hover fades outside the sidebar** ran at 0.10, 0.12 and 0.20 with no measurement; the measured control
+    hover is 0.15. *Fixed 25 Dec 2026* for dialog buttons, the Space style and Boost editors, Settings' pages and
+    search rows, the agent tiles, the media preview and the translate popover. The rest are in the gallery's "As drawn today".
 18. **Toast text in three sizes** (14 semibold, 14.5 regular, 11.5 medium) and **button labels in five
     styles**; fractional sizes without a measurement (13.5, 14.5, 12.5, 11.5).
-19. **A row's trailing ✕ is 24 pt (Arc's tab ✕)**, but the group and live-folder ✕ are 26 pt with no
-    hover fade.
+19. *Fixed 25 Dec 2026:* the group and live-folder ✕ were 26 pt with no hover fade; they are a tab's 24 pt ✕
+    and fade as it does.

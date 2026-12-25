@@ -278,8 +278,8 @@ private struct AppDialogView: View {
                     ink: NSColor(dialog.palette.fieldText)
                 )
                 .frame(height: 37)
-                .background(RoundedRectangle(cornerRadius: 6).fill(Color(dialog.palette.fieldFill)))
-                .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(Color(dialog.palette.fieldEdge), lineWidth: 1))
+                .background(RoundedRectangle(cornerRadius: Design.Radius.dialogField, style: .continuous).fill(Color(dialog.palette.fieldFill)))
+                .overlay(RoundedRectangle(cornerRadius: Design.Radius.dialogField, style: .continuous).strokeBorder(Color(dialog.palette.fieldEdge), lineWidth: 1))
                 .padding(.top, dialog.inputSpacing)
             }
             // Arc's extra choice ("Quit, and don’t ask again") sits at the card's left edge, the rest at its right.
