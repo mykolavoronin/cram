@@ -568,8 +568,9 @@ a Previews card keeps that card, and the row keeps Arc's close button and shows 
   no overshoot at the edge, and pressed again on the way it turns around from the speed it has. Slides with a time of
   their own (the Library's) and the frozen slide keep the curve.
 - Letting go of a dragged row or favorite, 25 Dec 2026 (Elena's choice, not measured on Arc): it comes into its place
-  from under the pointer on Settle, or grows into it when it changes shape (SidebarDropLanding,
-  `sidebar-drop-landing.scenario`). Rows make room on Settle's curve, 0.38 s, where it was 0.22 s.
+  from under the pointer, or grows into it when it changes shape (SidebarDropLanding,
+  `sidebar-drop-landing.scenario`). Rows move in 0.15 s on Core Animation's
+  default curve, as Dia's do on Elena's recording of 25 Dec 2026, where it was 0.22 s, and a tab just opened is there at once.
 
 - Previews cards, 8 Nov 2026: see "Previews, measured".
 

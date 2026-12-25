@@ -1223,11 +1223,13 @@ final class SpaceListView: NSView, NSDraggingSource {
         let moved = rows[near].contains { row in oldRows[row.key].map { $0.frame != row.frame } ?? false }
         let layoutMotion = !fresh.isEmpty || !gone.isEmpty || moved ? motion : nil
         for row in rows[near] { views[row.key]?.applyDecor(row.decor, animated: synced) }
-        placeViews(motion: layoutMotion, fresh: fresh, gone: gone, landed: landed)
-        // A tab just opened grows into its place.
-        let new = fresh.filter { oldRows[$0.key] == nil && !landed.contains($0.key) }
-        if let row = new.first, SidebarListMotion.grows(newRows: new.count, depth: rows.first { $0.key == row.key }?.depth ?? 0,
-                                                        moves: layoutMotion != nil) { DropLanding.grow(row) }
+        // A tab just opened is there at once, over the rows that make room for it.
+        let new = fresh.filter { oldRows[$0.key] == nil && !landed.contains($0.key) && $0.key != .pinnedName }
+        var there = landed
+        if let row = new.first, SidebarListMotion.comesAtOnce(newRows: new.count, depth: rows.first { $0.key == row.key }?.depth ?? 0) {
+            there.insert(row.key)
+        }
+        placeViews(motion: layoutMotion, fresh: fresh, gone: gone, landed: there)
         settleGlowSpill(motion: layoutMotion)
         updateFolderCards(motion: layoutMotion, recolor: recolor, landed: landed)
         materializedAt = scrollView.contentView.bounds.minY
@@ -3895,7 +3897,7 @@ enum SidebarListMetrics {
     /// The ring starts this far before a row's favicon; the line stops this far inside the row.
     static let dropLead: CGFloat = 2
     static let dropTrail: CGFloat = 3
-    /// The list's changes settle on the shared spring's curve (SidebarListMotion).
+    /// The list's changes run on Dia's timing (SidebarListMotion).
     static let duration: TimeInterval = SidebarListMotion.duration
     static let timing: CAMediaTimingFunction = {
         let c = SidebarListMotion.curve

@@ -1,4 +1,4 @@
-# A dragged row let go comes into its place from under the pointer on the Settle spring (SidebarDropLanding), where it was
+# A dragged row let go comes into its place from under the pointer (SidebarDropLanding), where it was
 # simply there. Let go on its place, with Reduce Motion on, or as an open group with its rows, it is there at once.
 budget rss=900 stalls50=20
 seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true, "autoArchiveEnabled": false, "folderCards": true}
