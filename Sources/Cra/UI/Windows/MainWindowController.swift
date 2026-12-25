@@ -1231,6 +1231,10 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
                 self?.addSplitPane(beside: uuid)
             } else if id.hasPrefix("find:"), let uuid = UUID(uuidString: String(id.dropFirst(5))) {
                 self?.showFindBar(on: uuid)
+            } else if id.hasPrefix("openChat:"), let uuid = UUID(uuidString: String(id.dropFirst(9))) {
+                // In this window, also behind the one in use, where the menu's Open Chat acts.
+                self?.store.selectTab(uuid, window: self?.windowID)
+                self?.openChat()
             } else if id.hasPrefix("renameFavorite:"), let uuid = UUID(uuidString: String(id.dropFirst(15))) {
                 self?.showRenameTabDialog(uuid)
             } else if id.hasPrefix("castTab:"), let uuid = UUID(uuidString: String(id.dropFirst(8))) {

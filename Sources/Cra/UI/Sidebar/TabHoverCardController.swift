@@ -316,7 +316,7 @@ final class TabHoverCardController {
     }
 
     /// A button on the card: the card goes, then the button acts, as a Previews card's link does. Pin is ⌘D's, Split the
-    /// tab menu's, and Ask on Page opens ⌘F's bar on the tab, which asks while the setting is on. Split and Ask on Page act
+    /// tab menu's, and Ask on Page opens ⌘F's bar on the tab, which asks while the setting is on. Split, Chat and Ask on Page act
     /// in the row's own window, as Open in Split View does, also when that window is behind the one in use: its rows
     /// still take the pointer, and the app's Add Split View and Find act on the window in use. Split reads the open tab
     /// as it is pressed, not as the card showed: a tab opened from the keyboard since, under a pointer that stayed on its
@@ -344,9 +344,7 @@ final class TabHoverCardController {
         case .split: actions.performAction((open ? "addSplitView:" : "openInSplit:") + id.uuidString)
         case .ask: actions.performAction("find:\(id.uuidString)")
         // The chat opens beside its tab.
-        case .chat:
-            store.selectTab(id, window: content.ui.windowID)
-            actions.performAction("openChat")
+        case .chat: actions.performAction("openChat:\(id.uuidString)")
         case .previous, .play, .next: break
         }
     }
