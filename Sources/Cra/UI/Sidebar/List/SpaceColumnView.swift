@@ -1076,6 +1076,21 @@ final class FavoritesGridView: NSView {
         return "tiles=0"
     }
 
+    /// Scenarios (cra://debug?favoritesInvite=): the shown grid's place that asks for one more (FavoritesInvite), "at=<n>",
+    /// how many tiles stand before it in its row, or "none". `press` clicks it or its card's Dismiss first.
+    static func debugInvite(ui: SidebarUIState, press: String?) -> String? {
+        for g in all.allObjects where g.ui === ui {
+            guard g.window?.isVisible == true, !g.isHiddenOrHasHiddenAncestor else { continue }
+            guard !g.invite.isHidden else { return "none" }
+            let f = g.invite.frame
+            let before = g.tiles.values.filter { abs($0.frame.minY - f.minY) < 0.5 && $0.frame.maxX <= f.minX + 0.5 }.count
+            let same = g.tiles.values.allSatisfy { abs($0.frame.width - f.width) < 0.5 && abs($0.frame.height - f.height) < 0.5 }
+            if press == "tile" { g.invite.onPress() } else if press == "dismiss" { g.invite.onDismiss() }
+            return "at=\(before) size=\(same ? "tile" : "other")"
+        }
+        return nil
+    }
+
     /// Scenarios (cra://debug?favoritesLastRow=, Discussions #1456): the shown favorites' last row as drawn,
     /// "tiles=<n> tile=<w>x<h>" with its leftmost tile's size, or "tiles=0" when no shown grid has a tile.
     static func debugLastRow(ui: SidebarUIState) -> String? {
@@ -1118,6 +1133,8 @@ final class FavoritesGridView: NSView {
     private var order: [UUID] = []
     private let strip = FavoritesDropStrip()
     private let card = FavoritesEmptyCard()
+    /// The dashed place after the last tile that asks for one more (FavoritesInvite).
+    private let invite = FavoritesInviteTile()
     private var extensionButtons: [String: ToolbarGlyphButton] = [:]
     private var extensionPins: [Pin] = []
     private var extensionAppearance: PinAppearance?
@@ -1191,6 +1208,13 @@ final class FavoritesGridView: NSView {
             return self.favicons.image(forKey: tab?.tab?.iconKey)
         }
         card.isHidden = true
+        invite.onDismiss = card.onDismiss
+        invite.onPress = { [weak self] in
+            guard let self, let id = self.store.selectedTabID(in: self.spaceID, window: self.ui.windowID), self.strip.accepts(id) else { return }
+            self.store.addToFavorites(id, in: self.spaceID)
+        }
+        invite.isHidden = true
+        addSubview(invite)
         addSubview(strip)
         addSubview(card)
         addSubview(notesHost)
@@ -1356,7 +1380,8 @@ final class FavoritesGridView: NSView {
         let showsCard = FavoritesEmptyCardDrop.shows(hasFavorites: !ids.isEmpty, standalone: standalone, closed: closed,
                                                      draggedOverName: nameDragged)
         // Arc drops the card and moves the list up in one frame, like a first tile coming in.
-        let countChanged = ids.count != order.count || showsCard == card.isHidden
+        let invites = !Self.keepsNoInvite && FavoritesInvite.shows(favorites: ids.count, standalone: standalone, dismissed: closed)
+        let countChanged = ids.count != order.count || showsCard == card.isHidden || invites == invite.isHidden
         for (id, t) in tiles where !ids.contains(id) {
             t.removeFromSuperview()
             tiles[id] = nil
@@ -1375,7 +1400,8 @@ final class FavoritesGridView: NSView {
         }
         showNotes(playing)
         order = ids
-        if let palette { strip.palette = palette; card.palette = palette }
+        if let palette { strip.palette = palette; card.palette = palette; invite.palette = palette }
+        invite.isHidden = !invites
         strip.hasFavorites = !ids.isEmpty
         // The card takes the strip's drops while it shows.
         strip.isHidden = showsCard
@@ -1481,7 +1507,8 @@ final class FavoritesGridView: NSView {
         let ext = ExtensionStore.shared
         let tint = appearance.tint.map(NSColor.init) ?? .secondaryLabelColor
         let restFill = appearance.restFill.map(NSColor.init) ?? .clear
-        let hover = appearance.dark ? NSColor.white.withAlphaComponent(0.15) : NSColor.black.withAlphaComponent(0.09)
+        let tone = SidebarTones.pillHover(dark: appearance.dark)
+        let hover = NSColor(white: tone.white ? 1 : 0, alpha: tone.alpha)
         for (i, p) in pins.enumerated() {
             let id = p.id
             let oldPin = orderChanged ? oldPinsByID[id] : extensionPins[i]
@@ -1528,7 +1555,12 @@ final class FavoritesGridView: NSView {
     /// The tiles that keep a place of their own: all but the one being dragged over the grid.
     private func restingOrder(_ drop: Drop?) -> [UUID] { drop.map { d in order.filter { $0 != d.id } } ?? order }
 
-    private func slotCount(_ drop: Drop?) -> Int { restingOrder(drop).count + (drop == nil ? 0 : 1) }
+    private func slotCount(_ drop: Drop?) -> Int {
+        FavoritesInvite.places(resting: restingOrder(drop).count, dragging: drop != nil, bringsNew: drop.map { !order.contains($0.id) } ?? false,
+                               invites: !invite.isHidden)
+    }
+    /// Scenarios written with the tiles alone keep them so (scripts/scenario.sh).
+    private static let keepsNoInvite = ProcessInfo.processInfo.environment["CRA_TEST_KEEP_LINE"] == "1"
 
     func height(forWidth w: CGFloat) -> CGFloat {
         let top = extensionGrid(forWidth: w).favoritesOffset
@@ -1577,6 +1609,9 @@ final class FavoritesGridView: NSView {
     /// along, and a favorite being dragged waits, hidden, in the open slot.
     private func placeTiles(_ grid: FavoritesLayout, top: CGFloat, animated: Bool) {
         let open = drop?.slot
+        // A tab brought in takes the invite's place.
+        invite.frame = grid.frame(at: max(0, grid.count - 1)).offsetBy(dx: 0, dy: top)
+        invite.alphaValue = drop.map { order.contains($0.id) } ?? true ? 1 : 0
         for (i, id) in restingOrder(drop).enumerated() {
             guard let t = tiles[id] else { continue }
             let f = grid.frame(at: FavoritesLayout.slot(ofTile: i, opening: open)).offsetBy(dx: 0, dy: top)
@@ -1626,8 +1661,9 @@ final class FavoritesGridView: NSView {
         let p = convert(info.draggingLocation, from: nil)
         // The pinned extensions over the tiles take nothing.
         guard p.y >= top - FavoritesLayout.gap / 2 else { return nil }
-        let grid = FavoritesLayout(count: order.filter { $0 != id }.count + 1, width: w, size: SidebarDensitySetting.current)
-        return Drop(id: id, slot: grid.slot(at: CGPoint(x: p.x, y: p.y - top)))
+        let resting = order.filter { $0 != id }.count
+        let grid = FavoritesLayout(count: slotCount(Drop(id: id, slot: 0)), width: w, size: SidebarDensitySetting.current)
+        return Drop(id: id, slot: min(resting, grid.slot(at: CGPoint(x: p.x, y: p.y - top))))
     }
 
     private func dragOperation(_ info: NSDraggingInfo) -> NSDragOperation {
@@ -1652,6 +1688,7 @@ final class FavoritesGridView: NSView {
 
     override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
         guard let d = drop ?? dropSlot(sender), let space = store.space(spaceID) else { drop = nil; return false }
+        let picture = DropLanding.picture(sender, in: self)
         let container = space.favoritesContainerID
         let children = store.item(container)?.children ?? []
         let resting = order.filter { $0 != d.id }
@@ -1669,6 +1706,9 @@ final class FavoritesGridView: NSView {
         // The new order lands with the slot closing, so nothing jumps.
         sync()
         drop = nil
+        // Its tile comes into the slot from under the pointer.
+        layoutSubtreeIfNeeded()
+        if let picture, let tile = tiles[d.id] { DropLanding.land(tile, from: picture) }
         return true
     }
 
@@ -2224,6 +2264,9 @@ final class FavoritePeekBadge: NSView {
     private func move(in entering: Bool) {
         guard let layer else { return }
         layer.speed = 1 / max(Self.debugSlow, 1)
+        // With Reduce Motion on it fades where it sits.
+        let still = ReduceMotion.isOn
+        let small = still ? CATransform3DIdentity : small
         let (from, to) = entering ? (small, CATransform3DIdentity) : (layer.presentation()?.transform ?? CATransform3DIdentity, small)
         let fromOpacity = entering ? 0 : layer.presentation()?.opacity ?? 1
         let toOpacity: Float = entering ? 1 : 0
@@ -2232,7 +2275,7 @@ final class FavoritePeekBadge: NSView {
         for (key, a, b) in [("transform", NSValue(caTransform3D: from), NSValue(caTransform3D: to)),
                             ("opacity", NSNumber(value: fromOpacity), NSNumber(value: toOpacity))] as [(String, Any, Any)] {
             let animation: CABasicAnimation
-            if entering {
+            if entering, !still {
                 let spring = CASpringAnimation(keyPath: key)
                 spring.mass = 1
                 spring.stiffness = FavoritePeekBadgeMotion.inStiffness
@@ -2241,7 +2284,7 @@ final class FavoritePeekBadge: NSView {
                 animation = spring
             } else {
                 animation = CABasicAnimation(keyPath: key)
-                animation.duration = FavoritePeekBadgeMotion.outDuration
+                animation.duration = still ? Design.Motion.fade : FavoritePeekBadgeMotion.outDuration
                 animation.timingFunction = CAMediaTimingFunction(name: .easeOut)
             }
             animation.fromValue = a
@@ -2672,7 +2715,8 @@ final class FavoriteTileView: NSView, ArcTooltipTarget, NSDraggingSource {
             }
             if usesMonochromeGlass { return NSColor(palette.selectedFill) }
             guard model.selected else { return NSColor(hovering ? palette.pillHoverFill : palette.pillFill) }
-            // Arc's selected fill is white on a light Space and leans to the icon's color on a dark one (#1396).
+            // White on a light space, as strong as the open row's (TabLook); Arc's lean to the icon's color on a dark one (#1396).
+            guard palette.isDark else { return NSColor.white.withAlphaComponent(TabLook.openWhite) }
             let cell = model.cells.first { $0.id == model.openCell } ?? model.cells.first
             let appearance = FavoriteFill.arc(mainColor: cell?.rimColor, dark: palette.isDark)
             return NSColor(hex: appearance.color).withAlphaComponent(CGFloat(appearance.alpha))
@@ -2729,7 +2773,10 @@ final class FavoriteTileView: NSView, ArcTooltipTarget, NSDraggingSource {
         }
         let clear = m.clearGlass && glassStyle != nil
         let openCell = m.cells.first { $0.id == m.openCell } ?? m.cells.first
-        let art = clear && m.selected ? openCell?.icon.map(ClearTileIconArt.of) : nil
+        // Without glass, the open tile's rim takes a little of the icon's own colours, each side its own, over Arc's rim in
+        // the main one: Dia's. No wash inside, which made the tile too colourful.
+        let colourful = m.selected && glassStyle == nil && m.tileColor == nil && !monochrome && !m.logoOutline && !agentRim
+        let art = (clear || colourful) && m.selected ? openCell?.icon.map(ClearTileIconArt.of) : nil
         if clear && !agentRim {
             // Clear glass: the soft white ring on the open tile's edge for an icon that isn't colourful; a colourful
             // one's ring is its blurred icon (updateClearSelection).
@@ -2742,7 +2789,9 @@ final class FavoriteTileView: NSView, ArcTooltipTarget, NSDraggingSource {
         // The glass sits at -0.5. Keep the colored outline beneath it and the agent mark above it.
         rim.zPosition = glassOpacity == nil ? 5 : SidebarControlGlass.outlineZ
         updateInnerRim(glassOpacity: glassOpacity)
-        updateClearSelection(art, on: clear && m.selected, ring: !agentRim, dark: dark)
+        updateClearSelection(art, on: (clear && m.selected) || (colourful && art?.blurred != nil), ring: !agentRim, dark: dark)
+        clearRing?.opacity = clear ? 1 : Float(TabLook.ringOpacity)
+        if colourful { clearWash?.removeFromSuperlayer(); clearWash = nil; clearSheen?.isHidden = dark } else { clearSheen?.isHidden = false }
         // Arc's soft shadow under the open tile (#1237), down whichever way the layer is flipped; under clear glass the
         // glass's own tight shadow under every tile.
         let shadow: FavoriteTileShadow? = clear
@@ -3293,7 +3342,8 @@ final class FavoriteTileView: NSView, ArcTooltipTarget, NSDraggingSource {
 
     /// Outside every Cra window a favorite doesn't slide back to its tile: let go, it opens there (#1005).
     func draggingSession(_ session: NSDraggingSession, movedTo screenPoint: NSPoint) {
-        let back = SpaceListView.isOverAppWindow(screenPoint)
+        // With Reduce Motion on it doesn't slide back either.
+        let back = SpaceListView.isOverAppWindow(screenPoint) && !ReduceMotion.isOn
         if session.animatesToStartingPositionsOnCancelOrFail != back { session.animatesToStartingPositionsOnCancelOrFail = back }
     }
 

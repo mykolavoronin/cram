@@ -467,6 +467,7 @@ private struct SettingsPageButton: View {
         }
         .buttonStyle(.plain)
         .onHover { hovered = $0 }
+        .animation(.easeOut(duration: Design.Motion.hover), value: hovered)
         .accessibilityLabel(page.title)
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
@@ -683,6 +684,7 @@ private struct SettingsSearchRow: View {
         }
         .buttonStyle(.plain)
         .onHover { hovered = $0 }
+        .animation(.easeOut(duration: Design.Motion.hover), value: hovered)
     }
 
     /// "Tabs & Links ▸ Views ▸ Peek": the tab, its page and the section, each when there is one.

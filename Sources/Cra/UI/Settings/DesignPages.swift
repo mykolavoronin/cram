@@ -122,11 +122,6 @@ struct DesignSidebarPage: View {
                 SettingsSwitchRow("Show the hidden sidebar without waiting",
                                   detail: "The hidden sidebar slides out without Arc’s short pause.",
                                   isOn: $store.settings.revealHiddenSidebarAtOnce) { SettingsArt.revealHiddenSidebarAtOnce }
-                SettingsCardDivider()
-                // Not in Arc: Arc 1.176.0 ignores a click on the page beside the open Library (LibraryClickBeside).
-                SettingsSwitchRow("Click beside the Library closes it",
-                                  detail: "Clicking the page beside the open Library closes it.",
-                                  isOn: $store.settings.libraryClickBesideCloses) { SettingsArt.libraryClickBeside }
             }
 
             SettingsHeader("Tabs").padding(.top, 20)
@@ -198,6 +193,11 @@ struct DesignSidebarPage: View {
                 SettingsSwitchRow("Fit more in a narrow sidebar",
                                   detail: "Smaller favorites and icons for a sidebar under 200 pt.",
                                   isOn: $store.settings.narrowSidebar) { SettingsArt.narrowSidebar }
+                SettingsCardDivider()
+                // Elena, 25 Dec 2026, not in Arc (Dia has it): "Pinned" and "Recents" instead of Arc's line (SidebarSections).
+                SettingsSwitchRow("Name the sidebar’s sections",
+                                  detail: "“Pinned” and “Recents” above their tabs, instead of a line.",
+                                  isOn: $store.settings.sidebarSectionNames) { SettingsArt.sidebarSectionNames }
             }
 
             SettingsHeader("Folders").padding(.top, 20)

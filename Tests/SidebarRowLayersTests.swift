@@ -253,7 +253,7 @@ private func testUnselectedRowAttachesNoShadowOrHairlineLayers() {
 }
 
 @MainActor
-private func testArcLiftCreatesOnlyShadowWithoutNestedMask() {
+private func testArcLiftCreatesShadowAndLightEdgeWithoutNestedMask() {
     let darkColors = SidebarColors(darkPalette(), glow: .off)
     let darkHost = makeRowHost(colors: darkColors, rowY: 200)
     darkHost.row.setLifted(true)
@@ -264,18 +264,20 @@ private func testArcLiftCreatesOnlyShadowWithoutNestedMask() {
     let fill = fillLayer(of: host.row)
     host.row.setLifted(true)
 
-    expect(fill.sublayers?.count == 1, "Arc light lift should attach only shadowLayer, got \(fill.sublayers?.count ?? 0)")
-    expect(hairlineLayer(in: fill) == nil, "Arc lift should not create hairlineLayer")
+    expect(fill.sublayers?.count == 2, "Arc light lift should attach shadowLayer and the light edge, got \(fill.sublayers?.count ?? 0)")
+    let edge = hairlineLayer(in: fill)
+    expect(edge?.isHidden == false && (edge?.mask as? CAShapeLayer)?.path != nil, "Arc lift should show the light edge")
     let shadow = shadowLayer(in: fill)
     let mask = shadow?.mask as? CAShapeLayer
     expect(shadow != nil && mask != nil, "Arc lift should create shadowLayer and CAShapeLayer shadowMask")
     expect(mask?.mask == nil, "Arc lift shadowMask must not attach a nested glowFade mask")
-    expect(host.row.debugShadow == "opacity=0.20 radius=0.8 drop=1.0", "unexpected Arc shadow: \(host.row.debugShadow)")
+    expect(host.row.debugShadow == "opacity=0.10 radius=2.0 drop=1.0", "unexpected Arc shadow: \(host.row.debugShadow)")
     expect(host.row.debugShadowFalls == "inside=no below=yes", "unexpected Arc shadowFalls: \(host.row.debugShadowFalls)")
     expect(host.row.debugDrawnLook.contains("lifted=1"), "Arc lifted row should report lifted=1")
 
     host.row.setLifted(false)
     expect(shadow?.isHidden == true && shadow?.shadowOpacity == 0, "unselecting should hide shadowLayer and zero opacity")
+    expect(edge?.isHidden == true, "unselecting should hide the light edge")
     expect(mask?.mask == nil, "unselecting should keep shadowMask.mask detached")
     expect(host.row.debugShadow == "none", "unselected Arc debugShadow should be none")
     expect(host.row.debugShadowFalls == "none", "unselected Arc debugShadowFalls should be none")
@@ -439,8 +441,8 @@ private func testModeTransitionsAndBoxedCardClearShadow() {
     let host = makeRowHost(colors: SidebarColors(lightPalette(), glow: .off), rowY: 200)
     let fill = fillLayer(of: host.row)
     host.row.setLifted(true)
-    expect(host.row.debugShadow == "opacity=0.20 radius=0.8 drop=1.0", "initial Arc lift shadow")
-    expect(hairlineLayer(in: fill) == nil, "no hairline in Arc mode")
+    expect(host.row.debugShadow == "opacity=0.10 radius=2.0 drop=1.0", "initial Arc lift shadow")
+    expect(hairlineLayer(in: fill)?.isHidden == false, "the light edge in Arc mode")
 
     // Switch to Selected tab glow Full on light theme.
     host.row.setColors(SidebarColors(lightPalette(), glow: .full))
@@ -462,16 +464,17 @@ private func testModeTransitionsAndBoxedCardClearShadow() {
     expect(pathPointer(mask?.path) != maskBeforeSoft, "reach change must rebuild shadowMask.path")
     expect(pathPointer(hairlineMask?.path) == hairlineBeforeSoft, "reach change must reuse hairlineMask.path")
 
-    // Switch back to Off on light theme -> hides hairline, restores Arc shadow.
+    // Switch back to Off on light theme -> the light edge and the soft shadow.
     host.row.setColors(SidebarColors(lightPalette(), glow: .off))
     host.row.setLifted(true)
-    expect(hairline?.isHidden == true, "returning to Arc mode must hide hairline")
-    expect(host.row.debugShadow == "opacity=0.20 radius=0.8 drop=1.0", "restored Arc shadow: \(host.row.debugShadow)")
+    expect(hairline?.isHidden == false, "returning to Arc mode must show the light edge")
+    expect(host.row.debugShadow == "opacity=0.10 radius=2.0 drop=1.0", "restored Arc shadow: \(host.row.debugShadow)")
 
     // Switch to dark theme with Off -> hides shadow.
     host.row.setColors(SidebarColors(darkPalette(), glow: .off))
     host.row.setLifted(true)
     expect(host.row.debugShadow == "none", "dark Arc row should have no shadow")
+    expect(hairline?.isHidden == true, "dark Arc row should have no light edge")
 
     // Boxed card row clears any shadow and detaches glowFade.
     let list = SpaceListView()
@@ -547,7 +550,7 @@ struct SidebarRowLayersTests {
         testRestingDragLightsAndBlinksTheRow()
         testARowsIconsLeaveADraggedFileToTheList()
         testUnselectedRowAttachesNoShadowOrHairlineLayers()
-        testArcLiftCreatesOnlyShadowWithoutNestedMask()
+        testArcLiftCreatesShadowAndLightEdgeWithoutNestedMask()
         testGlowFadeDetachedInMiddleAndAttachedAtEdges()
         testPathCachingReusesPathsUntilGeometryChanges()
         testModeTransitionsAndBoxedCardClearShadow()

@@ -694,7 +694,7 @@ if [ -n "${CRA_LAUNCH_DIR:-}" ]; then
 fi
 # hold-fds: this shell holds 3 and 4 open while it starts Cra, so Cra inherits them (#752).
 grep -q '^hold-fds' "$FILE" && exec 3</dev/null 4</dev/null
-CRA_DATA_DIR="$APP_DATA" CRA_COMMAND_FILE="$CMD" CRA_HITCH_LOG="$HITCH" CRA_TEST_BACKGROUND=1 CRA_WEBKIT_HOSTS=localhost \
+CRA_DATA_DIR="$APP_DATA" CRA_COMMAND_FILE="$CMD" CRA_HITCH_LOG="$HITCH" CRA_TEST_BACKGROUND=1 CRA_TEST_KEEP_LINE=1 CRA_WEBKIT_HOSTS=localhost \
   CRA_ARC_DIR="$FIXTURES/Arc" CRA_FLAGS="${CRA_FLAGS:-}" \
   "${app_env[@]}" "$EXE" ${app_args[@]+"${app_args[@]}"} >"$OUT/stdout.log" 2>&1 &
 PID=$!

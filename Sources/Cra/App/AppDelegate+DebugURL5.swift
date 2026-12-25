@@ -1221,6 +1221,41 @@ extension AppDelegate {
             CraLog.note("drag drop \(label): \(SpaceListView.debugDropKept(ui: main.sidebarUI))")
             return true
         }
+        // sections=<label>: "sections <label>: pinned=shown|none recents=shown|none|line rows=<title>,…", the names over the
+        // shown space's lists and what is pinned (SidebarSections). click=recents: first a click on that name, which folds it.
+        if let label = dict["sections"] {
+            if dict["click"] == "recents" { SpaceListView.debugFoldRecents(ui: main.sidebarUI) }
+            CraLog.note("sections \(label): \(SpaceListView.debugSections(ui: main.sidebarUI))")
+            return true
+        }
+        // clearFlight=<label>[&clear=1]: "clear flight <label>: icons=<n> landing=<ms>|none", what the last Clear sent to the
+        // magnifying glass (ClearFlights), after one now.
+        if let label = dict["clearFlight"] {
+            if dict["clear"] == "1" { main.clearToday(fromSidebar: true) }
+            CraLog.note("clear flight \(label): \(ClearFlights.debugLast)")
+            return true
+        }
+        // searchMenu=<label>[&toggle=1][&type=<text>][&key=down|up|left|right|return|esc]: the magnifying glass's menu, "search menu
+        // <label>: button=<x>,<y>|none rows=[<heading>],*<selected row>,<row with a submenu>>,- …", after what is asked.
+        if let label = dict["searchMenu"] {
+            if dict["toggle"] == "1" { main.toggleSearchMenu() }
+            if let text = dict["type"] { main.searchMenu.debugEnter(text) }
+            for key in (dict["key"] ?? "").split(separator: ",") { _ = main.searchMenu.debugKey(String(key)) }
+            let button = SidebarTopBarView.searchFrame(ui: main.sidebarUI).flatMap { f in
+                main.window.map { "\(Int(f.minX - $0.frame.minX)),\(Int($0.frame.maxY - f.maxY))" }
+            } ?? "none"
+            CraLog.note("search menu \(label): button=\(button) rows=\(main.searchMenu.debugRows)")
+            return true
+        }
+        // dropLanding=<label>&drag=<id>&off=<x>,<y>: "drop landing <label>: travel <x>,<y>|grow|none", how the row comes into
+        // its place let go that far off it (SidebarDropLanding).
+        if let label = dict["dropLanding"] {
+            let off = (dict["off"] ?? "").split(separator: ",").compactMap { Double($0) }
+            guard let id = dict["drag"].flatMap({ UUID(uuidString: $0) }), off.count == 2 else { return true }
+            let read = SpaceListView.debugDropLanding(id, off: CGPoint(x: off[0], y: off[1]), ui: main.sidebarUI)
+            CraLog.note("drop landing \(label): \(read ?? "no row")")
+            return true
+        }
         // dragRest=<label>: "drag rest <label>: nudged=<row><dy>,…|none hover=<row>|none", the rows drawn off their place
         // beside Arc's line and the hovered row under a kept drag (SidebarDragStill, #1760).
         if let label = dict["dragRest"] {

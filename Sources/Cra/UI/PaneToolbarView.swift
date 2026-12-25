@@ -573,7 +573,7 @@ final class PaneToolbarView: NSView {
                                      focusedPane: m.focusedPane,
                                      hovered: m.hovered, canGoBack: m.canGoBack, canGoForward: m.canGoForward, isLoading: m.isLoading,
                                      pinnedExtensions: m.pinned.map(\.id), translatable: m.translation?.offersTranslation == true,
-                                     blockedPopups: m.blockedPopups > 0, reader: m.reader)
+                                     blockedPopups: m.blockedPopups > 0, reader: m.reader, search: !SidebarTopBarView.keepsNoSearch)
         // The no-tab bar and an empty pane show navigation that does nothing (Arc greys it out).
         let wide = m.kind == .noTab || m.kind == .emptyPane
         // Arc's 32 pt page toolbar draws all three navigation glyphs at 14 pt. Keep #1400 on the empty bar.
@@ -590,6 +590,11 @@ final class PaneToolbarView: NSView {
                 return glyph("toggle", m.sidebarSide.toggleSymbol, help: m.sidebarVisible ? L10n.tr("Hide Sidebar (⌘S)") : L10n.tr("Show Sidebar (⌘S)"),
                              width: m.sidebarSide == .right ? rightBox : 37, iconSize: 15.5,
                              weight: ToolbarComposition.toggleGlyphWeight.nsWeight) { $0.actions.toggleSidebar() }
+            case .search:
+                return glyph("search", "magnifyingglass", help: L10n.tr("Search Tabs and History (⇧⌘A)"), width: m.sidebarSide == .right ? rightBox : 37,
+                             iconSize: 14, weight: ToolbarComposition.toggleGlyphWeight.nsWeight) { bar in
+                    if let frame = bar.buttonFrameOnScreen("search") { bar.actions.toggleSearchMenu(frame) }
+                }
             case .back(let enabled):
                 return glyph("back", "arrow.left", help: wide ? "" : L10n.tr("Go Back (⌘[)"), enabled: enabled, width: 37, iconSize: navSize,
                              weight: navWeight, history: wide ? nil : .back) { if !wide { $0.navigate("goBack") } }

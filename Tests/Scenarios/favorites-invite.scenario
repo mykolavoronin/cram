@@ -1,0 +1,26 @@
+# The dashed place after a space's first favorites that asks for one more, as Dia has it (Elena, 25 Dec 2026;
+# FavoritesInvite): after two favorites it is the third tile, and a click adds the open tab. Its card's Dismiss takes it
+# away for good, also after a relaunch.
+budget rss=900 stalls50=20
+env CRA_TEST_KEEP_LINE=0
+seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true, "autoArchiveEnabled": false}
+seed windows.json {"sidebarWidth": 300}
+seed sidebar.json {"version":1,"spaceOrder":["A0000000-0000-0000-0000-000000000001"],"spaces":[{"id":"A0000000-0000-0000-0000-000000000001","title":"Home","emoji":"🏠","theme":{"colors":["#8389FF","#8389FF"],"intensity":0.5,"noise":0,"appearance":"light","accent":"#8389FF","solid":true,"key":["#8389FF"]},"favoritesContainerID":"C0000000-0000-0000-0000-000000000011","pinnedContainerID":"C0000000-0000-0000-0000-000000000012","todayContainerID":"C0000000-0000-0000-0000-000000000013","createdAt":"2026-11-06T08:00:00Z"}],"items":[{"id":"C0000000-0000-0000-0000-000000000011","children":["E0000000-0000-0000-0000-000000000001","E0000000-0000-0000-0000-000000000002"],"isUnread":false,"createdAt":"2026-11-06T08:00:00Z","data":{"container":{"_0":{"favorites":{"spaceID":"A0000000-0000-0000-0000-000000000001"}}}}},{"id":"C0000000-0000-0000-0000-000000000012","children":[],"isUnread":false,"createdAt":"2026-11-06T08:00:00Z","data":{"container":{"_0":{"pinned":{"spaceID":"A0000000-0000-0000-0000-000000000001"}}}}},{"id":"C0000000-0000-0000-0000-000000000013","children":["E0000000-0000-0000-0000-000000000003","E0000000-0000-0000-0000-000000000004"],"isUnread":false,"createdAt":"2026-11-06T08:00:00Z","data":{"container":{"_0":{"today":{"spaceID":"A0000000-0000-0000-0000-000000000001"}}}}},{"id":"E0000000-0000-0000-0000-000000000001","children":[],"isUnread":false,"createdAt":"2026-11-06T08:00:00Z","data":{"tab":{"_0":{"url":"http://127.0.0.1:9/?n=1","savedTitle":"One"}}},"parentID":"C0000000-0000-0000-0000-000000000011"},{"id":"E0000000-0000-0000-0000-000000000002","children":[],"isUnread":false,"createdAt":"2026-11-06T08:00:00Z","data":{"tab":{"_0":{"url":"http://127.0.0.1:9/?n=2","savedTitle":"Two"}}},"parentID":"C0000000-0000-0000-0000-000000000011"},{"id":"E0000000-0000-0000-0000-000000000003","children":[],"isUnread":false,"createdAt":"2026-11-06T08:00:00Z","data":{"tab":{"_0":{"url":"http://127.0.0.1:9/?n=3","savedTitle":"Three"}}},"parentID":"C0000000-0000-0000-0000-000000000013"},{"id":"E0000000-0000-0000-0000-000000000004","children":[],"isUnread":false,"createdAt":"2026-11-06T08:00:00Z","data":{"tab":{"_0":{"url":"http://127.0.0.1:9/?n=4","savedTitle":"Four"}}},"parentID":"C0000000-0000-0000-0000-000000000013"}]}
+wait 3
+cra://debug?selectTab=E0000000-0000-0000-0000-000000000003
+wait 1
+cra://debug?favoritesInvite=two&click=tile
+expect-log favorites invite two: at=2 size=tile$
+wait 0.6
+cra://debug?favoritesGrid=added
+expect-log favorites grid added: tiles=3 perRow=
+cra://debug?favoritesInvite=three&click=dismiss
+expect-log favorites invite three: at=3 size=tile$
+wait 0.6
+cra://debug?favoritesInvite=dismissed
+expect-log favorites invite dismissed: none$
+relaunch
+wait 3
+cra://debug?favoritesInvite=relaunched
+expect-log favorites invite relaunched: none$
+reject-log fault:

@@ -1262,6 +1262,16 @@ extension SidebarStore {
             .compactMap { items[$0] }
     }
 
+    /// The top-level Today rows a space's list draws: folded under "Recents", only the one that holds the open tab
+    /// (SidebarSections.listed).
+    func listedRecents(in space: Space, window: UUID? = nil) -> [UUID] {
+        let rows = items[space.todayContainerID]?.children ?? []
+        guard isRecentsFolded(space.id) else { return rows }
+        let open = selectedTabID(in: space.id, window: self.window(window).id)
+        let row = open.map { folderChain(of: $0).first ?? splitContaining($0)?.id ?? $0 }
+        return SidebarSections.listed(rows, openRow: row, folded: true)
+    }
+
     /// Every tab of a space, favorites + pinned + today, in sidebar order, each pane of a split
     /// on its own (⌘1…⌘9 count a split once: `numberedTabs`).
     func visibleTabs(in spaceID: UUID) -> [SidebarItem] {
@@ -1299,7 +1309,7 @@ extension SidebarStore {
             if isPinnedCollapsed(spaceID) { walk(listedPinnedItems(in: space, window: window).map(\.id)) }
             else { walk(items[space.pinnedContainerID]?.children ?? []) }
         }
-        walk(items[space.todayContainerID]?.children ?? [])
+        walk(listedRecents(in: space, window: window))
         return tabs
     }
 
@@ -3434,6 +3444,7 @@ extension SidebarStore {
 
     private func notifyItemReaders(of old: WindowPrefs) {
         for id in old.collapsedPinnedSpaces.symmetricDifference(prefs.collapsedPinnedSpaces) { items.notify(id) }
+        for id in old.collapsedRecentsSpaces.symmetricDifference(prefs.collapsedRecentsSpaces) { items.notify(id) }
         for id in old.favoritesEmptyStateDismissed.symmetricDifference(prefs.favoritesEmptyStateDismissed) { items.notify(id) }
         let first = spaceOrder.first
         for w in prefs.windows {
@@ -3491,6 +3502,7 @@ extension SidebarStore {
     func revealInSidebar(_ id: UUID, window: UUID? = nil) {
         for f in folderChain(of: id) where !isExpanded(f, window: window) { setExpanded(f, true, window: window) }
         if isPinned(id), let sid = spaceID(ofItem: id), isPinnedCollapsed(sid) { togglePinnedCollapsed(sid) }
+        if let sid = spaceID(ofItem: id), rootContainer(of: id) == .today(spaceID: sid), isRecentsFolded(sid) { toggleRecentsFolded(sid) }
     }
 
     /// Arc's spacesWithCollapsedPinnedSections: clicking the space name hides its pinned tabs.
@@ -3517,6 +3529,17 @@ extension SidebarStore {
             let open = w.selectedTabPerSpace[spaceID].flatMap { pinnedRow(of: $0, in: spaceID) }
             pinnedPeeks[w.id, default: [:]][spaceID] = PinnedPeek.collapsing(openPinnedRow: open)
         }
+    }
+
+    /// "Recents" is folded (a click on it, SidebarSections). Only while the names show: nothing else opens it again.
+    func isRecentsFolded(_ spaceID: UUID) -> Bool {
+        items.observe(spaceID)
+        return settings.sidebarSectionNames && !isBlank(space: spaceID) && _prefs.collapsedRecentsSpaces.contains(spaceID)
+    }
+
+    func toggleRecentsFolded(_ spaceID: UUID) {
+        guard settings.sidebarSectionNames, prefs.collapsedRecentsSpaces.remove(spaceID) == nil else { return }
+        prefs.collapsedRecentsSpaces.insert(spaceID)
     }
 
     /// Arc's topAppsEmptyStateDismissedForProfiles: the × on the empty Favorites card closes it

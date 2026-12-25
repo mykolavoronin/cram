@@ -171,8 +171,8 @@ private final class SidebarMoreMenuView: NSView {
     override func draw(_ dirtyRect: NSRect) {
         let m = SidebarMoreMenu.self
         let w = bounds.width, mid = arrowX ?? w / 2
-        let body = NSBezierPath(roundedRect: NSRect(x: 0, y: m.arrowHeight, width: w, height: bounds.height - m.arrowHeight),
-                                xRadius: m.cornerRadius, yRadius: m.cornerRadius)
+        let body = NSBezierPath(continuousRect: NSRect(x: 0, y: m.arrowHeight, width: w, height: bounds.height - m.arrowHeight),
+                                radius: m.cornerRadius)
         let arrow = NSBezierPath()
         arrow.move(to: NSPoint(x: mid - m.arrowWidth / 2, y: m.arrowHeight + 0.5))
         arrow.line(to: NSPoint(x: mid, y: 0))
@@ -186,7 +186,7 @@ private final class SidebarMoreMenuView: NSView {
             let r = rowRect(i)
             if hovered == i {
                 colors.hover.setFill()
-                NSBezierPath(roundedRect: r, xRadius: m.highlightRadius, yRadius: m.highlightRadius).fill()
+                NSBezierPath(continuousRect: r, radius: m.highlightRadius).fill()
             }
             let ink = item.enabled ? colors.ink : colors.disabled
             if let img = Self.glyph(item.symbol, ink: ink) {

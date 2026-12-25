@@ -76,7 +76,7 @@ public enum ShortcutPriority: String, CaseIterable, Codable, Hashable, Sendable 
     /// Copy URL is among them like Arc's: Google Docs takes ⇧⌘C for its word count (GitHub #194).
     public static let preferCraByDefault: Set<String> = Set([
         "newTab", "newWindow", "newBlankWindow", "newIncognitoWindow", "closeTab", "closeWindow", "reopenClosedTab", "editURL",
-        "toggleSidebar", "toggleToolbar", "nextTab", "previousTab", "recentTab", "recentTabBackward", "nextSpace", "previousSpace",
+        "toggleSidebar", "toggleToolbar", "searchMenu", "nextTab", "previousTab", "recentTab", "recentTabBackward", "nextSpace", "previousSpace",
         "devTools", "jsConsole", "inspectElement", "viewArchive", "openLibrary", "settings", "clearToday", "newLittleWindow",
         "promoteLittleWindow", "addSplitView", "closeSplitPane", "copyURL", "copyURLMarkdown",
         // ⌥⌘V: a page that has the keys never hands it back, so Cra takes it first (#610), except while

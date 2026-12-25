@@ -83,9 +83,9 @@ public struct TabSize: Equatable, Sendable {
     public var rowSpacing: CGFloat { 1 }
     /// A row's fill's corner, the same share of every height: Arc's 10 at 40, 8 at 32, 7 at 28, times the roundness.
     public var rowCorner: CGFloat { roundness.radius(arc: rowHeight / 4, side: rowHeight) }
-    /// A tab's fill's continuous corner: Arc 1.177's 12 pt on its 36 pt fill (`CellSelectionStateView`, PR #1690), a
-    /// third of the fill at every height, so 9 at 32 and 8 at 28, times the roundness: a capsule at twice Arc's.
-    public var tabFillCorner: CGFloat { roundness.radius(arc: (rowHeight - 2 * Self.fillInset) / 3, side: rowHeight - 2 * Self.fillInset) }
+    /// A tab's fill's continuous corner: Dia's 10 pt on a 38 pt fill (Elena's screenshots, 25 Dec 2026), the row's own at
+    /// every height, times the roundness. Arc 1.177's was 12 on a 36 pt fill (PR #1690), rounder than the favorites above.
+    public var tabFillCorner: CGFloat { roundness.radius(arc: rowHeight / 4, side: rowHeight - 2 * Self.fillInset) }
     /// A favorite tile's continuous corner: Arc 1.177's 12 pt on every tile (FavoriteTileMetrics), times the roundness,
     /// never past half the tile.
     public var tileCorner: CGFloat { roundness.radius(arc: Self.arcTileCorner, side: tileHeight) }
@@ -104,7 +104,10 @@ public struct TabSize: Equatable, Sendable {
     public var spaceNameSize: CGFloat { (13 * textScale).rounded() }
 
     /// How far a tab row's fill stays in from the row's top and bottom edges; developer mode's ring runs on its edge.
-    public static let fillInset: CGFloat = 2
+    /// Dia's: a 38 pt fill every 41 pt, so 3 pt between two (Arc's was 2 and 5).
+    public static let fillInset: CGFloat = 1
+    /// The room the ring takes at a fill's top and bottom, which a second line must keep clear of.
+    static let subtitleInset: CGFloat = 2
 
     /// Whether a tab row `rowHeight` tall has room for a second line under its title (a site in developer mode's
     /// address, GitHub #88): reserve 1 pt beyond both line heights inside the fill, where developer mode's ring runs. Arc's
@@ -112,7 +115,7 @@ public struct TabSize: Equatable, Sendable {
     /// address across its bottom dashes, at any text size. Then the line goes and the title is centred.
     /// `titleLine` and `subtitleLine` are the two labels' line heights.
     public static func fitsSubtitle(rowHeight: CGFloat, titleLine: CGFloat, subtitleLine: CGFloat) -> Bool {
-        titleLine + 1 + subtitleLine <= rowHeight - 2 * fillInset
+        titleLine + 1 + subtitleLine <= rowHeight - 2 * subtitleInset
     }
 
     /// Rows from the top of the list to `height` points down, for `rows` rows.

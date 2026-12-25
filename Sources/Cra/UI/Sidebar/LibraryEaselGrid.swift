@@ -107,8 +107,10 @@ final class EaselTile: NSView {
 
     /// Arc's tile under the pointer: its backing brightens and the tile grows about its centre
     /// (CraCore EaselTileHover), both in a tenth of a second; the same way back.
+    /// With Reduce Motion on only the backing changes, as on a Media tile.
     private func refresh(animated: Bool = false) {
         guard let layer else { return }
+        let scale = EaselTileHover.scale(hovering: hovering, reduceMotion: ReduceMotion.isOn)
         let fill = ink.withAlphaComponent(EaselTileHover.fill(hovering: hovering)).cgColor
         if animated {
             let tint = CABasicAnimation(keyPath: "backgroundColor")
@@ -122,8 +124,8 @@ final class EaselTile: NSView {
         // AppKit owns a layer-backed view's anchor and transform, so the growth is an animation
         // that stays while the pointer is over the tile, carrying the centre itself.
         var to = CATransform3DIdentity
-        if hovering {
-            let s = EaselTileHover.scale, a = layer.anchorPoint
+        if scale != 1 {
+            let s = scale, a = layer.anchorPoint
             let c = CGPoint(x: bounds.width * (0.5 - a.x), y: bounds.height * (0.5 - a.y))
             to = CATransform3DTranslate(CATransform3DScale(CATransform3DMakeTranslation(c.x, c.y, 0), s, s, 1), -c.x, -c.y, 0)
         }
@@ -131,7 +133,7 @@ final class EaselTile: NSView {
         let grow = CABasicAnimation(keyPath: "transform")
         grow.fromValue = NSValue(caTransform3D: layer.presentation()?.transform ?? CATransform3DIdentity)
         grow.toValue = NSValue(caTransform3D: to)
-        grow.duration = animated ? EaselTileHover.duration : 0
+        grow.duration = animated ? Design.Motion.moving(EaselTileHover.duration, reduceMotion: ReduceMotion.isOn) : 0
         grow.timingFunction = CAMediaTimingFunction(name: .easeOut)
         grow.fillMode = .forwards
         grow.isRemovedOnCompletion = !hovering

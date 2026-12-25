@@ -55,6 +55,11 @@ struct DesignGalleryTests {
         let fade = DesignGallery.hoverFadesToday[0].value
         #expect(DesignGallery.hoverFadesToday.dropFirst().allSatisfy { $0.value != fade })
         #expect(DesignGallery.cornersToday.contains { $0.value != Design.Radius.settingsCard })
+        // On the tokens since 25 Dec 2026.
+        let today = DesignGallery.glyphHoversToday.map(\.role) + DesignGallery.cornersToday.map(\.role) + DesignGallery.hoverFadesToday.map(\.role)
+        for moved in ["Extension side panel", "Settings, Agents card", "Settings, agent tile", "Dialog button", "Space style editor"] {
+            #expect(!today.contains(moved))
+        }
     }
 
     /// Each ground is measured on its own: Arc's find bar was measured dark (1.176.1), never light, and the toolbar's

@@ -16,7 +16,7 @@ wait 1
 cra://debug?clickRow=B0000000-0000-0000-0000-000000000101
 wait 1
 cra://debug?rowShadow=B0000000-0000-0000-0000-000000000101&label=arc
-expect-log row shadow arc: opacity=0\.20 radius=0\.8 drop=1\.0$
+expect-log row shadow arc: opacity=0\.10 radius=2\.0 drop=1\.0$
 cra://debug?selectedTabGlow=full
 wait 1
 cra://debug?rowShadow=B0000000-0000-0000-0000-000000000101&label=full
@@ -52,7 +52,7 @@ expect-log row shadow left: none$
 cra://debug?selectedTabGlow=off
 wait 1
 cra://debug?rowShadow=B0000000-0000-0000-0000-000000000102&label=off
-expect-log row shadow off: opacity=0\.20 radius=0\.8 drop=1\.0$
+expect-log row shadow off: opacity=0\.10 radius=2\.0 drop=1\.0$
 cra://debug?clickRow=B0000000-0000-0000-0000-000000000101
 wait 1
 cra://debug?selectionGlide=off

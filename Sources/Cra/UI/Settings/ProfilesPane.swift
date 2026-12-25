@@ -84,7 +84,7 @@ struct ProfilesPane: View {
             }
             .padding(.horizontal, 12)
             .frame(height: 40)
-            .background(RoundedRectangle(cornerRadius: 6, style: .continuous)
+            .background(RoundedRectangle(cornerRadius: SettingsMetrics.cardCorner, style: .continuous)
                 .fill(isCurrent ? Color(nsColor: SettingsPalette.selectedRow) : Color.clear))
             .contentShape(Rectangle())
         }
