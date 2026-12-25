@@ -19,7 +19,7 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
         UISceneConfiguration(name: "Default", sessionRole: connectingSceneSession.role)
     }
 
-    /// Windows swiped away in the app switcher or closed, also those closed while Cra wasn't running.
+    /// Windows iPadOS won't bring back. One swiped away only disconnects (`SceneDelegate.sceneDidDisconnect`).
     func application(_ application: UIApplication, didDiscardSceneSessions sceneSessions: Set<UISceneSession>) {
         BrowserWindows.shared.close(sceneSessions)
     }

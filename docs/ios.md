@@ -81,8 +81,9 @@ other windows and their tabs),
 
 Each iPad window has its own tabs; the archive, settings, favorites, site icons and downloads are shared
 (`BrowserWindows`). `MobileWindows` in CraCore decides which window has which tabs. One is the main window, whose
-tabs are in `tabs.json` as on an iPhone. A window closed for good puts its tabs in the archive, except the last one,
-whose tabs wait for the next launch. What each window does as it comes and goes hangs off `SceneDelegate`, not the
+tabs are in `tabs.json` as on an iPhone. A window that goes puts its tabs in the archive, except the last one,
+whose tabs wait for the next launch. iPadOS only disconnects a window swiped away, and doesn't call
+`didDiscardSceneSessions` (seen on 27.3), so a window that comes back takes its tabs out of the archive again. What each window does as it comes and goes hangs off `SceneDelegate`, not the
 app's notifications, which say nothing while another window is still in front.
 
 New windows come from ⌘N, "Open in New Window" on a link or a tab's card, or a card dragged to the screen's edge. A

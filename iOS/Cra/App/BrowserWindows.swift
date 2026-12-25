@@ -44,11 +44,16 @@ final class BrowserWindows {
         return (browser, isFirst, hasNewTab)
     }
 
+    /// A window went, closed or put away by iPadOS, which doesn't say which: `MobileWindows.disconnect`.
     func disconnect(_ browser: BrowserViewController) {
+        if Self.canOpenMore {
+            library.windows.disconnect(browser.store.window)
+            library.saveNow()
+        }
         entries.removeAll { $0.browser == nil || $0.browser === browser }
     }
 
-    /// Windows closed for good, in the app switcher or by their close button.
+    /// Windows iPadOS has forgotten. It often says so long after they were closed, or never.
     func close(_ sessions: Set<UISceneSession>) {
         guard Self.canOpenMore else { return }
         library.windows.close(Set(sessions.map(\.persistentIdentifier)))
