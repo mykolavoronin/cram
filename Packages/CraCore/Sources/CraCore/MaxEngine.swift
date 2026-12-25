@@ -1,15 +1,16 @@
 import Foundation
 
-/// What answers Max's requests (Settings ▸ Max ▸ "Runs on"): the Mac's own Apple Intelligence model, or an AI command-line
-/// tool the person has installed and signed in to. Apple Intelligence is the default, so nothing leaves the Mac until
-/// somebody picks a tool. `MaxCLI` runs the picked one.
+/// What answers Max's requests (Settings ▸ Max ▸ "Runs on"): the Mac's own Apple Intelligence model, an AI command-line
+/// tool the person has installed and signed in to, or a provider's API with the person's own key or ChatGPT plan
+/// (`MaxAPI`). Apple Intelligence is the default, so nothing leaves the Mac until somebody picks another. `MaxCLI` runs
+/// the picked one on the Mac; the iPhone, which has no command-line tools, uses `MaxAPI` alone.
 public enum MaxEngine: String, Codable, CaseIterable, Sendable {
-    case appleIntelligence, claude, codex, gemini
+    case appleIntelligence, claude, codex, gemini, claudeAPI, openAIAPI, geminiAPI, chatGPT
 
-    /// The command's name, nil for Apple Intelligence.
+    /// The command's name, nil for one that isn't a command-line tool.
     public var command: String? {
         switch self {
-        case .appleIntelligence: nil
+        case .appleIntelligence, .claudeAPI, .openAIAPI, .geminiAPI, .chatGPT: nil
         case .claude: "claude"
         case .codex: "codex"
         case .gemini: "gemini"
@@ -23,10 +24,20 @@ public enum MaxEngine: String, Codable, CaseIterable, Sendable {
         case .claude: "Claude Code"
         case .codex: "Codex"
         case .gemini: "Gemini CLI"
+        case .claudeAPI: "Claude API"
+        case .openAIAPI: "OpenAI API"
+        case .geminiAPI: "Gemini API"
+        case .chatGPT: "ChatGPT"
         }
     }
 
     public static let tools: [MaxEngine] = allCases.filter { $0.command != nil }
+    /// Whether a chat can show it a picture. Gemini CLI only takes one through its own file reading, which stays off.
+    public var takesPictures: Bool { self != .appleIntelligence && self != .gemini }
+    /// The ones Cra asks over the network itself, with a key.
+    public static let keyed: [MaxEngine] = [.claudeAPI, .openAIAPI, .geminiAPI]
+    /// Cra asks its provider itself, with a key or a sign-in it keeps in the Keychain.
+    public var isAPI: Bool { self == .chatGPT || Self.keyed.contains(self) }
 
     /// The PATH Cra was started with, then where the tools' installers put them, the newest Node version of a version manager first. An app started from the
     /// Dock has only the system's PATH, not the shell's, so Cra looks in these itself. `contents` lists a folder.
@@ -172,6 +183,8 @@ public struct MaxCLIInvocation: Equatable, Sendable {
     public let home: Home?
     /// The tool is answered while it runs, so its input stays open.
     var keepsInputOpen = false
+    /// Pictures beside `files`, for a tool that is given them by name.
+    var pictures: [String: Data] = [:]
 
     /// The variable that names the tool's home, its folder there, and the person's files it needs from the real one: the
     /// sign-in and the settings that say which one it is. `namesFolder`: the variable holds the folder itself.
@@ -214,7 +227,7 @@ public struct MaxCLIInvocation: Equatable, Sendable {
         \(schema)
         """
         switch engine {
-        case .appleIntelligence:
+        case .appleIntelligence, .claudeAPI, .openAIAPI, .geminiAPI, .chatGPT:
             arguments = []; input = ""; files = [:]; environment = [:]; home = nil
         case .claude:
             arguments = ["-p", "--output-format", "json"] + Self.claudeAlone
@@ -249,12 +262,21 @@ struct MaxCLIStep: Equatable, Sendable {
     var isFinished = false
 }
 
-/// Why a tool gave no answer. The text a tool prints can quote the request, so only the kind is kept.
+/// Why a tool or a provider gave no answer. What they say can quote the request or the key, so only the kind is kept.
 public enum MaxCLIError: String, Error, Equatable, Sendable {
+    /// For an API, `notInstalled` is no key, and `signedOut` a key or sign-in that is refused.
     case notInstalled, signedOut, usageLimit, outdated, modelUnavailable, timedOut, failed
+    /// Only from an API: no credit left, this account may not, too many requests just now, a conversation over the
+    /// model's length, a question the model won't answer, an answer that reached its length, no network.
+    case noCredit, notAllowed, busy, tooLong, declined, cutOff, offline
 
     /// Asking again at once would fail the same way.
-    public var isLasting: Bool { self != .timedOut && self != .failed && self != .modelUnavailable }
+    public var isLasting: Bool {
+        switch self {
+        case .notInstalled, .signedOut, .usageLimit, .outdated, .noCredit, .notAllowed: true
+        case .modelUnavailable, .timedOut, .failed, .busy, .tooLong, .declined, .cutOff, .offline: false
+        }
+    }
 
     init(output: String) {
         let text = output.lowercased()
@@ -271,7 +293,7 @@ public enum MaxCLIOutput {
     /// The answer's JSON in what the tool printed.
     public static func answer(_ engine: MaxEngine, status: Int32, output: String, errors: String) throws -> Data {
         switch engine {
-        case .appleIntelligence:
+        case .appleIntelligence, .claudeAPI, .openAIAPI, .geminiAPI, .chatGPT:
             throw MaxCLIError.notInstalled
         case .claude:
             guard let result = object(in: output) else { throw MaxCLIError(output: errors + output) }

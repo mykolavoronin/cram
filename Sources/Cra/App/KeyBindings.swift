@@ -287,6 +287,9 @@ extension KeyBindingRegistry {
             // Cram's own, after Dia's chat: a chat beside the page, by the person's installed AI tool. No menu row, as New Note.
             KeyAction(id: ChatAsk.actionID, name: L10n.key("Open Chat"), section: .none, shortcuts: [Shortcut("c", [.control, .shift])],
                       triggers: ["chat", "ask", "ai", "assistant"], symbol: Chat.symbol),
+            // Cram's own: the apps a chat may read (ConnectPage). No menu row, as Open Chat.
+            KeyAction(id: ConnectPage.actionID, name: L10n.key("Connect Your Apps"), section: .none, shortcuts: [],
+                      triggers: ["connect", "apps", "gmail", "calendar", "tools"], symbol: ConnectPage.symbol),
             KeyAction(id: "closeWindow", name: L10n.key("Close Window"), section: .file, shortcuts: [Shortcut("w", cmdShift)], inCommandBar: false),
             KeyAction(id: "closeTab", name: L10n.key("Close Tab"), section: .file, shortcuts: [Shortcut("w", cmd)], triggers: ["close", "archive tab"]),
             // Arc: File ▸ Share…, the system's share list for the page (#279).

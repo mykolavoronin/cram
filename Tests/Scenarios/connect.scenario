@@ -1,0 +1,25 @@
+# Connect Your Apps (Cram's own, after Dia's page of connected tools): each app's button, the cards in the fan, and the line on
+# an answer that says what was read. No site is opened: with the fake model Spotify is signed out and the others answer.
+env CRA_TIDY_FAKE_MODEL=1
+budget rss=900 stalls50=20
+seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true, "showToolbar": true}
+wait 2
+cra://debug?activate=1
+cra://action/connectApps
+until-log cra://debug?connect=state&as=opened connect opened: gmail=Connect\|calendar=Connect\|.*\|spotify=Connect automatic=false fan=$
+cra://debug?connect=press:gmail&as=pressed
+until-log cra://debug?connect=state&as=mail connect mail: gmail=Connected\|calendar=Connect\|.* automatic=false fan=gmail$
+# Signed out: it offers the site, and stays out of the fan.
+cra://debug?connect=press:spotify&as=signedout
+until-log cra://debug?connect=state&as=music connect music: gmail=Connected\|.*\|spotify=Sign In automatic=false fan=gmail$
+cra://debug?connect=press:github&as=second
+until-log cra://debug?connect=state&as=two connect two: gmail=Connected\|.*\|github=Connected\|.* fan=gmail,github$
+# An answer names what was read for it.
+cra://debug?connect=ask&as=ask
+until-log cra://debug?chat=apps&as=read chat read: read=gmail,github$
+# The page is found again, and a click disconnects.
+cra://action/connectApps
+until-log cra://debug?connect=state&as=back connect back: gmail=Connected\|
+cra://debug?connect=press:github&as=off
+until-log cra://debug?connect=state&as=one connect one: gmail=Connected\|.*\|github=Connect\|.* fan=gmail$
+reject-log fault:

@@ -46,12 +46,12 @@ struct ChatTests {
     @Test func itsFileKeepsItAndReadsOlderAndNewerOnes() throws {
         var chat = Chat(id: id, reads: .allTabs, tab: id)
         chat.ask("Why?", pages: ["Oslo"], at: Date(timeIntervalSinceReferenceDate: 800_000_000))
-        chat.answer("Because.", seconds: 3)
+        chat.answer("Because.", seconds: 3, apps: [.gmail])
         #expect(try JSONDecoder().decode(Chat.self, from: JSONEncoder().encode(chat)) == chat)
-        let short = Data(#"{"id":"\#(id.uuidString)","reads":"later","turns":[{"role":"person","text":"Hi"}]}"#.utf8)
+        let short = Data(#"{"id":"\#(id.uuidString)","reads":"later","turns":[{"role":"person","text":"Hi","apps":["gmail","fax"]}]}"#.utf8)
         let read = try JSONDecoder().decode(Chat.self, from: short)
         #expect(read.reads == .page && read.tab == nil)
-        #expect(read.turns.map(\.text) == ["Hi"] && read.turns[0].date == nil)
+        #expect(read.turns.map(\.text) == ["Hi"] && read.turns[0].date == nil && read.turns[0].apps == [.gmail])
     }
 
     @Test func aLongAnswerSaysHowLongItTook() {

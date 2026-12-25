@@ -1,5 +1,8 @@
 import Foundation
 import Testing
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 @testable import CraCore
 
 #if os(macOS)
@@ -26,7 +29,7 @@ struct MaxCLITests {
 
     private func cli(_ tools: Tools, timeout: TimeInterval = 300, now: @escaping () -> Date = Date.init) -> MaxCLI {
         // Holds the tools: their folder goes with them.
-        MaxCLI(directories: { [tools.folder.path, "/usr/bin", "/bin"] }, timeout: timeout, now: now)
+        MaxCLI(directories: { [tools.folder.path, "/usr/bin", "/bin"] }, timeout: timeout, api: MaxAPI(keys: MaxKeysInMemory(), transport: NoNetwork()), now: now)
     }
 
     private func ask(_ cli: MaxCLI, _ prompt: String = "Tabs", depth: MaxCLIRequest.Depth = .quick) async throws -> String {
@@ -42,6 +45,27 @@ struct MaxCLITests {
         #expect(cli.isOn && !cli.isReady, "picked, but not on this Mac")
         cli.use(.appleIntelligence)
         #expect(!cli.isOn)
+    }
+
+    private struct NoNetwork: MaxAPITransport {
+        func lines(for request: URLRequest) async throws -> (status: Int, lines: AsyncThrowingStream<String, Error>) { throw MaxCLIError.offline }
+    }
+
+    /// A key makes its provider a choice beside the tools; taking it away ends that.
+    @Test func aProviderWithAKeyStandsBesideTheTools() async throws {
+        let cli = cli(try Tools())
+        cli.use(.claudeAPI)
+        #expect(cli.isOn && !cli.isReady)
+        #expect(cli.available == [.claude])
+        await #expect(throws: MaxCLIError.notInstalled) { try await ask(cli) }
+        #expect(cli.problem == .notInstalled)
+        try cli.keep("sk-ant-test", for: .claudeAPI, models: [MaxModel(id: "claude-opus-5-6", title: "Claude Opus 5.6")])
+        #expect(cli.isReady && cli.problem == nil && cli.models[.claudeAPI]?.count == 1)
+        #expect(cli.available == [.claude, .claudeAPI])
+        await #expect(throws: MaxCLIError.offline) { try await ask(cli) }
+        try cli.remove(.claudeAPI)
+        #expect(!cli.isReady && cli.problem == nil && cli.models[.claudeAPI] == nil)
+        #expect(cli.engine == .claudeAPI, "the choice is the person's")
     }
 
     @Test func aToolAnswersAPromptLargerThanAPipe() async throws {

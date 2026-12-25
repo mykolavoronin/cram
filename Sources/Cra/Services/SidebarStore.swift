@@ -157,6 +157,8 @@ final class SidebarStore {
 
     /// Max ▸ Notify Me turned on or off: checks start, or the one under way stops (PageWatchService).
     @ObservationIgnored var notifyMeChanged: (Bool) -> Void = { _ in }
+    /// A page loaded in a normal window, outside a container: ConnectedAppsLive.swift connects the app whose site it is.
+    @ObservationIgnored var siteVisited: (_ url: String, _ profile: UUID?) -> Void = { _, _ in }
 
     /// Max ▸ Autopilot turned on or off: off stops every run (AutopilotService).
     @ObservationIgnored var autopilotChanged: (Bool) -> Void = { _ in }

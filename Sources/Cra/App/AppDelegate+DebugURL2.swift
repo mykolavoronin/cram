@@ -126,6 +126,11 @@ extension AppDelegate {
             CraLog.note("chat \(dict["as"] ?? step): \(main.chatView?.debug(step) ?? "not open")")
             return true
         }
+        // connect=<step>&as=<label>: a step in the open Connect Your Apps page (ConnectView.debug); cra.log says each app's button.
+        if let step = dict["connect"] {
+            CraLog.note("connect \(dict["as"] ?? step): \((main.currentBrowser as? ConnectBrowser)?.connectView.debug(step) ?? "not open")")
+            return true
+        }
         // addMenu=open|<row's title>: the bar's Add button pressed, or a row of its open menu; cra.log says the rows.
         if let step = dict["addMenu"] { CraLog.note("add menu \(step): \(main.debugAddMenu(step))"); return true }
         // panePicture=minimize|restore|read&as=<label>: the open pane shrunk, the last shrunk one brought back, or neither;

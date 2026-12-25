@@ -51,6 +51,7 @@ public enum MaxMasterSwitch {
     /// One sentence for a tool's failure, nil without one.
     public static func problem(_ engine: MaxEngine, _ problem: MaxCLIError?) -> String? {
         let name = engine.title
+        if engine.isAPI, let sentence = apiProblem(engine, problem) { return sentence }
         switch problem {
         case nil: return nil
         case .notInstalled: return L10n.tr("\(name) wasn’t found on this Mac.")
@@ -60,12 +61,33 @@ public enum MaxMasterSwitch {
         case .modelUnavailable: return L10n.tr("\(name) can’t use this model. Choose another one.")
         case .timedOut: return L10n.tr("\(name) took too long to answer.")
         case .failed: return L10n.tr("\(name) couldn’t answer the last request.")
+        case .noCredit: return L10n.tr("Your \(name) account has no credit left, or reached its spending limit.")
+        case .notAllowed: return L10n.tr("\(name) doesn’t allow this account to be used here.")
+        case .busy: return L10n.tr("\(name) is getting too many requests. Try again in a moment.")
+        case .tooLong: return L10n.tr("This is too long for the model. Take a page out, or start a new chat.")
+        case .declined: return L10n.tr("\(name) declined to answer this.")
+        case .cutOff: return L10n.tr("The answer reached its longest length and stops here.")
+        case .offline: return L10n.tr("You’re offline. Connect to the internet and try again.")
+        }
+    }
+
+    /// Where a provider's API needs other words than an installed tool.
+    private static func apiProblem(_ engine: MaxEngine, _ problem: MaxCLIError?) -> String? {
+        let name = engine.title
+        switch problem {
+        case .notInstalled:
+            return engine == .chatGPT ? L10n.tr("Sign in with ChatGPT to use it here.") : L10n.tr("Add a key to use \(name) here.")
+        case .signedOut:
+            return engine == .chatGPT ? L10n.tr("The ChatGPT sign-in has ended. Sign in again.") : L10n.tr("\(name) didn’t accept your key. Check it, or add a new one.")
+        default:
+            return nil
         }
     }
 
     /// The line under the features card while a tool answers: what leaves the Mac, and where to.
     public static func engineFootnote(_ engine: MaxEngine) -> String {
         let name = engine.title
+        if engine.isAPI { return L10n.tr("Page text, tab titles and file names Max works with are sent to \(name), and count toward your account there.") }
         return L10n.tr("Runs on \(name) with your account. Page text, tab titles and file names Max works with are sent to its provider.")
     }
 }

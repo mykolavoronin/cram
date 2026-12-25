@@ -200,6 +200,9 @@ final class ChatQuestionRow: ChatRow, PointerHovering {
 final class ChatAnswerRow: ChatRow {
     let text = ChatTextView.make()
     let worked: ChatSteps
+    private let appsLine = ChatAppsLine()
+    /// The connected apps read for it, named over the words.
+    var apps: [ConnectedApp.ID] = [] { didSet { if apps != oldValue { appsLine.show(apps); needsLayout = true } } }
     private let actions = [ToolbarGlyphButton(), ToolbarGlyphButton(), ToolbarGlyphButton()]
     private var markdown = ""
     private var zoom: CGFloat
@@ -207,6 +210,7 @@ final class ChatAnswerRow: ChatRow {
     private var isWhole = false
     /// The words stood at the top while they were written; they make room for the line over them.
     private var makesRoom = false
+    private var room: CGFloat = 0
     var onCopy: () -> Void = {}
     var onRetry: () -> Void = {}
     var onKeep: () -> Void = {}
@@ -218,10 +222,9 @@ final class ChatAnswerRow: ChatRow {
         worked.isHidden = true
         worked.onToggle = { [weak self] by in
             guard let self else { return }
-            grew(by, moving: [text as NSView] + actions.map { $0 as NSView })
+            grew(by, moving: [appsLine, text] + actions.map { $0 as NSView })
         }
-        addSubview(worked)
-        addSubview(text)
+        [worked, appsLine, text].forEach(addSubview)
         actions.forEach(addSubview)
         actions[0].action = { [weak self] in
             self?.onCopy()
@@ -243,6 +246,7 @@ final class ChatAnswerRow: ChatRow {
     }
 
     func finish(_ turn: Chat.Turn) {
+        apps = turn.apps
         show(turn.text, flowing: !text.finished)
         text.finish()
         isWhole = true
@@ -250,18 +254,24 @@ final class ChatAnswerRow: ChatRow {
         let line = turn.stopped ? L10n.tr("Stopped") : Chat.worked(turn.seconds)
         worked.show(line ?? (turn.steps.isEmpty ? "" : L10n.tr("Steps")), steps: turn.steps)
         worked.isHidden = line == nil && turn.steps.isEmpty
-        makesRoom = window != nil && top > was
+        room = top - was
+        makesRoom = window != nil && room > 0
         showActions(animated: true)
         needsLayout = true
     }
 
-    private var top: CGFloat { worked.isHidden ? 0 : worked.height(width: bounds.width) }
+    /// The line of how long it took with its steps, then the one of the apps, then the words.
+    private func appsTop(_ width: CGFloat) -> CGFloat { worked.isHidden ? 0 : worked.height(width: width) }
+    private func top(_ width: CGFloat) -> CGFloat { appsTop(width) + (apps.isEmpty ? 0 : ChatLook.workedHeight) }
+    private var top: CGFloat { top(bounds.width) }
 
-    override func height(width: CGFloat) -> CGFloat { (worked.isHidden ? 0 : worked.height(width: width)) + text.height(width: width) + ChatLook.actionsGap + ChatLook.actionSide }
+    override func height(width: CGFloat) -> CGFloat { top(width) + text.height(width: width) + ChatLook.actionsGap + ChatLook.actionSide }
 
     override func layout() {
         super.layout()
-        worked.frame = NSRect(x: 0, y: 0, width: bounds.width, height: top)
+        let appsTop = appsTop(bounds.width)
+        worked.frame = NSRect(x: 0, y: 0, width: bounds.width, height: appsTop)
+        appsLine.frame = NSRect(x: 0, y: appsTop, width: bounds.width, height: TabPill.card)
         let side = ChatLook.actionSide, below = bounds.height - side
         text.frame = NSRect(x: 0, y: top, width: bounds.width, height: max(0, below - ChatLook.actionsGap - top))
         // The first glyph stands in line with the words, its shade a little out.
@@ -270,7 +280,7 @@ final class ChatAnswerRow: ChatRow {
         makesRoom = false
         if let layer = worked.layer { Self.fade(layer, from: 0, to: 1) }
         guard !ReduceMotion.isOn else { return }
-        for case let layer? in [text.layer] + actions.map(\.layer) { Self.slide(layer, y: down(-top), Design.Motion.settle) }
+        for case let layer? in [text.layer, appsLine.layer] + actions.map(\.layer) { Self.slide(layer, y: down(-room), Design.Motion.settle) }
     }
 
     private func drawActions(copySymbol: String = "square.on.square") {
@@ -309,6 +319,8 @@ final class ChatAnswerRow: ChatRow {
 final class ChatWaitingRow: ChatRow {
     private let capsule = CALayer()
     private let dots = (0..<3).map { _ in CALayer() }
+    private let appIcon = NSImageView(), appName = NSTextField(labelWithString: "")
+    private var app: ConnectedApp.ID?
     var line = "" { didSet { if line != oldValue { setAccessibilityLabel(line) } } }
 
     override init(accent: NSColor) {
@@ -325,6 +337,13 @@ final class ChatWaitingRow: ChatRow {
             dot.cornerRadius = ChatLook.dot / 2
             capsule.addSublayer(dot)
         }
+        appName.font = .systemFont(ofSize: ChatLook.body)
+        appName.textColor = .secondaryLabelColor
+        for view in [appIcon, appName] {
+            view.wantsLayer = true
+            view.isHidden = true
+            addSubview(view)
+        }
         setAccessibilityElement(true)
         setAccessibilityRole(.staticText)
         applyColors()
@@ -339,6 +358,22 @@ final class ChatWaitingRow: ChatRow {
         for dot in dots { dot.backgroundColor = ChatInk.dots(accent).rest.cgColor }
         CATransaction.commit()
         hop()
+    }
+
+    /// The connected app being read, beside the dots: its site can take a while.
+    func show(app: ConnectedApp.ID?) {
+        guard app != self.app else { return }
+        self.app = app
+        for view in [appIcon, appName] { view.isHidden = app == nil }
+        guard let app else { return }
+        appIcon.image = ConnectIcons.card(app, side: TabPill.card)
+        line = ConnectPage.reading(app)
+        appName.stringValue = line
+        needsLayout = true
+        for case let layer? in [appIcon.layer, appName.layer] {
+            Self.fade(layer, from: 0, to: 1)
+            if !ReduceMotion.isOn { Self.slide(layer, x: -ChatLook.dotsSink, Design.Motion.settle) }
+        }
     }
 
     override func viewDidMoveToWindow() {
@@ -399,6 +434,45 @@ final class ChatWaitingRow: ChatRow {
             dot.frame = NSRect(x: (size.width - 3 * side - 2 * ChatLook.dotGap) / 2 + CGFloat(n) * step, y: (size.height - side) / 2, width: side, height: side)
         }
         CATransaction.commit()
+        let card = TabPill.card, height = appName.intrinsicContentSize.height
+        appIcon.frame = NSRect(x: size.width + ConnectPage.rowInset, y: (size.height - card) / 2, width: card, height: card)
+        let x = appIcon.frame.maxX + ChatLook.pillGap
+        appName.frame = NSRect(x: x, y: (size.height - height) / 2, width: max(0, bounds.width - x), height: height)
+    }
+}
+
+/// The connected apps an answer was read from: their icons on cards, and their names.
+@MainActor
+final class ChatAppsLine: NSView {
+    private let icons = NSImageView(), names = NSTextField(labelWithString: "")
+
+    init() {
+        super.init(frame: .zero)
+        wantsLayer = true
+        icons.imageScaling = .scaleNone
+        icons.imageAlignment = .alignLeft
+        icons.setAccessibilityElement(false)
+        names.font = .systemFont(ofSize: ChatLook.body, weight: .medium)
+        names.textColor = .secondaryLabelColor
+        names.lineBreakMode = .byTruncatingTail
+        isHidden = true
+        [icons, names].forEach(addSubview)
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    func show(_ apps: [ConnectedApp.ID]) {
+        isHidden = apps.isEmpty
+        names.stringValue = ConnectPage.used(apps) ?? ""
+        icons.image = apps.isEmpty ? nil : ChatPageChip.stack(apps.map(ConnectIcons.icon))
+        needsLayout = true
+    }
+
+    override func layout() {
+        super.layout()
+        let width = icons.image?.size.width ?? 0, height = names.intrinsicContentSize.height, x = width + ChatLook.pillGap
+        icons.frame = NSRect(x: 0, y: 0, width: width, height: bounds.height)
+        names.frame = NSRect(x: x, y: (bounds.height - height) / 2, width: max(0, bounds.width - x), height: height)
     }
 }
 

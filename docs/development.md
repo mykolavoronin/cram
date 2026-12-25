@@ -59,7 +59,8 @@ module and header keep the name `CraEngine`.
 
 Data lives in `~/Library/Application Support/Cra`: the sidebar and archive as JSON,
 `keybindings.json`, `page-watches.json` (Max ▸ Notify Me's watched pages and their last snapshots, not synced), `autopilot.json` (Max ▸ Autopilot's schedules, saved prompts and runs, not synced), `snoozed-tabs.json` (when
-each snoozed tab comes back, not synced; the tabs are in the archive), each tab's
+each snoozed tab comes back, not synced; the tabs are in the archive), `connected-apps.json` (which apps the
+chat may read, never what it read, not synced; docs/connected-apps.md), each tab's
 back and forward list in `PageHistory/`, cached favicons, the logs
 and a Chromium profile folder. Delete it to
 start over.

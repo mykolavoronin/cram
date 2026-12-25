@@ -60,10 +60,15 @@ final class ChatView: NSView {
         composer.onHeight = { [weak self] in self?.needsLayout = true }
         composer.onOpenPages = { [weak self] chip in self?.main?.showTabCard(from: chip) }
         composer.onDropPages = { [weak self] in self?.session.setReads(.nothing) }
+        composer.onDropFiles = { [weak self] in self?.session.setFiles([]) }
+        composer.onOpenFiles = { [weak self] chip in self?.showFiles(from: chip) }
+        composer.onAttach = { [weak self] in self?.attach($0) }
         composer.makeMenu = { [weak self] in self?.makeMenu() ?? NSMenu() }
         session.watch(self)
         applyColors()
         rebuild()
+        // A tool found, or a key or sign-in added: what the empty chat offers follows.
+        observeChanges(for: self, of: { _ in ChatModel.tools }) { view, _ in view.refresh() }
     }
 
     required init?(coder: NSCoder) { fatalError() }
@@ -144,7 +149,7 @@ final class ChatView: NSView {
         }
         sentFrom = from ?? composer.frame
         defer { sentFrom = nil }
-        guard session.ask(text, tabs: tabs, engine: engine, settings: settings) else { return }
+        guard session.ask(text, tabs: tabs, apps: main?.chatApps, engine: engine, settings: settings) else { return }
         composer.text = ""
         follows = true
     }
@@ -158,7 +163,7 @@ final class ChatView: NSView {
         }
         guard let engine = ChatModel.engine(settings) else { return }
         follows = true
-        session.retry(tabs: tabs, engine: engine, settings: settings)
+        session.retry(tabs: tabs, apps: main?.chatApps, engine: engine, settings: settings)
     }
 
     private func pick(_ engine: MaxEngine) {
@@ -231,11 +236,12 @@ final class ChatView: NSView {
                     add(row, turn: nil, animated: false)
                     return row
                 }()
-                row.line = switch session.phase {
+                row.show(app: session.app)
+                if session.app == nil { row.line = switch session.phase {
                 case .reading: L10n.tr("Reading…")
                 case .thinking: L10n.tr("Thinking…")
                 default: ""
-                }
+                } }
             } else {
                 let row = answering ?? {
                     let row = ChatAnswerRow(zoom: scale)
@@ -243,6 +249,7 @@ final class ChatView: NSView {
                     add(row, turn: nil, animated: false)
                     return row
                 }()
+                row.apps = session.used
                 row.show(session.incoming, flowing: true)
             }
         } else if turns.last?.role == .person || session.problem != nil {
@@ -353,6 +360,7 @@ final class ChatView: NSView {
         }
         shownPages = ChatPages.label(tabs)
         shownIcons = icons(tabs)
+        composer.show(files: session.chat.files)
         // A question in words is answered in the field, so its button sends; Stop is back once it is answered.
         let asksInWords = session.ask?.kind == .question
         composer.show(pages: shownPages, icons: shownIcons, answering: session.isAnswering && !asksInWords,
@@ -364,8 +372,8 @@ final class ChatView: NSView {
             greeting.stringValue = tabs.isEmpty ? L10n.tr("What’s on your mind?") : L10n.tr("Ask about what you’re reading")
             offers = ChatPages.suggestions(session.chat.reads, pages: tabs.count).map { text in (text, { [weak self] in self?.offer(text) }) }
         } else {
-            let tools = MaxEngine.tools.filter { MaxCLI.shared.installed[$0] != nil }
-            greeting.stringValue = tools.isEmpty ? L10n.tr("Install Claude Code, Codex or Gemini CLI to chat here.") : L10n.tr("Which of your AI tools should answer?")
+            let tools = ChatModel.tools
+            greeting.stringValue = tools.isEmpty ? L10n.tr("Install Claude Code, Codex or Gemini CLI, or add a key in Settings ▸ Max, to chat here.") : L10n.tr("Which of your AI tools should answer?")
             offers = tools.map { tool in (tool.title, { [weak self] in self?.pick(tool) }) }
         }
         greeting.isHidden = !rows.isEmpty
@@ -508,6 +516,42 @@ final class ChatView: NSView {
         onAppearanceChange()
     }
 
+    // MARK: Files
+
+    private func attach(_ urls: [URL]) {
+        if let problem = session.attach(urls) { main?.showToast(problem) }
+        focus()
+    }
+
+    private func pickFiles() {
+        guard let window else { return }
+        let panel = NSOpenPanel()
+        panel.allowsMultipleSelection = true
+        panel.canChooseDirectories = false
+        panel.prompt = L10n.tr("Attach")
+        panel.beginSheetModal(for: window) { [weak self] response in
+            if response == .OK { self?.attach(panel.urls) }
+        }
+    }
+
+    /// The files' chip pressed: each by name, to look at or to take off.
+    private func showFiles(from chip: NSView) {
+        let menu = NSMenu()
+        for file in session.chat.files {
+            let item = menu.addItem(withTitle: file.name, action: nil, keyEquivalent: ""), more = NSMenu()
+            let icon = NSWorkspace.shared.icon(forFile: file.path)
+            icon.size = NSSize(width: TabPill.card, height: TabPill.card)
+            item.image = icon
+            MenuItems.add(more, L10n.tr("Show in Finder")) { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: file.path)]) }
+            MenuItems.add(more, L10n.tr("Remove")) { [weak self] in
+                guard let session = self?.session else { return }
+                session.setFiles(session.chat.files.filter { $0.id != file.id })
+            }
+            item.submenu = more
+        }
+        menu.popUp(positioning: nil, at: NSPoint(x: 0, y: chip.bounds.maxY + ChatLook.buttonGap), in: chip)
+    }
+
     // MARK: The + menu
 
     private func makeMenu() -> NSMenu {
@@ -520,8 +564,13 @@ final class ChatView: NSView {
             }
         }
         menu.addItem(.separator())
+        MenuItems.add(menu, L10n.tr("Attach Files…"), image: NSImage(systemSymbolName: "paperclip", accessibilityDescription: nil)) { [weak self] in self?.pickFiles() }
+        menu.addItem(.separator())
         addModels(to: menu)
         menu.addItem(.separator())
+        MenuItems.add(menu, L10n.tr("Connect Your Apps…"), image: NSImage(systemSymbolName: ConnectPage.symbol, accessibilityDescription: nil)) { [weak self] in
+            self?.main?.openConnectPage()
+        }
         MenuItems.add(menu, L10n.tr("New Chat"), enabled: !chat.turns.isEmpty,
                       image: NSImage(systemSymbolName: "square.and.pencil", accessibilityDescription: nil)) { [weak self] in
             guard let self else { return }
@@ -533,8 +582,8 @@ final class ChatView: NSView {
     private func addModels(to menu: NSMenu) {
         guard let app = NSApp.delegate as? AppDelegate else { return }
         let settings = app.store.settings, cli = MaxCLI.shared
-        let current = ChatModel.engine(settings), tools = MaxEngine.tools.filter { cli.installed[$0] != nil }
-        guard !tools.isEmpty else { return }
+        let current = ChatModel.engine(settings), tools = ChatModel.tools
+        guard !tools.isEmpty else { return addAccounts(to: menu) }
         let models = NSMenu(), older = NSMenu()
         for tool in tools {
             // The next time the menu opens it lists what the tool has now.
@@ -558,6 +607,17 @@ final class ChatView: NSView {
             models.addItem(.separator())
             models.addItem(withTitle: L10n.tr("Older Models"), action: nil, keyEquivalent: "").submenu = older
         }
+        if current == .chatGPT {
+            // OpenAI asks for these words where its plan pays for the answers.
+            models.addItem(.separator())
+            MenuItems.add(models, L10n.tr("Using ChatGPT plan")) { [weak self] in
+                guard let main = self?.main else { return }
+                _ = main.store.createTab(url: ChatGPTSignIn.usagePage, title: "ChatGPT", select: true, window: main.windowID)
+                main.refresh()
+            }
+        }
+        models.addItem(.separator())
+        addAccounts(to: models)
         let item = menu.addItem(withTitle: L10n.tr("Model"), action: nil, keyEquivalent: "")
         item.image = NSImage(systemSymbolName: "cpu", accessibilityDescription: nil)
         item.submenu = models
@@ -575,6 +635,23 @@ final class ChatView: NSView {
         let row = menu.addItem(withTitle: L10n.tr("Thinking"), action: nil, keyEquivalent: "")
         row.image = NSImage(systemSymbolName: "brain", accessibilityDescription: nil)
         row.submenu = thinking
+    }
+
+    /// The sheet of Settings ▸ Max, over the chat's window.
+    private func addAccounts(to menu: NSMenu) {
+        MenuItems.add(menu, L10n.tr("Add an AI Account…"), image: NSImage(systemSymbolName: "key", accessibilityDescription: nil)) { [weak self] in
+            guard let self, let window else { return }
+            let sheet = NSWindow(contentRect: .zero, styleMask: [.titled], backing: .buffered, defer: false)
+            sheet.isReleasedWhenClosed = false
+            sheet.contentViewController = NSHostingController(rootView: AIAccountsView(open: { [weak self] address in
+                guard let main = self?.main else { return }
+                _ = main.store.createTab(url: address, title: address, select: true, window: main.windowID)
+                main.refresh()
+            }, close: { [weak window, weak sheet] in
+                if let sheet { window?.endSheet(sheet) }
+            }))
+            window.beginSheet(sheet)
+        }
     }
 
     // MARK: Scenarios
@@ -603,6 +680,10 @@ final class ChatView: NSView {
             return "pills=\(pills.count) labels=\(labels.count) cut=\(cut.map(\.stringValue).joined(separator: "|"))"
         }
         if step == "menu" { return makeMenu().items.map { $0.isSeparatorItem ? "-" : $0.title }.joined(separator: "|") }
+        let read = session.chat.turns.last?.apps.map(\.rawValue).joined(separator: ",") ?? ""
+        if step.hasPrefix("attach:") { attach([URL(fileURLWithPath: String(step.dropFirst(7)))]) }
+        if step == "files" || step.hasPrefix("attach:") { return "files=\(session.chat.files.map(\.name).joined(separator: ","))" }
+        if step == "apps" { return "read=\(read)" }
         let turns = session.chat.turns.map { ($0.role == .person ? "Q:" : "A:") + $0.text.replacingOccurrences(of: "\n", with: "/") }
         return "title=\(title) reads=\(ChatPages.label(tabs) ?? "-") busy=\(session.isAnswering) typed=\(composer.text) turns=\(turns.joined(separator: "|"))"
     }

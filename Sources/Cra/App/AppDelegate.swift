@@ -338,6 +338,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         NoteBrowser.register()
         ChatBrowser.register()
         RepeatBrowser.register()
+        ConnectBrowser.register()
         CaptureOverlay.easels = { EaselFiles.all().map { CaptureMenuLayout.Destination(id: $0.id, title: $0.title) } }
         CaptureOverlay.twofold = {
             guard TwofoldSaver.isOffered else { return nil }
@@ -442,6 +443,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         // Max ▸ Notify Me: watched pages checked in the background, whether or not Cra is in front.
         startNotifyMe()
         startAutopilot()
+        startConnectedApps()
         // What shows nothing at launch starts on the main thread's next turn, so it doesn't hold up the first window.
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
@@ -3646,6 +3648,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             guard !main.isIncognito else { break }
             _ = store.createTab(url: Note.url(UUID()), title: Note.title(of: ""), select: true, window: main.windowID)
         case ChatAsk.actionID: main.openChat()
+        case ConnectPage.actionID: main.openConnectPage()
         case SafariEngineCommand.id: main.runSafariEngineCommand()
         case ReplacePinCommand.id:
             // The tab in front's page becomes its pinned page, as the context menu's Replace Pinned URL with Current (#1537).

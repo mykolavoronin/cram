@@ -17,7 +17,7 @@ import Foundation
 @MainActor
 final class PageWatchPage {
     /// The whole load and read. A page that keeps loading is read anyway `runWhileLoadingAfter` its commit.
-    static let timeout: TimeInterval = 45
+    nonisolated static let timeout: TimeInterval = 45
     static let runWhileLoadingAfter = HiddenPage.runWhileLoadingAfter
     static let pollInterval: TimeInterval = 0.25
     /// An evaluation that found no document (the page navigated under it) is tried again after this.
@@ -38,26 +38,46 @@ final class PageWatchPage {
     private var inFlight = false
     private var retryAt = Date.distantPast
 
-    private init(clock: Scheduler) { self.clock = clock }
+    private let script: String
+    private let timeout: TimeInterval
+    /// Whether an answer is the page's last word: one that isn't is asked for again, and used when the time is up.
+    private let isDone: @MainActor (String) -> Bool
+    private var lastAnswer: String?
+
+    private init(clock: Scheduler, script: String = PageWatchContent.script, timeout: TimeInterval = PageWatchPage.timeout,
+                 isDone: @escaping @MainActor (String) -> Bool = { _ in true }) {
+        (self.clock, self.script, self.timeout, self.isDone) = (clock, script, timeout, isDone)
+    }
 
     /// `url` read in the profile at `profilePath` (nil: Default), or nil when it didn't load in time, wasn't HTML or
     /// had too little text. Cancelling the task closes the page at once and answers nil.
     static func load(url: String, profilePath: String?, clock: Scheduler? = nil) async -> PageWatchContent.Page? {
         let page = PageWatchPage(clock: clock ?? LiveScheduler.shared)
-        let answer = await withTaskCancellationHandler {
-            await withCheckedContinuation { (c: CheckedContinuation<String?, Never>) in
-                page.start(url: url, profilePath: profilePath) { value in
-                    page.close()
-                    c.resume(returning: value)
-                }
-            }
-        } onCancel: {
-            Task { @MainActor in page.cancel() }
-        }
+        let answer = await page.answer(url: url, profilePath: profilePath)
         // Stopped on its way to an address it may not load: a page there, which `PageWatchPolicy.loadRefusal`
         // refuses by its address, so the watch says why instead of "didn't load".
         if let stopped = page.stoppedAt { return PageWatchContent.Page(url: stopped, title: "", text: "") }
         return PageWatchContent.page(answer)
+    }
+
+    /// A connected app's page (`ConnectedAppsService`), loaded the same way: what `script` answers there once `isDone` takes
+    /// it, its last answer when the time is up, or nil when it never gave one.
+    static func read(url: String, profilePath: String?, script: String, timeout: TimeInterval,
+                     isDone: @escaping @MainActor (String) -> Bool) async -> String? {
+        await PageWatchPage(clock: LiveScheduler.shared, script: script, timeout: timeout, isDone: isDone).answer(url: url, profilePath: profilePath)
+    }
+
+    private func answer(url: String, profilePath: String?) async -> String? {
+        await withTaskCancellationHandler {
+            await withCheckedContinuation { (c: CheckedContinuation<String?, Never>) in
+                start(url: url, profilePath: profilePath) { value in
+                    self.close()
+                    c.resume(returning: value)
+                }
+            }
+        } onCancel: {
+            Task { @MainActor in self.cancel() }
+        }
     }
 
     private func start(url: String, profilePath: String?, done: @escaping (String?) -> Void) {
@@ -75,7 +95,7 @@ final class PageWatchPage {
     private func step() {
         guard let b = browser else { return }
         let now = clock.now
-        if now.timeIntervalSince(started) > Self.timeout || b.isClosed || b.closedByPage { finish(nil); return }
+        if now.timeIntervalSince(started) > timeout || b.isClosed || b.closedByPage { finish(lastAnswer); return }
         guard b.isCreated else { return }
         if !prepared {
             prepared = true
@@ -88,7 +108,7 @@ final class PageWatchPage {
         guard !inFlight, now.isAtOrAfter(retryAt),
               !b.isLoading || now.timeIntervalSince(committed) > Self.runWhileLoadingAfter else { return }
         inFlight = true
-        let body = try? JSONSerialization.data(withJSONObject: ["expression": PageWatchContent.script, "returnByValue": true])
+        let body = try? JSONSerialization.data(withJSONObject: ["expression": script, "returnByValue": true, "awaitPromise": true])
         b.sendDevToolsMethod("Runtime.evaluate", params: body.flatMap { String(data: $0, encoding: .utf8) } ?? "{}") { [weak self] result, _ in
             let value = result.flatMap { r -> String? in
                 guard let json = try? JSONSerialization.jsonObject(with: Data(r.utf8)) as? [String: Any], json["exceptionDetails"] == nil else { return nil }
@@ -96,7 +116,10 @@ final class PageWatchPage {
             }
             DispatchQueue.main.async { [weak self] in
                 guard let self else { return }
-                if let value { self.finish(value); return }
+                if let value {
+                    if self.isDone(value) { self.finish(value); return }
+                    self.lastAnswer = value
+                }
                 self.inFlight = false
                 self.retryAt = self.clock.now.addingTimeInterval(Self.retryAfter)
             }

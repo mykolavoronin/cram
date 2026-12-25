@@ -279,8 +279,9 @@ final class PaneToolbarView: NSView {
             // Arc shows the host only unless "Show Full URL" is on (#88); then the whole address, scheme included (#2000).
             let address = ToolbarAddressText.make(url: t.url, host: m.host, showsFullURL: store.settings.toolbarShowsFullURL)
             (m.lead, m.host, m.path) = (address.lead, address.host, address.path)
-            // An easel's bar shows its name (Arc 1.172.1), as do the bars of a note, a chat and a repeating task.
-            if Easel.id(fromURL: t.url) != nil || Note.id(fromURL: t.url) != nil || Chat.id(fromURL: t.url) != nil || RepeatTab.page(fromURL: t.url) != nil {
+            // An easel's bar shows its name (Arc 1.172.1), as do the bars of a note, a chat, a repeating task and Connect Your Apps.
+            if Easel.id(fromURL: t.url) != nil || Note.id(fromURL: t.url) != nil || Chat.id(fromURL: t.url) != nil || RepeatTab.page(fromURL: t.url) != nil
+                || ConnectPage.isPage(t.url) {
                 m.lead = ""; m.host = item.displayTitle; m.path = ""
             }
         }

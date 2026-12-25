@@ -1116,15 +1116,17 @@ final class SpaceListView: NSView, NSDraggingSource {
         return image
     }()
 
-    /// A repeating task's and a new Autopilot task's, likewise.
+    /// A repeating task's, a new Autopilot task's and Connect Your Apps', likewise.
     static let repeatGlyph = PartIconImage.glyph(.repeat)
     static let taskGlyph = PartIconImage.glyph(.task)
+    static let connectGlyph = NSImage(systemSymbolName: ConnectPage.symbol, accessibilityDescription: ConnectPage.title)
 
     /// The glyph of a tab that shows an easel, a note, a chat or a repeating task, unless an icon was picked for it; nil for a page.
     static func nativeGlyph(_ tab: TabData) -> NSImage? {
         guard tab.customIconKey == nil else { return nil }
         if Easel.id(fromURL: tab.url) != nil { return easelGlyph }
         if Chat.id(fromURL: tab.url) != nil { return chatGlyph }
+        if ConnectPage.isPage(tab.url) { return connectGlyph }
         switch RepeatTab.page(fromURL: tab.url) {
         case .task(let id):
             // The Morning Brief has a sun.
