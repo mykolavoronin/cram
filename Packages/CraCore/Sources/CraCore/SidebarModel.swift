@@ -1074,6 +1074,9 @@ public struct AppSettings: Codable, Equatable {
     /// closed folder or group keeps every tab inside it whose page is loaded in sight, not only the open one
     /// (`FolderPeek.shown`). Off is Arc's.
     public var showLoadedTabsInClosedFolders: Bool = false
+    /// Settings ▸ Tabs & Links ▸ Behavior ▸ "Leave Favorites out of ⌘1 to ⌘9": the numbers start at the first pinned or
+    /// Today tab. Off, Favorites count first. Arc had the switch the other way round ("Include Favorites in Ordering", 2022).
+    public var numbersSkipFavorites: Bool = false
     /// Settings ▸ Advanced ▸ Command bar ▸ "Fill the command bar with the site’s color" (not in Arc,
     /// GitHub #457): while Tab's site search is on, the bar takes the site's colour
     /// (`ScopedSearchFill`). Off, the bar stays Arc's: the site only in the pill and a one-second wash.
@@ -1708,6 +1711,7 @@ extension AppSettings {
         resetPinnedTabsOnLaunch = try c.decodeIfPresent(Bool.self, forKey: .resetPinnedTabsOnLaunch) ?? false
         loadPinnedTabsOnLaunch = try c.decodeIfPresent(Bool.self, forKey: .loadPinnedTabsOnLaunch) ?? false
         renamedPinnedTabsShowPage = try c.decodeIfPresent(Bool.self, forKey: .renamedPinnedTabsShowPage) ?? false
+        numbersSkipFavorites = try c.decodeIfPresent(Bool.self, forKey: .numbersSkipFavorites) ?? false
         showLoadedTabsInClosedFolders = try c.decodeIfPresent(Bool.self, forKey: .showLoadedTabsInClosedFolders) ?? false
         commandBarSiteColor = try c.decodeIfPresent(Bool.self, forKey: .commandBarSiteColor) ?? false
         if try c.decodeIfPresent(Bool.self, forKey: .siteSearchHistoryDefaultMigrated) == true {

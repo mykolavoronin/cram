@@ -1,0 +1,40 @@
+# Arc for macOS, Nov 2023: a link clicked again in another app brings its Little Window forward, where a second one with
+# the same page opened; and the Dock icon's menu hides all Little Windows and shows them again, the page kept as it was.
+# Which window has the link and which rows the menu has are CraCore's (LittleWindowReuseTests).
+budget rss=1100
+seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true, "defaultLinkDestination": {"littleWindow": {}}}
+pace 0.5
+cra://open?url=${PAGE}?n=main
+expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
+cra://debug?dockMenu=none
+expect-log dock menu none: New Window=on, New Incognito Window=on from
+
+cra://debug?externalURL=${PAGE}?n=first
+expect-log GET /page\.html\?n=first
+wait 2
+cra://debug?externalURL=${PAGE}?n=second
+expect-log GET /page\.html\?n=second
+wait 2
+cra://debug?littleShown=two
+expect-log little shown two: windows=2
+cra://debug?externalURL=${PAGE}?n=first
+expect-log little window: the link's window comes forward again
+wait 1
+cra://debug?littleShown=again
+expect-log little shown again: windows=2
+
+# A mark in the newest one's page is still there after it was hidden and shown: the page wasn't loaded again.
+cra://debug?target=little&cdp=Runtime.evaluate&params={"expression":"window.kept='yes'","returnByValue":true}
+cra://debug?dockMenu=open&run=Hide All Little Windows
+expect-log dock menu open: New Window=on, New Incognito Window=on, Hide All Little Windows=on from
+expect-log little windows hidden: 2
+wait 1
+cra://debug?dockMenu=hidden&run=Show All Little Windows
+expect-log dock menu hidden: New Window=on, New Incognito Window=on, Show All Little Windows=on from
+expect-log little windows shown: 2
+wait 2
+cra://debug?target=little&cdp=Runtime.evaluate&params={"expression":"'kept='+window.kept+' '+document.visibilityState","returnByValue":true}
+expect-log "value":"kept=yes visible"
+cra://debug?dockMenu=back
+expect-log dock menu back: New Window=on, New Incognito Window=on, Hide All Little Windows=on from
+reject-log fault:

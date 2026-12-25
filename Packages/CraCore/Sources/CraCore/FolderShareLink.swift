@@ -54,6 +54,12 @@ public enum FolderShareLink {
         Folder(title: clip(item.title ?? "") ?? L10n.tr("Folder"), items: nodes(under: item.id, children: children))
     }
 
+    /// Share Space… (Arc published the space on arc.net): the space's Pinned part, what makes it this space, under the
+    /// space's name, as a folder link. Favorites belong to the profile and Today's tabs come and go: neither goes in.
+    public static func space(title: String, pinned id: UUID, children: (UUID) -> [SidebarItem]) -> Folder {
+        Folder(title: clip(title) ?? L10n.tr("Space"), items: nodes(under: id, children: children))
+    }
+
     private static func nodes(under id: UUID, children: (UUID) -> [SidebarItem]) -> [Node] {
         children(id).flatMap { child -> [Node] in
             if child.isSplit { return nodes(under: child.id, children: children) }
