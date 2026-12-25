@@ -536,6 +536,25 @@ enum SidebarMenus {
         }
     }
 
+    /// Share Space… in a space's menu: Arc's published the space on arc.net; Cra's copies a link that carries the space's
+    /// pinned tabs and folders (FolderShareLink.space), after the same warning as Share Folder….
+    static func shareSpaceItem(_ menu: NSMenu, _ space: Space, store: SidebarStore, actions: SidebarActions, window: NSWindow?) {
+        let link = spaceLink(space, store: store)
+        let toast = actions.showToast, kind = L10n.tr("Space")
+        add(menu, L10n.tr("Share Space…"), enabled: link != nil) { [weak window] in
+            guard let link else { return }
+            confirmShare(over: window, kind: kind) {
+                copy(link)
+                toast(L10n.tr("Copied \(kind) URL"))
+            }
+        }
+    }
+
+    /// The link Share Space… copies; nil with no web page pinned in the space.
+    static func spaceLink(_ space: Space, store: SidebarStore) -> String? {
+        FolderShareLink.url(for: FolderShareLink.space(title: space.title, pinned: space.pinnedContainerID) { store.children(of: $0) })
+    }
+
     private static func openPinnedFolderItem(_ menu: NSMenu, _ item: SidebarItem, list: SpaceListView) {
         let store = list.store
         guard item.isFolder, PinnedTabOpening.isInPinned(item.id, item: { store.item($0) }) else { return }

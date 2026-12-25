@@ -1,0 +1,28 @@
+# Add Left Split and Add Top Split, as Arc's command bar has them: the new pane opens before the focused one. Where it
+# goes is CraCore's (SplitBesideTests).
+seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true, "splitStacks": true}
+
+cra://debug?windowSize=1400x900
+cra://open?url=${PAGE}?n=one
+expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
+wait 1
+cra://debug?suggest=left%20split
+expect-log Cra suggest left split .*command\("addLeftSplit"\) Add Left Split
+cra://action/addLeftSplit
+cra://navigate?url=${PAGE}?n=two
+expect-log GET /page.html\?n=two
+cra://dismiss
+wait 1
+cra://debug?split=left
+expect-log split left: panes=\S*n=two \| \S*n=one selected=\S+n=two 
+cra://action/addTopSplit
+cra://navigate?url=${PAGE}?n=three
+expect-log GET /page.html\?n=three
+cra://dismiss
+wait 1
+# Over the left pane: two stacked on the left, one at full height on the right.
+cra://debug?paneFrames=top
+expect-log pane frames top: stacks 0,0,(\d+)x\d+ \| 0,\d+,\1x\d+ \| \d+,0,\d+x\d+ columns=- rows=-$
+cra://debug?split=top
+expect-log split top: panes=\S*n=three \| \S*n=two \| \S*n=one selected=\S+n=three 
+reject-log fault:

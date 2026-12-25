@@ -173,6 +173,7 @@ enum StoreTests {
             { undoneSpaceForgetsARemovedContainer() },
             { profileTabsSpaceBySpace() },
             { newDocumentApps() },
+            { numbersWithoutFavorites() },
             { themePreview() },
             { pageThemeAndCookieCSS() },
             { try arcSpacesWithoutAThemeShareOneDefault() },
@@ -11688,6 +11689,23 @@ enum StoreTests {
         expect(store.numberedTabs(in: sid) == [x.id, fb.id, yt.id, a.id, c.id], "a split takes one number, opening its first pane")
         store.selectTab(tg.id)
         expect(store.numberedTabs(in: sid) == [x.id, tg.id, yt.id, a.id, c.id], "and then the pane focused last")
+    }
+
+    /// Arc's "Include Favorites in Ordering" (2022): with Favorites left out, ⌘1 is the first pinned tab. Next Tab still
+    /// goes through the Favorites.
+    @MainActor
+    private static func numbersWithoutFavorites() {
+        let store = AppComposition(clock: ManualScheduler()).store
+        defer { store.settings.numbersSkipFavorites = false }
+        let space = store.createSpace(title: "No favorites", emoji: "🔢")
+        let favorite = store.createTab(url: "https://favorite.example/", in: space.id, pinned: true, select: false, parent: space.favoritesContainerID, index: 0)
+        let pinned = store.createTab(url: "https://pinned.example/", in: space.id, pinned: true, select: false, parent: space.pinnedContainerID, index: 0)
+        let today = store.createTab(url: "https://today.example/", in: space.id, select: false, parent: space.todayContainerID, index: 0)
+        store.settings.numbersSkipFavorites = false
+        expect(store.numberedTabs(in: space.id) == [favorite.id, pinned.id, today.id], "Favorites take the first numbers, as in Arc")
+        store.settings.numbersSkipFavorites = true
+        expect(store.numberedTabs(in: space.id) == [pinned.id, today.id], "left out, ⌘1 is the first pinned tab")
+        expect(store.shortcutTabs(in: space.id) == [favorite.id, pinned.id, today.id], "Next Tab goes through the Favorites all the same")
     }
 
     @MainActor
