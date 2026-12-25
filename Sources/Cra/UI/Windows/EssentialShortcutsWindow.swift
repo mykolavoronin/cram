@@ -86,7 +86,7 @@ private struct EssentialShortcutsView: View {
                     Spacer(minLength: 8)
                     HStack(spacing: 3) {
                         ForEach(Array((bindings.action(row.action)?.primary?.caps ?? []).enumerated()), id: \.offset) { _, cap in
-                            KeyCap(text: cap == "⇥" ? "TAB" : cap)
+                            ShortcutKeyCap(text: cap == "⇥" ? "TAB" : cap)
                         }
                     }
                 }
@@ -121,7 +121,7 @@ private struct ViewAllButton: View {
 }
 
 /// One key cap, as Arc draws it: a light blue face in a blue rim, on a darker blue lip.
-private struct KeyCap: View {
+private struct ShortcutKeyCap: View {
     let text: String
 
     private static let rim = Color(red: 0x2F / 255, green: 0x6F / 255, blue: 0xE8 / 255)
