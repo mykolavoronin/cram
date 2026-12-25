@@ -280,6 +280,10 @@ extension KeyBindingRegistry {
             // Arc: File ▸ New Easel ⌃⇧E.
             KeyAction(id: "newEasel", name: L10n.key("New Easel"), section: .file, shortcuts: [Shortcut("e", [.control, .shift])],
                       triggers: ["easel", "whiteboard", "canvas", "draw"]),
+            // Arc's own New Note key, from before 1.172 took its Notes away; Dia has them again. No menu row: Arc's
+            // File menu is pinned (#279).
+            KeyAction(id: "newNote", name: L10n.key("New Note"), section: .none, shortcuts: [Shortcut("n", [.control, .shift])],
+                      triggers: ["note", "write", "checklist", "todo"], symbol: Note.symbol),
             KeyAction(id: "closeWindow", name: L10n.key("Close Window"), section: .file, shortcuts: [Shortcut("w", cmdShift)], inCommandBar: false),
             KeyAction(id: "closeTab", name: L10n.key("Close Tab"), section: .file, shortcuts: [Shortcut("w", cmd)], triggers: ["close", "archive tab"]),
             // Arc: File ▸ Share…, the system's share list for the page (#279).

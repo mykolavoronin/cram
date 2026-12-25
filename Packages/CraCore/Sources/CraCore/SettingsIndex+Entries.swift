@@ -55,6 +55,7 @@ extension SettingsIndex {
         SettingsEntry(tab: .design, page: .addressBar, section: "", title: "Edit the address in place", detail: "Click the address to edit it in place. \\(KeyBindingRegistry.shared.action(", marked: true),
         SettingsEntry(tab: .design, page: .addressBar, section: "", title: "Show suggestions under the toolbar’s address", detail: "Click the toolbar’s address or press \\(KeyBindingRegistry.shared.action(", marked: true),
         SettingsEntry(tab: .design, page: .addressBar, section: "", title: "Show the Reader button", detail: "A Reader button on article pages. \\(KeyBindingRegistry.shared.action(", marked: true),
+        SettingsEntry(tab: .design, page: .addressBar, section: "", title: "Show the Add button", detail: "Adds a page, note, easel or open tab beside the page.", marked: true),
         SettingsEntry(tab: .design, page: .addressBar, section: "", title: "Show full URL", detail: "The toolbar shows the whole address, not only the site.", marked: true),
         SettingsEntry(tab: .design, page: .sidebar, section: "", title: "Space header", detail: "When the space’s name shows above your tabs.", marked: true),
         SettingsEntry(tab: .design, page: .sidebar, section: "", title: "Space icons", detail: "Arc’s shapes, or the same icons with softer corners.", marked: true),

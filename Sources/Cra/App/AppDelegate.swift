@@ -104,6 +104,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         if ProcessInfo.processInfo.environment["CRA_TEST_KEEP_CARDS"] != "1", !store.settings.groupCardsAdopted {
             _ = store.settings.adoptGroupCards()
         }
+        // The Add button takes Add Split View's place on the bar, which scenarios written before it read.
+        if ProcessInfo.processInfo.environment["CRA_TEST_KEEP_CARDS"] == "1" { store.settings.showAddButton = false }
         // An installed site's app opened on its own starts Cra with no Dock icon (#2334); main.swift set it so already.
         inDock = MenuBarMode.showsInDockAtLaunch(startedByAppLauncher: WebAppLaunch.startedByLauncher(arguments: CommandLine.arguments))
         NSApp.setActivationPolicy(inDock ? .regular : .accessory)
@@ -326,6 +328,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         // Before any page is made: an easel's tab opens its canvas.
         EaselBrowser.register()
         RepeatBrowser.register()
+        NoteBrowser.register()
         CaptureOverlay.easels = { EaselFiles.all().map { CaptureMenuLayout.Destination(id: $0.id, title: $0.title) } }
         CaptureEditors.make = { frame, image in CaptureEditorView(frame: frame, image: image) }
         EaselBrowser.registerServices(self)
@@ -3581,6 +3584,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             guard !main.isIncognito else { break }
             let easel = EaselFiles.create()
             _ = store.createTab(url: easel.url, title: easel.title, select: true, window: main.windowID)
+        case "newNote":
+            // An incognito window leaves nothing behind, and a note stays on the Mac.
+            guard !main.isIncognito else { break }
+            _ = store.createTab(url: Note.url(UUID()), title: Note.title(of: ""), select: true, window: main.windowID)
         case SafariEngineCommand.id: main.runSafariEngineCommand()
         case ReplacePinCommand.id:
             // The tab in front's page becomes its pinned page, as the context menu's Replace Pinned URL with Current (#1537).

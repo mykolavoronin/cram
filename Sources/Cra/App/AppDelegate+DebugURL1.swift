@@ -1038,6 +1038,8 @@ extension AppDelegate {
         if let v = dict["openPinnedTabsInToday"] { store.settings.openPinnedTabsInToday = v == "on"; return true }
         // suggestionsUnderToolbarAddress=on|off: Settings ▸ General ▸ "Show suggestions under the toolbar’s address" switched.
         if let v = dict["suggestionsUnderToolbarAddress"] { store.settings.suggestionsUnderToolbarAddress = v == "on"; return true }
+        // showAddButton=on|off: Settings ▸ Design ▸ "Show the Add button" switched.
+        if let v = dict["showAddButton"] { store.settings.showAddButton = v == "on"; return true }
         // showReaderButton=on|off: Settings ▸ General ▸ "Show the Reader button" switched (#1253).
         if let v = dict["showReaderButton"] { store.settings.showReaderButton = v == "on"; return true }
         // showLoadedTabsInClosedFolders=on|off: Settings ▸ General ▸ "Show loaded tabs in closed folders" switched (Discussion #1031).

@@ -20,6 +20,8 @@ public enum GroupIcon: Equatable, Sendable {
     case easel(UUID)
     /// The repeating task `tab`, likewise.
     case repeats(UUID)
+    /// The note `tab`, with no icon picked for it: a note's glyph, as its row shows.
+    case note(UUID)
     /// A group with no tab in it and nothing picked, as New Group leaves one: an empty slot, not a folder.
     case empty
 
@@ -103,14 +105,17 @@ public enum GroupIcon: Equatable, Sendable {
         case .tab(_, let key): (key, "globe")
         case .easel: (nil, "pencil.and.scribble")
         case .repeats: (nil, RepeatTab.symbol)
+        case .note: (nil, Note.symbol)
         case .empty: (nil, "square.dashed")
         }
     }
 
     /// The icon the row of the tab `id` shows.
     public static func row(_ id: UUID, _ t: TabData) -> GroupIcon {
-        if RepeatTab.id(fromURL: t.url) != nil, t.customIconKey == nil { return .repeats(id) }
-        return Easel.id(fromURL: t.url) != nil && t.customIconKey == nil ? .easel(id) : .tab(id, key: t.iconKey)
+        guard t.customIconKey == nil else { return .tab(id, key: t.iconKey) }
+        if RepeatTab.id(fromURL: t.url) != nil { return .repeats(id) }
+        if Easel.id(fromURL: t.url) != nil { return .easel(id) }
+        return Note.id(fromURL: t.url) != nil ? .note(id) : .tab(id, key: t.iconKey)
     }
 
     /// The list `group` sits in, loose or in a group there: its space's Today, Pinned or Favorites, nil for none. The walk

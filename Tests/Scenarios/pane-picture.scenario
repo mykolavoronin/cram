@@ -1,0 +1,28 @@
+# A split's pane shrinks to a picture beside Add and comes back in its place (after Dia's; not in Arc). With one pane left
+# on screen the bar stays, also with the toolbar off.
+budget rss=1100 stalls50=20
+seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true, "showToolbar": true}
+wait 2
+cra://debug?activate=1
+cra://open?url=${ORIGIN}/reader-article.html
+wait 2
+cra://debug?showAddButton=on
+wait 0.5
+cra://debug?addMenu=open
+cra://debug?addMenu=Note
+wait 1.5
+cra://debug?panePicture=read&as=both
+expect-log pane picture both: 2 on screen, 0 shrunk, 0 in the bar$
+cra://debug?panePicture=minimize
+wait 1
+cra://debug?panePicture=read&as=one
+expect-log pane picture one: 1 on screen, 1 shrunk, 1 in the bar$
+cra://action/toggleToolbar
+wait 0.5
+cra://debug?panePicture=read&as=bare
+expect-log pane picture bare: 1 on screen, 1 shrunk, 1 in the bar$
+cra://debug?panePicture=restore
+wait 1
+cra://debug?panePicture=read&as=back
+expect-log pane picture back: 2 on screen, 0 shrunk, 0 in the bar$
+reject-log fault:

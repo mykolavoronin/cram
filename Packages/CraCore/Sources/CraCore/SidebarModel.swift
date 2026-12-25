@@ -151,6 +151,9 @@ public struct SplitData: Codable, Equatable {
     /// A split whose panes sit in stacks (Links ▸ "Stack panes in a split", not in Arc): its lines and
     /// their panes, with their sizes (`SplitStacks`). Nil for Arc's one row or column. Older Cra skips the key.
     public var stacks: SplitStacks?
+    /// Panes shrunk to a picture beside Add (MinimizedPanes, not in Arc), in the order they were. Older Cra skips the key
+    /// and shows them.
+    public var minimized: [UUID]?
 
     /// The icon as the picker gives it; `.none` clears it. A picture isn't offered for a split.
     public var icon: SpaceIcon {
@@ -172,6 +175,7 @@ public struct SplitData: Codable, Equatable {
         symbol = try c.decodeIfPresent(String.self, forKey: .symbol)
         grid = try? c.decodeIfPresent(SplitGridFactors.self, forKey: .grid)
         stacks = try? c.decodeIfPresent(SplitStacks.self, forKey: .stacks)
+        minimized = try? c.decodeIfPresent([UUID].self, forKey: .minimized)
     }
 }
 
@@ -1116,6 +1120,11 @@ public struct AppSettings: Codable, Equatable {
     /// Mac: Reader's button in the toolbar, after the Extensions button, and in the sidebar's URL field
     /// (`ToolbarComposition.ReaderButton.shown`). ⌥⌘R, View ▸ Show Reader and the command bar open Reader either way.
     public var showReaderButton: Bool = false
+    /// Settings ▸ Design ▸ "Show the Add button" (not in Arc; Dia's, Elena 25 Dec 2026): Add at the toolbar's end puts a
+    /// page, note, easel or open tab beside the page (`AddPaneMenu`). Off, Arc's Add Split View button is there.
+    public var showAddButton: Bool = true
+    /// The tiles of Add's menu picked away behind its "…" (`AddPaneMenu.Item.tileKey`).
+    public var addMenuHidden: [String] = AddPaneMenu.hiddenAtFirst
     /// Settings ▸ Tabs ▸ Space header (not in Arc; SherpaScott on Discord, 30 Nov 2026): off, no space shows its
     /// header, with any number of spaces (SpaceHeaderVisibility). On by default.
     public var showSpaceHeader: Bool = true
@@ -1741,6 +1750,8 @@ extension AppSettings {
         editAddressInPlace = try c.decodeIfPresent(Bool.self, forKey: .editAddressInPlace) ?? false
         suggestionsUnderToolbarAddress = try c.decodeIfPresent(Bool.self, forKey: .suggestionsUnderToolbarAddress) ?? false
         showReaderButton = try c.decodeIfPresent(Bool.self, forKey: .showReaderButton) ?? false
+        showAddButton = try c.decodeIfPresent(Bool.self, forKey: .showAddButton) ?? true
+        addMenuHidden = (try? c.decodeIfPresent([String].self, forKey: .addMenuHidden)) ?? AddPaneMenu.hiddenAtFirst
         showSpaceHeaderOnSingleSpace = try c.decodeIfPresent(Bool.self, forKey: .showSpaceHeaderOnSingleSpace) ?? true
         showSpaceHeader = (try? c.decodeIfPresent(Bool.self, forKey: .showSpaceHeader)) ?? true
         sharedFavorites = try c.decodeIfPresent(Bool.self, forKey: .sharedFavorites) ?? false

@@ -45,6 +45,26 @@ struct DesignTests {
         #expect(Design.Radius.concentric(outer: DownloadsTrayRow.corner, inset: 4) == 6)
     }
 
+    /// The shared springs: quick never passes its place, settle barely does, lively does so visibly; all rest within 0.7 s.
+    @Test func sharedSprings() {
+        #expect(Design.Motion.quick.overshoot == 0)
+        #expect(Design.Motion.settle.overshoot < 0.01)
+        #expect(Design.Motion.lively.overshoot > 0.05 && Design.Motion.lively.overshoot < 0.12)
+        for spring in [Design.Motion.quick, Design.Motion.settle, Design.Motion.lively] {
+            #expect(spring.value(at: 0) == 0)
+            #expect(abs(spring.value(at: 0.7) - 1) < 0.01)
+            let peak = (0...700).map { spring.value(at: Double($0) / 1000) }.max()!
+            #expect(abs(peak - 1 - spring.overshoot) < 0.002)
+        }
+    }
+
+    /// Core Animation's numbers for a mass of 1 say the same spring: damping is friction over critical friction.
+    @Test func springsInCoreAnimationsNumbers() {
+        let settle = Design.Motion.settle
+        #expect(abs(2 * .pi / settle.stiffness.squareRoot() - settle.response) < 1e-9)
+        #expect(abs(settle.friction / (2 * settle.stiffness.squareRoot()) - settle.damping) < 1e-9)
+    }
+
     /// Reduce Motion: nothing that moves, scales or springs takes time.
     @Test func reduceMotionStillsMovement() {
         #expect(Design.Motion.moving(0.25, reduceMotion: true) == 0)

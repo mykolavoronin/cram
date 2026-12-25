@@ -3349,6 +3349,18 @@ final class FolderRowView: SidebarRowView, NSTextFieldDelegate {
         needsLayout = true
     }
 
+    /// A tab went into the closed group: its folder opens and closes over it, or its icon springs (GroupMotion).
+    func takeIn() {
+        guard let layer = favicon?.layer else { return glyph.takeIn() }
+        // Grown about the icon's middle: AppKit's layers turn about their corner.
+        let s = GroupMotion.bump
+        let x = (0.5 - layer.anchorPoint.x) * layer.bounds.width * (1 - s), y = (0.5 - layer.anchorPoint.y) * layer.bounds.height * (1 - s)
+        let spring = CASpringAnimation(keyPath: "transform", spring: Design.Motion.lively)
+        spring.fromValue = NSValue(caTransform3D: CATransform3DMakeAffineTransform(CGAffineTransform(a: s, b: 0, c: 0, d: s, tx: x, ty: y)))
+        spring.toValue = NSValue(caTransform3D: layer.transform)
+        layer.add(spring, forKey: "takeIn")
+    }
+
     override var fillLeading: CGFloat { CGFloat(model?.depth ?? 0) * CraMetrics.indent }
     /// `cra://debug?fadedFolders`: the glyph (or icon) and the name are drawn faded (UnloadedTabFade, #2233).
     var drawsFaded: Bool {
@@ -3922,6 +3934,12 @@ final class SplitRowView: SidebarRowView, NSTextFieldDelegate, ArcTooltipTarget 
         guard let m = model, let list else { return }
         // A click on the row (not the field) ends a rename, so it can never get stuck.
         if m.editing { commitRename() }
+        // A double-click renames it, as it does a tab (not in Arc).
+        if event.clickCount == 2, !m.editing, event.modifierFlags.intersection([.command, .shift, .control, .option]).isEmpty {
+            CraLog.note("split row double-click: rename")
+            list.ui.renamingID = m.id
+            return
+        }
         // A renamed split opens on the pane that had focus last.
         let panes = m.cells.map(\.id)
         let focus = list.store.item(m.id)?.split?.focusTabID.flatMap { panes.contains($0) ? $0 : nil }
@@ -5644,6 +5662,7 @@ enum GroupIconReadout {
             switch GroupIcon.row(tab.id, t) {
             case .easel: drawn = SpaceListView.easelGlyph
             case .repeats: drawn = SpaceListView.repeatGlyph
+            case .note: drawn = SpaceListView.noteGlyph
             case .tab(_, let key): drawn = list.favicons.image(forKey: key)
             case .folder, .picked, .maker, .empty: drawn = nil
             }
