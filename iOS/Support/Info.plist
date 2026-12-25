@@ -69,10 +69,16 @@
 	<string>Cra saves the pictures you choose to save from a page to your photos.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
 	<string>Cra turns what you say into a search, on this device.</string>
+	<key>NSUserActivityTypes</key>
+	<array>
+		<string>$(PRODUCT_BUNDLE_IDENTIFIER).new-window</string>
+	</array>
+	<key>UIApplicationSupportsIndirectInputEvents</key>
+	<true/>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>
-		<false/>
+		<true/>
 		<key>UISceneConfigurations</key>
 		<dict>
 			<key>UIWindowSceneSessionRoleApplication</key>

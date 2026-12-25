@@ -39,7 +39,7 @@ final class PrivacyCoverTrace: UIView {
 }
 
 extension BrowserViewController {
-    /// Covers the window if anything private is on screen, as the app stops being active.
+    /// Covers the window if anything private is on screen, as its window stops being active.
     func coverPrivateScreen() {
         guard let window = view.window,
               MobilePrivacyCover.covers(pageIsIncognito: shownPage?.isIncognito ?? false,
@@ -54,14 +54,14 @@ extension BrowserViewController {
         window.addSubview(privacyCover)
     }
 
-    /// Fades the cover away as the app is active again.
+    /// Fades the cover away as the window is active again.
     func liftPrivacyCover() {
         guard privacyCover.superview != nil else { return }
         UIView.animate(withDuration: MobilePrivacyCover.liftDuration, animations: { self.privacyCover.alpha = 0 },
                        completion: { _ in if self.privacyCover.alpha == 0 { self.privacyCover.removeFromSuperview() } })
     }
 
-    @objc func appDidEnterBackground() {
+    func windowDidEnterBackground() {
         privacyCoverTraceView.atBackground = privacyCover.superview != nil && privacyCover.alpha == 1 ? "covered" : "shown"
     }
 }

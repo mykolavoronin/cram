@@ -12,6 +12,13 @@ struct MobileLinkMenuTests {
         #expect(titles == ["Open Link", "Open in New Tab", "Open in Background Tab", "Open in Incognito", "Copy Link", "Share Link"])
     }
 
+    /// Where there can be more than one window, a link opens in one, from an incognito page too.
+    @Test func aLinkOpensInANewWindowOnTheIPad() {
+        #expect(MobileLinkMenu.items(incognito: false, windows: true).map(\.title)
+            == ["Open Link", "Open in New Tab", "Open in Background Tab", "Open in New Window", "Open in Incognito", "Copy Link", "Share Link"])
+        #expect(MobileLinkMenu.items(incognito: true, windows: true).contains(.openInNewWindow))
+    }
+
     /// Arc Search's symbols, on the left of each row: compass, tab plus, badged tab, chain, paper plane.
     @Test(.bug("https://github.com/crabrowser/cra/issues/2269")) func theRowsCarryArcSearchsSymbols() {
         let symbols = MobileLinkMenu.items(incognito: false).map(\.symbol)

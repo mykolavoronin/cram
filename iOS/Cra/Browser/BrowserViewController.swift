@@ -27,8 +27,9 @@ final class BrowserViewController: UIViewController, SearchSheetDelegate, WebPag
     let suggestions = SuggestionService()
     /// What the engine's completions show while the user types: steady rows, answers kept for the session (#1940).
     private var completionFlow = MobileCompletionFlow()
-    let favicons = FaviconStore()
-    lazy var favorites = FavoritesStore(directory: LaunchOptions.dataDirectory)
+    // One of each for every window (`BrowserWindows`).
+    var favicons: FaviconStore { BrowserWindows.shared.favicons }
+    var favorites: FavoritesStore { BrowserWindows.shared.favorites }
 
     let backdrop = BackdropView()
     /// The empty home screen: Cra's logo, which spins when flicked, with dots a finger stirs under it
@@ -517,24 +518,23 @@ final class BrowserViewController: UIViewController, SearchSheetDelegate, WebPag
                      UIResponder.keyboardWillHideNotification, UIResponder.keyboardDidHideNotification] {
             center.addObserver(self, selector: #selector(keyboardWillChange(_:)), name: name, object: nil)
         }
-        center.addObserver(self, selector: #selector(appWillResignActive), name: UIApplication.willResignActiveNotification, object: nil)
-        center.addObserver(self, selector: #selector(appDidBecomeActive), name: UIApplication.didBecomeActiveNotification, object: nil)
-        center.addObserver(self, selector: #selector(appDidEnterBackground), name: UIApplication.didEnterBackgroundNotification, object: nil)
-        center.addObserver(self, selector: #selector(leaveForBackground), name: UIApplication.didEnterBackgroundNotification, object: nil)
-        Self.saveFakeShareForTest()
+        _ = Self.fakeShareSaved
         center.addObserver(self, selector: #selector(performLaunchAction), name: LaunchAction.notification, object: nil)
         center.addObserver(self, selector: #selector(faviconsChanged), name: FaviconStore.didChange, object: nil)
         center.addObserver(self, selector: #selector(syncedSidebarChanged), name: SyncedSidebar.changed, object: nil)
 
-        BrowseForMe.model.changed = { [weak self] in
-            guard let self, self.isSearching else { return }
-            self.sheet.offersBrowseForMe = BrowseForMe.isOffered
-            self.placeCoachMark()
+        BrowseForMe.model.changed = {
+            for browser in BrowserWindows.shared.browsers where browser.isSearching {
+                browser.sheet.offersBrowseForMe = BrowseForMe.isOffered
+                browser.placeCoachMark()
+            }
         }
         ContentBlocker.shared.prepare()
         BlockLists.shared.set(addresses: settings.value.customBlocklists)
         DownloadManager.shared.load(from: LaunchOptions.dataDirectory)
-        DownloadManager.shared.onFinish = { [weak self] item, webView in self?.downloadFinished(item, from: webView) }
+        DownloadManager.shared.onFinish = { item, webView in
+            BrowserWindows.shared.browser(with: webView)?.downloadFinished(item, from: webView)
+        }
         store.archiveStale(after: settings.value.archiveAfter)
         if let tab = store.selected { show(tab) }
         refreshTabStack()
@@ -552,7 +552,7 @@ final class BrowserViewController: UIViewController, SearchSheetDelegate, WebPag
         }
         if !didOfferSearchOnLaunch {
             didOfferSearchOnLaunch = true
-            if LaunchAction.pending != nil { return performLaunchAction() }
+            if LaunchAction.isPending(for: self) { return performLaunchAction() }
             // App Settings ▸ Open To: the search sheet as Arc Search opens, or the Mac's Spaces when they are here.
             let opensTo = self.opensTo
             let screen = { (hasSpaces: Bool) in
@@ -596,7 +596,7 @@ final class BrowserViewController: UIViewController, SearchSheetDelegate, WebPag
     /// The tabs started from the Mac's Spaces sheet: the Space each goes back to, and which are the Mac's own.
     var spaceTabs = MobileSpaceTabs()
     /// What each tab left on the phone sent to the Mac's Today (App Settings ▸ Send Tabs to Your Mac).
-    lazy var macToday = MacTodayTabs(directory: LaunchOptions.dataDirectory)
+    var macToday: MacTodayTabs { BrowserWindows.shared.macToday }
     /// The open tabs as the tab stack last saw them, so a tab closed since is sent as it was.
     private var lastOpenTabs: [UUID: MobileTab] = [:]
     var didSummarizeFirstPage = false
@@ -1253,7 +1253,9 @@ final class BrowserViewController: UIViewController, SearchSheetDelegate, WebPag
         case UIResponder.keyboardDidHideNotification: event = .didHide
         default: event = .willChangeFrame
         }
-        keyboard.apply(event, endFrame: view.convert(end, from: nil))
+        // The keyboard's frame is the screen's, which a window in Split View or Stage Manager doesn't fill.
+        let frame = view.window.map { view.convert(end, from: $0.screen.coordinateSpace) } ?? end
+        keyboard.apply(event, endFrame: frame)
         let height = keyboard.height(in: view.bounds)
         // The did-hide is only a backstop: nothing to move when the will-hide already counted it gone.
         guard event != .didHide || height != keyboardHeight else { return }
@@ -1275,14 +1277,14 @@ final class BrowserViewController: UIViewController, SearchSheetDelegate, WebPag
         }
     }
 
-    @objc func appDidBecomeActive() {
+    func windowDidBecomeActive() {
         liftPrivacyCover()
         BrowseForMe.model.refresh()
         takeSharedLinks()
         BlockLists.shared.refreshDue()
     }
 
-    @objc func appWillResignActive() {
+    func windowWillResignActive() {
         captureSnapshot()
         store.saveNow()
         // Before iOS takes its app switcher picture (#1190).
@@ -1863,7 +1865,8 @@ final class BrowserViewController: UIViewController, SearchSheetDelegate, WebPag
         }
         lastOpenTabs = open
         spaceTabs.keep(only: Set(open.keys))
-        macToday.change { $0.keep(only: Set(open.keys).union(store.archived.map(\.id))) }
+        // Every window's tabs, not only this one's.
+        macToday.change { $0.keep(only: Set((store.library.windows.allTabs + store.archived).map(\.id))) }
         // The button previews the two tabs to this page's left in the switcher, never the page
         // itself: the nearest on top, and the one before it underneath.
         // A private tab's page shows nowhere but on screen: its card in the button is blurred.
@@ -1958,19 +1961,12 @@ final class BrowserViewController: UIViewController, SearchSheetDelegate, WebPag
         switcher.bandHeight = view.safeAreaInsets.top
         switcher.pageBottom = pageViewBottom
         switcher.pageSize = restingPageViewFrame.size
-        let tabs = store.rowTabs
         let selected = store.selected?.id
         // The row opens focused on the card behind the page: the one to its left, which is the
         // tab the button's back card shows in the row's usual order. A first card focuses itself.
-        let focus = store.switcherFocus?.id
         // Every page has its card, a private one too: it shrinks into it.
         let onRow = store.selected != nil
-        // Private tabs have their site's icon too (kept in memory only), and a frosted card at rest.
-        switcher.setTabs(
-            tabs, focus: focus,
-            snapshot: store.snapshot,
-            favicon: { self.favicons.icon(for: $0.url) },
-            band: { self.bandColour(for: $0) })
+        fill(switcher)
         switcher.expandedID = onRow ? selected : nil
         // A private page fades into its blurred card as the row opens; no other private card does.
         switcher.crossfadeID = store.selected.flatMap { $0.isIncognito ? $0.id : nil }
@@ -1983,6 +1979,15 @@ final class BrowserViewController: UIViewController, SearchSheetDelegate, WebPag
         // bottom, so the row's cards never cover or move the band.
         showBarAtOnce()
         return switcher
+    }
+
+    private func fill(_ switcher: TabSwitcherView) {
+        // Private tabs have their site's icon too (kept in memory only), and a frosted card at rest.
+        switcher.setTabs(
+            store.rowTabs, focus: store.switcherFocus?.id,
+            snapshot: store.snapshot,
+            favicon: { self.favicons.icon(for: $0.url) },
+            band: { self.bandColour(for: $0) })
     }
 
     /// The row settles from the page into its place. Opened from the tab button (`outOfButton`), the tabs the button
@@ -2179,13 +2184,64 @@ final class BrowserViewController: UIViewController, SearchSheetDelegate, WebPag
         }
         store.archive(id)
         refreshTabStack()
-        guard store.tabs.isEmpty else { return }
-        // The last tab is gone: back to the backdrop, ready to type.
+        if store.tabs.isEmpty { leaveEmptySwitcher(switcher) }
+    }
+
+    /// The last tab is gone: back to the backdrop, ready to type.
+    private func leaveEmptySwitcher(_ switcher: TabSwitcherView) {
         self.switcher = nil
         pageContainer.isHidden = false
         bar.mode = .page
         UIView.animate(withDuration: 0.25) { switcher.alpha = 0 } completion: { _ in switcher.removeFromSuperview() }
         setSearching(true, incognito: false)
+    }
+
+    // MARK: Tabs between windows
+
+    func tabSwitcher(_ switcher: TabSwitcherView, addressOf id: UUID) -> URL? {
+        store.tabs.first { $0.id == id }.flatMap { URL(string: $0.url) }
+    }
+
+    func tabSwitcher(_ switcher: TabSwitcherView, openInNewWindow id: UUID) {
+        BrowserWindows.shared.openWindow(movingTab: id, from: self)
+    }
+
+    /// `id` goes to another window as `move` runs: off the screen first, then what this window has left comes on.
+    func giveTab(_ id: UUID, by move: () -> Void) {
+        if warmPage?.tabID == id { dropWarmPage() }
+        let wasShown = shownPage?.tabID == id
+        if wasShown {
+            // A swipe's or a new tab's pictures of the page go before it does.
+            endPageSwipe()
+            liftCover()
+            closeReader()
+            dropBlockerNotices()
+            shownPage?.webView.removeFromSuperview()
+            shownPage?.delegate = nil
+            shownPage = nil
+        }
+        move()
+        if let switcher {
+            if store.tabs.isEmpty { leaveEmptySwitcher(switcher) } else { fill(switcher) }
+        } else if wasShown {
+            showWhatIsLeft()
+        }
+        refreshTabStack()
+    }
+
+    /// A tab from another window, or a link, came to this one while it was up already.
+    func tabArrived() {
+        guard isViewLoaded, let tab = store.selected else { return }
+        captureSnapshot()
+        show(tab)
+        leaveSwitcherForPage()
+        setSearching(false)
+        refreshTabStack()
+    }
+
+    /// ⌘W: the tab on screen goes to the archive, as its card thrown away does.
+    func closeShownTab() {
+        if let page = shownPage { remove(page) { store.archive(page.tabID) } }
     }
 
     // MARK: Onboarding and launch actions
@@ -2219,7 +2275,7 @@ final class BrowserViewController: UIViewController, SearchSheetDelegate, WebPag
 
     /// A quick action, shortcut or Siri request, once the browser is on screen.
     @objc func performLaunchAction() {
-        guard isViewLoaded, view.window != nil, let action = LaunchAction.pending else { return }
+        guard isViewLoaded, view.window != nil, LaunchAction.isPending(for: self), let action = LaunchAction.pending else { return }
         LaunchAction.pending = nil
         didOfferSearchOnLaunch = true
         switch action {
@@ -2347,12 +2403,7 @@ final class BrowserViewController: UIViewController, SearchSheetDelegate, WebPag
         // Duo Layout shows only where the Duo's status column is (#1734).
         model.offersDuoLayout = MobileSideRail.column(size: view.bounds.size, safeLeft: view.safeAreaInsets.left,
                                                       safeRight: view.safeAreaInsets.right) != nil
-        model.changed = { [weak self] in
-            self?.view.setNeedsLayout()
-            // Duo Layout moves the time between the rail and the page's top (#1734).
-            self?.setNeedsStatusBarAppearanceUpdate()
-            self?.applyDarkWebsites()
-        }
+        model.changed = { BrowserWindows.shared.browsers.forEach { $0.settingsChanged() } }
         model.showArchive = { [weak self] in self?.showArchive() }
         model.showOnboarding = { [weak self] in self?.showOnboarding() }
         model.showIconDock = { [weak self] in
@@ -2384,7 +2435,7 @@ final class BrowserViewController: UIViewController, SearchSheetDelegate, WebPag
         }
         model.exportData = { [weak self] rect in
             guard let self else { return }
-            let share = UIActivityViewController(activityItems: [self.store.document.exportText], applicationActivities: nil)
+            let share = UIActivityViewController(activityItems: [self.store.library.windows.exportText], applicationActivities: nil)
             guard let source = self.topPresenter.view else { return }
             share.popoverPresentationController?.sourceView = source
             share.popoverPresentationController?.sourceRect = source.convert(rect, from: source.window)
@@ -2412,6 +2463,14 @@ final class BrowserViewController: UIViewController, SearchSheetDelegate, WebPag
         sheet.sheetPresentationController?.prefersGrabberVisible = true
         sheet.view.backgroundColor = .clear
         topPresenter.present(sheet, animated: true)
+    }
+
+    /// A setting changed, in this window or another.
+    private func settingsChanged() {
+        view.setNeedsLayout()
+        // Duo Layout moves the time between the rail and the page's top (#1734).
+        setNeedsStatusBarAppearanceUpdate()
+        applyDarkWebsites()
     }
 
     private func appSettingsDetents() -> [UISheetPresentationController.Detent] {
@@ -2904,8 +2963,8 @@ final class BrowserViewController: UIViewController, SearchSheetDelegate, WebPag
         if let request { SyncedSidebar.send(request) }
     }
 
-    /// The tab on screen, as the app goes to the background.
-    @objc func leaveForBackground() {
+    /// The tab on screen, as its window goes to the background.
+    func leaveForBackground() {
         if let page = shownPage, let tab = store.tabs.first(where: { $0.id == page.tabID }) { leave(tab) }
     }
 
@@ -3015,6 +3074,10 @@ final class BrowserViewController: UIViewController, SearchSheetDelegate, WebPag
         open(url.absoluteString)
     }
 
+    func webPage(_ page: WebPage, openInNewWindow url: URL) {
+        BrowserWindows.shared.openWindow(on: url, incognito: page.isIncognito, from: self)
+    }
+
     func webPage(_ page: WebPage, openInNewTab url: URL) {
         incognitoSearch = store.tabs.first(where: { $0.id == page.tabID })?.isIncognito ?? false
         open(url.absoluteString)
@@ -3048,22 +3111,30 @@ final class BrowserViewController: UIViewController, SearchSheetDelegate, WebPag
     }
 
     func webPageDidClose(_ page: WebPage) {
+        remove(page) { store.close(page.tabID) }
+    }
+
+    /// Takes `page` off the screen as `close` puts its tab away, and shows the tab that comes after it.
+    private func remove(_ page: WebPage, by close: () -> Void) {
         let wasShown = page === shownPage
         if wasShown {
             page.webView.removeFromSuperview()
             shownPage = nil
         }
         page.delegate = nil
-        store.close(page.tabID)
-        if wasShown {
-            if let tab = store.selected {
-                show(tab)
-                if let shownPage { webPageDidChange(shownPage) }
-            } else {
-                setSearching(true, incognito: false)
-            }
-        }
+        close()
+        if wasShown { showWhatIsLeft() }
         refreshTabStack()
+    }
+
+    /// The selected tab once the one on screen has gone, or the search with none left.
+    private func showWhatIsLeft() {
+        if let tab = store.selected {
+            show(tab)
+            if let shownPage { webPageDidChange(shownPage) }
+        } else {
+            setSearching(true, incognito: false)
+        }
     }
 }
 

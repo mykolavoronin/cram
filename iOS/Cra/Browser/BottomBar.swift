@@ -534,6 +534,7 @@ final class BarButton: UIControl {
         addSubview(glyph)
         isAccessibilityElement = true
         accessibilityTraits = .button
+        PointerHover.add(.lift, to: self)
         applyColors()
         registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (view: BarButton, _) in view.applyColors() }
     }
@@ -664,6 +665,7 @@ final class TabStackButton: UIControl {
         }
         isAccessibilityElement = true
         accessibilityTraits = .button
+        PointerHover.add(.lift, to: self)
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }

@@ -996,6 +996,17 @@ built release app with a test profile. Note anything that fails in the release's
   nothing in focus (no tap on the page since it loaded) and on the empty home, and neither opens anything
   under a summary: XCTest on iOS 26 drops ⌘ more often than not, so `KeyCommandTests` runs from iOS 27.
 
+- **iPad windows:** on a real iPad with two tabs open, drag a tab's card to the screen's edge: its page is in a new
+  window as it was, a half-typed form included. Close that window: its tabs are in the Archive. Swipe the only window
+  away in the app switcher and open Cra again: its tabs are there. In Split View beside another window, the search
+  sheet sits on the keyboard in both. `MobileWindowsTests` pins which tabs go where; the system's own window handling
+  needs a device.
+- **iPad trackpad:** on a real iPad with a trackpad, swipe two fingers sideways on a page: Back and Forward follow the
+  fingers, and a carousel under the pointer scrolls instead. Drag across text with the button held: it selects.
+  Buttons lift and rows tint under the pointer. ⌘-click and middle-click a link: a background tab. ⌘W closes one tab,
+  not the window; ⌘N opens a window. `MobilePointerTests` and `MobileKeyCommandsTests` pin the rules; XCTest has no
+  two-finger swipe.
+
 - **A choice in the search sheet (`MobileSheetLeave`):** on a real iPhone in dark mode beside Arc Search, with
   google.com's dark theme on, search for google.com from a page and from the empty home screen. The sheet rises and
   fades, the screen goes black without lightening on the way (the band under the Dynamic Island included), and the

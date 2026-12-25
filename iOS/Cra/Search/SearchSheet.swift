@@ -1210,6 +1210,8 @@ final class SuggestionRowView: UIControl {
         addSubview(deleteButton)
         addGestureRecognizer(swipe)
         addTarget(self, action: #selector(tapped), for: .touchUpInside)
+        PointerHover.add(.tint, to: self)
+        PointerHover.add(.lift, to: chip)
         isAccessibilityElement = false
     }
 

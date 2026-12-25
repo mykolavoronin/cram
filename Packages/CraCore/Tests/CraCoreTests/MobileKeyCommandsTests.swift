@@ -7,7 +7,7 @@ struct MobileKeyCommandsTests {
         #expect(MobileKeyCommands.Command.newTab.key == .character("t"))
         #expect(MobileKeyCommands.Command.openLocation.key == .character("l"))
         #expect(MobileKeyCommands.Command.closeSearch.key == .escape)
-        #expect(MobileKeyCommands.Command.allCases.filter(\.withCommand) == [.newTab, .openLocation])
+        #expect(MobileKeyCommands.Command.allCases.filter(\.withCommand) == [.newTab, .openLocation, .newWindow, .closeTab])
     }
 
     /// Over a page: ⌘T searches for a new tab, ⌘L edits the page's address.
@@ -37,5 +37,20 @@ struct MobileKeyCommandsTests {
                 #expect(MobileKeyCommands.effect(of: command, searching: searching, hasPage: true, covered: true) == nil)
             }
         }
+    }
+
+    /// ⌘N opens a window whatever this one shows, but only where there can be a second one: an iPhone leaves the key alone.
+    @Test func commandNOpensAWindowWhereThereCanBeOne() {
+        for (searching, covered) in [(false, false), (true, false), (false, true)] {
+            #expect(MobileKeyCommands.effect(of: .newWindow, searching: searching, hasPage: true, covered: covered, windows: true) == .newWindow)
+            #expect(MobileKeyCommands.effect(of: .newWindow, searching: searching, hasPage: true, covered: covered) == nil)
+        }
+    }
+
+    /// ⌘W closes the page on screen, and nothing when there is none or the search is over it.
+    @Test func commandWClosesTheTabOnScreen() {
+        #expect(MobileKeyCommands.effect(of: .closeTab, searching: false, hasPage: true, covered: false) == .closeTab)
+        #expect(MobileKeyCommands.effect(of: .closeTab, searching: true, hasPage: true, covered: false) == nil)
+        #expect(MobileKeyCommands.effect(of: .closeTab, searching: false, hasPage: false, covered: false) == nil)
     }
 }

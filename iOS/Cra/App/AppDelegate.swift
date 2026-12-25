@@ -18,4 +18,9 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
                      options: UIScene.ConnectionOptions) -> UISceneConfiguration {
         UISceneConfiguration(name: "Default", sessionRole: connectingSceneSession.role)
     }
+
+    /// Windows swiped away in the app switcher or closed, also those closed while Cra wasn't running.
+    func application(_ application: UIApplication, didDiscardSceneSessions sceneSessions: Set<UISceneSession>) {
+        BrowserWindows.shared.close(sceneSessions)
+    }
 }

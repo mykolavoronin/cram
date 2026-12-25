@@ -187,10 +187,14 @@ public enum MobileSwipe {
     /// that way, such as a carousel, a wide table or the page itself when zoomed in (#627), so
     /// that only its end goes on to navigate. A drag from the screen's edge always navigates.
     /// `scrollers` are the scroll views under the finger, `velocity` the finger's as it starts.
+    /// `trackpad`: two fingers scrolling on a trackpad, which touch nothing on screen. As on the Mac they go Back and
+    /// Forward wherever the pointer is, so the site's edge-only setting, made for fingers, doesn't hold them; and with
+    /// no edge to start from, whatever can scroll under the pointer always scrolls first.
     public static func pageSwipeStarts(at x: CGFloat, width: CGFloat, mode: MobileSwipeToNavigate, touches: Int,
-                                       velocity: CGPoint, scrollers: [ScrollRoom]) -> Bool {
-        guard touches == 1, abs(velocity.x) > 1.5 * abs(velocity.y), mayStart(at: x, width: width, mode: mode) else { return false }
-        if startsAtEdge(x, width: width) { return true }
+                                       velocity: CGPoint, scrollers: [ScrollRoom], trackpad: Bool = false) -> Bool {
+        guard touches == 1 || trackpad, abs(velocity.x) > 1.5 * abs(velocity.y),
+              trackpad || mayStart(at: x, width: width, mode: mode) else { return false }
+        if !trackpad, startsAtEdge(x, width: width) { return true }
         // A finger moving right pulls content in from the left.
         let scrolls = scrollers.contains { velocity.x > 0 ? $0.left > 0.5 : $0.right > 0.5 }
         return !scrolls

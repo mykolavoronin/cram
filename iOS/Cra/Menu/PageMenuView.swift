@@ -172,6 +172,7 @@ final class PageMenuView: UIView {
         button.setImage(UIImage(systemName: symbol, withConfiguration: UIImage.SymbolConfiguration(pointSize: size, weight: weight)), for: .normal)
         button.tintColor = Palette.glyph
         button.accessibilityIdentifier = id
+        PointerHover.add(.lift, to: button)
         button.accessibilityLabel = label
         button.addTarget(self, action: action, for: .touchUpInside)
         button.addTarget(self, action: #selector(capsuleTouchedDown(_:)), for: .touchDown)
@@ -376,6 +377,7 @@ final class PageMenuTile: UIControl {
         accessibilityTraits = .button
         accessibilityLabel = tile.label
         accessibilityIdentifier = "menu-tile-\(tile.rawValue)"
+        PointerHover.add(.tint, to: self)
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
@@ -513,6 +515,7 @@ final class PageMenuRow: UIControl {
         separator.backgroundColor = Palette.dynamic(light: UIColor(white: 0, alpha: 0.10), dark: UIColor(white: 1, alpha: 0.12))
         separator.isHidden = !showsSeparator
         addSubview(separator)
+        PointerHover.add(.tint, to: self)
         if opens {
             chevron.image = UIImage(systemName: "chevron.right", withConfiguration: UIImage.SymbolConfiguration(pointSize: 16, weight: .semibold))
             chevron.tintColor = Palette.glyph
