@@ -84,7 +84,7 @@ struct SharedSyncFolder: CloudZoneSource {
     }
 
     private static func coordinate<T>(_ body: (URL) throws -> T,
-                                      claim: (NSFileCoordinator, NSErrorPointer, (URL) -> Void) -> Void) throws -> T {
+                                      claim: @escaping (NSFileCoordinator, NSErrorPointer, (URL) -> Void) -> Void) throws -> T {
         var error: NSError?
         var result: Result<T, Error>?
         claim(NSFileCoordinator(), &error) { url in result = Result { try body(url) } }
