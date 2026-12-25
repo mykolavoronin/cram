@@ -107,7 +107,7 @@ final class SpaceColumnView: NSView {
         favoritesShift = shift
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        favorites.setFrameOrigin(NSPoint(x: 8 + shift, y: favorites.frame.minY))
+        favorites.setFrameOrigin(NSPoint(x: CraMetrics.rowInset + shift, y: favorites.frame.minY))
         favorites.alphaValue = alpha
         CATransaction.commit()
     }
@@ -146,17 +146,17 @@ final class SpaceColumnView: NSView {
     /// hidden the line is 18.5 pt under the tiles, 15.5 pt under the URL field.
     private func place(animated: Bool) {
         let w = bounds.width
-        let fh = favorites.height(forWidth: w - 16)
+        let fh = favorites.height(forWidth: w - 2 * CraMetrics.rowInset)
         let set = { (v: NSView, f: NSRect) in if v.frame != f { animated ? (v.animator().frame = f) : (v.frame = f) } }
-        set(favorites, NSRect(x: 8 + favoritesShift, y: 0, width: w - 16, height: fh))
-        let tiles = favorites.tilesBottom(forWidth: w - 16)
+        set(favorites, NSRect(x: CraMetrics.rowInset + favoritesShift, y: 0, width: w - 2 * CraMetrics.rowInset, height: fh))
+        let tiles = favorites.tilesBottom(forWidth: w - 2 * CraMetrics.rowInset)
         // Keep empty columns clipped at their own top; only favorite notes use the pager's overhang.
         layer?.masksToBounds = tiles == nil
         // A Blank Window (Arc 1.172 captures, 6 Nov): its header sits 5 pt higher than a space's
         // with no favorites, and its tabs 1.5 pt closer under it.
         let blank = store.isBlank(space: spaceID)
         let base = tiles ?? (blank ? -13 : -8)
-        set(header, NSRect(x: 8, y: base + 8, width: w - 16, height: header.isHidden ? 0 : 36))
+        set(header, NSRect(x: CraMetrics.rowInset, y: base + 8, width: w - 2 * CraMetrics.rowInset, height: header.isHidden ? 0 : 36))
         // The list's line sits 11.5 pt into it (3 pt inset, then halfway down the 18 pt divider).
         let top = base + (!header.isHidden ? (blank ? 41.5 : 43) : tiles == nil ? 4 : 7)
         set(list, NSRect(x: 0, y: top, width: w, height: max(0, bounds.height - top)))
@@ -1661,7 +1661,7 @@ final class FavoritesGridView: NSView {
         let top = extensionGrid(forWidth: w).favoritesOffset
         let p = convert(info.draggingLocation, from: nil)
         // The pinned extensions over the tiles take nothing.
-        guard p.y >= top - FavoritesLayout.gap / 2 else { return nil }
+        guard p.y >= top - SidebarDensitySetting.look.tileGap / 2 else { return nil }
         let resting = order.filter { $0 != id }.count
         let grid = FavoritesLayout(count: slotCount(Drop(id: id, slot: 0)), width: w, size: SidebarDensitySetting.current)
         return Drop(id: id, slot: min(resting, grid.slot(at: CGPoint(x: p.x, y: p.y - top))))

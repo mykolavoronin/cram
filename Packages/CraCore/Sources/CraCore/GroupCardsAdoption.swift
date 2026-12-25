@@ -18,4 +18,13 @@ extension AppSettings {
         tabHoverCard = true
         return true
     }
+
+    /// Moves the page margin from Arc's 10 pt to Dia's 5, once per data folder, as `adoptGroupCards` turns its switch on. A
+    /// margin the person moved stays, and so does 10 when chosen afterwards.
+    public mutating func adoptDiaMargin() -> Bool {
+        guard !diaMarginAdopted else { return false }
+        diaMarginAdopted = true
+        if pageMargin == PageMargin.arc { pageMargin = SidebarLook.dia.pageMargin }
+        return true
+    }
 }

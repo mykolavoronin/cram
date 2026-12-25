@@ -384,6 +384,7 @@ public extension AppSettings {
         s.splitStacksDefaultMigrated = true
         s.groupCardsAdopted = false
         s.tabHoverCardAdopted = false
+        s.diaMarginAdopted = false
         s.backgroundTabsBelowCurrentDefaultMigrated = true
         s.littleWindowOnOptionCommandClickDefaultMigrated = true
         s.warnBeforeQuittingDefaultMigrated = true
@@ -417,6 +418,7 @@ public extension AppSettings {
         s.splitStacksDefaultMigrated = true
         s.groupCardsAdopted = groupCardsAdopted
         s.tabHoverCardAdopted = tabHoverCardAdopted
+        s.diaMarginAdopted = diaMarginAdopted
         s.backgroundTabsBelowCurrentDefaultMigrated = true
         s.littleWindowOnOptionCommandClickDefaultMigrated = true
         s.warnBeforeQuittingDefaultMigrated = true

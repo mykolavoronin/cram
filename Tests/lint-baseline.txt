@@ -361,7 +361,7 @@ design-raw-radius	UI/Windows/LittleShellView.swift	2
 design-raw-radius	UI/Windows/LittleToolbarView.swift	5
 design-raw-radius	UI/Windows/MainWindowController+SpaceMenu.swift	1
 design-raw-radius	UI/Windows/NewProfileDialog.swift	1
-design-raw-radius	UI/Windows/PermissionPopover.swift	3
+design-raw-radius	UI/Windows/PermissionPopover.swift	2
 design-raw-radius	UI/Windows/PermissionPromptView.swift	1
 design-raw-radius	UI/Windows/ProfileDialogs.swift	4
 design-raw-radius	UI/Windows/ShinyToast.swift	2

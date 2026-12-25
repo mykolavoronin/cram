@@ -108,6 +108,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         if ProcessInfo.processInfo.environment["CRA_TEST_KEEP_CARDS"] != "1", !store.settings.tabHoverCardAdopted {
             _ = store.settings.adoptTabHoverCard()
         }
+        // Dia's room round the page card, once, over Arc's (AppSettings.adoptDiaMargin).
+        if ProcessInfo.processInfo.environment["CRA_TEST_KEEP_LINE"] != "1", !store.settings.diaMarginAdopted {
+            _ = store.settings.adoptDiaMargin()
+        }
         // The Add button takes Add Split View's place on the bar, which scenarios written before it read.
         if ProcessInfo.processInfo.environment["CRA_TEST_KEEP_CARDS"] == "1" { store.settings.showAddButton = false }
         // An installed site's app opened on its own starts Cra with no Dock icon (#2334); main.swift set it so already.

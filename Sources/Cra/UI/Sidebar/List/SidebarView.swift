@@ -1396,7 +1396,7 @@ final class SidebarTopBarView: NSView {
                     b.glyphDrop = 0
                 }
             }
-            pill.frame = NSRect(x: 8, y: CraMetrics.titleAreaHeight + 2, width: w - 16, height: pill.height)
+            pill.frame = NSRect(x: CraMetrics.rowInset, y: CraMetrics.titleAreaHeight + 2, width: w - 2 * CraMetrics.rowInset, height: pill.height)
         }
         if devNav, !narrow {
             // ← → ↻ ⌄ in Arc's boxes, all 32 pt tall, standing 1 pt above the lights with their glyphs on them (#1730).

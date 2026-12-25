@@ -275,7 +275,11 @@ final class SidebarGlassSetting: @unchecked Sendable {
 /// the store, and the tab lists make their rows again when they change.
 enum SidebarDensitySetting {
     /// Written on the main thread only.
-    nonisolated(unsafe) static var current: TabSize = .arc
+    nonisolated(unsafe) static var current: TabSize = TabSize.arc.wearing(look)
+    /// Dia's spacing. Scenarios written with Arc's sidebar keep it (scripts/scenario.sh).
+    static let look: SidebarLook = ProcessInfo.processInfo.environment["CRA_TEST_KEEP_LINE"] == "1" ? .arc : .dia
+
+    static func size(_ settings: AppSettings) -> TabSize { settings.tabSize.wearing(look) }
 }
 
 /// The app's light or dark appearance, which an Auto space theme follows (Arc: appearanceBased):
@@ -1048,11 +1052,13 @@ enum CraMetrics {
     static let indent: CGFloat = 16
     /// Arc 1.171 at 1x (GitHub #139): a row's fill starts 8 pt in from the sidebar's edge and its
     /// favicon 10 pt into the fill (18 pt in), the same on the right (fill ends 8 pt short).
-    static let rowInset: CGFloat = 8
-    static let rowLeading: CGFloat = 10
+    /// Cram takes Dia's 6 and 9, with the title 8 pt after the icon (SidebarLook).
+    static let rowInset: CGFloat = SidebarDensitySetting.look.rowInset
+    static let rowLeading: CGFloat = SidebarDensitySetting.look.rowLeading
+    static let titleGap: CGFloat = SidebarDensitySetting.look.titleGap
     static let contentInset: CGFloat = 10
-    static let contentCornerRadius: CGFloat = Design.Radius.pageCard
-    static let toolbarHeight = CGFloat(PaneBar.height)
+    static let contentCornerRadius: CGFloat = SidebarDensitySetting.look.cardCorner
+    static let toolbarHeight = CGFloat(SidebarDensitySetting.look.barHeight)
     static let developerToolbarHeight = CGFloat(PaneBar.developerHeight)
     /// Traffic lights, sidebar toggle and nav buttons share this centre line.
     static let titleRowCenter: CGFloat = 24

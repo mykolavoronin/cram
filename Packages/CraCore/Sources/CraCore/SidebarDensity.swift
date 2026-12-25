@@ -55,6 +55,14 @@ public struct TabSize: Equatable, Sendable {
     /// Settings ▸ Design ▸ Sidebar ▸ Tab size ▸ Corners (Cra's own, not in Arc): the rows' and tiles' corners as a share of Arc's
     /// (`CornerRoundness`).
     public let roundness: CornerRoundness
+    /// The spacing the rows and tiles take (`SidebarLook`): Arc's here, Dia's in the app (`wearing`).
+    public private(set) var look = SidebarLook.arc
+
+    public func wearing(_ look: SidebarLook) -> TabSize {
+        var size = self
+        size.look = look
+        return size
+    }
 
     public init(height: Double = TabSize.arcHeight, text: Double = TabSize.arcText, narrow: Bool = false,
                 favoritesPerRow: Int = FavoritesLayout.arcPerRow, stretchLastFavoritesRow: Bool = false,
@@ -88,12 +96,12 @@ public struct TabSize: Equatable, Sendable {
     public var tabFillCorner: CGFloat { roundness.radius(arc: rowHeight / 4, side: rowHeight - 2 * Self.fillInset) }
     /// A favorite tile's continuous corner: Arc 1.177's 12 pt on every tile (FavoriteTileMetrics), times the roundness,
     /// never past half the tile.
-    public var tileCorner: CGFloat { roundness.radius(arc: Self.arcTileCorner, side: tileHeight) }
+    public var tileCorner: CGFloat { roundness.radius(arc: look.tileCorner, side: tileHeight) }
     /// Arc 1.177's favorite tile corner.
     public static let arcTileCorner: CGFloat = 12
     /// A favorite tile's height: Arc's 47 at 40, 36 at 32 (Yab's Compact takes its pins from 45 to 34), on the
-    /// line through both, so 31 at 28, times `textScale`. Shorter, never narrower: the grid keeps Arc's columns.
-    public var tileHeight: CGFloat { ((47 - (40 - rowHeight) * 11 / 8) * textScale).rounded() }
+    /// line through both, so 31 at 28, times `textScale` (Dia's 41 at 40, 25 at 28). Shorter, never narrower: the grid keeps Arc's columns.
+    public var tileHeight: CGFloat { ((look.tileHeight - (40 - rowHeight) * 11 / 8) * textScale).rounded() }
 
     /// How much a Text size past Arc's 14 pt grows the favorite tiles, their icons and the space's name with the titles
     /// (#1919, Victor on Discord; not in Arc): 16 pt makes them 8/7 as big. A smaller text size keeps Arc's, as before.

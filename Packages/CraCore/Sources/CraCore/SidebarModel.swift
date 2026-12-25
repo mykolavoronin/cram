@@ -802,6 +802,8 @@ public struct AppSettings: Codable, Equatable {
     public var groupCardsAdopted: Bool = false
     /// The same mark for `tabHoverCard` (`adoptTabHoverCard`).
     public var tabHoverCardAdopted: Bool = false
+    /// The same mark for `pageMargin` going from Arc's to Dia's (`adoptDiaMargin`).
+    public var diaMarginAdopted: Bool = false
     /// Cra's own, not in Arc (after Dia's Link Rules), on by default: moving a site's tabs to another space offers an Air
     /// Traffic Control route that opens the site's links there from then on (`LinkRuleSuggestion`).
     public var suggestLinkRules: Bool = true
@@ -1672,6 +1674,7 @@ extension AppSettings {
         folderCards = try c.decodeIfPresent(Bool.self, forKey: .folderCards) ?? false
         groupCardsAdopted = try c.decodeIfPresent(Bool.self, forKey: .groupCardsAdopted) ?? false
         tabHoverCardAdopted = try c.decodeIfPresent(Bool.self, forKey: .tabHoverCardAdopted) ?? false
+        diaMarginAdopted = try c.decodeIfPresent(Bool.self, forKey: .diaMarginAdopted) ?? false
         suggestLinkRules = try c.decodeIfPresent(Bool.self, forKey: .suggestLinkRules) ?? true
         tabColors = try c.decodeIfPresent(Bool.self, forKey: .tabColors) ?? false
         manualTabHeaders = try c.decodeIfPresent(Bool.self, forKey: .manualTabHeaders) ?? false

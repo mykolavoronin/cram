@@ -177,7 +177,7 @@ public enum SearchMenu {
 
     public static let width: CGFloat = 333
     public static let submenuWidth: CGFloat = 260
-    public static let corner: CGFloat = 14
+    public static let corner: CGFloat = Design.Radius.menu
     public static let fieldHeight: CGFloat = 48
     public static let rowHeight: CGFloat = 34
     public static let fileRowHeight: CGFloat = 62
@@ -187,7 +187,7 @@ public enum SearchMenu {
     public static let headingSize: CGFloat = 11
     public static let fieldSize: CGFloat = 17
     public static let keysSize: CGFloat = 15
-    public static let rowCorner: CGFloat = 8
+    public static let rowCorner: CGFloat = Design.Radius.menuRow
     public static let headingHeight: CGFloat = 25
     public static let separatorHeight: CGFloat = 7
     /// Around the rows, and between the panel's edge and a highlight.
