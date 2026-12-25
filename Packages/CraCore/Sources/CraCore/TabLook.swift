@@ -50,6 +50,12 @@ public enum TabLook {
     public static let edgeWhite = 0.9
     public static let edgeWidth = 0.5
 
+    /// The outline round the focused pane of a split, in the space's colour: Arc's at half strength. Dia draws none.
+    public static let paneRing = 0.5
+
+    /// Each pane's pill in an open split's row, over the row's white: Arc's was 7 %, two grey boxes in a white one.
+    public static func splitPill(dark: Bool) -> Double { dark ? 0.07 : 0.04 }
+
     /// How strongly the icon's own colours, blurred, show in the open favorite's rim over Arc's rim in its main colour.
     public static let ringOpacity = 0.6
 }

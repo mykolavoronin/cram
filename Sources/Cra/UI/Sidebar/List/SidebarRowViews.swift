@@ -4111,8 +4111,8 @@ final class SplitCellView: NSView, ArcTooltipTarget {
         titleLabel.textColor = colors.textPrimary.multipliedAlpha(m.fade)
         fadedReadout = "\(m.title) \(favicon.shownOpacity < 1 && (titleLabel.textColor?.alphaComponent ?? 1) < colors.textPrimary.alphaComponent ? 1 : 0)"
         close?.colors = colors
-        // Arc's open split: each pane a pill a shade darker than the white fill (224 on 241).
-        pill.backgroundColor = (colors.isDark ? NSColor.white : .black).withAlphaComponent(0.07).cgColor
+        // Arc's open split: each pane a pill a shade darker than the white fill, fainter here (TabLook).
+        pill.backgroundColor = (colors.isDark ? NSColor.white : .black).withAlphaComponent(TabLook.splitPill(dark: colors.isDark)).cgColor
         pill.isHidden = !shown
         needsLayout = true
     }
