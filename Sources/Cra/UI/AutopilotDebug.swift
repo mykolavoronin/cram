@@ -15,6 +15,8 @@ enum AutopilotDebug {
 ///   daily:<url>|<script>   a daily schedule at 0:00; runSchedule is Run Now on every schedule; removeSchedules drops them
 ///   save:<script>    a saved prompt named "Fixture prompt"; runPrompt runs it as the command bar does
 ///   stop             Stop on every run
+///   openRepeat       opens the first schedule's tab; repeatTab says "autopilot repeat <label>: tab= pinned= dot= line= page="
+///   newSchedule      New Scheduled Task…, as from the command bar
 ///   window           the Autopilot Tasks window
 ///   settled          waits until nothing runs or a question is open, then state
 ///   state            "autopilot <label>: on= active= asks= question= schedules= prompts= runs= unread= told=", then the latest run:
@@ -34,14 +36,22 @@ extension MainWindowController {
         case "others": answer(.yesToOthers)
         case "deny": answer(.no)
         case "runSchedule": service.library.schedules.forEach { service.runNow($0.id) }
-        case "removeSchedules": service.library.schedules.forEach { service.removeSchedule($0.id) }
+        case "removeSchedules": service.library.schedules.forEach { app.removeRepeat($0.id) }
         case "runPrompt": service.library.prompts.first.map { runSavedPrompt($0.id) }
         case "stop": service.stopAll()
+        case "newSchedule": scheduleAutopilot()
         case "window": AutopilotWindow.shared.show()
+        case "repeatTab":
+            let tab = service.library.schedules.first.flatMap { s in store.allTabs().first { $0.tab?.url == RepeatTab.url(s.id) } }
+            let note = tab.flatMap { service.rowNotes.note(tab: $0.id, url: $0.tab?.url ?? "") }
+            CraLog.note("autopilot repeat \(label): tab=\(tab == nil ? 0 : 1) pinned=\(tab.map { store.isPinned($0.id) } == true ? 1 : 0) dot=\(note?.hasDot == true ? 1 : 0) line=\"\(note?.line ?? "")\" page=\(currentBrowser is RepeatBrowser ? 1 : 0)")
+        case "openRepeat":
+            let tab = service.library.schedules.first.flatMap { s in store.allTabs().first { $0.tab?.url == RepeatTab.url(s.id) } }
+            if let tab, let space = store.spaceID(ofItem: tab.id) { store.selectTab(tab.id, in: space, window: windowID) }
         case "settled": settle(service, label: label, tries: 300)
         case "state":
             let library = service.library
-            CraLog.note("autopilot \(label): on=\(service.isOn ? 1 : 0) active=\(service.active.count) asks=\(service.asks.count) question=\"\(service.asks.first?.title ?? "")\" schedules=\(library.schedules.count) prompts=\(library.prompts.count) runs=\(library.runs.count) unread=\(library.unread) told=\(AutopilotDebug.ended.count) window=\(AutopilotWindow.shared.isVisible ? 1 : 0)")
+            CraLog.note("autopilot \(label): on=\(service.isOn ? 1 : 0) active=\(service.active.count) asks=\(service.asks.count) question=\"\(service.asks.first?.title ?? "")\" schedules=\(library.schedules.count) prompts=\(library.prompts.count) runs=\(library.runs.count) unread=\(library.unread) told=\(AutopilotDebug.ended.count) window=\(AutopilotWindow.shared.isVisible ? 1 : 0) scheduling=\(AutopilotWindow.shared.isScheduling ? 1 : 0)")
             if let run = library.runs.last {
                 CraLog.note("autopilot \(label) run: outcome=\(run.outcome?.rawValue ?? "none") problem=\(run.problem?.rawValue ?? "none") answer=\"\(run.answer)\" steps=\(run.steps.count) allowed=\(run.approvedSteps.count)")
             }
@@ -53,7 +63,7 @@ extension MainWindowController {
             else if let task = rest("save:") { service.keep(SavedPrompt(name: "Fixture prompt", prompt: task)) }
             else if let made = rest("daily:") {
                 let halves = made.components(separatedBy: "|")
-                service.keep(service.makeSchedule(name: "Fixture schedule", prompt: halves.last ?? "", startURL: halves.first, space: nil, timing: .daily(hour: 0, minute: 0)))
+                app.pinRepeat(service.makeSchedule(name: "Fixture schedule", prompt: halves.last ?? "", startURL: halves.first, space: nil, timing: .daily(hour: 0, minute: 0)))
             }
         }
     }

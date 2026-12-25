@@ -16,6 +16,8 @@ protocol AutopilotBrowser: AnyObject {
     /// A dialog the page has open, which holds everything else up.
     func dialog(_ tab: UUID) -> AutopilotDialog?
     func answer(_ dialog: AutopilotDialog, accept: Bool, tab: UUID, run: UUID) async
+    /// `tab` was opened for this run, so the run goes to its pages in it rather than in one more tab.
+    func adopt(_ tab: UUID, run: UUID)
     /// The run is over: its marks go, and the tabs it opened when `closes`.
     func end(run: UUID, closes: Bool)
 }
@@ -61,17 +63,24 @@ enum AutopilotAnswer: Equatable {
 @MainActor @Observable
 final class AutopilotService {
     typealias Model = @MainActor (_ instructions: String, _ prompt: String) async throws -> AutopilotAction
+    /// Reads a sentence like "Every Friday at 9, check fares".
+    typealias Reader = @MainActor (_ instructions: String, _ prompt: String) async throws -> AutopilotRequest
 
     private(set) var library: AutopilotLibrary
     /// Open questions, oldest first.
     private(set) var asks: [AutopilotAsk] = []
     /// Runs under way or waiting their turn.
     private(set) var active: Set<UUID> = []
+    /// Runs under way.
+    private var working: Set<UUID> = []
+    /// The tab each run since launch works or worked in, for the chat beside it and its row in the sidebar.
+    private(set) var tabs: [UUID: UUID] = [:]
 
     @ObservationIgnored private let clock: Scheduler
     @ObservationIgnored private let file: JSONStore<AutopilotLibrary>
     @ObservationIgnored private let browser: AutopilotBrowser
     @ObservationIgnored private let model: Model
+    @ObservationIgnored private let reader: Reader
     @ObservationIgnored private let calendar: @MainActor () -> Calendar
     @ObservationIgnored private let enabled: @MainActor () -> Bool
     /// Why no run can start now, nil when one can.
@@ -85,6 +94,12 @@ final class AutopilotService {
     /// The question is answered or gone.
     @ObservationIgnored var settled: @MainActor (AutopilotAsk) -> Void = { _ in }
 
+    /// Whether a repeating task still has its tab. One without a tab would go on where nobody sees it.
+    @ObservationIgnored var isShown: @MainActor (_ schedule: UUID) -> Bool = { _ in true }
+    /// The person removed a repeating task's tab, so it was paused.
+    @ObservationIgnored var paused: @MainActor (AutopilotSchedule) -> Void = { _ in }
+    @ObservationIgnored private var missing: Set<UUID> = []
+
     @ObservationIgnored private var jobs: [UUID: Job] = [:]
     @ObservationIgnored private var waiting: [UUID] = []
     @ObservationIgnored private var replies: [UUID: (CheckedContinuation<AutopilotAnswer, Never>, ScheduledWork)] = [:]
@@ -96,15 +111,25 @@ final class AutopilotService {
         let space: UUID?
         var tab: UUID?
         var task: Task<Void, Never>?
+        var beganAt: Date?
+        /// Seconds spent waiting for the person, and since when it waits now.
+        var waited: TimeInterval = 0
+        var asksSince: Date?
+
+        func worked(until now: Date) -> TimeInterval? {
+            beganAt.map { max(0, now.timeIntervalSince($0) - waited - (asksSince.map(now.timeIntervalSince) ?? 0)) }
+        }
     }
 
     init(clock: Scheduler, file: JSONStore<AutopilotLibrary> = JSONStore("autopilot.json"), browser: AutopilotBrowser, model: @escaping Model,
+         reader: @escaping Reader = { _, _ in throw MaxCLIError.failed },
          calendar: @escaping @MainActor () -> Calendar = { .autoupdatingCurrent }, enabled: @escaping @MainActor () -> Bool,
          obstacle: @escaping @MainActor () -> AutopilotProblem?, toolProblem: @escaping @MainActor (Error) -> String = { _ in "" }) {
         self.clock = clock
         self.file = file
         self.browser = browser
         self.model = model
+        self.reader = reader
         self.calendar = calendar
         self.enabled = enabled
         self.obstacle = obstacle
@@ -124,7 +149,25 @@ extension AutopilotService {
 
     func ask(of run: UUID) -> AutopilotAsk? { asks.first { $0.run == run } }
 
-    func tab(of run: UUID) -> UUID? { jobs[run]?.tab }
+    func tab(of run: UUID) -> UUID? { tabs[run] }
+
+    // MARK: What a tab shows
+
+    /// The run whose chat `tab` shows: the one under way there, else the last one since launch.
+    func run(in tab: UUID) -> AutopilotRun? {
+        let here = library.runs.filter { tabs[$0.id] == tab }
+        return here.last { active.contains($0.id) } ?? here.last
+    }
+
+    /// What the sidebar's rows say.
+    var rowNotes: AutopilotRowNotes {
+        AutopilotRowNotes(library: library, tabs: tabs, questions: Dictionary(asks.map { ($0.run, $0.title) }) { first, _ in first }, working: working)
+    }
+
+    /// `run` as the chat and the sidebar's row show it.
+    func progress(of run: AutopilotRun) -> AutopilotProgress {
+        AutopilotProgress(run: run, question: ask(of: run.id)?.title, isQueued: run.outcome == nil && !working.contains(run.id))
+    }
 
     // MARK: The timetable
 
@@ -150,6 +193,7 @@ extension AutopilotService {
     }
 
     func tick() {
+        pauseRemoved()
         let due = library.takeDue(now: clock.now, calendar: calendar(), isOn: isOn)
         guard !due.run.isEmpty || !due.missed.isEmpty else { return }
         for schedule in due.run { queue(schedule) }
@@ -159,6 +203,18 @@ extension AutopilotService {
             CraLog.note("Autopilot: a scheduled task was missed (\(run.problem?.rawValue ?? "-"))")
             ended(run, false)
         }
+    }
+
+    /// Pauses the repeating tasks whose tab is gone. Looked at twice: a tab on its way to another Space or synced again is only
+    /// gone for a moment.
+    private func pauseRemoved() {
+        let gone = library.schedules.filter { $0.isOn && !isShown($0.id) }
+        for schedule in gone where missing.contains(schedule.id) {
+            turn(schedule.id, on: false)
+            CraLog.note("Autopilot: a repeating task was paused, its tab is gone")
+            paused(schedule)
+        }
+        missing = Set(gone.map(\.id)).subtracting(missing)
     }
 
     /// The Mac's time zone or clock changed.
@@ -201,6 +257,14 @@ extension AutopilotService {
         AutopilotSchedule(id: id, name: name, prompt: prompt, startURL: startURL, spaceID: space, timing: timing, now: clock.now, calendar: calendar())
     }
 
+    /// "Every Friday at 9, check fares" as a schedule to show the person first: it isn't kept. Nil when the sentence doesn't say
+    /// when, or no tool is ready. Throws when the tool fails.
+    func readSchedule(_ sentence: String, startURL: String?, space: UUID?) async throws -> AutopilotSchedule? {
+        guard isOn, obstacle() == nil, !SavedPrompt.cleanPrompt(sentence).isEmpty else { return nil }
+        let request = try await reader(AutopilotRequest.instructions, AutopilotRequest.prompt(sentence, now: clock.now, calendar: calendar()))
+        return request.schedule(startURL: startURL, space: space, now: clock.now, calendar: calendar())
+    }
+
     func turn(_ id: UUID, on: Bool) {
         guard let schedule = library.schedule(id) else { return }
         keep(schedule.turned(on: on, now: clock.now, calendar: calendar()))
@@ -218,20 +282,31 @@ extension AutopilotService {
         save()
     }
 
+    /// A repeating task's page was looked at.
+    func readAll(of schedule: UUID) {
+        guard library.hasNews(schedule) else { return }
+        library.readAll(of: schedule)
+        save()
+    }
+
     func removeRun(_ id: UUID) {
         library.removeRun(id)
+        if library.run(id) == nil { tabs[id] = nil }
         save()
     }
 
     // MARK: Starting and stopping
 
-    /// Runs `task` for the person now, on the page in `tab` when there is one. Nil when a run of theirs is under way already.
+    /// Runs `task` for the person now, on the page in `tab` when there is one. `isNewTab`: the tab was made for the task, so the
+    /// run opens `url`, or what it finds first, in it. Nil when a run of theirs is under way already.
     @discardableResult
-    func start(task: String, title: String = "", tab: UUID?, url: String?, space: UUID?) -> UUID? {
+    func start(task: String, title: String = "", tab: UUID?, isNewTab: Bool = false, url: String?, space: UUID?) -> UUID? {
         let prompt = SavedPrompt(name: title, prompt: task)
         guard interactiveRun == nil, !prompt.prompt.isEmpty else { return nil }
         let run = AutopilotRun(title: prompt.name, task: prompt.prompt, startedAt: clock.now)
-        begin(run, Job(isInteractive: true, startURL: url, space: space, tab: tab))
+        if let tab, isNewTab { browser.adopt(tab, run: run.id) }
+        tabs[run.id] = tab
+        begin(run, Job(isInteractive: true, startURL: url, space: space, tab: isNewTab ? nil : tab))
         return run.id
     }
 
@@ -261,7 +336,9 @@ extension AutopilotService {
     private func begin(_ run: AutopilotRun, _ job: Job) {
         library.record(run)
         jobs[run.id] = job
+        jobs[run.id]?.beganAt = clock.now
         active.insert(run.id)
+        working.insert(run.id)
         save()
         CraLog.note("Autopilot: started a task (\(job.isInteractive ? "by hand" : "scheduled"))")
         jobs[run.id]?.task = Task { @MainActor [weak self] in await self?.work(run.id) }
@@ -277,11 +354,12 @@ extension AutopilotService {
         guard let job = jobs.removeValue(forKey: id), let run = library.run(id) else { return }
         waiting.removeAll { $0 == id }
         active.remove(id)
+        working.remove(id)
         job.task?.cancel()
         for ask in asks where ask.run == id { settle(ask, .stopped) }
         // A scheduled task's tab goes once it is done; one that didn't finish stays, to look at.
         browser.end(run: id, closes: !job.isInteractive && outcome == .done)
-        let over = run.ended(outcome, problem: problem, answer: answer, at: clock.now)
+        let over = run.ended(outcome, problem: problem, answer: answer, worked: job.worked(until: clock.now), at: clock.now)
         library.record(over)
         save()
         CraLog.note("Autopilot: a task ended: \(outcome.rawValue)\(problem.map { " (\($0.rawValue))" } ?? ""), \(over.steps.count) steps, \(over.approvedSteps.count) allowed")
@@ -307,7 +385,12 @@ extension AutopilotService {
 
     private func put(_ run: UUID, title: String, detail: String, kind: AutopilotAsk.Kind) async -> AutopilotAnswer {
         guard let job = jobs[run] else { return .stopped }
-        let ask = AutopilotAsk(run: run, title: title, detail: detail, kind: kind, tab: job.tab, isInteractive: job.isInteractive)
+        let ask = AutopilotAsk(run: run, title: title, detail: detail, kind: kind, tab: tabs[run], isInteractive: job.isInteractive)
+        jobs[run]?.asksSince = clock.now
+        defer {
+            if let since = jobs[run]?.asksSince { jobs[run]?.waited += clock.now.timeIntervalSince(since) }
+            jobs[run]?.asksSince = nil
+        }
         return await withCheckedContinuation { reply in
             replies[ask.id] = (reply, clock.after(AutopilotLimits.answerWait) { [weak self] in self?.settle(ask, .expired) })
             asks.append(ask)
@@ -330,7 +413,7 @@ extension AutopilotService {
 
         if job.tab == nil, let url = job.startURL {
             guard AutopilotPolicy.canStart(on: url) else { return finish(id, .failed, problem: .pageFailed) }
-            do { jobs[id]?.tab = try await browser.open(url, space: job.space, front: job.isInteractive, run: id) } catch {
+            do { goes(id, to: try await browser.open(url, space: job.space, front: job.isInteractive, run: id)) } catch {
                 return finish(id, .failed, problem: error is AutopilotNoWindow ? .noWindow : .pageFailed)
             }
             note(id, L10n.tr("Opened \(URL(string: url)?.host() ?? url)"))
@@ -480,13 +563,13 @@ extension AutopilotService {
             if action.kind == .open {
                 let url = AutopilotPolicy.address(action.text ?? "")
                 let job = jobs[id]
-                jobs[id]?.tab = try await browser.open(url, space: job?.space, front: job?.isInteractive == true, run: id)
+                goes(id, to: try await browser.open(url, space: job?.space, front: job?.isInteractive == true, run: id))
                 said = "Opened \(url)."
             } else {
                 // Said before it happens: a send that then fails to answer was still allowed and may have gone through.
                 if approved { note(id, AutopilotWords.step(action, target: target, pageURL: page.url), approved: true) }
                 if let child = try await browser.perform(action, tab: tab!, run: id), jobs[id] != nil {
-                    jobs[id]?.tab = child
+                    goes(id, to: child)
                     said = "Done. It opened a new tab, which you are on now."
                 } else { said = "Done." }
             }
@@ -506,6 +589,13 @@ extension AutopilotService {
             }
             return ("That didn't work: \(error.localizedDescription.prefix(300))", true)
         }
+    }
+
+    /// The run works in `tab` from here on.
+    private func goes(_ id: UUID, to tab: UUID) {
+        guard jobs[id] != nil else { return }
+        jobs[id]?.tab = tab
+        if tabs[id] != tab { tabs[id] = tab }
     }
 
     private func note(_ id: UUID, _ text: String, approved: Bool = false) {

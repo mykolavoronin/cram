@@ -325,6 +325,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         if startOnNewTab { logWhatEndsTheNewTabStart() }
         // Before any page is made: an easel's tab opens its canvas.
         EaselBrowser.register()
+        RepeatBrowser.register()
         CaptureOverlay.easels = { EaselFiles.all().map { CaptureMenuLayout.Destination(id: $0.id, title: $0.title) } }
         CaptureEditors.make = { frame, image in CaptureEditorView(frame: frame, image: image) }
         EaselBrowser.registerServices(self)
@@ -3647,6 +3648,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         case "installApp": main.installPageAsApp()
         case PageWatchCommand.id: main.showNotifyMe()
         case AutopilotCommand.start: main.showAutopilot()
+        case AutopilotCommand.schedule: main.scheduleAutopilot()
         case AutopilotCommand.tasks: AutopilotWindow.shared.show()
         case let id where AutopilotCommand.prompt(in: id) != nil: AutopilotCommand.prompt(in: id).map(main.runSavedPrompt)
         case "captureFullPage": main.captureFullPage()

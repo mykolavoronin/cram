@@ -68,7 +68,23 @@ expect-log n=scheduled HTTP
 cra://debug?autopilot=settled&label=scheduled
 expect-log autopilot scheduled: on=1 active=0 asks=0 question="" schedules=1
 expect-log autopilot scheduled run: outcome=done problem=none answer="Read it" steps=2 allowed=0
+
+# The task has a pinned tab: a dot and the answer under its name until it is opened, then when it runs next.
+cra://debug?autopilot=repeatTab&label=news
+expect-log autopilot repeat news: tab=1 pinned=1 dot=1 line="Read it" page=0
+cra://debug?autopilot=openRepeat
+wait 1
+cra://debug?autopilot=repeatTab&label=opened
+expect-log autopilot repeat opened: tab=1 pinned=1 dot=0 line="Every day at .*" page=1
 cra://debug?autopilot=removeSchedules
+wait 1
+cra://debug?autopilot=repeatTab&label=removed
+expect-log autopilot repeat removed: tab=0
 cra://debug?autopilot=window
 cra://debug?autopilot=state&label=window
-expect-log autopilot window: .* schedules=0 .* window=1
+expect-log autopilot window: .* schedules=0 .* window=1 scheduling=0
+
+# New Scheduled Task… opens an empty schedule there.
+cra://debug?autopilot=newSchedule
+cra://debug?autopilot=state&label=new
+expect-log autopilot new: .* window=1 scheduling=1

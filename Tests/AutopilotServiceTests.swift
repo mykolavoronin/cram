@@ -31,6 +31,11 @@ enum AutopilotServiceTests {
         await schedulesRunOneAfterAnother()
         await aRunCutOffByAQuitIsSaidAtLaunch()
         await aStepInANewTabIsFollowed()
+        await aTaskWorksInTheTabMadeForIt()
+        await theTabSaysHowItsTaskIsGoing()
+        await workingTimeLeavesTheWaitOut()
+        await aSentenceBecomesASchedule()
+        aRepeatingTaskWithoutItsTabIsPaused()
         print("Autopilot: \(checks) checks passed")
     }
 
@@ -47,14 +52,16 @@ enum AutopilotServiceTests {
         var open: AutopilotDialog?
         var answers: [Bool] = []
         var child: UUID?
+        var adopted: UUID?
         var usedTabs: [UUID] = []
         var afterStep: (AutopilotAction) -> Void = { _ in }
 
         func open(_ url: String, space: UUID?, front: Bool, run: UUID) async throws -> UUID {
             opened.append(url)
             self.url = url
-            return UUID()
+            return adopted ?? UUID()
         }
+        func adopt(_ tab: UUID, run: UUID) { adopted = tab }
         func page(_ tab: UUID, run: UUID) async throws -> AutopilotPage {
             usedTabs.append(tab)
             return AutopilotPage(url: url, title: "Shop", controls: targets.keys.sorted().joined(separator: "\n"), text: text)
@@ -81,6 +88,7 @@ enum AutopilotServiceTests {
         var script: [AutopilotAction]
         var prompts: [String] = []
         var error: Error?
+        var request: AutopilotRequest?
         var isOn = true
         var obstacle: AutopilotProblem?
         var ended: [AutopilotRun] = []
@@ -103,6 +111,10 @@ enum AutopilotServiceTests {
                 while holds { try await Task.sleep(nanoseconds: 1_000_000) }
                 if let error { throw error }
                 return script.isEmpty ? AutopilotAction(.done, text: "Nothing left") : script.removeFirst()
+            }, reader: { [self] _, prompt in
+                prompts.append(prompt)
+                guard let request else { throw MaxCLIError.failed }
+                return request
             }, calendar: { calendar }, enabled: { [self] in isOn }, obstacle: { [self] in obstacle }, toolProblem: { "tool: \($0)" })
             s.ended = { [self] run, _ in ended.append(run) }
             s.asked = { [self] in asked.append($0) }
@@ -367,6 +379,103 @@ enum AutopilotServiceTests {
         b.holds = false
         _ = await b.over()
         expect(b.ended.map(\.title) == ["A", "B"], "in order")
+    }
+
+    /// A task written in the bar gets a tab of its own, and its chat is there from the first moment.
+    @MainActor static func aTaskWorksInTheTabMadeForIt() async {
+        let b = Bench([AutopilotAction(.open, text: "https://shop.example.com/kettles"), AutopilotAction(.done, text: "Found")])
+        let tab = UUID()
+        b.holds = true
+        let id = b.service.start(task: "Find a kettle on shop.example.com", tab: tab, isNewTab: true, url: nil, space: nil)!
+        expect(b.service.run(in: tab)?.id == id && b.service.tab(of: id) == tab, "its tab has the run before any page is open")
+        b.holds = false
+        let run = await b.over()
+        expect(b.site.adopted == tab && b.site.usedTabs == [tab], "and it opens its page there: \(b.site.usedTabs)")
+        expect(b.prompts.first?.contains("No page is open yet") == true, "the empty tab isn't read")
+        expect(b.service.run(in: tab)?.id == run.id && b.service.run(in: UUID()) == nil, "the result stays with the tab")
+    }
+
+    @MainActor static func theTabSaysHowItsTaskIsGoing() async {
+        let b = Bench([AutopilotAction(.click, ref: "e2"), AutopilotAction(.done, text: "Sent it")])
+        b.site.targets = ["e2": send]
+        let tab = UUID()
+        func progress() -> AutopilotProgress? { b.service.run(in: tab).map(b.service.progress) }
+        _ = b.service.start(task: "Send it", tab: tab, url: b.site.url, space: nil)
+        expect(progress()?.phase == .working && progress()?.hasDot == false, "it works")
+        await b.until("a question") { !b.service.asks.isEmpty }
+        expect(progress()?.phase == .asking && progress()?.line == b.service.asks[0].title && progress()?.hasDot == true, "the question is the tab's line")
+        expect(b.service.asks[0].tab == tab, "and knows its tab")
+        await b.answered(.yes)
+        _ = await b.over()
+        expect(progress()?.phase == .done && progress()?.hasDot == true, "done, and not read yet")
+        let first = daily(b, "A"), second = daily(b, "B")
+        b.holds = true
+        b.service.runNow(first.id)
+        b.service.runNow(second.id)
+        await b.until("the first works") { b.prompts.count > 2 }
+        let phases = b.service.library.runs.suffix(2).map { b.service.progress(of: $0).phase }
+        expect(phases == [.working, .queued], "the second waits its turn: \(phases)")
+        b.holds = false
+        _ = await b.over()
+        expect(b.service.library.hasNews(first.id) && b.service.library.latest(of: first.id)?.outcome == .done, "a repeating task has news")
+        b.service.readAll(of: first.id)
+        expect(!b.service.library.hasNews(first.id) && b.service.library.hasNews(second.id), "until its page is looked at")
+    }
+
+    @MainActor static func workingTimeLeavesTheWaitOut() async {
+        let b = Bench([AutopilotAction(.click, ref: "e2"), AutopilotAction(.done, text: "Sent it")])
+        b.site.targets = ["e2": send]
+        b.site.afterStep = { _ in b.clock.advance(by: 14) }
+        _ = b.start()
+        await b.until("a question") { !b.service.asks.isEmpty }
+        b.clock.advance(by: 600)
+        await b.answered(.yes)
+        let run = await b.over()
+        expect(run.worked == 14, "ten minutes of waiting aren't work: \(run.worked ?? -1)")
+        b.site.afterStep = { _ in }
+        b.script = [AutopilotAction(.click, ref: "e2")]
+        let stopped = b.start()
+        await b.until("a question") { !b.service.asks.isEmpty }
+        b.clock.advance(by: 300)
+        b.service.stop(stopped)
+        expect(b.service.library.run(stopped)?.worked == 0, "nor when it is stopped while it asks")
+    }
+
+    @MainActor static func aSentenceBecomesASchedule() async {
+        let b = Bench([])
+        b.request = AutopilotRequest(name: "Lisbon fares", task: "Check fares to Lisbon", repeats: .weekly, days: ["friday"], time: "09:00")
+        let schedule = try? await b.service.readSchedule("Every Friday at 9, check fares to Lisbon", startURL: nil, space: nil)
+        expect(schedule?.timing == .weekly(days: [6], hour: 9, minute: 0) && schedule?.prompt == "Check fares to Lisbon", "it is read")
+        expect(b.service.library.schedules.isEmpty, "and not kept before the person says so")
+        b.request = nil
+        let failed = await Task { @MainActor in try await b.service.readSchedule("Every day", startURL: nil, space: nil) }.result
+        expect({ if case .failure = failed { true } else { false } }(), "a tool that fails says so")
+        let asked = b.prompts.count
+        b.obstacle = .noTool
+        let none = try? await b.service.readSchedule("Every day", startURL: nil, space: nil)
+        expect(none == nil && b.prompts.count == asked, "nothing is asked without a tool")
+    }
+
+    /// Removing the pinned tab is how a person ends it, so it must not go on unseen. A tab that is only on its way somewhere counts.
+    @MainActor static func aRepeatingTaskWithoutItsTabIsPaused() {
+        let b = Bench([])
+        var shown = true
+        var paused: [String] = []
+        b.service.isShown = { _ in shown }
+        b.service.paused = { paused.append($0.name) }
+        let schedule = daily(b, "A", hour: 23)
+        b.service.tick()
+        shown = false
+        b.service.tick()
+        shown = true
+        b.service.tick()
+        shown = false
+        b.service.tick()
+        expect(b.service.library.schedule(schedule.id)?.isOn == true && paused.isEmpty, "a tab gone for a moment")
+        b.service.tick()
+        expect(b.service.library.schedule(schedule.id)?.isOn == false && paused == ["A"], "gone for good, it is paused and said")
+        b.service.tick()
+        expect(paused == ["A"], "once")
     }
 
     @MainActor static func aRunCutOffByAQuitIsSaidAtLaunch() async {

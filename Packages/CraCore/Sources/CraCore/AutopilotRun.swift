@@ -40,6 +40,8 @@ public struct AutopilotRun: Codable, Equatable, Identifiable, Sendable {
     public var answer: String
     /// The person hasn't opened the result yet.
     public var isUnread: Bool
+    /// Seconds spent working, without the wait in line and for the person. Nil in runs older than the field.
+    public var worked: TimeInterval?
 
     public init(id: UUID = UUID(), scheduleID: UUID? = nil, title: String, task: String, startedAt: Date) {
         self.id = id
@@ -52,7 +54,7 @@ public struct AutopilotRun: Codable, Equatable, Identifiable, Sendable {
         isUnread = false
     }
 
-    private enum CodingKeys: String, CodingKey { case id, scheduleID, title, task, startedAt, endedAt, steps, outcome, problem, answer, isUnread }
+    private enum CodingKeys: String, CodingKey { case id, scheduleID, title, task, startedAt, endedAt, steps, outcome, problem, answer, isUnread, worked }
 
     /// An ended run whose outcome a newer Cram named differently loads as failed, never as one still running.
     public init(from decoder: Decoder) throws {
@@ -68,14 +70,16 @@ public struct AutopilotRun: Codable, Equatable, Identifiable, Sendable {
         problem = try? c.decodeIfPresent(AutopilotProblem.self, forKey: .problem)
         answer = (try? c.decodeIfPresent(String.self, forKey: .answer)) ?? ""
         isUnread = (try? c.decodeIfPresent(Bool.self, forKey: .isUnread)) ?? false
+        worked = try? c.decodeIfPresent(TimeInterval.self, forKey: .worked)
     }
 
-    public func ended(_ outcome: AutopilotOutcome, problem: AutopilotProblem? = nil, answer: String = "", at now: Date) -> AutopilotRun {
+    public func ended(_ outcome: AutopilotOutcome, problem: AutopilotProblem? = nil, answer: String = "", worked: TimeInterval? = nil, at now: Date) -> AutopilotRun {
         var run = self
         run.outcome = outcome
         run.problem = problem
         run.answer = String(answer.trimmingCharacters(in: .whitespacesAndNewlines).prefix(Self.maximumAnswerLength))
         run.endedAt = now
+        run.worked = worked
         run.isUnread = outcome.isToldAbout
         return run
     }

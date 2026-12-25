@@ -875,6 +875,7 @@ final class SpaceListView: NSView, NSDraggingSource {
             }
         }
 
+        let tasks = AutopilotService.shared.rowNotes
         let glassOpacity = SidebarControlGlass.rowOpacity(in: store.settings)
         if glassOpacity == nil { spareSelectionGlass = nil }
 
@@ -915,9 +916,11 @@ final class SpaceListView: NSView, NSDraggingSource {
                 let pickLook = SidebarRowPicks.look(picked: picks.contains(item.id), open: selected && !placeholder, picking: !picks.isEmpty)
                 let navigatedAway = pinned && tab.url != tab.savedURL && !tab.savedURL.isEmpty
                 // An easel's row has an easel glyph, not a favicon (Arc's EaselCellView).
-                let (img, flip) = Easel.id(fromURL: tab.url) != nil && tab.customIconKey == nil
+                var (img, flip) = Easel.id(fromURL: tab.url) != nil && tab.customIconKey == nil
                     ? (Self.easelGlyph, false) : icon(tab.iconKey)
-                if !self.favicons.hasOwnImage(forKey: tab.iconKey) {
+                let repeats = RepeatTab.id(fromURL: tab.url) != nil
+                if repeats, tab.customIconKey == nil { (img, flip) = (Self.repeatGlyph, false) }
+                if !repeats, !self.favicons.hasOwnImage(forKey: tab.iconKey) {
                     // A tab that never loaded here, or shows only its host's icon (#909): its site's icon, the rows on screen before those near it
                     // and those of spaces paged out of view.
                     let visible = self.placed(row).intersects(self.scrollView.contentView.bounds)
@@ -929,7 +932,9 @@ final class SpaceListView: NSView, NSDraggingSource {
                 let developerMode = store.settings.isDeveloperMode(url: tab.url)
                 // Tidy Tab Titles' rename: "Double-click to rename" under the new name for a few seconds.
                 let tidyRename = tidyEffects[item.id]
-                let subtitle = tidyRename != nil ? TidyTitlesService.subtitle : tab.sidebarSubtitle(developerMode: developerMode)
+                // What Autopilot does in this tab, or a repeating task's news.
+                let task = tasks.note(tab: item.id, url: tab.url)
+                let subtitle = tidyRename != nil ? TidyTitlesService.subtitle : task?.line ?? tab.sidebarSubtitle(developerMode: developerMode)
                 let title = Self.shownTitle(item, showsPage: RenamedTabTitle.showsPage(
                     enabled: store.settings.renamedPinnedTabsShowPage, renamed: item.title != nil, pinned: pinned, navigatedAway: navigatedAway))
                 let liveIcon = tab.liveItemURL != nil && tab.customIconKey == nil
@@ -945,7 +950,7 @@ final class SpaceListView: NSView, NSDraggingSource {
                     glassOpacity: selected ? glassOpacity : nil,
                     capturing: capturing.contains(item.id), shared: shared.contains(item.id),
                     canShareInstead: shareInstead.contains(item.id), agent: agents.contains(item.id),
-                    agentMark: agents.contains(item.id) ? agentMark : .none, audible: audible.contains(item.id), muted: tab.muted, unread: item.isUnread,
+                    agentMark: agents.contains(item.id) ? agentMark : .none, audible: audible.contains(item.id), muted: tab.muted, unread: item.isUnread || task?.hasDot == true,
                     navigatedAway: navigatedAway,
                     focusRing: focusID == item.id, developerMode: developerMode, peeked: row.peeked,
                     homeIcon: homeImg, homeFlipIcon: homeFlip,
@@ -1050,6 +1055,9 @@ final class SpaceListView: NSView, NSDraggingSource {
     /// group it heads, so cra://debug?groupIcons= can tell the picture the group draws.
     static let easelGlyph = NSImage(systemSymbolName: "pencil.and.scribble", accessibilityDescription: L10n.tr("Easel"))
 
+    /// A repeating task's, likewise.
+    static let repeatGlyph = NSImage(systemSymbolName: RepeatTab.symbol, accessibilityDescription: L10n.tr("Repeating task"))
+
     /// The icon of the extension that made `group`, in the style picked for its toolbar button (GroupIcon).
     static func makerIcon(_ extensionID: String, group: UUID, store: SidebarStore) -> NSImage? {
         ExtensionStore.shared.groupIcon(extensionID, inProfile: store.profileDirectoryName(item: group))
@@ -1076,6 +1084,7 @@ final class SpaceListView: NSView, NSDraggingSource {
                                            into: favicons)
             }
         case .easel: return (shown, Self.easelGlyph, false)
+        case .repeats: return (shown, Self.repeatGlyph, false)
         case .folder, .empty: return (shown, nil, false)
         }
         guard let image = favicons.image(forKey: key) else { return (shown, nil, false) }
