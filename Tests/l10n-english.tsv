@@ -9,6 +9,36 @@ Packages/CraCore/Sources/CraCore/Mobile/MobileBrowseForMe.swift	Answer in %@.\n\
 Packages/CraCore/Sources/CraCore/Mobile/MobileBrowseForMe.swift	Write the search query in %@.\n\n%@\n\nFOLLOW-UP QUESTION: %@	what the model is told
 Packages/CraCore/Sources/CraCore/Mobile/MobileBrowseForMe.swift	Write the search query in %@.\n\nQUESTION: %@	what the model is told
 Packages/CraCore/Sources/CraCore/Mobile/MobileBrowseForMe.swift	what about next year	a made-up answer for tests
+Packages/CraCore/Sources/CraCore/Mobile/MobileCalendarFile.swift	BYDAY	a name in the calendar file format
+Packages/CraCore/Sources/CraCore/Mobile/MobileCalendarFile.swift	BYMONTHDAY	a name in the calendar file format
+Packages/CraCore/Sources/CraCore/Mobile/MobileCalendarFile.swift	DAILY	a name in the calendar file format
+Packages/CraCore/Sources/CraCore/Mobile/MobileCalendarFile.swift	DESCRIPTION	a name in the calendar file format
+Packages/CraCore/Sources/CraCore/Mobile/MobileCalendarFile.swift	DTEND	a name in the calendar file format
+Packages/CraCore/Sources/CraCore/Mobile/MobileCalendarFile.swift	DTSTART	a name in the calendar file format
+Packages/CraCore/Sources/CraCore/Mobile/MobileCalendarFile.swift	DURATION	a name in the calendar file format
+Packages/CraCore/Sources/CraCore/Mobile/MobileCalendarFile.swift	EXDATE	a name in the calendar file format
+Packages/CraCore/Sources/CraCore/Mobile/MobileCalendarFile.swift	EXRULE	a name in the calendar file format
+Packages/CraCore/Sources/CraCore/Mobile/MobileCalendarFile.swift	FR	a name in the calendar file format
+Packages/CraCore/Sources/CraCore/Mobile/MobileCalendarFile.swift	FREQ	a name in the calendar file format
+Packages/CraCore/Sources/CraCore/Mobile/MobileCalendarFile.swift	LOCATION	a name in the calendar file format
+Packages/CraCore/Sources/CraCore/Mobile/MobileCalendarFile.swift	MO	a name in the calendar file format
+Packages/CraCore/Sources/CraCore/Mobile/MobileCalendarFile.swift	MONTHLY	a name in the calendar file format
+Packages/CraCore/Sources/CraCore/Mobile/MobileCalendarFile.swift	RDATE	a name in the calendar file format
+Packages/CraCore/Sources/CraCore/Mobile/MobileCalendarFile.swift	RELATED	a name in the calendar file format
+Packages/CraCore/Sources/CraCore/Mobile/MobileCalendarFile.swift	RRULE	a name in the calendar file format
+Packages/CraCore/Sources/CraCore/Mobile/MobileCalendarFile.swift	SA	a name in the calendar file format
+Packages/CraCore/Sources/CraCore/Mobile/MobileCalendarFile.swift	SU	a name in the calendar file format
+Packages/CraCore/Sources/CraCore/Mobile/MobileCalendarFile.swift	SUMMARY	a name in the calendar file format
+Packages/CraCore/Sources/CraCore/Mobile/MobileCalendarFile.swift	TH	a name in the calendar file format
+Packages/CraCore/Sources/CraCore/Mobile/MobileCalendarFile.swift	TU	a name in the calendar file format
+Packages/CraCore/Sources/CraCore/Mobile/MobileCalendarFile.swift	TZID	a name in the calendar file format
+Packages/CraCore/Sources/CraCore/Mobile/MobileCalendarFile.swift	UNTIL	a name in the calendar file format
+Packages/CraCore/Sources/CraCore/Mobile/MobileCalendarFile.swift	URL	a name in the calendar file format
+Packages/CraCore/Sources/CraCore/Mobile/MobileCalendarFile.swift	VALUE	a name in the calendar file format
+Packages/CraCore/Sources/CraCore/Mobile/MobileCalendarFile.swift	WE	a name in the calendar file format
+Packages/CraCore/Sources/CraCore/Mobile/MobileCalendarFile.swift	WEEKLY	a name in the calendar file format
+Packages/CraCore/Sources/CraCore/Mobile/MobileCalendarFile.swift	WKST	a name in the calendar file format
+Packages/CraCore/Sources/CraCore/Mobile/MobileCalendarFile.swift	YEARLY	a name in the calendar file format
 Packages/CraCore/Sources/CraCore/Mobile/MobileDarkWebsites.swift	window.__craDarkWebsites && window.__craDarkWebsites.off();	a script
 Packages/CraCore/Sources/CraCore/Mobile/MobileExternalLinks.swift	App Store	a product name
 Packages/CraCore/Sources/CraCore/Mobile/MobileOnboarding.swift	-Preview	part of an asset's name
@@ -29,6 +59,7 @@ Packages/CraCore/Sources/CraCore/Mobile/MobileSummary.swift	Point %@	a made-up a
 Packages/CraCore/Sources/CraCore/Mobile/MobileSummary.swift	\\nTitle: %@\\n%@\\n	what the model is told
 Packages/CraCore/Sources/CraCore/Mobile/MobileUsageDescriptions.swift	WebKit's Save to Photos on a long-pressed image (#713)	a note for tests on why Info.plist has the key; the text iOS shows is Info.plist's
 Packages/CraCore/Sources/CraCore/Mobile/MobileUsageDescriptions.swift	WebKit's Take Photo or Video in a file upload, and a page's camera	a note for tests on why Info.plist has the key; the text iOS shows is Info.plist's
+Packages/CraCore/Sources/CraCore/Mobile/MobileUsageDescriptions.swift	a calendar file with several events	a note for tests on why Info.plist has the key; the text iOS shows is Info.plist's
 Packages/CraCore/Sources/CraCore/Mobile/MobileUsageDescriptions.swift	search by voice	a note for tests on why Info.plist has the key; the text iOS shows is Info.plist's
 Packages/CraCore/Sources/CraCore/Mobile/MobileUsageDescriptions.swift	search by voice, and a page's microphone	a note for tests on why Info.plist has the key; the text iOS shows is Info.plist's
 Packages/CraCore/Sources/CraCore/Mobile/MobileUserAgent.swift	 Safari/	part of a web request

@@ -18,6 +18,10 @@ extension BrowserViewController {
         if LaunchOptions.value("CraDataDir") == "fresh", let folder = shareInboxFolder {
             try? FileManager.default.removeItem(at: folder.appendingPathComponent(MobileShareInbox.fileName))
         }
+        // `-CraFakeShareText <words>`: text shared to Cra, to Browse for Me.
+        if let words = LaunchOptions.value("CraFakeShareText"), let folder = shareInboxFolder {
+            MobileShareInbox.update(in: folder) { (inbox: inout MobileShareInbox) in _ = inbox.ask(words) }
+        }
         guard let url = LaunchOptions.value("CraFakeShare"), let folder = shareInboxFolder else { return }
         let to = LaunchOptions.value("CraFakeShareTo") ?? ""
         var place = MobileShareInbox.Place.phone(MobileShareInbox.Destination(rawValue: to) ?? .tabs)
@@ -40,7 +44,7 @@ extension BrowserViewController {
     /// One look at the inbox at a time, off the main thread.
     private static let inboxQueue = DispatchQueue(label: "dk.kildahl.cra.share-inbox", qos: .userInitiated)
 
-    /// Takes the links the share extension saved. One saved to a Mac Space is pinned there as the pin menu does,
+    /// Takes the links the share extension saved, and the question it was given. One saved to a Mac Space is pinned there as the pin menu does,
     /// once the Mac's sidebar has been read this run; until then it waits in the inbox (a read is started, and its
     /// end takes it). A Space the Mac no longer has gets the link as a tab here instead.
     /// The inbox is read in the background: finding and locking it asks other processes, and one that never let go of it
@@ -49,10 +53,14 @@ extension BrowserViewController {
         let canPin = SyncedSidebar.mac != nil
         Self.inboxQueue.async {
             guard let folder = Self.shareInboxFolder, MobileShareInbox.hasLinks(in: folder),
-                  let (links, waiting) = MobileShareInbox.update(in: folder, { (inbox: inout MobileShareInbox) in
-                      (inbox.take { $0.spaceID == nil || canPin }, !inbox.items.isEmpty)
+                  let (links, waiting, question) = MobileShareInbox.update(in: folder, { (inbox: inout MobileShareInbox) in
+                      (inbox.take { $0.spaceID == nil || canPin }, !inbox.items.isEmpty, inbox.takeQuestion())
                   }) else { return }
-            DispatchQueue.main.async { [weak self] in self?.place(links, waiting: waiting) }
+            DispatchQueue.main.async { [weak self] in
+                self?.place(links, waiting: waiting)
+                // Text shared to Cra: its Browse for Me page, or a search where the device can't make one.
+                if let question { LaunchAction.perform(.browseForMe(question)) }
+            }
         }
     }
 

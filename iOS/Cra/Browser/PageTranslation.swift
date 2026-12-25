@@ -17,13 +17,14 @@ extension BrowserViewController {
             }
             return
         }
+        let address = page.webView.url
         page.webView.evaluateJavaScript(MobileTranslate.collectScript) { [weak self] result, _ in
             guard let self else { return }
             let texts = (result as? [String]) ?? []
             guard !texts.isEmpty else { return self.announce(L10n.tr("Nothing to translate on this page"), symbol: "translate", id: "translate-toast") }
             if LaunchOptions.value("CraFakeTranslate") == "YES" {
                 // Tests: capitals stand in for another language, no model needed.
-                return self.finishTranslation(page, texts.map { $0.uppercased() })
+                return self.finishTranslation(page, texts.map { $0.uppercased() }, at: address)
             }
             let target = Locale.Language(identifier: AnswerLanguage.code)
             let recognizer = NLLanguageRecognizer()
@@ -45,13 +46,17 @@ extension BrowserViewController {
                 guard let translations else {
                     return self.announce(L10n.tr("Couldn't translate this page"), symbol: "exclamationmark.triangle", id: "translate-toast")
                 }
-                self.finishTranslation(page, translations)
+                self.finishTranslation(page, translations, at: address)
             }
         }
     }
 
-    private func finishTranslation(_ page: WebPage, _ translations: [String]) {
-        page.webView.evaluateJavaScript(MobileTranslate.applyScript(translations)) { [weak self] _, _ in
+    /// `address`: the page the words are from. One left while they were being translated keeps its own.
+    private func finishTranslation(_ page: WebPage, _ translations: [String], at address: URL?) {
+        guard MobileTranslate.belongs(collectedAt: address, nowAt: page.webView.url) else { return }
+        page.webView.evaluateJavaScript(MobileTranslate.applyScript(translations)) { [weak self] written, _ in
+            // 0: loaded again meanwhile, so nothing was collected on this one.
+            guard MobileTranslate.wrote(written) else { return }
             page.isTranslated = true
             self?.refreshMenu()
         }

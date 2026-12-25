@@ -61,6 +61,40 @@ public enum MobileLinkMenu {
         return host + path + query + fragment
     }
 
+    // MARK: The website preview (Arc Search 1.16: "Long-pressing a link shows a website preview in the popup menu")
+
+    /// Whether the menu shows the page the link goes to. Showing it loads it, so only a web page does, and App Settings ▸
+    /// Link Previews turns it off. `isDownload` is a link the page marks as one.
+    public static func previews(address: String, enabled: Bool, isDownload: Bool = false) -> Bool {
+        guard enabled, !isDownload, let components = URLComponents(string: address), let scheme = components.scheme?.lowercased(),
+              scheme == "https" || scheme == "http", components.host?.isEmpty == false else { return false }
+        return true
+    }
+
+    /// Whether a load inside the preview may go on: the page and its redirects over the web, never another app's address.
+    public static func previewLoads(_ address: String) -> Bool {
+        let scheme = URL(string: address)?.scheme?.lowercased()
+        return scheme == "https" || scheme == "http" || scheme == "about" || scheme == "blob" || scheme == "data"
+    }
+
+    /// Arc Search's preview was not seen in any source: this one sits at the panel's top, inset so its corners run with the
+    /// panel's, and shows the page as wide as the phone does.
+    public static let previewInset: CGFloat = 10
+    public static let previewCornerRadius: CGFloat = cornerRadius - previewInset
+    public static let previewHeight: CGFloat = 170
+    /// Less than this shows nothing of a page: the menu goes without.
+    public static let previewLeastHeight: CGFloat = 90
+    /// The page is laid out this wide and drawn smaller.
+    public static let previewPageWidth: CGFloat = 390
+
+    /// The preview's height with a menu `menuHeight` tall under it in `safe`: whole where it fits, shorter on a short screen,
+    /// and 0 where that would leave too little (a phone on its side, or the largest text), so no row is pushed off screen.
+    public static func previewHeight(menuHeight: CGFloat, safe: CGRect) -> CGFloat {
+        let room = safe.height - 2 * screenMargin - menuHeight - previewInset
+        let height = min(previewHeight, room)
+        return height >= previewLeastHeight ? height : 0
+    }
+
     // MARK: Layout, measured on the screenshot (924 px across a 402 pt phone, 2.3 px a point)
 
     /// The panel's width and the radius of its corners.

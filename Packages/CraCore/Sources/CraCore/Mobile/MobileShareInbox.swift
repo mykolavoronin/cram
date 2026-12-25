@@ -87,6 +87,44 @@ public struct MobileShareInbox: Codable, Equatable {
     /// The Mac's Spaces as the app last read them, in the Mac's order: the picker's other places.
     public var macSpaces: [MacSpace] = []
 
+    /// Text shared to Cra, to Browse for Me when the app is next in front (Arc Search 1.16's share action: "run a Browse for
+    /// Me search from selected text"). One at a time: a later one takes its place, as the app can show only one.
+    public var question: String?
+
+    /// What another app shared: a page, or words to browse for.
+    public enum Shared: Equatable {
+        case link(String)
+        case question(String)
+    }
+
+    /// `url` is the shared item's own link, `text` its text. Text that is only a web address (some apps share a link that way)
+    /// is that link; other text is the question, cut at `MobileBrowseForMe.query(fromSelection:)`'s length. nil: nothing to take.
+    public static func shared(url: String?, text: String?) -> Shared? {
+        if let url, isWebAddress(url) { return .link(url) }
+        guard let text = text?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return nil }
+        if !text.contains(where: \.isWhitespace), isWebAddress(text) { return .link(text) }
+        return .question(MobileBrowseForMe.query(fromSelection: text))
+    }
+
+    private static func isWebAddress(_ address: String) -> Bool {
+        guard let parsed = URL(string: address), let scheme = parsed.scheme?.lowercased() else { return false }
+        return (scheme == "https" || scheme == "http") && parsed.host?.isEmpty == false
+    }
+
+    /// Keeps a question for the app; blank text is refused.
+    @discardableResult
+    public mutating func ask(_ text: String) -> Bool {
+        let query = MobileBrowseForMe.query(fromSelection: text)
+        guard !query.isEmpty else { return false }
+        question = query
+        return true
+    }
+
+    public mutating func takeQuestion() -> String? {
+        defer { question = nil }
+        return question
+    }
+
     public init() {}
 
     public init(from decoder: Decoder) throws {
@@ -95,9 +133,10 @@ public struct MobileShareInbox: Codable, Equatable {
         lastDestination = (try? c.decodeIfPresent(Destination.self, forKey: .lastDestination)) ?? .tabs
         lastSpaceID = (try? c.decodeIfPresent(UUID.self, forKey: .lastSpaceID)) ?? nil
         macSpaces = (try? c.decodeIfPresent([MacSpace].self, forKey: .macSpaces)) ?? []
+        question = (try? c.decodeIfPresent(String.self, forKey: .question)) ?? nil
     }
 
-    private enum CodingKeys: String, CodingKey { case items, lastDestination, lastSpaceID, macSpaces }
+    private enum CodingKeys: String, CodingKey { case items, lastDestination, lastSpaceID, macSpaces, question }
 
     /// Where the picker starts: the last place, unless that was a Space the Mac no longer has.
     public var lastPlace: Place {
@@ -114,8 +153,7 @@ public struct MobileShareInbox: Codable, Equatable {
 
     @discardableResult
     public mutating func save(url: String, title: String, to place: Place, at date: Date) -> Bool {
-        guard let parsed = URL(string: url), let scheme = parsed.scheme?.lowercased(),
-              scheme == "https" || scheme == "http", parsed.host?.isEmpty == false else { return false }
+        guard Self.isWebAddress(url), let parsed = URL(string: url) else { return false }
         let item: Item
         let name = title.trimmingCharacters(in: .whitespacesAndNewlines)
         let shown = name.isEmpty ? (parsed.host ?? url) : name
@@ -148,11 +186,12 @@ public struct MobileShareInbox: Codable, Equatable {
         return taken
     }
 
-    /// Whether links wait in `folder`'s inbox, read without coordination (every write replaces the file whole): `update`
+    /// Whether links or a question wait in `folder`'s inbox, read without coordination (every write replaces the file whole): `update`
     /// waits for as long as another process holds the file, so it is only for when there is something to take (#2479).
     public static func hasLinks(in folder: URL) -> Bool {
         (try? Data(contentsOf: folder.appendingPathComponent(fileName)))
-            .flatMap { try? JSONDecoder.inbox.decode(MobileShareInbox.self, from: $0) }?.items.isEmpty == false
+            .flatMap { try? JSONDecoder.inbox.decode(MobileShareInbox.self, from: $0) }
+            .map { !$0.items.isEmpty || $0.question != nil } ?? false
     }
 
     /// Reads, changes and writes the inbox in `folder` as one coordinated step, so the extension

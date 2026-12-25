@@ -5,7 +5,9 @@ import UniformTypeIdentifiers
 /// "Cra" in other apps' share sheets: Arc Search's "Saved" screen, measured from TidBITS'
 /// April 2024 screenshot. A heart with a check, "Saved", a picker of where the link goes (it
 /// remembers the last place): the phone's tabs and favorites, and the Mac's Spaces the app last read (#829), and Done. Done keeps the link in the App Group's inbox for the app;
-/// swiping the sheet down leaves without saving, as in Arc Search.
+/// swiping the sheet down leaves without saving, as in Arc Search. Selected text is a question instead (Arc Search 1.16): the
+/// screen says Browse for Me and shows it, and the app browses for it when it is next in front, as iOS lets a share extension
+/// open no app.
 final class ShareViewController: UIViewController, UIAdaptivePresentationControllerDelegate {
     private let backdrop = SavedBackdropView()
     private let heart = UIImageView()
@@ -14,7 +16,11 @@ final class ShareViewController: UIViewController, UIAdaptivePresentationControl
     private let picker = UIButton(type: .system)
     private let doneButton = UIButton(type: .system)
 
+    private let questionLabel = UILabel()
+    private let noteLabel = UILabel()
+
     private var link: URL?
+    private var question: String?
     private var linkTitle = ""
     private var place: MobileShareInbox.Place = .phone(.tabs)
     /// The Mac's Spaces as the app last read them.
@@ -51,6 +57,22 @@ final class ShareViewController: UIViewController, UIAdaptivePresentationControl
         savedLabel.font = heavy.fontDescriptor.withDesign(.rounded).map { UIFont(descriptor: $0, size: 46) } ?? heavy
         view.addSubview(savedLabel)
 
+        savedLabel.adjustsFontSizeToFitWidth = true
+        savedLabel.minimumScaleFactor = 0.5
+        questionLabel.font = .systemFont(ofSize: 20, weight: .semibold)
+        questionLabel.numberOfLines = 4
+        questionLabel.accessibilityIdentifier = "share-question"
+        noteLabel.text = L10n.tr("Open Cra to get your answer.")
+        noteLabel.font = .systemFont(ofSize: 16)
+        noteLabel.alpha = 0.8
+        noteLabel.numberOfLines = 3
+        for label in [questionLabel, noteLabel] {
+            label.textColor = .white
+            label.textAlignment = .center
+            label.isHidden = true
+            view.addSubview(label)
+        }
+
         picker.showsMenuAsPrimaryAction = true
         picker.accessibilityIdentifier = "share-destination"
         view.addSubview(picker)
@@ -85,7 +107,10 @@ final class ShareViewController: UIViewController, UIAdaptivePresentationControl
         let mid = bounds.midY
         heart.frame = CGRect(x: bounds.midX - 55, y: mid - 108 - 50, width: 110, height: 100)
         check.frame = heart.frame.offsetBy(dx: 0, dy: -4)
-        savedLabel.frame = CGRect(x: 0, y: mid - 36 - 30, width: bounds.width, height: 60)
+        savedLabel.frame = CGRect(x: 24, y: mid - 36 - 30, width: bounds.width - 48, height: 60)
+        let words = CGSize(width: min(bounds.width - 64, 420), height: .greatestFiniteMagnitude)
+        questionLabel.frame = CGRect(x: bounds.midX - words.width / 2, y: mid + 34, width: words.width, height: ceil(questionLabel.sizeThatFits(words).height))
+        noteLabel.frame = CGRect(x: questionLabel.frame.minX, y: questionLabel.frame.maxY + 14, width: words.width, height: ceil(noteLabel.sizeThatFits(words).height))
         picker.frame = CGRect(x: bounds.midX - 119.5, y: mid + 50 - 23.5, width: 239, height: 47)
         let doneWidth = min(334, bounds.width - 40)
         doneButton.frame = CGRect(x: bounds.midX - doneWidth / 2, y: bounds.height - 66 - 53, width: doneWidth, height: 53)
@@ -156,22 +181,57 @@ final class ShareViewController: UIViewController, UIAdaptivePresentationControl
         }.withRenderingMode(.alwaysOriginal)
     }
 
-    /// The shared page: a URL item, with the host app's title for it when there is one.
+    /// What was shared: a page's URL item, with the host app's title for it when there is one, else its text
+    /// (`MobileShareInbox.shared` tells a link sent as text from a question). Done waits until it is read.
     private func loadLink() {
+        doneButton.isEnabled = false
         let items = extensionContext?.inputItems.compactMap { $0 as? NSExtensionItem } ?? []
-        linkTitle = items.first?.attributedContentText?.string ?? items.first?.attributedTitle?.string ?? ""
-        guard let provider = items.flatMap({ $0.attachments ?? [] }).first(where: { $0.hasItemConformingToTypeIdentifier(UTType.url.identifier) }) else {
-            doneButton.isEnabled = false
-            return
-        }
-        provider.loadItem(forTypeIdentifier: UTType.url.identifier) { [weak self] item, _ in
-            let url = (item as? URL) ?? (item as? Data).flatMap { URL(dataRepresentation: $0, relativeTo: nil) }
-            DispatchQueue.main.async { self?.link = url }
+        let content = items.first?.attributedContentText?.string
+        linkTitle = content ?? items.first?.attributedTitle?.string ?? ""
+        let providers = items.flatMap { $0.attachments ?? [] }
+        Self.read(.url, from: providers) { [weak self] url in
+            Self.read(.plainText, from: providers) { text in
+                switch MobileShareInbox.shared(url: url, text: text ?? content) {
+                case .link(let address): self?.link = URL(string: address)
+                case .question(let words): self?.show(question: words)
+                case nil: return
+                }
+                self?.doneButton.isEnabled = true
+            }
         }
     }
 
+    /// The first item of `type`, as text, on the main thread.
+    private static func read(_ type: UTType, from providers: [NSItemProvider], done: @escaping (String?) -> Void) {
+        guard let provider = providers.first(where: { $0.hasItemConformingToTypeIdentifier(type.identifier) }) else { return done(nil) }
+        provider.loadItem(forTypeIdentifier: type.identifier) { item, _ in
+            let text: String? = switch item {
+            case let url as URL: url.isFileURL && type == .plainText ? try? String(contentsOf: url, encoding: .utf8) : url.absoluteString
+            case let string as String: string
+            case let string as NSAttributedString: string.string
+            case let data as Data: type == .url ? URL(dataRepresentation: data, relativeTo: nil)?.absoluteString : String(data: data, encoding: .utf8)
+            default: nil
+            }
+            DispatchQueue.main.async { done(text) }
+        }
+    }
+
+    private func show(question words: String) {
+        question = words
+        heart.image = UIImage(systemName: "sparkles", withConfiguration: UIImage.SymbolConfiguration(pointSize: 80, weight: .regular))
+        check.isHidden = true
+        picker.isHidden = true
+        savedLabel.text = L10n.tr("Browse for Me")
+        questionLabel.text = words
+        questionLabel.isHidden = false
+        noteLabel.isHidden = false
+        view.setNeedsLayout()
+    }
+
     @objc private func doneTapped() {
-        if let link, let folder = inboxFolder {
+        if let question, let folder = inboxFolder {
+            MobileShareInbox.update(in: folder) { (inbox: inout MobileShareInbox) in _ = inbox.ask(question) }
+        } else if let link, let folder = inboxFolder {
             let title = linkTitle
             let place = place
             MobileShareInbox.update(in: folder) { (inbox: inout MobileShareInbox) in

@@ -98,6 +98,8 @@ final class WebPage: NSObject, WKNavigationDelegate, WKUIDelegate, UIScrollViewD
     var wantsDesktopSite = false
     /// App Settings ▸ Open App Links in...
     var appLinks: () -> MobileAppLinks = { .nativeApp }
+    /// App Settings ▸ Link Previews.
+    var showsLinkPreviews: () -> Bool = { true }
     /// App Settings ▸ Dark Websites (`MobileDarkWebsites`): its script runs in every page this tab loads from now on,
     /// and the page showing turns dark or back at once.
     var darkWebsites = false {
@@ -112,6 +114,8 @@ final class WebPage: NSObject, WKNavigationDelegate, WKUIDelegate, UIScrollViewD
     private(set) var isDrawnDark = false
     /// The page shows Translate's words (MobileTranslate); a new page starts untranslated.
     var isTranslated = false
+    /// The page's language has been looked at for the offer to translate it (`considerTranslateOffer`).
+    var consideredTranslation = false
     /// What applies on a site: the app's settings, asked at every navigation.
     var siteOptions: (String?) -> MobileSiteOptions = { _ in MobileSiteOptions() }
     /// "Reload without ad blockers": the site this tab shows unblocked until it leaves it.
@@ -180,6 +184,7 @@ final class WebPage: NSObject, WKNavigationDelegate, WKUIDelegate, UIScrollViewD
         if let opener {
             siteOptions = opener.siteOptions
             appLinks = opener.appLinks
+            showsLinkPreviews = opener.showsLinkPreviews
             wantsDesktopSite = opener.wantsDesktopSite
             darkWebsites = opener.darkWebsites
         }
@@ -542,6 +547,7 @@ final class WebPage: NSObject, WKNavigationDelegate, WKUIDelegate, UIScrollViewD
         blockedCount = 0
         countedHosts = []
         isTranslated = false
+        consideredTranslation = false
         runProceduralHiding()
         changed()
         answerRefusalShownAsBlank(requested: requestedURL)

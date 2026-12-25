@@ -147,6 +147,9 @@ final class BrowserViewController: UIViewController, SearchSheetDelegate, WebPag
     var blockTip: BlockTipView?
     var fixPill: FixQuestionPill?
     var fixPending: UUID?
+    /// "Translate from French?" over the bar (`TranslateOffer.swift`), and the sites it was closed on since Cra started.
+    var translateOffer: TranslateOfferView?
+    var declinedTranslations: Set<String> = []
     /// "Tap Browse for Me for a faster answer" over the sheet while the starter questions show.
     let coachMark = CoachMarkView()
     // Swipes (BrowserGestures.swift).
@@ -535,6 +538,10 @@ final class BrowserViewController: UIViewController, SearchSheetDelegate, WebPag
         BlockLists.shared.set(addresses: settings.value.customBlocklists)
         DownloadManager.shared.load(from: LaunchOptions.dataDirectory)
         DownloadManager.shared.onFinish = { [weak self] item, webView in self?.downloadFinished(item, from: webView) }
+        DownloadManager.shared.onCalendar = { [weak self] note, added in
+            UINotificationFeedbackGenerator().notificationOccurred(added ? .success : .error)
+            self?.announce(note, symbol: added ? "calendar.badge.checkmark" : "calendar.badge.exclamationmark", id: "calendar-toast")
+        }
         store.archiveStale(after: settings.value.archiveAfter)
         if let tab = store.selected { show(tab) }
         refreshTabStack()
@@ -851,6 +858,7 @@ final class BrowserViewController: UIViewController, SearchSheetDelegate, WebPag
         barReveal.isHidden = !barCollapse.isClosed || isSearching || switcher != nil || shownPage == nil
         // The tip and the pill over the bar go with it too.
         placeBlockerNotices()
+        placeTranslateOffer()
         layoutBrowseToggle(barTop: barY, recheck: !everyFrame)
     }
 
@@ -1157,6 +1165,8 @@ final class BrowserViewController: UIViewController, SearchSheetDelegate, WebPag
 
     func chromeSettled() {
         guard !isSearching, searchPull == nil else { return }
+        // A page that loaded under the sheet.
+        if let shownPage, shownPage.webView.url != nil { considerTranslateOffer(shownPage) }
         sheet.isHidden = true
         sheet.hideIncognitoLabel(animated: false)
         // The drawer's incognito is only for the search: back to the shown tab's own state.
@@ -1451,6 +1461,7 @@ final class BrowserViewController: UIViewController, SearchSheetDelegate, WebPag
     /// Fills the sheet for a new search and puts it in place of the pill, still closed.
     func prepareSearchSheet(incognito: Bool? = nil) {
         dropBlockerNotices()
+        dropTranslateOffer()
         editsShownTab = false
         sheet.forgetAccessories()
         if let incognito { incognitoSearch = incognito }
@@ -1776,6 +1787,7 @@ final class BrowserViewController: UIViewController, SearchSheetDelegate, WebPag
         let page = store.page(for: tab)
         page.siteOptions = { [weak self] host in self?.settings.value.options(for: host) ?? MobileSiteOptions() }
         page.appLinks = { [weak self] in self?.settings.value.openAppLinksIn ?? .nativeApp }
+        page.showsLinkPreviews = { [weak self] in self?.settings.value.showsLinkPreviews ?? true }
         page.darkWebsites = settings.value.darkWebsites
         return page
     }
@@ -1822,6 +1834,7 @@ final class BrowserViewController: UIViewController, SearchSheetDelegate, WebPag
         if let leaving = shownPage, let left = store.tabs.first(where: { $0.id == leaving.tabID }) { leave(left) }
         closeReader()
         dropBlockerNotices()
+        dropTranslateOffer()
         shownPage?.webView.removeFromSuperview()
         shownPage?.delegate = nil
         shownPage = page
@@ -1851,6 +1864,10 @@ final class BrowserViewController: UIViewController, SearchSheetDelegate, WebPag
         }
         updateBrowseToggle()
         pageShownAt = CACurrentMediaTime()
+        // A page that loaded in the background: its language is looked at once the tab row has given way to it.
+        if page.webView.url != nil, !page.isLoading {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in self?.considerTranslateOffer(page) }
+        }
     }
 
     /// `animated`, a tab that changes cards in the button moves between them (`TabStackButton.setSnapshots`).
@@ -1926,6 +1943,7 @@ final class BrowserViewController: UIViewController, SearchSheetDelegate, WebPag
     @objc func showTabs() {
         guard switcher == nil, !isSearching, !showsEmptyHome else { return }
         dropBlockerNotices()
+        dropTranslateOffer()
         guard let page = shownPage else { return settleSwitcher(prepareSwitcher(), outOfButton: true) }
         let id = page.tabID
         page.takeSnapshot(height: pageViewHeight) { [weak self] image in
@@ -2450,7 +2468,8 @@ final class BrowserViewController: UIViewController, SearchSheetDelegate, WebPag
         topPresenter.present(sheet, animated: true)
     }
 
-    /// A Wallet pass from the tab on screen goes straight to the Add Pass sheet, as in Safari (#2245). Any other finished
+    /// A Wallet pass from the tab on screen goes straight to the Add Pass sheet, as in Safari (#2245), and a calendar file's
+    /// events to the calendar. Any other finished
     /// download, or a pass that can't be added, says so in a capsule above the bar; a tap opens the file.
     func downloadFinished(_ item: MobileDownloads.Item, from webView: WKWebView?) {
         // The page itself is on screen: the app in front, and no tab switcher, search, page menu, reader, summary or
@@ -2458,10 +2477,12 @@ final class BrowserViewController: UIViewController, SearchSheetDelegate, WebPag
         let onScreen = UIApplication.shared.applicationState == .active && webView != nil && webView === shownPage?.webView
             && switcher == nil && !isSearching && presentedViewController == nil && menuHost == nil && summaryHost == nil
             && readerView == nil && voiceOverlay == nil
-        if MobileDownloads.arrival(forName: item.name, bytes: item.bytes, onScreen: onScreen) == .offerToWallet,
-           let add = DownloadManager.shared.walletSheet(for: item) {
-            return present(add, animated: true)
+        let add: UIViewController? = switch MobileDownloads.arrival(forName: item.name, bytes: item.bytes, onScreen: onScreen) {
+        case .offerToWallet: DownloadManager.shared.walletSheet(for: item)
+        case .offerToCalendar: DownloadManager.shared.calendarSheet(for: item)
+        case .announce: nil
         }
+        if let add { return present(add, animated: true) }
         UINotificationFeedbackGenerator().notificationOccurred(.success)
         announce(L10n.tr("Downloaded \(item.name)"), symbol: "arrow.down.circle.fill", id: "download-toast") { [weak self] in
             guard let self else { return }
@@ -2520,6 +2541,7 @@ final class BrowserViewController: UIViewController, SearchSheetDelegate, WebPag
     @objc func showMenu() {
         guard let page = shownPage, menuHost == nil, !isSearching else { return }
         dropBlockTip()
+        dropTranslateOffer()
         let menu = PageMenuView(state: menuState(for: page))
         menu.delegate = self
         menu.pinMenuProvider = { [weak self] in self?.pinMenu() }
@@ -2810,7 +2832,10 @@ final class BrowserViewController: UIViewController, SearchSheetDelegate, WebPag
             updateStatusBand()
             refreshMenu()
             // Reader belongs to the page it was opened on.
-            if page.isLoading { closeReader() }
+            if page.isLoading {
+                closeReader()
+                dropTranslateOffer()
+            }
         }
         if page === shownPage { offerHandoff(for: page) }
         // A Browse for Me page has no address of its own: the tab keeps the one that names its query.
@@ -2856,7 +2881,10 @@ final class BrowserViewController: UIViewController, SearchSheetDelegate, WebPag
                 page.restoresAtTop = false
             }
         }
-        if success { pageFinishedForBlockerNotices(page) }
+        if success {
+            pageFinishedForBlockerNotices(page)
+            considerTranslateOffer(page)
+        }
         // Its content is laid out now: a page that fits its screen brings back a bar that was
         // away (one still loading lays out empty first, so it was left alone until now), and is
         // laid out above the bar.

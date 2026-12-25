@@ -303,6 +303,10 @@ struct AppSettingsList: View {
                          options: [nil] + MobileLanguages.codes.map(Optional.some),
                          title: { code in code.map { Locale.current.localizedString(forLanguageCode: $0)?.capitalized ?? $0 } ?? L10n.tr("Same as iPhone") })
                     .accessibilityIdentifier("setting-languages")
+                NavigationLink { TranslationSettingsView(model: model).toolbarRole(.editor) } label: {
+                    SettingLabel(title: L10n.tr("Translation"), symbol: "translate", color: .blue)
+                }
+                .accessibilityIdentifier("setting-translation")
                 // #792, not in Arc Search: where Apple Intelligence can't be turned on, Browse for Me and
                 // Summarize can go. Only on a phone that could run them.
                 if BrowseForMe.deviceState.offersSwitch {
@@ -337,6 +341,11 @@ struct AppSettingsList: View {
                                  subtitle: L10n.tr("Light-only sites turn dark in Dark Mode"))
                 }
                 .accessibilityIdentifier("setting-dark-websites")
+                Toggle(isOn: model.binding(\.showsLinkPreviews)) {
+                    SettingLabel(title: L10n.tr("Link Previews"), symbol: "link", color: .teal,
+                                 subtitle: L10n.tr("Hold a link to see its page"))
+                }
+                .accessibilityIdentifier("setting-link-previews")
                 // #1734, not in Arc Search: on the iPhone Duo, Cra's buttons in a column beside the camera (#1682), or
                 // the bar along the bottom with pages the full width. Only where the Duo's column is.
                 if model.offersDuoLayout {
@@ -461,6 +470,41 @@ struct AppSettingsList: View {
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier(id)
+    }
+}
+
+/// App Settings ▸ Translation: whether foreign pages get an offer, and the languages always and never translated, which the
+/// offer's menu adds; a swipe takes one off its list.
+struct TranslationSettingsView: View {
+    @ObservedObject var model: SettingsModel
+
+    var body: some View {
+        List {
+            Section {
+                Toggle(isOn: model.binding(\.offersTranslation)) {
+                    SettingLabel(title: L10n.tr("Offer to Translate"), symbol: "translate", color: .blue,
+                                 subtitle: L10n.tr("On pages in languages your iPhone isn't set to"))
+                }
+                .accessibilityIdentifier("setting-offer-translation")
+            }
+            .settingsRow()
+            languages(L10n.tr("Always Translate"), \.alwaysTranslates)
+            languages(L10n.tr("Never Translate"), \.neverTranslates)
+        }
+        .settingsListStyle()
+        .navigationTitle(L10n.tr("Translation"))
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar { ToolbarItem(placement: .confirmationAction) { Button(L10n.tr("Done")) { model.done() }.fontWeight(.semibold) } }
+    }
+
+    @ViewBuilder private func languages(_ title: String, _ list: WritableKeyPath<MobileSettings, [String]>) -> some View {
+        if !model.settings[keyPath: list].isEmpty {
+            Section(title) {
+                ForEach(model.settings[keyPath: list], id: \.self) { Text(MobileTranslateOffer.name($0)) }
+                    .onDelete { offsets in model.update { $0[keyPath: list].remove(atOffsets: offsets) } }
+            }
+            .settingsRow()
+        }
     }
 }
 
