@@ -55,6 +55,7 @@ Launch arguments put the app in a state for a screenshot or a test:
 | `-CraFakeModel YES` | Canned answers in place of the on-device model |
 | `-CraSummarize YES` | Summarizes the first page once it has loaded |
 | `-CraSyncDir <folder>` or `demo` | The folder the Mac's sidebar syncs into, or a made-up sidebar |
+| `-CraZoneDir <folder>` | A folder with a Mac's bundle in place of the CloudKit zone, where this phone's pins go too |
 | `-CraHoldConnecting YES` | Keeps the Spaces sheet on "Connecting", for a screenshot |
 | `-CraDemoSpaces <n>` | With `-CraSyncDir demo`, n more empty Spaces, more than the icon bar fits (#885) |
 | `-CraHoldPill YES` | Keeps the New Tab pill pressed in, as under a finger |

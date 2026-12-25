@@ -325,7 +325,7 @@ account's iCloud and sync within seconds; two Macs on one Apple ID is the full t
 store test and a check without an entitlement.
 
 Sync through CloudKit records, which works on Macs whose iCloud Drive is off (#1670), is Settings ▸
-Sync ▸ Sync through CloudKit, per Mac and off by default. It needs CloudKit and Push Notifications on
+Sync ▸ Sync through CloudKit, per Mac and on by default. It needs CloudKit and Push Notifications on
 the App ID, in the profile (`icloud-services` `*` and `aps-environment`, the profile since 16 Dec
 2026) and the record types deployed to Production. Every signed release checks the profile and the
 signed app for CloudKit and push (`scripts/build.sh`, `scripts/check-entitlements.sh`), since any Mac

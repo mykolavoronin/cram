@@ -48,7 +48,7 @@ struct SyncSection: View {
                 // macOS doesn't tell apps which Apple Account is signed in; System Settings shows it.
                 Button(L10n.tr("iCloud Settings…")) { NSWorkspace.shared.open(Self.appleAccountSettings) }
             }
-            // Per Mac, off by default until CloudKit is the only way (#1670, CloudKitSwitch). Takes effect at once.
+            // Per Mac, on by default until CloudKit is the only way (#1670, CloudKitSwitch). Takes effect at once.
             SettingsCardDivider()
             SettingsPlainRow("Sync through CloudKit",
                              detail: "Syncs even with iCloud Drive off.",
