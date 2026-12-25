@@ -1,0 +1,39 @@
+# Cram's version history
+
+What changed in each version, newest first. The GitHub release page and the app's own Version History both show this
+file. docs/cram-releases.md says how to write an entry.
+
+## 1.0.0 (2026-12-25)
+
+The first Cram. It is built on Cra, with its spaces, pinned tabs, favorites, command bar and split view, and adds a chat that reads along, notes beside your pages and calmer, smoother tabs.
+
+### New
+
+- **Chat beside the page.** Ask about what you are reading and the answer appears next to it. The chat uses the AI tool already on your Mac: Claude Code, Codex or Gemini CLI. Open it with ⌃⇧C. <!-- bubble.left.and.text.bubble.right -->
+- **Notes.** A page of text with headings, lists, checkboxes and tables, right beside a web page. Press ⌃⇧N. <!-- note.text -->
+- **One tab, several things.** Put pages, notes and chats together in one tab with the Add button. Shrink the ones you don't need right now to a small picture. <!-- plus.square.on.square -->
+- **Autopilot.** Give Cram a task and it works through it in a tab. It asks before it sends, buys, posts or deletes anything, and stays away from passwords and cards. It is off until you turn it on. <!-- wand.and.stars -->
+- **Repeating tasks.** Say what you want and when, such as a morning brief every day at 8, and the answer waits in a pinned tab. <!-- repeat -->
+- **Snooze a tab.** Send a tab away until this evening, tomorrow or next week. It comes back by itself. <!-- moon.zzz -->
+- **Listen to an article.** Reader reads the page aloud in one of your Mac's voices, at the speed you like. <!-- speaker.wave.2 -->
+- **Fill from Apple Passwords.** A key in sign-in fields opens your Mac's Passwords panel. <!-- key -->
+- **Search everything open.** The search button in the sidebar, or ⇧⌘A, finds open and recently closed tabs, files, history and bookmarks. <!-- magnifyingglass -->
+
+### Better
+
+- Tabs are lighter, with one soft shadow, and the sidebar opens, closes and takes drops in one smooth motion.
+- Spaces have drawn icons in their own color instead of emoji.
+- Hovering over a tab shows a card with its details, and the song or unread chats when it has them.
+- Groups fold and unfold with their card, and can hold other groups.
+- Max can run on Claude Code, Codex or Gemini CLI as well as on Apple Intelligence.
+- Live folders show Bitbucket pull requests, and pull request cards show their review state.
+- Password managers and other extensions can work on Netflix and similar sites.
+- Spotlight finds your spaces and the tabs in them.
+- Tabs, history and saved passwords can sync between Macs through a folder you choose.
+- Cram is available in French, and searching ignores accents in every language.
+- Closing a tab, pinning one or finishing a download has its own quiet sound.
+
+### Good to know
+
+- Cram is a separate app. It runs beside Cra, starts fresh and takes nothing over from it.
+- This version isn't signed by Apple, so passwords and cookies saved in Cram aren't protected by your Mac's keychain. Keep important passwords in a password manager.

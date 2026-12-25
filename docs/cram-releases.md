@@ -56,16 +56,31 @@ The private key was made on 25 Dec 2026 and is in the login keychain of Elena's 
 (`generate_keys --account cram -x <file>`): without the key, installed copies can't be updated again. For releases built
 on GitHub it is also the repository secret `SPARKLE_PRIVATE_KEY`. Never commit it.
 
+## The version history
+
+`CHANGELOG.md` is the one place for release notes: the GitHub release page is written from it
+(`scripts/changelog.py release <version>`). It starts with Cram's first release; Cra's versions aren't in it. A tag
+without an entry stops the Release workflow.
+
+Write the entry before the tag, for people who use the app and not for developers:
+
+- `## 1.0.0 (2026-12-25)`, newest first, then one line that sums the version up.
+- Sections `### New`, `### Better`, `### Fixed` and `### Good to know`, as needed. Each item is one line that starts
+  with `- `. What someone can do now, in a sentence or two; no pull requests, file names or code.
+- In New, a bold name comes first, and an SF Symbol name for the app in a comment last: `<!-- note.text -->`. macOS 14 must have it.
+- Never put a `**bold**` line of its own in the notes or in `.github/release-notes-unsigned.md`: the update window of older
+  versions reads it as a change (`UpdateChangelog`).
+
 ## Cutting a release
 
 On GitHub, with Actions on and `SPARKLE_PRIVATE_KEY` set: push a version tag to `mykolavoronin/cram`, and
 `.github/workflows/release.yml` builds both CPUs and publishes them.
 
 ```sh
-git tag v1.1.0 && git push origin v1.1.0
+git tag v1.0.0 && git push origin v1.0.0
 ```
 
-On a Mac: `CRA_VERSION=1.1.0 scripts/release.sh`, then publish everything in `build/dist` as the GitHub release `v1.1.0`.
+On a Mac: `CRA_VERSION=1.0.0 scripts/release.sh`, then publish everything in `build/dist` as the GitHub release `v1.0.0`.
 
 The first Cram has to be installed by hand; it updates itself from then on. It goes beside an installed Cra:
 

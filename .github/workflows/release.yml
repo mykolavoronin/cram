@@ -62,6 +62,11 @@ jobs:
       - name: Normalise version
         run: echo "CRA_VERSION=${CRA_VERSION#v}" >> "$GITHUB_ENV"
 
+      # A published version has its entry in CHANGELOG.md; found missing here, not after the build.
+      - name: Check the version history
+        if: ${{ startsWith(github.ref, 'refs/tags/') }}
+        run: python3 scripts/changelog.py notes "$CRA_VERSION"
+
       # build.sh keeps the runner's own CPU in vendor/engine and the other one in vendor/engine-<arch>.
       - name: Cache the engine
         uses: actions/cache@v6
@@ -202,15 +207,9 @@ jobs:
           SIGNED: ${{ needs.build.outputs.signed == 'true' }}
         run: |
           NOTES="$RUNNER_TEMP/notes.md"
-          echo "Cram ${CRA_VERSION} for macOS 14 and later, on Apple silicon and Intel." > "$NOTES"
-          echo >> "$NOTES"
           # Unsigned builds stay regular releases: releases/latest (the website and
           # scripts/install.sh) skips pre-releases.
-          if [ "$SIGNED" = "true" ]; then
-            echo "Download \`Cram.dmg\` (Apple silicon) or \`Cram-Intel.dmg\` (Intel) below, open it and drag Cram to Applications." >> "$NOTES"
-          else
-            cat .github/release-notes-unsigned.md >> "$NOTES"
-          fi
+          python3 scripts/changelog.py release "$CRA_VERSION" $([ "$SIGNED" = "true" ] && echo --signed) > "$NOTES"
           gh release create "${{ github.ref_name }}" dist/* \
             --title "Cram ${CRA_VERSION}" --notes-file "$NOTES" --verify-tag
 
