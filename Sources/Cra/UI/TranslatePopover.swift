@@ -172,7 +172,7 @@ final class TranslatePopoverButton: NSView {
     var action: () -> Void = {}
     private let label = NSTextField(labelWithString: "")
     private let prominent: Bool
-    private var hovering = false { didSet { refresh() } }
+    private var hovering = false { didSet { if hovering != oldValue { refresh(animated: true) } } }
     private var pressed = false { didSet { refresh() } }
 
     init(title: String, prominent: Bool) {
@@ -203,12 +203,13 @@ final class TranslatePopoverButton: NSView {
         view.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? .white : .black
     }
 
-    private func refresh() {
+    private func refresh(animated: Bool = false) {
         let ink = Self.ink(for: self)
         label.textColor = ink.withAlphaComponent(prominent ? 0.88 : 0.82)
         // Over the popover's material: 118 on 110 (Options) and 148 on 110 (Translate) in dark mode.
         let base: CGFloat = prominent ? 0.3 : 0.06
-        layer?.backgroundColor = ink.withAlphaComponent(base + (pressed ? 0.08 : hovering ? 0.04 : 0)).cgColor
+        let fill = ink.withAlphaComponent(base + (pressed ? 0.08 : hovering ? 0.04 : 0))
+        SidebarHoverFade.fill(fill.cgColor, on: layer, fade: animated && window != nil ? .field : nil)
         layer?.borderColor = NSColor.black.withAlphaComponent(0.3).cgColor
         layer?.borderWidth = prominent ? 1 : 0
     }

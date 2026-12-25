@@ -1,0 +1,18 @@
+# With Reduce Motion on, an Easel tile under the pointer keeps its size and only its backing brightens. It grew whatever the
+# setting said (design system audit, 21 Dec 2026). Off, it grows as Arc's does (easel.scenario).
+requires real-mac Library ▸ Easels, as in easel.scenario
+budget rss=700 stalls50=10
+cra://action/newEasel
+wait 2
+cra://action/viewEasels
+wait 1
+cra://debug?reduceMotion=off
+cra://debug?easelTileHover=1
+expect-log easel tile: hover=on scale=1\.060 fill=0\.08 title=Untitled Easel
+cra://debug?easelTileHover=0
+expect-log easel tile: hover=off scale=1\.000 fill=0\.04 title=Untitled Easel
+cra://debug?reduceMotion=on
+cra://debug?easelTileHover=1
+expect-log easel tile: hover=on scale=1\.000 fill=0\.08 title=Untitled Easel
+cra://debug?easelTileHover=0
+expect-log easel tile: hover=off scale=1\.000 fill=0\.04 title=Untitled Easel

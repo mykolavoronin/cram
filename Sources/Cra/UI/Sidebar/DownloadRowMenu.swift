@@ -18,12 +18,12 @@ enum DownloadRowMenu {
         for (i, section) in sections.enumerated() {
             if i > 0 { menu.addItem(.separator()) }
             for action in section {
-                MenuItems.add(menu, DownloadMenu.title(action, kind: kind, fileName: row.name)) {
+                MenuItems.add(menu, DownloadMenu.title(action, kind: kind, fileName: row.name, viewer: FileShower.viewer)) {
                     switch (action, row) {
                     case (.open, _): NSWorkspace.shared.open(url)
                     case (.copy, _):
                         FileCopy.put(url, on: AppDelegate.pasteboard)
-                    case (.showInFinder, _): NSWorkspace.shared.activateFileViewerSelecting([url])
+                    case (.showInFinder, _): FileShower.show([url])
                     case (.pause, .live(let l)): history.control(l.id, .pause)
                     case (.resume, .live(let l)): history.control(l.id, .resume)
                     case (.cancel, .live(let l)): history.control(l.id, .cancel)

@@ -273,6 +273,8 @@ final class SpacePagerView: NSView {
             // render-server settle draws them so no intermediate page flashes blank.
             if (willLayout || caughtUp), width > 0, height > 0 {
                 c.layoutSubtreeIfNeeded()
+                // Its list may have kept its size, and then had no layout of its own to catch up in.
+                if visible { c.setPagerVisible(true) }
             }
         }
     }

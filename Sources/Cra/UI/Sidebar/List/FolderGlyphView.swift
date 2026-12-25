@@ -5,6 +5,11 @@ struct SidebarRowMotion {
     let timing: CAMediaTimingFunction
 
     static let standard = SidebarRowMotion(duration: 0.25, timing: CAMediaTimingFunction(name: .default))
+    /// A group on cards (GroupMotion).
+    static let group: SidebarRowMotion = {
+        let c = GroupMotion.curve.map(Float.init)
+        return SidebarRowMotion(duration: GroupMotion.duration, timing: CAMediaTimingFunction(controlPoints: c[0], c[1], c[2], c[3]))
+    }()
 }
 
 /// An image printed on the folder's front panel, independent of its source or folder type.
@@ -140,16 +145,27 @@ final class FolderGlyphView: NSView {
         apply(motion: motion)
     }
 
+    /// The closed folder opens for a tab dropped into it and closes over it (GroupMotion).
+    func takeIn() {
+        guard !expanded else { return }
+        apply(motion: SidebarRowMotion(duration: GroupMotion.gulp, timing: CAMediaTimingFunction(name: .easeOut)), open: true)
+        DispatchQueue.main.asyncAfter(deadline: .now() + GroupMotion.gulp) { [weak self] in
+            // Opened meanwhile, it stays as it is.
+            guard let self, !self.expanded else { return }
+            self.apply(motion: .group)
+        }
+    }
+
     /// Arc's per-state transforms: perspective m34 −0.00291, 3 pt to the right, 32° about the
     /// vertical axis, then the back 28° and the front −30° about the horizontal one.
-    private func apply(motion: SidebarRowMotion?) {
+    private func apply(motion: SidebarRowMotion?, open posed: Bool? = nil) {
         CATransaction.begin()
         CATransaction.setDisableActions(motion == nil)
         if let motion {
             CATransaction.setAnimationDuration(motion.duration)
             CATransaction.setAnimationTimingFunction(motion.timing)
         }
-        let open = expanded
+        let open = posed ?? expanded
         var t = CATransform3DIdentity
         t.m34 = -0.0029129464
         t = CATransform3DTranslate(t, open ? 3 : 0, 0, 0)

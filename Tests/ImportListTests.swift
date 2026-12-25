@@ -1,5 +1,15 @@
 import AppKit
+import Observation
 import SwiftUI
+
+// The welcome window's arrows and the way a step's parts come in (ChoiceKeys.swift): here no choice has the ring, and
+// the list is in place at once.
+@MainActor @Observable
+final class ChoiceKeys { var focused: UUID? }
+
+extension View {
+    func comesIn(_ order: Int) -> some View { self }
+}
 
 /// The import window's scrolling lists (ImportList) drawn off screen. Their first row starts at
 /// `ImportMetrics.listTop`, below the soft top edge, so it shows at full strength: the spaces,

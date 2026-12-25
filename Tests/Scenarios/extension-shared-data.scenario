@@ -37,7 +37,7 @@ wait 2
 cra://open?url=chrome://extensions/?id=${EXTENSION_ID}
 wait 3
 cra://debug?cdp=Runtime.evaluate&params={"expression":"new Promise(r=>setTimeout(()=>{const m=document.querySelector('extensions-manager');const d=m?m.shadowRoot.querySelector('extensions-detail-view'):null;const rm=d?d.shadowRoot.querySelector('[id=remove-extension]'):null;r('remove-row:'+(rm?(rm.hidden?'hidden':(rm.disabled?'disabled':'enabled'))+'/'+rm.getAttribute('sub-label'):'missing'))},1500))","awaitPromise":true}
-expect-log Cra cdp Runtime.evaluate .*remove-row:disabled/Cra manages this extension. Remove it, or choose its profiles, in Cra’s Settings ▸ Extensions.
+expect-log Cra cdp Runtime.evaluate .*remove-row:disabled/Cram manages this extension. Remove it, or choose its profiles, in Cram’s Settings ▸ Extensions.
 # Back in Personal, the value Random wrote is Personal's.
 cra://open?url=chrome-extension://${EXTENSION_ID}/options.html&space=A0000000-0000-0000-0000-000000000001
 wait 3

@@ -7,7 +7,7 @@
 budget rss=600 stalls50=5
 cra://debug?bannerFound=9.9.9
 cra://debug?updateNotice=found
-expect-log update notice found: New Cra Version Available Cra 9\.9\.9 \(9\.9\.9\)
+expect-log update notice found: New Cram Version Available Cram 9\.9\.9 \(9\.9\.9\)
 wait 1
 cra://debug?updateNotice=hover
 expect-log update banner hover: close away=hidden over=shown$

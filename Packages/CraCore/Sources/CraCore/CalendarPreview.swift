@@ -55,8 +55,10 @@ public enum CalendarPreview {
     /// Run in the hidden embed page (awaits a promise, returns a JSON string): today and tomorrow
     /// of the primary calendar, once the page's client is ready. A signed-out profile ends up on Google's
     /// sign-in page, which never loads that client: it answers 401 instead of waiting 15 s for one.
-    public static func fetchScript(from: Date, to: Date) -> String {
+    public static func fetchScript(from: Date, to: Date, search: String = "") -> String {
         let iso = ISO8601DateFormatter()
+        // JSON is JavaScript too, whatever the words hold.
+        let words = (try? JSONEncoder().encode(search)).map { ", q: " + String(decoding: $0, as: UTF8.self) } ?? ""
         return """
             new Promise(done => {
               const started = Date.now();
@@ -65,7 +67,7 @@ public enum CalendarPreview {
                 const c = window.gapi && gapi.client && gapi.client.request;
                 if (!c) { if (Date.now() - started > 15000) done(JSON.stringify({error: 'no client'})); else setTimeout(ask, 100); return; }
                 gapi.client.request({path: 'https://clients6.google.com/calendar/v3/calendars/primary/events',
-                  params: {singleEvents: true, orderBy: 'startTime', maxResults: 100, timeMin: '\(iso.string(from: from))', timeMax: '\(iso.string(from: to))'}})
+                  params: {singleEvents: true, orderBy: 'startTime', maxResults: 100, timeMin: '\(iso.string(from: from))', timeMax: '\(iso.string(from: to))'\(search.isEmpty ? "" : words)}})
                   .then(r => done(JSON.stringify({items: r.result.items || []})),
                         e => done(JSON.stringify({error: 'status', status: (e && e.status) || 0})));
               };
@@ -233,7 +235,7 @@ public enum CalendarPreview {
         if timed.contains(where: { $0.start.isAtOrBefore(now) && $0.meetingURL != nil }) { return L10n.tr("Now") }
         guard let next = timed.filter({ $0.start > now }).min(by: { $0.start < $1.start }) else { return nil }
         let minutes = Int(ceil(next.start.timeIntervalSince(now) / 60))
-        return minutes <= 60 ? "\(minutes)m" : nil
+        return minutes <= 60 ? L10n.shortTime(minutes: minutes) : nil
     }
 
     /// Identifies an event for dismissal (title and start).

@@ -27,21 +27,21 @@ STUB
 chmod +x "$T/notarize" "$T/package" "$T/stapler"
 export LOG CRA_NOTARIZE="$T/notarize" CRA_PACKAGE="$T/package" CRA_STAPLER="$T/stapler"
 fail() { echo "notarize-dist: $*" >&2; exit 1; }
-run() { : > "$LOG"; scripts/notarize-dist.sh "$T/Cra.app" "$T/Cra.dmg" > /dev/null; cat "$LOG"; }
+run() { : > "$LOG"; scripts/notarize-dist.sh "$T/Cra.app" "$T/Cram.dmg" > /dev/null; cat "$LOG"; }
 
 # A new build, with a sibling dSYM archive already in dist.
 mkdir -p "$T/Cra.app"
-echo dsyms > "$T/Cra-dSYMs.zip"
-echo pending > "$T/Cra.dmg.submission"
+echo dsyms > "$T/Cram-dSYMs.zip"
+echo pending > "$T/Cram.dmg.submission"
 got="$(run)"
-want="$(printf 'notarize Cra.dmg + Cra.app\npackage Cra.app stapled\nnotarize Cra.dmg')"
+want="$(printf 'notarize Cram.dmg + Cra.app\npackage Cra.app stapled\nnotarize Cram.dmg')"
 [ "$got" = "$want" ] || fail "a new build ran: $got"
-[ ! -e "$T/Cra.dmg.submission" ] || fail "the submission id was left behind"
-[ "$(cat "$T/Cra-dSYMs.zip")" = dsyms ] || fail "Cra-dSYMs.zip was altered by notarize-dist"
+[ ! -e "$T/Cram.dmg.submission" ] || fail "the submission id was left behind"
+[ "$(cat "$T/Cram-dSYMs.zip")" = dsyms ] || fail "Cram-dSYMs.zip was altered by notarize-dist"
 
 # A rerun that stopped on the second submission: the app is stapled, the DMG holds it.
 got="$(run)"
-[ "$got" = "notarize Cra.dmg" ] || fail "a rerun on the second submission ran: $got"
+[ "$got" = "notarize Cram.dmg" ] || fail "a rerun on the second submission ran: $got"
 
 # A rerun that stopped on the first: the app has no ticket yet.
 rm "$T/Cra.app/stapled"

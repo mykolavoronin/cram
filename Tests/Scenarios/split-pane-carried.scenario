@@ -1,0 +1,27 @@
+# With the Add button on, a pane dragged by its bar is carried itself, and its empty place says nothing while only the order
+# changes (after Dia's; Arc shows a dark card, and names the place). It is a pane again once it has landed.
+budget rss=1100 stalls50=20
+seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true, "showToolbar": true}
+wait 2
+cra://debug?activate=1
+cra://debug?windowSize=1200x800
+cra://open?url=${ORIGIN}/reader-article.html
+wait 2
+cra://debug?showAddButton=on
+wait 0.5
+cra://debug?reduceMotion=off
+cra://open?url=${PAGE}?n=a
+wait 1
+cra://action/addSplitView
+cra://navigate?url=${PAGE}?n=b
+wait 2
+cra://debug?paneDrag=swap&pane=n=a&to=n=b
+expect-log pane held swap: n=b,n=a stored=n=a,n=b lifted=1$
+expect-log pane held label swap: none$
+expect-log pane drag swap: n=b,n=a focused=n=a
+expect-log pane slide swap: .* settled=1$
+cra://debug?paneDrag=escape&pane=n=a&to=n=b&esc=1
+expect-log pane move: cancelled$
+expect-log pane drag escape: n=b,n=a focused=n=a
+expect-log pane slide escape: .* settled=1$
+reject-log fault:

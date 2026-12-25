@@ -55,9 +55,9 @@ struct AgentsPane: View {
                 .toggleStyle(.switch).labelsHidden().padding(.trailing, 6)
         }
         .padding(16)
-        .background(RoundedRectangle(cornerRadius: 12, style: .continuous)
+        .background(RoundedRectangle(cornerRadius: SettingsMetrics.cardCorner, style: .continuous)
             .fill(on ? Color.green.opacity(0.06) : Color(nsColor: SettingsPalette.card)))
-        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous)
+        .overlay(RoundedRectangle(cornerRadius: SettingsMetrics.cardCorner, style: .continuous)
             .strokeBorder(on ? Color.green.opacity(0.35) : Color.settingsHairline, lineWidth: 1))
     }
 

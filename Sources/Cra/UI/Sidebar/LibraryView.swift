@@ -340,6 +340,8 @@ private final class LibraryRailButton: NSView {
     private let wash = CALayer()
     private let icon: LibraryRailIconView
     private let label = NSTextField.sidebarLabel(size: LibraryRailTile.labelSize, weight: .bold)
+    /// One line, or two for a name wider than the tile.
+    private let name: LibraryRailTile.Label
     private(set) var selected = false
     private var dark = true
     private var tones: (lines: NSColor, inside: NSColor) = (.white, .black)
@@ -375,7 +377,7 @@ private final class LibraryRailButton: NSView {
             label.animator().alphaValue = alpha
         }
         // Offset the new centre by the old one, including any unfinished movement on reversal.
-        let shift = (LibraryRailTile.iconLabelGap + LibraryRailTile.labelLine) / 2
+        let shift = (LibraryRailTile.iconLabelGap + LibraryRailTile.labelLine * CGFloat(name.lines)) / 2
         let move = CABasicAnimation(keyPath: "position.y")
         move.isAdditive = true
         move.fromValue = (layer.presentation()?.position.y ?? layer.position.y) - layer.position.y + (showsLabel ? shift : -shift)
@@ -390,6 +392,9 @@ private final class LibraryRailButton: NSView {
     init(page: LibraryPage) {
         self.page = page
         icon = LibraryRailIconView(icon: page.railIcon)
+        name = LibraryRailTile.label(page.title) { text, size in
+            (text as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: size, weight: .bold)]).width
+        }
         super.init(frame: .zero)
         wantsLayer = true
         wash.cornerRadius = LibraryRailTile.cornerRadius
@@ -397,7 +402,13 @@ private final class LibraryRailButton: NSView {
         layer?.addSublayer(wash)
         addSubview(icon)
         label.wantsLayer = true
-        label.stringValue = page.title
+        label.font = .systemFont(ofSize: name.size, weight: .bold)
+        if name.lines > 1 {
+            label.usesSingleLineMode = false
+            label.lineBreakMode = .byWordWrapping
+            label.maximumNumberOfLines = name.lines
+        }
+        label.stringValue = name.text
         label.alignment = .center
         addSubview(label)
         setAccessibilityLabel(page.title)
@@ -458,9 +469,11 @@ private final class LibraryRailButton: NSView {
         super.layout()
         placeWash(animated: false)
         let box = LibraryRailTile.iconBox
-        icon.frame = NSRect(x: (bounds.width - box) / 2, y: LibraryRailTile.iconTop(tileHeight: bounds.height, showsLabel: showsLabel), width: box, height: box)
-        // AppKit sets an 11 pt line half a point lower in its field than SwiftUI does in Arc's.
-        label.frame = NSRect(x: 0, y: LibraryRailTile.labelTop(tileHeight: bounds.height) - 0.5, width: bounds.width, height: 14)
+        icon.frame = NSRect(x: (bounds.width - box) / 2, y: LibraryRailTile.iconTop(tileHeight: bounds.height, showsLabel: showsLabel, lines: name.lines), width: box, height: box)
+        // AppKit sets an 11 pt line half a point lower in its field than SwiftUI does in Arc's. Two lines get a field with
+        // room under them: one a point too low for its text leaves the whole second line out.
+        label.frame = NSRect(x: 0, y: LibraryRailTile.labelTop(tileHeight: bounds.height, lines: name.lines) - 0.5, width: bounds.width,
+                             height: name.lines > 1 ? 32 : 14)
     }
 
     override func updateTrackingAreas() {
@@ -486,13 +499,19 @@ private final class LibraryRailButton: NSView {
 
     /// For cra://debug?libraryRail: what the tile shows.
     var readout: String {
+        // The whole name set in the label's width, on as many lines as it takes: any more room than the label has, and
+        // some of it is cut off. The label itself can't tell, since it never counts a line it leaves out.
+        let needs = (label.stringValue as NSString).boundingRect(
+            with: NSSize(width: label.frame.width - 2 * SidebarText.inset, height: 1000), options: [.usesLineFragmentOrigin],
+            attributes: [.font: label.font ?? .systemFont(ofSize: name.size, weight: .bold)])
+        let whole = needs.width <= label.frame.width - 2 * SidebarText.inset + 0.5 && needs.height <= label.frame.height + (name.lines > 1 ? 0 : 2)
         func hex(_ c: NSColor?) -> String {
             guard let c = c?.usingColorSpace(.sRGB) else { return "none" }
             return String(format: "%02X%02X%02X/%.3f", Int((c.redComponent * 255).rounded()), Int((c.greenComponent * 255).rounded()),
                           Int((c.blueComponent * 255).rounded()), c.alphaComponent)
         }
         return "\(icon.readout) selected=\(selected ? "yes" : "no") tile=\(Int(bounds.width))x\(Int(bounds.height)) label=\(showsLabel ? "shown" : "dropped") tip=\(tip?.text ?? "none") wash=\(hex(wash.backgroundColor.flatMap(NSColor.init(cgColor:)))) "
-            + "washSize=\(Int(wash.frame.width))x\(Int(wash.frame.height)) ink=\(hex(label.textColor)) lines=\(hex(icon.primary)) inside=\(hex(icon.secondary))"
+            + "washSize=\(Int(wash.frame.width))x\(Int(wash.frame.height)) ink=\(hex(label.textColor)) lines=\(hex(icon.primary)) inside=\(hex(icon.secondary)) name=\(whole ? "whole" : "cut") nameLines=\(name.lines)"
     }
 }
 
@@ -742,7 +761,7 @@ private final class LibraryListView: NSView, NSTextFieldDelegate, NSTableViewDat
         }
     }
 
-    private var needle: String { query.lowercased().trimmingCharacters(in: .whitespaces) }
+    private var needle: String { SearchFold.fold(query).trimmingCharacters(in: .whitespaces) }
 
     private func reload(pageChanged: Bool = false) {
         var out: [Row] = []
@@ -788,7 +807,7 @@ private final class LibraryListView: NSView, NSTextFieldDelegate, NSTableViewDat
                        detail: all.isEmpty ? L10n.tr("Come back after you’ve found some cool stuff to save.") : nil)
         case .easels:
             let all = EaselFiles.all()
-            let shown = needle.isEmpty ? all : all.filter { $0.title.lowercased().contains(needle) }
+            let shown = needle.isEmpty ? all : all.filter { SearchFold.contains($0.title, needle) }
             // Arc: one grid, newest edit first, two to a row, no day headers.
             let entries = shown.map { EaselEntry(id: $0.id, title: $0.title, edited: $0.edited) }
             out = stride(from: 0, to: entries.count, by: 2).map { .easels(Array(entries[$0..<min($0 + 2, entries.count)])) }
@@ -797,7 +816,7 @@ private final class LibraryListView: NSView, NSTextFieldDelegate, NSTableViewDat
                        detail: all.isEmpty ? L10n.tr("Choose File ▸ New Easel to create a new Easel.") : nil)
         case .boosts:
             let all = BoostStore.shared.boosts
-            let shown = needle.isEmpty ? all : all.filter { $0.name.lowercased().contains(needle) || $0.host.contains(needle) }
+            let shown = needle.isEmpty ? all : all.filter { SearchFold.contains($0.name, needle) || $0.host.contains(needle) }
             out = shown.sorted { $0.host < $1.host }.map { .boost($0) }
             // Arc's empty Boosts page.
             empty.show(symbol: "paintbrush.pointed", title: all.isEmpty ? L10n.tr("Nothing Boosted Yet!") : L10n.tr("No matches"),
@@ -868,7 +887,7 @@ private final class LibraryListView: NSView, NSTextFieldDelegate, NSTableViewDat
         menuGlyph.contentTintColor = label
         filterLabel.textColor = label
         empty.ink = ink
-        if let mediaCard, mediaCard.rootView.dark != colors.isDark { mediaCard.rootView.dark = colors.isDark }
+        if let mediaCard, mediaCard.rootView.colors != colors { mediaCard.rootView.colors = colors }
     }
 
     private var mediaContent: MediaLibrary.Content {
@@ -891,7 +910,7 @@ private final class LibraryListView: NSView, NSTextFieldDelegate, NSTableViewDat
 
     /// Arc's opt-in card, over the page until Show Media or its × is pressed.
     private func showMediaCard() {
-        let card = MediaOptInCard(dark: colors.isDark, close: { MediaIntroduction.shared.closed = true }) { [store] in store.settings.mediaLibraryEnabled = true }
+        let card = MediaOptInCard(colors: colors, close: { MediaIntroduction.shared.closed = true }) { [store] in store.settings.mediaLibraryEnabled = true }
         if let mediaCard { mediaCard.rootView = card } else {
             let host = NSHostingView(rootView: card)
             addSubview(host)
@@ -1147,6 +1166,7 @@ private final class LibraryListView: NSView, NSTextFieldDelegate, NSTableViewDat
                 CraLog.note("easel opens in Peek")
             }
             v.share = { [weak self, actions] e in EaselShare.share(e.id, over: self?.window, toast: actions.showToast) }
+            v.exportAll = { [weak self, actions] in EaselExportRun.run(over: self?.window, toast: actions.showToast) }
             v.delete = { [weak self] e in self?.deleteEasel(e) }
             v.show(entries, ink: colors.isDark ? .white : .black)
             return v
@@ -1173,7 +1193,7 @@ private final class LibraryListView: NSView, NSTextFieldDelegate, NSTableViewDat
         case .archived(let e):
             let v = tableView.makeView(withIdentifier: .init("item"), owner: nil) as? LibraryItemCell ?? LibraryItemCell()
             v.identifier = .init("item")
-            v.showArchived(e, icon: favicons.image(forKey: e.item.tab?.faviconKey), colors: colors,
+            v.showArchived(e, snoozedUntil: store.snoozed.date(e.id), icon: favicons.image(forKey: e.item.tab?.faviconKey), colors: colors,
                            preview: { [actions] in actions.previewArchived(e) },
                            restore: { [actions] in actions.restoreArchived(e.id) },
                            remove: { [store] in store.removeFromArchive(e.id) })
@@ -1393,7 +1413,7 @@ private final class LibraryItemCell: NSView, NSDraggingSource {
 
     override var isFlipped: Bool { true }
 
-    func showArchived(_ e: ArchivedItem, icon image: NSImage?, colors: SidebarColors, preview: @escaping () -> Void,
+    func showArchived(_ e: ArchivedItem, snoozedUntil: Date? = nil, icon image: NSImage?, colors: SidebarColors, preview: @escaping () -> Void,
                       restore: @escaping () -> Void, remove: @escaping () -> Void) {
         self.colors = colors
         download = nil
@@ -1410,7 +1430,8 @@ private final class LibraryItemCell: NSView, NSDraggingSource {
         icon.image = image
         title.stringValue = e.item.displayTitle
         title.lineBreakMode = .byTruncatingTail
-        detail.stringValue = SuggestionEngine.humanURL(e.item.tab?.url ?? "")
+        // A snoozed tab says when it comes back in place of its address, which its tooltip has.
+        detail.stringValue = snoozedUntil.map { SnoozeTime.until($0, now: Date()) } ?? SuggestionEngine.humanURL(e.item.tab?.url ?? "")
         let url = e.item.tab?.url ?? ""
         if let tip { (tip.text, tip.keys) = (url, []) } else if !url.isEmpty { tip = ArcTooltipAnchorView.attach(to: self, help: url) }
         tip?.text = url

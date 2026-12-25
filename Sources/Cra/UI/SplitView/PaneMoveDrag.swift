@@ -1,14 +1,19 @@
 import AppKit
+import CraCore
+import QuartzCore
+import SwiftUI
 
 /// A split's pane dragged by its bar. The pane lifts out as the dark card a tab dragged from the sidebar has, its place
 /// shows empty, and the window lays the split out as it would be with the pane let go there (CraCore SplitPaneMove).
 /// The store changes only when it is let go; Escape, or letting go away from the panes, puts it back.
+/// With the Add button on the pane itself is carried (CarriedPane), and its place shows bare.
 @MainActor
 final class PaneMoveDrag {
     weak var owner: MainWindowController?
     private var move: SplitPaneMove?
     private var splitID: UUID?
     private var card: NSImageView?
+    private var carried: CarriedPane?
     private var escapeMonitor: Any?
     /// Escape ended the move while the button is still down: the rest of the drag does nothing.
     private var cancelled = false
@@ -50,8 +55,17 @@ final class PaneMoveDrag {
                                             stacking: owner.store.settings.splitStacks, grid: shell.showsGrid, start: point) else { return }
             move = begun
             splitID = split.id
-            shell.liftPane(id)
-            showCard(for: id, in: shell, at: shell.convert(inWindow, from: nil))
+            // One still on its way down is in its place now.
+            carried?.finish()
+            if shell.makesRoom, let pane = shell.card(for: id) {
+                let lifted = CarriedPane(over: shell, pane: shell.convert(pane.bounds, from: pane), at: shell.convert(inWindow, from: nil), corner: pane.cornerRadius)
+                carried = lifted
+                owner.carriedPicture(of: id) { [weak lifted] in lifted?.show($0) }
+                shell.liftPane(id)
+            } else {
+                shell.liftPane(id)
+                showCard(for: id, in: shell, at: shell.convert(inWindow, from: nil))
+            }
             escapeMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
                 guard event.keyCode == 53, let self, self.isActive else { return event }
                 self.cancel()
@@ -59,10 +73,11 @@ final class PaneMoveDrag {
             }
         }
         place(card, at: shell.convert(inWindow, from: nil))
+        carried?.hand = shell.convert(inWindow, from: nil)
         guard move?.move(to: point) == true else { return }
         CraLog.note("pane move: \(describe())")
         // As the room a dragged tab opens says it, with Links ▸ "Stack panes in a split" on.
-        shell.dropRegion.label = owner.store.settings.splitStacks
+        shell.dropRegion.label = owner.store.settings.splitStacks && (!shell.makesRoom || move?.turns == true)
             ? splitID.flatMap { owner.store.item($0)?.split }.flatMap { move?.label(from: $0) } : nil
         show()
     }
@@ -75,8 +90,9 @@ final class PaneMoveDrag {
             owner.store.rearrangeSplit(splitID, children: result.children, layout: result.data)
             CraLog.note("pane move: landed \(describe())")
         }
-        finish()
+        finish(lands: true)
         show()
+        land()
     }
 
     /// Escape: the panes slide back to where they were.
@@ -84,8 +100,9 @@ final class PaneMoveDrag {
         guard isActive else { return }
         CraLog.note("pane move: cancelled")
         cancelled = true
-        finish()
+        finish(lands: true)
         show()
+        land()
     }
 
     private func show() {
@@ -94,13 +111,32 @@ final class PaneMoveDrag {
         rearranges = false
     }
 
-    private func finish() {
+    /// `lands`: a carried pane is still to go down to its place.
+    private func finish(lands: Bool = false) {
         move = nil
         splitID = nil
         if let escapeMonitor { NSEvent.removeMonitor(escapeMonitor) }
         escapeMonitor = nil
-        owner?.shell?.liftPane(nil)
         dropCard()
+        if lands, carried != nil { return }
+        carried?.finish()
+        carried = nil
+        owner?.shell?.liftPane(nil)
+    }
+
+    /// The carried pane grows back into the place it was let go for, and is the pane again there.
+    private func land() {
+        guard let carried, let shell = owner?.shell else { return }
+        let ended = { [weak self, weak carried] in
+            guard let self, let carried, self.carried === carried else { return }
+            self.carried = nil
+            shell.liftPane(nil, fades: false)
+        }
+        guard let id = shell.liftedPaneID, let place = shell.dropBaseFrames[id], !ReduceMotion.isOn else {
+            carried.finish()
+            return ended()
+        }
+        carried.land(in: shell.convert(place, from: shell.contentContainer), then: ended)
     }
 
     // MARK: The card under the pointer
@@ -170,4 +206,111 @@ final class PaneMoveDrag {
         case .flip(let first): "flip \(first ? "first" : "last")"
         }
     }
+}
+
+/// The pane under the hand while it is carried (CraCore PaneLift), over everything in the window. One layer, moved on the
+/// display's frames.
+@MainActor
+final class CarriedPane: NSObject {
+    /// Where the hand is, in the shell.
+    var hand: NSPoint
+    private var lift: PaneLift
+    private let view: NSView
+    private let sheet = CALayer(), picture = CALayer()
+    private var link: CADisplayLink?
+    private var landing: (from: NSPoint, size: CGFloat, lean: Double, bounds: CGSize, place: NSRect, started: TimeInterval, then: () -> Void)?
+
+    init(over shell: ShellView, pane: NSRect, at hand: NSPoint, corner: CGFloat) {
+        self.hand = hand
+        lift = PaneLift(frame: pane, at: hand, time: CACurrentMediaTime())
+        view = CarriedPaneView(frame: shell.bounds)
+        super.init()
+        view.wantsLayer = true
+        view.layer?.zPosition = 100
+        view.layer?.masksToBounds = false
+        sheet.bounds = CGRect(origin: .zero, size: pane.size)
+        sheet.anchorPoint = lift.hold
+        sheet.opacity = Float(PaneLift.opacity)
+        sheet.allowsEdgeAntialiasing = true
+        sheet.shadowColor = NSColor.black.cgColor
+        sheet.shadowOpacity = Float(Design.Shadow.hoverCard.opacity)
+        // The layer is drawn smaller; its shadow keeps the card's size.
+        sheet.shadowRadius = Design.Shadow.hoverCard.radius / PaneLift.scale
+        sheet.shadowOffset = CGSize(width: 0, height: Design.Shadow.hoverCard.y / PaneLift.scale)
+        sheet.shadowPath = RoundedRectangle(cornerRadius: corner, style: .continuous).path(in: sheet.bounds).cgPath
+        picture.frame = sheet.bounds
+        picture.contentsGravity = .resize
+        picture.minificationFilter = .trilinear
+        picture.cornerRadius = corner
+        picture.cornerCurve = .continuous
+        picture.masksToBounds = true
+        picture.allowsEdgeAntialiasing = true
+        sheet.addSublayer(picture)
+        view.layer?.addSublayer(sheet)
+        shell.addSubview(view)
+        draw(at: hand, size: ReduceMotion.isOn ? PaneLift.scale : 1, lean: 0)
+        let link = shell.displayLink(target: self, selector: #selector(step))
+        link.add(to: .main, forMode: .common)
+        self.link = link
+    }
+
+    func show(_ image: CGImage) {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        picture.contents = image
+        CATransaction.commit()
+    }
+
+    /// Down into `place`, growing back to a pane's size there.
+    func land(in place: NSRect, then: @escaping () -> Void) {
+        let now = CACurrentMediaTime()
+        landing = (hand, lift.size(at: now), lift.lean, sheet.bounds.size, place, now, then)
+        // A display link stops when the window leaves the screen; the pane still lands.
+        DispatchQueue.main.asyncAfter(deadline: .now() + PaneLift.land + 0.1) { [weak self] in self?.finish() }
+    }
+
+    /// Gone at once, in its place if it was on the way there.
+    func finish() {
+        link?.invalidate()
+        link = nil
+        view.removeFromSuperview()
+        let then = landing?.then
+        landing = nil
+        then?()
+    }
+
+    @objc private func step(_ link: CADisplayLink) {
+        let time = CACurrentMediaTime()
+        if let l = landing {
+            let way = PaneLift.landed(time - l.started)
+            guard way < 1 else { return finish() }
+            func mix(_ a: CGFloat, _ b: CGFloat) -> CGFloat { a + (b - a) * way }
+            let rest = lift.rest(in: l.place)
+            draw(at: NSPoint(x: mix(l.from.x, rest.x), y: mix(l.from.y, rest.y)), size: mix(l.size, 1), lean: l.lean * Double(1 - way),
+                 bounds: CGSize(width: mix(l.bounds.width, l.place.width), height: mix(l.bounds.height, l.place.height)))
+        } else if ReduceMotion.isOn {
+            draw(at: hand, size: PaneLift.scale, lean: 0)
+        } else {
+            lift.step(x: hand.x, time: time)
+            draw(at: hand, size: lift.size(at: time), lean: lift.lean)
+        }
+    }
+
+    private func draw(at point: NSPoint, size: CGFloat, lean: Double, bounds: CGSize? = nil) {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        if let bounds, bounds != sheet.bounds.size {
+            sheet.bounds.size = bounds
+            picture.frame = sheet.bounds
+            sheet.shadowPath = RoundedRectangle(cornerRadius: picture.cornerRadius, style: .continuous).path(in: sheet.bounds).cgPath
+        }
+        sheet.position = view.convert(point, from: view.superview)
+        sheet.transform = CATransform3DRotate(CATransform3DMakeScale(size, size, 1), lean * .pi / 180, 0, 0, 1)
+        CATransaction.commit()
+    }
+}
+
+/// It takes no clicks: the drag stays with the pane's bar.
+private final class CarriedPaneView: NSView {
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
 }

@@ -5,4 +5,4 @@
 #252   Packages/CraCore/Tests/CraCoreTests/SpaceIconTests.swift::menuLabel  0de091f7ac16
 #252   Tests/Scenarios/space-dots-hover.scenario  22e9959ac346
 #252   Tests/Scenarios/space-dots.scenario  6d228947e52a
-#252   Tests/StoreTests.swift::arcSpaceWithoutAnIconImportsAsADot  14c68aa6e846
+#252   Tests/StoreTests.swift::arcSpaceWithoutAnIconImportsAsADot  1a40e7a4cbcc

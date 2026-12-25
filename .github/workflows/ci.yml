@@ -556,7 +556,7 @@ jobs:
       - name: Verify bundle
         run: |
           codesign --verify --deep --strict --verbose=2 build/x86_64/Cra.app
-          lipo -archs build/x86_64/Cra.app/Contents/MacOS/Cra
+          lipo -archs build/x86_64/Cra.app/Contents/MacOS/Cram
 
   # Each run saves its caches under its own run's key and a restore takes the newest, so the older ones only filled the
   # 10 GB a repository gets (10.6 GB on 7 Dec 2026, 30 app builds of 185 MB among them), and GitHub then evicted what

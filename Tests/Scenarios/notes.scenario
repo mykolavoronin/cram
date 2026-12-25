@@ -1,0 +1,25 @@
+# Notes (after Dia's; not in Arc since 1.172): New Note opens an empty note in a tab, named by its first line. A list goes
+# on with Return, a click ticks a checkbox, and the note is Markdown that a reload of its tab shows again.
+budget rss=800 stalls50=20
+wait 2
+cra://debug?activate=1
+cra://action/newNote
+wait 1.5
+cra://debug?note=read&as=new
+expect-log note new: title=Untitled Note text=$
+cra://debug?note=type:Trip%5Cn%5B%5D%20Book%5CnPack&as=typed
+expect-log note typed: title=Trip text=Trip\|- \[ \] Book\|- \[ \] Pack$
+cra://debug?note=click&as=ticked
+expect-log note ticked: title=Trip text=Trip\|- \[x\] Book\|- \[ \] Pack$
+cra://action/duplicateTab
+wait 1.5
+cra://debug?note=read&as=twin
+expect-log note twin: title=Trip text=Trip\|- \[x\] Book\|- \[ \] Pack$
+# A table: Tab goes from cell to cell.
+cra://action/newNote
+wait 1.5
+cra://debug?note=table&as=table
+expect-log note table: title=.* text=\|  \|  \|  \|\|\| --- \| --- \| --- \|\|
+cra://debug?note=type:City%5CtDays%5CtCost%5CtLisbon&as=filled
+expect-log note filled: title=City Days Cost text=\| City \| Days \| Cost \|\|\| --- \| --- \| --- \|\|\| Lisbon \|
+reject-log fault:

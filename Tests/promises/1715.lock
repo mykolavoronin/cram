@@ -2,4 +2,4 @@
 #1715  Packages/CraCore/Tests/CraCoreTests/UnloadedTabFadeTests.swift::aFavoriteWithNoLivePageFadesOnItsOwnSwitch  2862dc0c975c
 #1715  Tests/Scenarios/fade-unloaded-favorites.scenario  508f7e6b2ad8
 #1715  Tests/Scenarios/pinned-collapsed-without-header.scenario  497965681b1b
-#1715  Tests/StoreTests.swift::collapsedPinnedShowsWithoutTheHeader  ea5cfd0a5e49
+#1715  Tests/StoreTests.swift::collapsedPinnedShowsWithoutTheHeader  845b137188ba

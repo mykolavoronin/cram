@@ -120,6 +120,26 @@ public enum SpaceColorPresets {
     public static func newSpaceTheme(index: Int = Int.random(in: 0..<9)) -> SpaceTheme {
         SpaceThemeVariants.theme(key: [brand[index % brand.count]], intensity: 0.8, noise: 0, appearance: "auto")
     }
+
+    /// The bright colours a space beside `others` starts with: the ones fewest of them have, so spaces and their icons
+    /// (SpaceIconTone) tell each other apart. The off-white one, which leaves an icon uncoloured, only comes by a pick.
+    public static func newSpaceChoices(beside others: [SpaceTheme]) -> [Int] {
+        let used = others.compactMap { $0.key?.first?.uppercased() }
+        let counts = brand.indices.dropFirst().map { i in (i, used.filter { $0 == brand[i] }.count) }
+        let fewest = counts.map(\.1).min() ?? 0
+        return counts.filter { $0.1 == fewest }.map(\.0)
+    }
+
+    public static func newSpaceTheme(beside others: [SpaceTheme]) -> SpaceTheme {
+        newSpaceTheme(index: newSpaceChoices(beside: others).randomElement() ?? 1)
+    }
+
+    /// `theme` in one of the bright colours, all else of it kept: the colour row under a space's icon picker.
+    public static func recoloured(_ theme: SpaceTheme, with colour: String) -> SpaceTheme {
+        var next = SpaceThemeVariants.theme(key: [colour], intensity: theme.intensity, noise: theme.noise, appearance: theme.appearance)
+        next.texture = theme.texture
+        return next
+    }
 }
 
 /// The editor pad's colour wheel, measured in Arc 1.174 (offline, 20 Nov 2026, #632: swatches, + and −

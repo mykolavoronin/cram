@@ -55,6 +55,7 @@ enum KeyBindingsTests {
         newTabInGroupKey(registry)
         sharedNewGroupWithTabShortcut(registry)
         notifyMeCommand(registry)
+        autopilotCommands(registry)
         exitKeys(registry)
         pinnedTabKeys(registry, file: file)
         pinnedTabEditing(registry)
@@ -202,6 +203,16 @@ enum KeyBindingsTests {
         expect(action?.section == MenuSection.none && action?.shortcuts.isEmpty == true, "without a menu item or a shortcut")
         expect(["notify", "watch", "monitor"].allSatisfy { action?.triggers.contains($0) == true }, "found by notify, watch and monitor")
         expect(action?.symbol == "bell.badge" && action?.inCommandBar == true, "with a bell in the command bar")
+    }
+
+    /// Autopilot's commands: the pages to write a task on, and the window with the schedules, which is in the menu bar so it can be found.
+    @MainActor
+    static func autopilotCommands(_ registry: KeyBindingRegistry) {
+        expect(registry.action(AutopilotCommand.start)?.inCommandBar == true, "Autopilot has its command")
+        let schedule = registry.action(AutopilotCommand.schedule)
+        expect(schedule?.inCommandBar == true && schedule?.triggers.contains("schedule") == true, "a new schedule has its command")
+        let tasks = registry.action(AutopilotCommand.tasks)
+        expect(tasks?.section == .window && tasks?.triggers.contains("schedule") == true, "Autopilot Tasks is in Window, found by schedule")
     }
 
     // promise: #905

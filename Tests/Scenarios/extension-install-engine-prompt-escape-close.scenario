@@ -13,7 +13,7 @@ wait 1
 
 # Escape while Add Extension is still off: the sheet goes, the prompt is answered no, and Chromium installs nothing.
 cra://debug?dropFile=${FIXTURES}/Dropped.crx
-expect-log extension install asked Cra Dropped CRX: title=Add the “Cra Dropped CRX” extension to Cra\? .*add=off
+expect-log extension install asked Cra Dropped CRX: title=Add the “Cra Dropped CRX” extension to Cram\? .*add=off
 cra://debug?key=%1B,53,0&target=sheet
 expect-log extension install Cra Dropped CRX answered false
 cra://debug?extensionInstall=after-escape
@@ -27,7 +27,7 @@ expect-log Cra cdp Runtime.evaluate .*escaped=0
 # takes the sheet down and answers no. A window closing beside another would take its sheet down in its teardown too.
 # DroppedMV2.crx is another extension, so its answer is a line of its own.
 cra://debug?dropFile=${FIXTURES}/DroppedMV2.crx
-expect-log extension install asked Cra Dropped MV2 CRX: title=Add the “Cra Dropped MV2 CRX” extension to Cra\? .*add=off
+expect-log extension install asked Cra Dropped MV2 CRX: title=Add the “Cra Dropped MV2 CRX” extension to Cram\? .*add=off
 cra://debug?windowClose=asking
 expect-log window close asking: sheet=1
 expect-log extension install Cra Dropped MV2 CRX answered false

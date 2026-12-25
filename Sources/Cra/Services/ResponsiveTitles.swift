@@ -171,6 +171,7 @@ final class ResponsiveTitles {
     }
 
     static var modelAvailable: Bool {
+        if MaxCLI.shared.isOn { return MaxCLI.shared.isReady }
         #if canImport(FoundationModels)
         if #available(macOS 26.0, *) { return SystemLanguageModel.default.availability == .available }
         #endif
@@ -214,6 +215,11 @@ final class ResponsiveTitles {
                 words.append(w)
             }
             return words.joined(separator: " ")
+        }
+        if MaxCLI.shared.isOn {
+            return try? await MaxCLI.shared.ask(MaxCLIAnswer.ShortTitle.self, instructions: ResponsiveTitle.instructions,
+                                                prompt: ResponsiveTitle.prompt(title: title, characters: characters),
+                                                schema: MaxCLIAnswer.ShortTitle.schema).title
         }
         #if canImport(FoundationModels)
         if #available(macOS 26.0, *) {

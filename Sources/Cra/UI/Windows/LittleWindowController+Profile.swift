@@ -309,12 +309,13 @@ extension LittleWindowController {
         case "jsConsole": runDevTools(.console)
         case "networkPanel": runDevTools(.network)
         case "inspectElement": runDevTools(.inspect)
-        case "print": browser?.print()
+        case "print": PrintWindow.open(self)
         // The rest of the page's commands run on this page, not on the browser window's tab (#333).
         case "share": PageCommands.share(self)
         case "copyURLQuote": PageCommands.copyURLAsQuote(self)
         case "savePageAs": PageCommands.savePageAs(self)
         case "installApp": PageCommands.installApp(self)
+        case Twofold.savePageAction: PageCommands.savePageToTwofold(self)
         case "captureFullPage": PageCommands.captureFullPage(self)
         case "capturePortrait": PageCommands.capturePortrait(self)
         case "jumpToSelection": PageCommands.jumpToSelection(browser)
@@ -339,12 +340,15 @@ extension LittleWindowController {
             if hasPage, let command = FindCommand(action: id) { finder.perform(command) }
         // Notify Me watches pages of the sidebar's tabs; a Little Window's page isn't one.
         case "notifyMe": break
+        // Nor does Autopilot work in one.
+        case AutopilotCommand.start: break
+        case let id where AutopilotCommand.prompt(in: id) != nil: break
         // No sidebar or split in little windows; keep them off the main window.
         case "pinTab", "favoriteTab", "renameTab",
-             "duplicateTab", OpenTabInLittleWindow.action, "resetTab", "muteTab", "unloadTab", "clearToday", "nextTab", "previousTab", "recentTab", "recentTabBackward",
+             "duplicateTab", OpenTabInLittleWindow.action, "resetTab", "muteTab", "unloadTab", "snoozeTab", "clearToday", "nextTab", "previousTab", "recentTab", "recentTabBackward",
              "recentTabAllSpaces", "recentTabAllSpacesBackward",
              "revealTab", "collapsePinned", "collapseAllFolders", "expandAllFolders", "resetSpaceTabs",
-             "addSplitView", "addRightSplit", "addBottomSplit", "closeSplitPane", "separateFromSplit", "expandSplitPane", "flipSplitOrientation", "nextSplitPane", "previousSplitPane",
+             "addSplitView", "addRightSplit", "addBottomSplit", "addLeftSplit", "addTopSplit", "closeSplitPane", "separateFromSplit", "expandSplitPane", "flipSplitOrientation", "nextSplitPane", "previousSplitPane",
              "focusPaneLeft", "focusPaneRight", "focusPaneUp", "focusPaneDown":
             break
         case let id where id.hasPrefix("splitPane"): break

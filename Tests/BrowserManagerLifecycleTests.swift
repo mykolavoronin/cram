@@ -537,6 +537,7 @@ enum BrowserManagerLifecycleTests {
         linkPreviewClearsCase()
         themeDataCase()
         adoptedStyleCase()
+        builtInLookCase()
         adoptBatchOrderCase()
         pageStyleRefreshCase()
         await canvasFallbackAfterBoostOffCase()
@@ -3015,6 +3016,29 @@ enum BrowserManagerLifecycleTests {
                "the tab's space gives no theme data here, so what the Little Window's gave is taken back")
     }
 
+    /// Chromium's own pages come in Cram's look with their space's colour (ChromiumPageLook), plain without one; a site
+    /// never gets it.
+    @MainActor
+    private static func builtInLookCase() {
+        let store = SidebarStore()
+        let manager = BrowserManager(store: store, favicons: FaviconCache(), container: NSView())
+        defer { manager.closeAll() }
+        let id = store.createTab(url: "https://example.test/").id
+        let browser = manager.ensureRuntime(for: id)!.browser
+        func looks() -> [String] { browser.isolatedParams.filter { $0.contains("builtInLook(") } }
+        browser.navigate(to: "https://example.test/")
+        manager.browser(browser, didChangeCommittedLoad: true)
+        expect(looks().isEmpty, "a site's page doesn't get the look of Chromium's own")
+        store.pageAccents[id] = "#5B5BD6"
+        browser.navigate(to: "chrome://settings/")
+        manager.browser(browser, didChangeCommittedLoad: true)
+        expect(looks().count == 1 && looks().last?.contains("#5B5BD6") == true, "Chromium's settings take the space's colour")
+        store.pageAccents[id] = nil
+        browser.navigate(to: "chrome://history/")
+        manager.browser(browser, didChangeCommittedLoad: true)
+        expect(looks().count == 2 && looks().last?.contains("plain") == true, "and stay plain where the space gives none")
+    }
+
     // promise: #2320
     /// A Boost's Size zooms the page's site, once the page has said which site it is on: at a redirect's commit Cra can
     /// still hold the boosted site's address, and the zoom would go to the site it led to. Taken away, it is 100 % again.
@@ -4404,13 +4428,15 @@ enum BrowserManagerLifecycleTests {
         manager.nowPlaying = np
         let a = store.createTab(url: "https://example.test/music").id, b = store.createTab(url: "https://example.test/b").id
         let ra = manager.ensureRuntime(for: a)!
-        _ = manager.ensureRuntime(for: b)
+        let rb = manager.ensureRuntime(for: b)!
         let mediaScript = "navigator.mediaSession ? navigator.mediaSession.metadata"
         ra.browser.isAudible = true
         manager.browser(ra.browser, didChangeAudible: true)
         manager.show(b, focus: false)
         manager.performNowPlaying(a, .refreshMedia)
         expect(!ra.browser.lastIsolatedParams.contains(mediaScript), "Arc's cards never read the page's media session")
+        manager.performNowPlaying(b, .readMedia)
+        expect(rb.browser.lastIsolatedParams.contains(mediaScript), "a hover card asks its own tab for the song under Arc's cards too")
 
         store.settings.nowPlayingStyle = .island
         manager.performNowPlaying(a, .refreshMedia)

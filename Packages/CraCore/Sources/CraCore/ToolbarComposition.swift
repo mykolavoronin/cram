@@ -71,6 +71,8 @@ public struct ToolbarComposition: Equatable, Sendable {
 
     public enum Item: Equatable, Sendable {
         case toggleSidebar
+        /// The search button beside the toggle, which goes with it from the sidebar's title row (SearchMenu).
+        case search
         /// Reader's button (ReaderButton): after the Extensions button and the pinned extensions, before Split View (#1253).
         case reader(open: Bool)
         case back(enabled: Bool)
@@ -97,7 +99,17 @@ public struct ToolbarComposition: Equatable, Sendable {
         case translate
         case extensions
         case addSplit
+        /// Dia's Add (`AppSettings.showAddButton`): a pill in Add Split View's place, a plain + in a split pane.
+        case add
         case splitOptions
+        /// A narrow pane's "…": its split options, shrink and close in one menu (PaneBar.foldsEnd).
+        case paneMenu
+        /// The tab's name and what it holds (TabPill), first in a tab of several things, with the Add button on.
+        case tabPill
+        /// Shrinks the pane to a picture beside Add (MinimizedPanes), with the Add button on.
+        case minimizePane
+        /// A shrunk pane's picture: a click brings it back.
+        case minimizedPane(UUID)
         case closePane
     }
 
@@ -111,15 +123,22 @@ public struct ToolbarComposition: Equatable, Sendable {
     /// `translatable`: the page offers translation (PageTranslation.offersTranslation).
     /// `blockedPopups`: Chromium holds back pop-ups the page opened (BlockedPopups.waiting).
     /// `reader`: Reader's button (#1202).
+    /// `addButton`: Settings' "Show the Add button".
+    /// `minimized`: the split's shrunk panes, on the bar that shows them.
+    /// `tabPill`: the tab holds several things and this is its first bar.
+    /// `foldsEnd`: "…" stands for the pane's own buttons at the end (PaneBar.foldsEnd).
+    /// `search`: the search button beside the toggle while the bar has one.
     public init(kind: Kind, inSplit: Bool, sidebarVisible: Bool, sidebarSide: SidebarSide = .left, focusedPane: Bool,
                 hovered: Bool = false, canGoBack: Bool, canGoForward: Bool, isLoading: Bool, pinnedExtensions: [String],
-                translatable: Bool = false, blockedPopups: Bool = false, reader: ReaderButton = .none) {
+                translatable: Bool = false, blockedPopups: Bool = false, reader: ReaderButton = .none,
+                addButton: Bool = false, minimized: [UUID] = [], tabPill: Bool = false, search: Bool = false, foldsEnd: Bool = false) {
         // Arc's essential controls only: a split pane that neither has the focus nor the pointer.
         let essentialOnly = inSplit && !focusedPane && !hovered
         // Never in a split pane or an empty one.
         let toggles = !inSplit && !sidebarVisible && kind != .emptyPane
-        defer { if toggles, sidebarSide == .right { right.append(.toggleSidebar) } }
-        if toggles, sidebarSide == .left { left.append(.toggleSidebar) }
+        let toggle: [Item] = !toggles ? [] : !search ? [.toggleSidebar] : sidebarSide == .left ? [.toggleSidebar, .search] : [.search, .toggleSidebar]
+        defer { if sidebarSide == .right { right += toggle } }
+        if sidebarSide == .left { left += toggle }
         switch kind {
         case .noTab:
             left += [.back(enabled: false), .forward(enabled: false), .reload(loading: false, enabled: false)]
@@ -131,6 +150,7 @@ public struct ToolbarComposition: Equatable, Sendable {
         case .developer:
             right += [.copyURL, .divider, .captureWindow, .capture, .secondDivider, .console, .network, .inspect]
         }
+        if tabPill, addButton { left.append(.tabPill) }
         // Arc's right end: pinned extensions, the Extensions button, then Split View (not in a
         // split); also on the no-tab bar. The developer bar has the Extensions button first.
         if !essentialOnly, kind != .emptyPane {
@@ -141,12 +161,19 @@ public struct ToolbarComposition: Equatable, Sendable {
             right += kind == .developer ? [.extensions] + pins : pins + [.extensions]
             // Reader, Cra's own: between the Extensions button and Split View (#1253), so Arc's buttons keep their places.
             if let item = reader.item, kind == .normal || kind == .developer { right.append(item) }
-            if !inSplit { right.append(.addSplit) }
+            right += minimized.suffix(PanePicture.inBar).map(Item.minimizedPane)
+            let adds = addButton && (kind == .normal || kind == .developer)
+            if adds { right.append(.add) } else if !inSplit { right.append(.addSplit) }
+        } else {
+            right += minimized.suffix(PanePicture.inBar).map(Item.minimizedPane)
         }
         reloadMenu = left.contains { if case .reload(_, true) = $0 { true } else { false } }
-        if inSplit {
+        if inSplit, foldsEnd, kind != .emptyPane {
+            right.append(.paneMenu)
+        } else if inSplit {
             // On a hovered pane too: its bar then doesn't move when a click on it takes the focus.
             if !essentialOnly, kind != .emptyPane { right.append(.splitOptions) }
+            if !essentialOnly, kind != .emptyPane, addButton { right.append(.minimizePane) }
             right.append(.closePane)
         }
     }

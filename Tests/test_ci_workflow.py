@@ -269,16 +269,16 @@ class ReleaseDSYMTests(unittest.TestCase):
         release_yml = (ROOT / ".github/workflows/release.yml").read_text()
         nightly_yml = (ROOT / ".github/workflows/nightly.yml").read_text()
 
-        self.assertIn('ditto -c -k --keepParent "$DSYMS" "build/dist/Cra$SUFFIX-dSYMs.zip"', release_sh)
-        self.assertIn('for dsym_bin in Cra CraPluginHost CraPinchHelper CraDockTile; do', release_sh)
-        self.assertIn('Cra$SUFFIX-dSYMs.zip', keep_pending)
-        self.assertIn('cp "$RESUME/$ARCH/Cra$SUFFIX-dSYMs.zip" "build/dist/Cra$SUFFIX-dSYMs.zip"', release_sh)
+        self.assertIn('ditto -c -k --keepParent "$DSYMS" "build/dist/Cram$SUFFIX-dSYMs.zip"', release_sh)
+        self.assertIn('for dsym_bin in Cram CraPluginHost CraPinchHelper CraDockTile; do', release_sh)
+        self.assertIn('Cram$SUFFIX-dSYMs.zip', keep_pending)
+        self.assertIn('cp "$RESUME/$ARCH/Cram$SUFFIX-dSYMs.zip" "build/dist/Cram$SUFFIX-dSYMs.zip"', release_sh)
 
         checksums = step(release_yml, "Checksums for both CPUs")
         self.assertIsNotNone(checksums)
-        self.assertIn("Cra-dSYMs.zip", checksums)
-        self.assertIn("Cra-Intel-dSYMs.zip", checksums)
-        self.assertIn("sha256sum Cra*.zip Cra*.dmg Cra*.delta > SHA256SUMS.txt", checksums)
+        self.assertIn("Cram-dSYMs.zip", checksums)
+        self.assertIn("Cram-Intel-dSYMs.zip", checksums)
+        self.assertIn("sha256sum Cram*.zip Cram*.dmg Cram*.delta > SHA256SUMS.txt", checksums)
 
         self.assertIn("name: cra-release-dsyms", nightly_yml)
         self.assertIn("build/Cra-dSYMs.zip", nightly_yml)

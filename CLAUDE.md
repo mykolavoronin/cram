@@ -10,7 +10,7 @@ SwiftUI, tests that fail without the fix) and how. This file holds the layer rul
 
 | Layer | Where | Imports |
 |---|---|---|
-| Core | `Packages/CraCore` | Foundation, CoreGraphics, Observation |
+| Core | `Packages/CraCore` | Foundation, CoreGraphics, Observation (and Security, in `MaxKeys.swift` alone) |
 | App | `Sources/Cra` | CraCore, AppKit, SwiftUI, CraEngine |
 | Bridge | `engine/chromium/cra` (built into Chrome's framework) | Chrome and content (Objective-C++), seen by Swift through `Sources/CraEngine/include/CraEngine.h` |
 | iPhone | `iOS/Cra` (+ `iOS/CraWidgets`, `iOS/CraShare`) | CraCore, UIKit, SwiftUI, WebKit |

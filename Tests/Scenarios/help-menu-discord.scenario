@@ -6,4 +6,4 @@ cra://open?url=${PAGE}
 expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
 wait 1
 cra://debug?menuRows=Help
-expect-log menu rows Help: .*\|Cra Help\|Release Notes\|Report an Issue…\|Join the Cra Discord…\|Star Cra on GitHub\|Support Cra…\|──\|Troubleshooting
+expect-log menu rows Help: .*\|Cra Help\|Release Notes\|Join the Cra Discord…\|Star Cra on GitHub\|Support Cra…\|──\|Troubleshooting

@@ -16,7 +16,7 @@ DATA="$(cd "$(mktemp -d /tmp/cra-journeys.XXXXXX)" && pwd -P)"
 for f in sidebar.json settings.json windows.json; do [ -f "$FROM/$f" ] && cp "$FROM/$f" "$DATA/"; done
 CMD="$OUT/commands"; HITCH="$OUT/hitch.log"; : > "$CMD"
 CRA_DATA_DIR="$DATA" CRA_COMMAND_FILE="$CMD" CRA_HITCH_LOG="$HITCH" CRA_TEST_BACKGROUND=1 \
-  "$APP/Contents/MacOS/Cra" -ApplePersistenceIgnoreState YES --disable-backgrounding-occluded-windows --mute-audio \
+  "$APP/Contents/MacOS/$(/usr/libexec/PlistBuddy -c "Print :CFBundleExecutable" "$APP/Contents/Info.plist")" -ApplePersistenceIgnoreState YES --disable-backgrounding-occluded-windows --mute-audio \
   > "$OUT/stdout.log" 2>&1 &
 PID=$!
 trap 'kill -KILL $PID 2>/dev/null; cp "$DATA"/cra*.log "$OUT/" 2>/dev/null; rm -rf "$DATA"' EXIT

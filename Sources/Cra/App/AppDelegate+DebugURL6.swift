@@ -1054,6 +1054,23 @@ extension AppDelegate {
             CraLog.note("verification sheet: field=\(debugFillVerificationSheet(code) ? 1 : 0)")
             return true
         }
+        // printWindow=<label>[&pages=][&landscape=1][&scale=][&copies=][&press=print|more|cancel]: changes the print window
+        // (⌘P) as its controls do, then says what it shows; `press` ends it.
+        if let label = dict["printWindow"] {
+            guard let model = PrintWindow.model else { CraLog.note("print window \(label): closed"); return true }
+            if let pages = dict["pages"] { model.job.pages = pages }
+            if let landscape = dict["landscape"] { model.job.landscape = landscape == "1" }
+            if let scale = dict["scale"].flatMap(Int.init) { model.job.scale = scale }
+            if let copies = dict["copies"].flatMap(Int.init) { model.job.copies = copies }
+            CraLog.note("print window \(label): \(model.readout)")
+            switch dict["press"] {
+            case "print": model.finish(.print)
+            case "more": model.finish(.moreOptions)
+            case "cancel": model.finish(.cancel)
+            default: break
+            }
+            return true
+        }
         // answerDialog=<button>: presses that button of the open dialog sheet and logs its title and
         // what the button copied (#356: the share warning before a link is copied).
         if let button = dict["answerDialog"] {
@@ -1133,6 +1150,11 @@ extension AppDelegate {
         if let n = dict["tabMenu"].flatMap(Int.init) {
             main.testTabMenu(n, label: dict["label"] ?? "\(n)", run: dict["run"], icons: dict["icons"] == "1", show: dict["show"].flatMap(Double.init),
                              keepPicks: dict["keep"] == "1")
+            return true
+        }
+        // snoozeTab=<choice>: the open tab snoozed as its menu's row does ("tomorrow", SnoozeChoice).
+        if let choice = dict["snoozeTab"].flatMap(SnoozeChoice.init(rawValue:)) {
+            if let id = main.selectedTabID, let date = choice.date(from: Date()) { main.snoozeTab(id, until: date) }
             return true
         }
         // splitMenu=<n>[&label=][&run=<row>]: the n-th split row's menu, from the top (#600).
@@ -1385,6 +1407,16 @@ extension AppDelegate {
                     CraLog.note("otp autofill anchor \(label): field=\(xy(field)) \(Int(field.width))x\(Int(field.height)) caret=\(xy(c)) bubble=\(xy(b)) caret-in-field=\(inField(c)) bubble-in-field=\(inField(b)) page-x=\(Int(page.minX.rounded())) chromium-page-dx=\(Int(v[4]) - Int(page.minX.rounded()))")
                 }
             }
+            return true
+        }
+        // passwordsKey=<label>: the key in the front page's sign-in field (debugPasswordsKey).
+        if let label = dict["passwordsKey"] {
+            debugPasswordsKey(label)
+            return true
+        }
+        // passwordsKeyPress=<label>: a press of that key where it offers Apple's extension (debugPressPasswordsKey).
+        if let label = dict["passwordsKeyPress"] {
+            debugPressPasswordsKey(label)
             return true
         }
         // webAppLaunch=<label>: how many browser windows are on screen, and whether a web app's launch holds them

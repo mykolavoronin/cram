@@ -22,9 +22,24 @@ public enum MCPCommandLineInstall {
     /// The folder the command goes in, under the home folder.
     public static let binFolder = ".local/bin"
 
-    /// cra, or cra-dev for the development build, so the two never replace each other.
+    /// cra, cra-dev for the development build, cram for Cram: apps side by side never replace each other's.
     public static func commandName(bundleIdentifier: String?) -> String {
-        bundleIdentifier?.hasSuffix(".dev") == true ? "cra-dev" : "cra"
+        let parts = bundleIdentifier?.split(separator: ".") ?? []
+        return switch parts.last {
+        case "dev": "cra-dev"
+        case "cramtest": "cram-test"
+        // A test copy's ID goes on after Cram's own.
+        case _ where parts.contains("cram"): "cram"
+        default: "cra"
+        }
+    }
+
+    /// The command's own text (its help, a mistake in a command) under this app's name and command: "Usage: cra …" is
+    /// "Usage: cram …" in Cram. JavaScript's `cra.<tool>` keeps its name.
+    public static func named(_ text: String, command: String, product: String = ProductName.current) -> String {
+        let named = ProductName.apply(text, name: product)
+        guard command != "cra" else { return named }
+        return named.replacingOccurrences(of: #"(?<![\w./-])cra(?![\w.-])"#, with: command, options: .regularExpression)
     }
 
     public static func script(executable: String) -> String {

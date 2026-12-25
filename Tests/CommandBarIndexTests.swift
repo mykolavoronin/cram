@@ -27,12 +27,14 @@ enum CommandBarIndexTests {
         searchEnginesCachedKeywordsDoesNotBlock()
         scopeHintReflectsSpaceTriggerSetting()
         crasOwnEnginesTakeTab()
+        filesTakeTabWithTwofold()
         customSearchEnginesTakeTab()
         changedSiteShortcutTakesTab()
         dynamicAliasKeepsItsArgumentSeparator()
         oneWordHostFollowsTheProfilesHistory()
         siteSearchSeedWaitsForTheRows()
         actionsListsEveryCommand()
+        savedPromptsAreCommands()
         arcsWordsFindCommands()
         searchTabsHoldsMoreThanItShows()
         changedSiteShortcutHoldsOnceSeeded()
@@ -354,6 +356,29 @@ enum CommandBarIndexTests {
               "spaceScope agrees with scopeAcceptsSpace when disabled")
     }
 
+    @MainActor
+    private static func filesTakeTabWithTwofold() {
+        let store = AppComposition(clock: ManualScheduler()).store
+        let bindings = KeyBindingRegistry()
+        let engine = SuggestionEngine(store: store, bindings: bindings)
+        // "files" searches the Mac's files only while Twofold can answer (Elena, 25 Dec 2026).
+        check(engine.suggestions(for: "files", mode: .newTab, currentTabID: nil).scope != .files, "no file search without Twofold")
+        engine.findsFiles = true
+        let files = engine.suggestions(for: "files", mode: .newTab, currentTabID: nil)
+        check(files.scope == .files && files.scope?.hint == "Search Files", "files offers the file search")
+        let found = engine.suggestions(files: [FileSearch.File(path: "/tmp/a.pdf", name: "a.pdf")], for: "a").items
+        check(found.map(\.kind) == [.file("/tmp/a.pdf")] && found[0].url == nil && !found[0].isPage, "a found file is a row, not a page")
+        engine.findsFiles = false
+        // Save Page to Twofold is a command only while Twofold can take a page, and only with a page in front.
+        func saves(_ tab: UUID?) -> Bool {
+            engine.suggestions(forActionsMatching: "save page to", currentTabID: tab).items.contains { $0.kind == .command(Twofold.savePageAction) }
+        }
+        let tab = store.createTab(url: "https://example.com/")
+        check(!saves(tab.id), "no Save Page to Twofold without it")
+        engine.savesToTwofold = true
+        check(saves(tab.id) && !saves(nil), "Save Page to Twofold with a page in front")
+    }
+
     /// Cra's own engines that the profile's Chromium list lacks (Kagi; Default's list here holds YouTube and DuckDuckGo)
     /// take Tab as Settings ▸ Profiles' engines do, read beside the list each time: nothing is written into it.
     @MainActor
@@ -582,6 +607,22 @@ enum CommandBarIndexTests {
         let missing = expected.filter { !all.contains("cmd:\($0.id)") }.map(\.id).filter { $0 != PageWatchCommand.id }
         check(missing.isEmpty && expected.count > 60, "Actions lists every command (missing \(missing))")
         check(ids("split").count > 5, "and every one the text names")
+    }
+
+    /// Autopilot's saved prompts are commands, found by their name or by "run".
+    @MainActor
+    private static func savedPromptsAreCommands() {
+        let store = AppComposition(clock: ManualScheduler()).store
+        let prompt = SavedPrompt(name: "Morning news", prompt: "Sum up the front page")
+        SuggestionEngine.savedPrompts = { [prompt] }
+        defer { SuggestionEngine.savedPrompts = { [] } }
+        let bindings = KeyBindingRegistry()
+        let engine = SuggestionEngine(store: store, bindings: bindings)
+        func ids(_ query: String) -> [String] { engine.suggestions(forActionsMatching: query, currentTabID: nil).items.map(\.id) }
+        let id = "cmd:\(AutopilotCommand.id(prompt))"
+        check(ids("morning").contains(id) && ids("run").contains(id), "a saved prompt is a command")
+        check(ids("autopilot").first == "cmd:\(AutopilotCommand.start)", "after Autopilot's own")
+        withExtendedLifetime(bindings) {}
     }
 
     // promise: #2590

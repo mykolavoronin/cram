@@ -10,6 +10,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
     unowned let app: AppDelegate
     /// Back and Forward's history menu (#416).
     let backForwardMenu = SidebarCreationMenuController()
+    let tabCard = TabCardController()
     var store: SidebarStore { app.store }
     let sidebarUI = SidebarUIState()
     let sidebarActions = SidebarActions()
@@ -252,7 +253,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
         window.minSize = NSSize(width: 640, height: 420)
         window.isReleasedWhenClosed = false
         window.tabbingMode = .disallowed
-        window.title = "Cra"
+        window.title = ProductName.current
         // The initializer can shift a saved global frame onto the current screen.
         // Apply it after construction so a window on another display stays there.
         // A test instance (CRA_TEST_SCREEN) keeps every window on its display.
@@ -269,7 +270,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
 
         let store = app.store
         SidebarGlassSetting.shared.isOn = store.settings.translucentSidebar
-        SidebarDensitySetting.current = store.settings.tabSize
+        SidebarDensitySetting.current = SidebarDensitySetting.size(store.settings)
         let palette = focusedSpace.theme.palette
         let statusBubble = StatusBubbleView(overlay: overlay)
         self.statusBubble = statusBubble
@@ -409,11 +410,14 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
             guard self?.store.settings.hapticFeedbackOnReorder == true else { return }
             NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
         }
+        shell.onDividerNears = { [weak self] id in self?.pictureSoon(id) }
+        shell.onDividerFold = { [weak self] id, folds, shares in self?.dividerPassed(id, folds: folds, shares: shares) ?? false }
         shell.onPaneResizeEnded = { [weak self] factors in
             guard let self else { return }
             self.pageWindowsFollowLive = false
             if let sel = self.selectedTabID, let split = self.store.splitContaining(sel) {
-                self.store.setSplitWidthFactors(split.id, factors.mapValues { Double($0) })
+                let shown = factors.mapValues { Double($0) }
+                self.store.setSplitWidthFactors(split.id, split.split?.widthFactors(resized: shown, panes: self.store.paneTabIDs(for: sel)) ?? shown)
             }
         }
         shell.onStacksResizeEnded = { [weak self] stacks in
@@ -880,6 +884,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
     /// The card with Zap's shelf under it.
     weak var zapCard: PaneCardView?
 
+    private(set) lazy var searchMenu = SearchMenuController(store: store, ui: sidebarUI, actions: sidebarActions, favicons: app.favicons)
     lazy var boostTools = makeBoostTools()
 
     // MARK: Wiring
@@ -933,6 +938,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
             peek.browser?.goForward()
             peek.focusPage()
         }
+        sidebarActions.showAddMenu = { [weak self] anchor in self?.showAddMenu(from: anchor) }
         sidebarActions.showBackForwardMenu = { [weak self] tab, direction, anchor in
             self?.showBackForwardMenu(tab: tab, direction: direction, anchor: anchor)
         }
@@ -970,6 +976,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
         sidebarActions.changeSpaceIcon = { [weak self] s, anchor in self?.showSpaceIconPicker(space: s, anchor: anchor) }
         sidebarActions.renameSpace = { [weak self] s in self?.showRenameSpaceDialog(space: s) }
         sidebarActions.editSpaceTheme = { [weak self] s in self?.showSpaceStyleEditor(space: s) }
+        sidebarActions.spaceColor = { [weak self] s in self?.showSpaceColorDial(space: s, click: StyleEditorPanel.clickPoint()) }
         sidebarActions.editSpaceThemeBeside = { [weak self] s, card, brush in self?.showSpaceStyleEditor(space: s, beside: card, opener: brush) }
         sidebarActions.pageEngine = { [weak self] id in
             guard let self, let tab = store.item(id)?.tab else { return nil }
@@ -987,6 +994,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
         sidebarActions.manageSpaces = { [weak self] in self?.showManageSpaces() }
         sidebarActions.deleteSpace = { [weak self] s in self?.app.confirmDeleteSpace(s, in: self?.window) }
         sidebarActions.toggleSidebar = { [weak self] in self?.toggleSidebar() }
+        sidebarActions.toggleSearchMenu = { [weak self] frame in self?.toggleSearchMenu(under: frame) }
         sidebarActions.toggleLibrary = { [weak self] in
             guard let self else { return }
             // The Library button with a download over it opens Downloads, as Arc's indicator does (#1172).
@@ -1067,6 +1075,9 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
         }
         sidebarActions.toggleReader = { [weak self] id in self?.toggleReader(id) }
         sidebarActions.closePane = { [weak self] id in self?.closeSplitPane(id) }
+        sidebarActions.minimizePane = { [weak self] id in self?.minimizeSplitPane(id) }
+        sidebarActions.restorePane = { [weak self] id in self?.restoreSplitPane(id) }
+        sidebarActions.showTabCard = { [weak self] view in self?.showTabCard(from: view) }
         sidebarActions.separatePane = { [weak self] id in self?.separatePane(id) }
         sidebarActions.applySplitLayout = { [weak self] preset, id in self?.applySplitLayout(preset, main: id) }
         sidebarActions.swapPanes = { [weak self] a, b in self?.swapSplitPanes(a, b) }
@@ -1197,6 +1208,10 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
             ExtensionSidePanelController.route(request, tab: tab, app: app)
         }
         browsers.nowPlaying = sidebarUI.nowPlaying
+        sidebarUI.askPage = { [weak self] id, script, done in
+            guard let browser = self?.app.runtime(for: id)?.browser else { return done(nil) }
+            BrowserManager.ask(browser, script, then: done)
+        }
         sidebarUI.nowPlaying.perform = { [weak self] id, action in
             guard let self else { return }
             switch action {
@@ -1218,6 +1233,10 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
                 self?.addSplitPane(beside: uuid)
             } else if id.hasPrefix("find:"), let uuid = UUID(uuidString: String(id.dropFirst(5))) {
                 self?.showFindBar(on: uuid)
+            } else if id.hasPrefix("openChat:"), let uuid = UUID(uuidString: String(id.dropFirst(9))) {
+                // In this window, also behind the one in use, where the menu's Open Chat acts.
+                self?.store.selectTab(uuid, window: self?.windowID)
+                self?.openChat()
             } else if id.hasPrefix("renameFavorite:"), let uuid = UUID(uuidString: String(id.dropFirst(15))) {
                 self?.showRenameTabDialog(uuid)
             } else if id.hasPrefix("castTab:"), let uuid = UUID(uuidString: String(id.dropFirst(8))) {
@@ -1226,6 +1245,11 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
                 self?.showNotifyMe(for: uuid)
             } else if id.hasPrefix("unloadTab:"), let uuid = UUID(uuidString: String(id.dropFirst(10))) {
                 self?.unloadTab(uuid)
+            } else if id.hasPrefix("snoozeTab:") {
+                let parts = id.split(separator: ":")
+                if parts.count == 3, let uuid = UUID(uuidString: String(parts[1])), let time = TimeInterval(parts[2]) {
+                    self?.snoozeTab(uuid, until: Date(timeIntervalSinceReferenceDate: time))
+                }
             } else if id.hasPrefix("muteTab:"), let uuid = UUID(uuidString: String(id.dropFirst(8))) {
                 let muted = self?.store.item(uuid)?.tab?.muted ?? false
                 self?.app.runtime(for: uuid)?.browser.setAudioMuted(muted)
@@ -1249,7 +1273,10 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
     // MARK: Protected videos on mixed sites (docs/protected-media.md)
 
     func browserManagerProtectedVideoPromptChanged(_ tabID: UUID) { syncProtectedVideoPrompt() }
-    func browserManagerDidLoadFormPage(_ browser: CraBrowser) { app.watchVerificationFields(in: browser) }
+    func browserManagerDidLoadFormPage(_ browser: CraBrowser) {
+        app.watchVerificationFields(in: browser)
+        app.watchSignInFields(in: browser)
+    }
 
     /// Chromium's extension install prompt for a page of this window (#998): Cra's sheet over it.
     func browserManagerAsksExtensionInstall(_ prompt: [String: Any], icon: NSImage?, acceptDelay: TimeInterval,
@@ -1384,7 +1411,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
     /// one, with the command bar ready to fill it.
     func addSplitPane() {
         guard let current = selectedTabID else { openCommandBar(.newTab); return }
-        if store.paneTabIDs(for: current).count >= store.splitPaneLimit {
+        if !store.takesPane(current) {
             showToast(L10n.tr("Cannot Add New Pane"))
             return
         }
@@ -1395,7 +1422,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
         openCommandBar(.editURL)
     }
 
-    /// Add Right Split and Add Bottom Split (⇧⌘↑, ⇧⌘↓): a new empty pane beside the focused one, where a page dropped on
+    /// Add Right Split and Add Bottom Split (⇧⌘↑, ⇧⌘↓), Add Left Split and Add Top Split: a new empty pane beside the focused one, where a page dropped on
     /// that edge of it would go, with the command bar ready to fill it.
     func addSplitPane(on side: SplitDropProposal.Side) {
         guard let current = selectedTabID else { openCommandBar(.newTab); return }
@@ -1447,7 +1474,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
     func openTabInSplit(_ id: UUID) {
         guard let current = selectedTabID, current != id, store.item(current)?.isEmptyTab == false else { return }
         if store.paneTabIDs(for: current).contains(id) { store.selectTab(id, window: windowID); return }
-        guard store.paneTabIDs(for: current).count < store.splitPaneLimit else { showToast(L10n.tr("Cannot Add New Pane")); return }
+        guard store.takesPane(current) else { showToast(L10n.tr("Cannot Add New Pane")); return }
         let split = store.splitContaining(current).map { sp in store.addToSplit(sp.id, tabID: id, at: nil); return store.item(sp.id) }
             ?? store.createSplit(with: [current, id], at: current)
         store.selectTab(split.flatMap { store.paneID(for: id, in: $0) } ?? id, window: windowID)
@@ -1519,7 +1546,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
 
     func cycleSplitPane(_ delta: Int) {
         guard let current = selectedTabID else { return }
-        let panes = store.paneTabIDs(for: current)
+        let panes = store.shownPaneTabIDs(for: current)
         guard panes.count > 1, let idx = panes.firstIndex(of: current) else { return }
         let n = panes.count
         store.selectTab(panes[((idx + delta) % n + n) % n])
@@ -1544,7 +1571,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
         syncReaders()
         let bars = toolbarColors(panes: shell.paneIDs)
         if bars != shell.toolbarColors { shell.toolbarColors = bars }
-        if tabID == browsers.visibleTabID { window?.title = store.item(tabID)?.displayTitle ?? "Cra" }
+        if tabID == browsers.visibleTabID { window?.title = store.item(tabID)?.displayTitle ?? ProductName.current }
         if overlay.findVisible, tabID == browsers.visibleTabID { syncAskOnPage() }
     }
 
@@ -1761,7 +1788,10 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
             CraLog.note("Download finished from a \(URL(string: download.url)?.scheme ?? "unknown"): address")
             let id = download.identifier
             TidyDownloadsService.shared.finished(id, path: download.fullPath, downloadURL: download.url, window: windowID, store: store,
-                ownerEligible: { [weak self] in self?.window != nil && self?.isPutAway == false }) { [weak self] path in
+                ownerEligible: { [weak self] in
+                    // An incognito download's name and page go to no AI tool (MaxCLI).
+                    self?.window != nil && self?.isPutAway == false && !(MaxCLI.shared.isOn && self?.isIncognito == true)
+                }) { [weak self] path in
                 guard let self, var recent = self.sidebarUI.recentDownload, recent.id == id, recent.path == download.fullPath else { return }
                 recent.path = path
                 self.sidebarUI.recentDownload = recent
@@ -1954,6 +1984,15 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
     }
 
     // MARK: Sidebar
+
+    /// ⇧⌘A and the magnifying glass. Without one in sight the menu hangs where the sidebar's toggle would be.
+    func toggleSearchMenu(under frame: NSRect? = nil) {
+        guard let window, window.attachedSheet == nil else { return }
+        let button = frame ?? SidebarTopBarView.searchFrame(ui: sidebarUI) ?? (shell.focusedCard?.toolbarHost as? PaneToolbarView)?.buttonFrameOnScreen("search")
+            ?? NSRect(x: window.frame.minX + CGFloat(SidebarHeaderLayout.toggleAfterLights),
+                      y: window.frame.maxY - CraMetrics.titleRowCenter - 16, width: 32, height: 32)
+        searchMenu.toggle(under: button, in: window)
+    }
 
     func toggleSidebar() {
         if let page = sidebarUI.libraryPage {
@@ -2252,14 +2291,14 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
     }
 
     /// Dia-style import window (UI/Onboarding): browser, spaces, extensions, progress.
-    /// `firstRun` makes it the onboarding: shown instead of this window, not closable.
-    func showImport(firstRun: Bool = false) {
+    /// `purpose` makes it the onboarding, shown instead of this window and not closable, or the opening and the tour again.
+    func showImport(_ purpose: WelcomeWindow.Purpose = .importOnly) {
         if let existing = importWindow { existing.window?.makeKeyAndOrderFront(nil); return }
-        let controller = ImportWindowController(store: store, favicons: app.favicons, firstRun: firstRun,
-                                                onFinish: { [weak self] outcome in self?.app.importFinished(outcome, firstRun: firstRun) },
+        let controller = ImportWindowController(store: store, favicons: app.favicons, purpose: purpose,
+                                                onFinish: { [weak self] outcome in self?.app.importFinished(outcome, firstRun: purpose == .firstRun) },
                                                 onClosed: { [weak self] in self?.importWindow = nil })
         importWindow = controller
-        controller.show(over: firstRun ? nil : window)
+        controller.show(over: purpose == .firstRun ? nil : window)
     }
 
     /// Brings the import window forward if one is open (Dock clicks during onboarding).
@@ -2276,6 +2315,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
     func debugImportPreview(_ action: String) -> String { importWindow?.debugPreview(action) ?? "no import window" }
     func debugImportPrivacy() -> String { importWindow?.debugShowPrivacy() ?? "no import window" }
     func debugImportDefaultBrowserStep(_ action: String) -> String { importWindow?.debugDefaultBrowserStep(action) ?? "no import window" }
+
+    func debugWelcome(_ press: String?) -> String { importWindow?.debugWelcome(press) ?? "no welcome window" }
 
     /// The first launch's intro over the onboarding cover, while it plays (#1877).
     var importIntro: FirstLaunchIntroPlayer? { importWindow?.intro }

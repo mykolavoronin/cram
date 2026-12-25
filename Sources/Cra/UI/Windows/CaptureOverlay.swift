@@ -22,6 +22,8 @@ final class CaptureOverlay {
         case copy, save, message, newEasel, retake
         /// Save to Library: in Library ▸ Media, or taken out of it again (#2154).
         case library
+        /// The capture as a picture in the folder in front in Twofold.
+        case twofold
         /// Arc's image editor over the capture (#851); the capture stays, edited.
         case edit
         /// The easel picked in the menu.
@@ -34,6 +36,7 @@ final class CaptureOverlay {
             case .copy: CaptureMenuLayout.keepsCaptureOpen(.copy)
             case .save: CaptureMenuLayout.keepsCaptureOpen(.save)
             case .message: CaptureMenuLayout.keepsCaptureOpen(.message)
+            case .twofold: CaptureMenuLayout.keepsCaptureOpen(.twofold)
             case .edit, .retake, .newEasel, .sendToEasel: false
             }
         }
@@ -48,6 +51,8 @@ final class CaptureOverlay {
     /// The easels a capture can go to, the latest edited first: the menu's rows after New Easel.
     /// The app sets it at launch (the overlay knows nothing of where easels are kept).
     static var easels: () -> [CaptureMenuLayout.Destination] = { [] }
+    /// What puts a capture's PNG in Twofold, true once it has it; nil without a Twofold that takes one. Set as `easels` is.
+    static var twofold: () -> ((Data) -> Bool)? = { nil }
 
     /// Set by cra://debug?captureMenu=: a test copy runs behind other windows, where its panel
     /// can lose the keys as it opens, which would end the mode before the menu is read.
@@ -588,7 +593,7 @@ final class CaptureView: NSView {
         // With a capture taken, ⌘C and ⌘S copy and save it.
         if case .captured = mode, let menu = actionsMenu,
            event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command {
-            switch event.charactersIgnoringModifiers {
+            switch event.latinKey {
             case "c": menu.run(.copy); return true
             case "s": menu.run(.save); return true
             default: break
@@ -596,7 +601,7 @@ final class CaptureView: NSView {
         }
         // The "Send To…" field holding the keyboard keeps ⌘A ⌘V ⌘X ⌘Z for its text (the Edit menu's).
         if actionsMenu?.hasKeyboard == true, event.modifierFlags.intersection([.command, .control, .option]) == .command,
-           CaptureMenuLayout.fieldKeeps(commandKey: event.charactersIgnoringModifiers ?? "") {
+           CaptureMenuLayout.fieldKeeps(commandKey: event.latinKey) {
             return false
         }
         if event.modifierFlags.contains(.command), KeyBindingRegistry.shared.action(for: event)?.id != "capturePage" {
@@ -1083,6 +1088,7 @@ final class CaptureMenu: NSView, NSTextFieldDelegate {
     private let field = NSTextField()
     private var selected: Int? { didSet { for (i, r) in rowViews.enumerated() { r.highlighted = i == selected } } }
     private let choose: (CaptureOverlay.Action) -> Void
+    private let twofold: Bool
     private let colors = CaptureMenuColors()
     /// Escape in the field.
     var onCancel: () -> Void = {}
@@ -1100,7 +1106,8 @@ final class CaptureMenu: NSView, NSTextFieldDelegate {
         self.easels = easels
         self.maxHeight = maxHeight
         self.choose = choose
-        sections = CaptureMenuLayout.sections(easels: easels, maxHeight: maxHeight)
+        twofold = CaptureOverlay.twofold() != nil
+        sections = CaptureMenuLayout.sections(easels: easels, maxHeight: maxHeight, twofold: twofold)
         super.init(frame: .zero)
         wantsLayer = true
         layer?.backgroundColor = colors.fill.cgColor
@@ -1152,6 +1159,7 @@ final class CaptureMenu: NSView, NSTextFieldDelegate {
         case .copy: "doc.on.doc.fill"
         case .save: "square.and.arrow.down.fill"
         case .message: "message.fill"
+        case .twofold: "folder.fill"
         case .edit: "pencil.tip.crop.circle"
         case .retake: "arrow.counterclockwise"
         case .newEasel: "plus"
@@ -1165,6 +1173,7 @@ final class CaptureMenu: NSView, NSTextFieldDelegate {
         case .copy: .copy
         case .save: .save
         case .message: .message
+        case .twofold: .twofold
         case .edit: .edit
         case .retake: .retake
         case .newEasel: .newEasel
@@ -1236,7 +1245,7 @@ final class CaptureMenu: NSView, NSTextFieldDelegate {
     func controlTextDidChange(_ obj: Notification) { narrow() }
 
     private func narrow() {
-        sections = CaptureMenuLayout.sections(easels: easels, filter: field.stringValue, maxHeight: maxHeight, inLibrary: inLibrary)
+        sections = CaptureMenuLayout.sections(easels: easels, filter: field.stringValue, maxHeight: maxHeight, inLibrary: inLibrary, twofold: twofold)
         rebuild()
         // The menu keeps its top (its view counts down from there) and ends under its last row.
         frame.size.height = intrinsicContentSize.height

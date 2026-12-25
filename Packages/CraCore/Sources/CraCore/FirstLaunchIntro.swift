@@ -4,7 +4,8 @@ import Foundation
 /// The short show before the onboarding cover the first time Cra opens (GitHub #1877), as Arc's welcome screen
 /// opens on its `introAnimation` step. In about five seconds: Cra's four colours come into the dark one at a time
 /// and circle the middle; they stretch and curl into Cra's mark, which settles where the cover shows it as the cover's
-/// words come in. It is silent and has no buttons (Escape skips it), plays once, and not at all with Reduce Motion on.
+/// words come in, while the picture's waves rise behind them (`LightWaves`). A soft swell of sound goes with each movement
+/// (`WelcomeSound`). It has no buttons (Escape skips it), plays once, and not at all with Reduce Motion on.
 ///
 /// Everything here is in the onboarding window's points (928 × 544, origin top left).
 public enum FirstLaunchIntro {
@@ -49,9 +50,9 @@ public enum FirstLaunchIntro {
         public static let curlStagger = 0.06
         /// The whole thing turns from the first colour until just after the mark is whole.
         public static let spin = 0.0...3.5
-        /// The mark goes to its place on the cover.
+        /// The mark goes up to its place on the cover.
         public static let settle = 3.75...4.65
-        /// The intro's black (or white) goes, showing the cover's art.
+        /// The last of the opening's own light goes, leaving the cover's picture.
         public static let stageOut = 4.0...4.8
         /// The cover's title, words and button come in, one after the other.
         public static let coverTitle = 4.15...4.75
@@ -159,8 +160,8 @@ public enum FirstLaunchIntro {
     /// The mark at the show's middle, three times the cover's size.
     public static let heroCenter = CGPoint(x: 464, y: 272)
     public static let heroSize: Double = 168
-    /// Where the cover shows the mark: BrandMark(size: 56) at the column's top left (32, 150).
-    public static let coverMark = CGRect(x: 32, y: 150, width: 56, height: 56)
+    /// Where the cover shows the mark: in the middle, over the picture (Elena, 25 Dec 2026; it was the column's top left).
+    public static let coverMark = CGRect(x: 416, y: 80, width: 96, height: 96)
 
     /// One mark stroke as drawn at a moment: a polyline with round caps.
     public struct Stroke: Equatable, Sendable {
@@ -239,8 +240,10 @@ public enum FirstLaunchIntro {
 
     /// Everything the intro shows at one moment.
     public struct Frame: Equatable, Sendable {
-        /// The intro's backdrop over the cover's art.
+        /// How much of the opening's own light is left: the colours' glow on the picture.
         public var stage: Double
+        /// How far the picture's waves have risen, 0 to 1.
+        public var waves: Double
         /// The intro's own drawing (colours and mark): 1 while it plays, down to 0 after Escape.
         public var show: Double
         public var dots: [Dot]
@@ -253,6 +256,7 @@ public enum FirstLaunchIntro {
         let done = t >= length
         return Frame(
             stage: 1 - progress(t, Beat.stageOut),
+            waves: done ? 1 : LightWaves.reveal(at: t),
             show: done ? 0 : 1,
             dots: dots(at: t),
             mark: done ? nil : mark(at: t),
@@ -273,6 +277,7 @@ public enum FirstLaunchIntro {
         func up(_ v: Double) -> Double { v + (1 - v) * (1 - k) }
         f.cover = Cover(mark: up(f.cover.mark), title: up(f.cover.title), body: up(f.cover.body),
                         button: up(f.cover.button))
+        f.waves = up(f.waves)
         f.ended = k == 0
         if f.ended { f.dots = []; f.mark = nil; f.cover = .shown }
         return f

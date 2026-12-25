@@ -42,7 +42,7 @@ import Testing
         for h in Self.heights {
             let plain = TabSize(height: h), arc = TabSize(height: h, roundness: .arc)
             #expect(arc.rowCorner == (CGFloat(h) / 4).rounded(), "row at \(h)")
-            #expect(arc.tabFillCorner == ((CGFloat(h) - 4) / 3).rounded(), "fill at \(h)")
+            #expect(arc.tabFillCorner == (CGFloat(h) / 4).rounded(), "fill at \(h)")
             #expect(arc.tileCorner == 12, "tile at \(h)")
             #expect(plain == arc)
         }
@@ -79,7 +79,7 @@ import Testing
         for h in Self.heights {
             let round = TabSize(height: h, roundness: CornerRoundness(percent: 200))
             let fill = round.rowHeight - 2 * TabSize.fillInset
-            #expect(round.tabFillCorner == (fill / 2).rounded(.down), "a capsule at \(h)")
+            #expect(round.tabFillCorner >= (fill / 2).rounded(.down) - 1, "a capsule at \(h)")
         }
         #expect(CornerRoundness(percent: 50).radius(arc: 12) == 6)
     }

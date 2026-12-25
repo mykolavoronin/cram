@@ -1,0 +1,28 @@
+# Add's Customize behind its "…" (after Dia's; not in Arc): a site's own "new" page joins the tiles, one goes, Reset brings
+# the first ones back, and Done shows the menu as it is now.
+budget rss=1100 stalls50=20
+seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true, "showToolbar": true}
+wait 2
+cra://debug?activate=1
+cra://debug?windowSize=1200x800
+cra://open?url=${ORIGIN}/reader-article.html
+wait 2
+cra://debug?showAddButton=on
+wait 0.5
+cra://debug?addMenu=open
+expect-log add menu open: Page\|Chat\|Note
+cra://debug?addMenu=customize
+expect-log add menu customize: page,chat,note[^|]*\|easel,sheets,docs,meet,calendar,gmail,notion$
+wait 0.5
+cra://debug?addMenu=%2Bdocs
+expect-log add menu \+docs: page,chat,note[^|]*,docs\|easel,sheets,meet,calendar,gmail,notion$
+cra://debug?addMenu=-chat
+expect-log add menu -chat: page,note[^|]*,docs\|chat,
+cra://debug?addMenu=done
+expect-log add menu done: Page\|Note.*\|Doc
+wait 0.5
+cra://debug?addMenu=customize
+cra://debug?addMenu=reset
+expect-log add menu reset: page,chat,note[^|]*\|easel,sheets,docs
+cra://dismiss
+reject-log fault:

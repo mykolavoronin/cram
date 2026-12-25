@@ -1,0 +1,16 @@
+#!/bin/sh
+# Stands in for the program inside Twofold that finds files (CraCore FileSearch): one JSON line in, JSON lines out, each
+# "items" in place of the one before. "slow" in the search answers late, for a search that another one replaces.
+[ "$1" = "--local" ] || exit 2
+read -r request
+case "$request" in
+  *'"op":"search"'*'"query":"nothing"'*) echo '{"items":[]}' ;;
+  *'"op":"search"'*'"query":"broken"'*) echo '{"error":"No folder is shared"}'; exit 0 ;;
+  *'"op":"search"'*'"query":"slow"'*) sleep 2; echo '{"items":[{"path":"/tmp/late.pdf","name":"late.pdf"}]}' ;;
+  *'"op":"search"'*'"query":"invoice"'*)
+    echo '{"items":[{"path":"/tmp/Invoice March.pdf","name":"Invoice March.pdf","kind":"PDF"}]}'
+    sleep 0.2
+    echo '{"items":[{"path":"/tmp/Invoice March.pdf","name":"Invoice March.pdf"},{"path":"/tmp/invoice april.txt","name":"invoice april.txt"}]}' ;;
+  *) echo '{"error":"Unknown request"}'; exit 0 ;;
+esac
+echo '{"done":true}'

@@ -1,0 +1,11 @@
+# The Library rail in Russian: a page's name too long for its tile goes on two lines, where it ended in "…"
+# ("Скачанные ф…"), and a short one stays on one. The tiles keep Arc's size.
+seed settings.json {"language": "ru", "hasSeenImportPrompt": true, "toolbarDefaultMigrated": true, "showToolbar": false, "searchSuggestions": false}
+cra://action/viewMedia
+wait 1
+cra://debug?libraryRail=downloads&as=downloads
+expect-log library rail downloads: downloads frame=1 .* tile=97x80 label=shown .* name=whole nameLines=2
+cra://debug?libraryRail=media&as=media
+expect-log library rail media: media .* tile=97x80 label=shown .* name=whole nameLines=1
+cra://debug?libraryRail=archive&as=archive
+expect-log library rail archive: archive .* tile=97x80 label=shown .* name=whole nameLines=2

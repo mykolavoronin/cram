@@ -4,7 +4,7 @@ import Foundation
 /// with a copy of the sidebar, the settings and the shortcut overrides, plus this manifest.
 /// Each Mac writes the three files, then the manifest last, so a reader that sees a manifest
 /// whose hashes match the files has a whole bundle. Nothing leaves the Mac but through the
-/// folder the user chose, and the Chromium profile (logins, cookies, history) never does.
+/// folder the user chose, and of the Chromium profile only saved passwords do, encrypted (SyncMacFile).
 /// Easels go under `easels`, not `files`, which an older Cra reads alone and so still finds whole
 /// rather than waiting and writing over; a manifest without the key comes from an older Cra.
 public struct SyncManifest: Codable, Equatable {
@@ -69,7 +69,8 @@ public struct SyncManifest: Codable, Equatable {
 public enum SettingsSync {
     /// The subfolder Cra makes inside the folder the user picks, so a folder with other files
     /// in it is never written over.
-    public static let folderName = "Cra"
+    /// Cram's own: an installed Cra syncing through the same folder keeps its "Cra" beside it.
+    public static let folderName = "Cram"
     public static let manifestName = "manifest.json"
     public static let sidebarName = "sidebar.json"
     public static let settingsName = "settings.json"
@@ -372,6 +373,7 @@ public extension AppSettings {
         s.downloadLocations = [:]
         s.hasSeenImportPrompt = false
         s.introPlayed = false
+        s.welcomeSeen = false
         s.chromeEngine = AppSettings().chromeEngine
         s.language = nil
         s.perfRecording = AppSettings.perfRecordingDefault
@@ -380,6 +382,9 @@ public extension AppSettings {
         s.newTabButtonDefaultMigrated = true
         s.commandBarScopeMigrated = true
         s.splitStacksDefaultMigrated = true
+        s.groupCardsAdopted = false
+        s.tabHoverCardAdopted = false
+        s.diaMarginAdopted = false
         s.backgroundTabsBelowCurrentDefaultMigrated = true
         s.littleWindowOnOptionCommandClickDefaultMigrated = true
         s.warnBeforeQuittingDefaultMigrated = true
@@ -397,6 +402,7 @@ public extension AppSettings {
         s.downloadLocations = downloadLocations
         s.hasSeenImportPrompt = hasSeenImportPrompt
         s.introPlayed = introPlayed
+        s.welcomeSeen = welcomeSeen
         s.chromeEngine = chromeEngine
         s.language = language
         s.perfRecording = perfRecording
@@ -410,6 +416,9 @@ public extension AppSettings {
         s.newTabButtonDefaultMigrated = true
         s.commandBarScopeMigrated = true
         s.splitStacksDefaultMigrated = true
+        s.groupCardsAdopted = groupCardsAdopted
+        s.tabHoverCardAdopted = tabHoverCardAdopted
+        s.diaMarginAdopted = diaMarginAdopted
         s.backgroundTabsBelowCurrentDefaultMigrated = true
         s.littleWindowOnOptionCommandClickDefaultMigrated = true
         s.warnBeforeQuittingDefaultMigrated = true

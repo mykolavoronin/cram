@@ -90,8 +90,8 @@ public enum PerfInsights {
         if !runaway.isEmpty {
             var sites: [String] = []
             for e in runaway { if let s = e.site, !sites.contains(s) { sites.append(s) } }
-            let names = sites.joined(separator: ", "), limit = PerfRunawaySleep.bytes >> 30
-            let sizes = runaway.map { displayMemorySize($0.detail) }.joined(separator: ", ")
+            let names = L10n.list(sites), limit = PerfRunawaySleep.bytes >> 30
+            let sizes = L10n.list(runaway.map { displayMemorySize($0.detail) })
             out.append(PerfInsight(id: "runaway-slept", severity: .warning,
                                    title: L10n.plural("Cra put %lld tabs to sleep that used too much memory",
                                                       one: "Cra put %lld tab to sleep that used too much memory", runaway.count),

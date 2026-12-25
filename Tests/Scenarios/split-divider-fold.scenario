@@ -1,0 +1,33 @@
+# A split's divider dragged on past a pane folds it to its picture beside Add, and back in the same drag it unfolds in its
+# place (after Dia's; not in Arc, whose divider stops at the pane's minimum and does so with the Add button off).
+budget rss=1100 stalls50=20
+seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true, "showToolbar": true}
+wait 2
+cra://debug?activate=1
+cra://debug?windowSize=1200x800
+cra://open?url=${ORIGIN}/reader-article.html
+wait 2
+cra://debug?showAddButton=on
+wait 0.5
+cra://debug?addMenu=open
+cra://debug?addMenu=Note
+wait 1.5
+cra://debug?splitDivider=0&by=300,1100
+expect-log divider folds a pane, 1 on screen$
+wait 1
+cra://debug?panePicture=read&as=folded
+expect-log pane picture folded: 1 on screen, 1 shrunk, 1 in the bar$
+cra://debug?panePicture=restore
+wait 1
+cra://debug?splitDivider=0&by=1100,0
+expect-log divider unfolds a pane, 2 on screen$
+wait 1
+cra://debug?panePicture=read&as=back
+expect-log pane picture back: 2 on screen, 0 shrunk, 0 in the bar$
+cra://debug?showAddButton=off
+wait 0.5
+cra://debug?splitDivider=0&by=1100
+wait 0.5
+cra://debug?panePicture=read&as=arc
+expect-log pane picture arc: 2 on screen, 0 shrunk
+reject-log fault:

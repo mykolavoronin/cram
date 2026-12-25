@@ -104,4 +104,14 @@ final class ExternalLinkTests: BrowserTestCase {
         XCTAssertFalse(app.webViews.staticTexts["Sign-in unavailable in an in-app browser"].exists)
         keep("in-app-browser-check")
     }
+
+    /// The Mac's page, picked from the app switcher, opens Cra on it with no search sheet over it. iOS gives a test no
+    /// other device to hand over from, so `-CraHandoff` stands in for the activity.
+    func testAPageHandedOverFromTheMacOpens() {
+        launch(["-CraHandoff", base + "/schemes"])
+        waitForPage("Scheme Links")
+        sleep(2)
+        keep("handed over from the Mac")
+        XCTAssertFalse(app.textFields["search-field"].exists, "the search sheet stays down over the page")
+    }
 }

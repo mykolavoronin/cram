@@ -911,6 +911,8 @@ extension AppDelegate {
             menu.update()
             let items = menu.items.filter { !$0.isSeparatorItem }.map { "\($0.title)=\($0.isEnabled ? "on" : "off")" }
             CraLog.note("dock menu \(label): \(items.joined(separator: ", ")) from \(owner)")
+            // &run=<row>: picks it.
+            if let run = dict["run"], let row = menu.items.firstIndex(where: { $0.title == run }) { menu.performActionForItem(at: row) }
             return true
         }
         // launchShimmerEnabled=1|0: Settings ▸ System ▸ Environment ▸ "Show launch animation" switched (#2347).
@@ -1036,6 +1038,8 @@ extension AppDelegate {
         if let v = dict["openPinnedTabsInToday"] { store.settings.openPinnedTabsInToday = v == "on"; return true }
         // suggestionsUnderToolbarAddress=on|off: Settings ▸ General ▸ "Show suggestions under the toolbar’s address" switched.
         if let v = dict["suggestionsUnderToolbarAddress"] { store.settings.suggestionsUnderToolbarAddress = v == "on"; return true }
+        // showAddButton=on|off: Settings ▸ Design ▸ "Show the Add button" switched.
+        if let v = dict["showAddButton"] { store.settings.showAddButton = v == "on"; return true }
         // showReaderButton=on|off: Settings ▸ General ▸ "Show the Reader button" switched (#1253).
         if let v = dict["showReaderButton"] { store.settings.showReaderButton = v == "on"; return true }
         // showLoadedTabsInClosedFolders=on|off: Settings ▸ General ▸ "Show loaded tabs in closed folders" switched (Discussion #1031).
@@ -1073,6 +1077,8 @@ extension AppDelegate {
             if v == "skip" { intro.skip() }
             return true
         }
+        // welcome=<label>[&press=enter|around|show|left|right|up|down|space]: what the welcome window shows (ImportWindowController).
+        if let label = dict["welcome"] { CraLog.note("welcome \(label): \(main.debugWelcome(dict["press"]))"); return true }
         // reduceMotion=on|off|system: stands in for System Settings ▸ Accessibility ▸ Display ▸ Reduce motion.
         if let v = dict["reduceMotion"] { ReduceMotion.force(v == "system" ? nil : v == "on"); return true }
         // nowPlayingTint=arc|theme: Settings ▸ Tabs ▸ "Player in the space's colour" switched (Ideas #366).
@@ -1191,6 +1197,12 @@ extension AppDelegate {
             CraLog.note("favorites grid \(label): \(FavoritesGridView.debugGrid(ui: main.sidebarUI) ?? "none")")
             return true
         }
+        // favoritesInvite=<label>[&click=tile|dismiss]: "favorites invite <label>: at=<n> size=tile", the place that asks for
+        // one more favorite (FavoritesInvite) as it stood before the click, or "none".
+        if let label = dict["favoritesInvite"] {
+            CraLog.note("favorites invite \(label): \(FavoritesGridView.debugInvite(ui: main.sidebarUI, press: dict["click"]) ?? "none")")
+            return true
+        }
         // favoritesIcons=<label>: "favorites icons <label>: pixels=<on>/<n> off=<px>", whether the shown favorites' icons sit
         // on whole device pixels at their cells' middles (#1763).
         if let label = dict["favoritesIcons"] {
@@ -1229,6 +1241,13 @@ extension AppDelegate {
             CraLog.note("space dock wheel \(dx): \(SpaceDockView.debugWheel(ui: main.sidebarUI, dx: dx) ?? "none")")
             return true
         }
+        // spaceDockColors=<label>: the colour each space's icon is drawn in, or "ink" (SpaceIconTone).
+        if let label = dict["spaceDockColors"] {
+            CraLog.note("space dock colors \(label): \(SpaceDockView.debugColors(ui: main.sidebarUI) ?? "none")")
+            return true
+        }
+        // spaceColor=<#RRGGBB>: the open space on that colour, as a click in the icon picker's colour row puts it.
+        if let colour = dict["spaceColor"] { main.recolour(space: main.focusedSpaceID, with: colour); return true }
         if let label = dict["spaceDock"] {
             CraLog.note("space dock \(label): \(SpaceDockView.debugLine(ui: main.sidebarUI) ?? "none")")
             return true
@@ -1473,6 +1492,27 @@ extension AppDelegate {
         // tabHoverCardPress=pin|favorite|split|ask: that button on the shown card clicked; logs "tab hover card press <kind>: 1|0".
         if dict.keys.contains(where: { $0.hasPrefix("tabHoverCard") }) { SpaceListView.endCardRest() }
         if let v = dict["tabHoverCardOn"] { store.settings.tabHoverCard = v == "1"; return true }
+        // telegramHost=<host>: that host's pages read as Telegram's (AppCardReader). tabHoverCardChat=<n>: the shown card's
+        // nth chat, from 0, clicked; logs "tab hover card chat <n>: 1|0".
+        if let host = dict["telegramHost"] { AppCardReader.hostsForScenarios = [host]; return true }
+        if let n = dict["tabHoverCardChat"].flatMap(Int.init) {
+            CraLog.note("tab hover card chat \(n): \(TabHoverCardController.shared.debugOpenChat(n) ? 1 : 0)"); return true
+        }
+        // tabHoverCardSplit=<label>: the first split on one row hovered, then its card's list as "tab hover card <label>: ...".
+        if let label = dict["tabHoverCardSplit"] {
+            guard let row = MainWindowController.views(SplitRowView.self, in: debugWindow(dict).shell.sidebarHost).first(where: { $0.model?.named == true && !$0.isHiddenOrHasHiddenAncestor })
+            else { CraLog.note("tab hover card \(label): no split on one row"); return true }
+            row.list?.debugHover(row, restForCard: true)
+            CraLog.note("tab hover card \(label): one row, \(row.model?.shownTitle ?? "") \(row.model?.stacked == true ? "stacked" : "plain")")
+            return true
+        }
+        // tabHoverCardTile=<label>: the first favorite tile of a tab of several things, and its card's button.
+        if let label = dict["tabHoverCardTile"] {
+            let tile = MainWindowController.views(FavoriteTileView.self, in: debugWindow(dict).shell.sidebarHost).first { $0.holdsStack && !$0.isHiddenOrHasHiddenAncestor }
+            let content = tile?.cardContent
+            CraLog.note("tab hover card tile \(label): " + (content.map { "\($0.parts.count) things, \($0.slots.map(\.kind.rawValue).joined(separator: ","))" } ?? "none"))
+            return true
+        }
         if let kind = dict["tabHoverCardPress"] {
             CraLog.note("tab hover card press \(kind): \(TabHoverCardController.shared.debugPress(kind) ? 1 : 0)"); return true
         }

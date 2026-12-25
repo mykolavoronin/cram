@@ -1,5 +1,5 @@
 # The Icon tab of a space's icon picker has a search field, which Arc's doesn't. It opens on the picker's own list
-# (Arc's 56 glyphs, then Cra's 64). Typing searches every SF Symbol the Mac can draw (SFSymbolCatalog), and Return picks
+# (Arc's 56 glyphs, then Cra's 80). Typing searches every SF Symbol the Mac can draw (SFSymbolCatalog), and Return picks
 # the first match. A space whose symbol isn't in the list opens on All Symbols, where it can show as chosen.
 # cra://debug?symbolPicker= logs the grid's scope, search text, symbol count and first symbol, then the space's symbol.
 budget rss=800 stalls50=20
@@ -17,7 +17,7 @@ expect-log symbol picker emoji: closed space=none$
 cra://debug?key=%1B,53,0
 wait 1
 
-# Work's symbol is not one of the 120: the Icon tab opens on All Symbols, nothing typed.
+# Work's symbol is not one of the 136: the Icon tab opens on All Symbols, nothing typed.
 cra://action/nextSpace
 wait 1.5
 cra://debug?listMenu=searched&run=Change%20Space%20Icon%E2%80%A6
@@ -50,16 +50,16 @@ expect-log symbol picker return: closed space=star\.fill$
 cra://debug?iconPicker=return
 expect-log icon picker return: closed$
 
-# star.fill is one of Arc's 56: the tab now opens on the picker's own list, all 120 of it. Return with nothing typed
+# star.fill is one of Arc's 56: the tab now opens on the picker's own list, all 136 of it. Return with nothing typed
 # picks nothing, and a word typed there searches every symbol ("home" is a keyword of house, not a name).
 cra://debug?listMenu=suggested&run=Change%20Space%20Icon%E2%80%A6
 wait 1
 cra://debug?symbolPicker=suggested
-expect-log symbol picker suggested: scope=suggested search= count=120 first=\S+ space=star\.fill$
+expect-log symbol picker suggested: scope=suggested search= count=136 first=\S+ space=star\.fill$
 cra://debug?key=%0D,36,0&target=iconPicker
 wait 0.5
 cra://debug?symbolPicker=empty-return
-expect-log symbol picker empty-return: scope=suggested search= count=120 first=\S+ space=star\.fill$
+expect-log symbol picker empty-return: scope=suggested search= count=136 first=\S+ space=star\.fill$
 cra://debug?key=h,4,0&target=iconPicker
 cra://debug?key=o,31,0&target=iconPicker
 cra://debug?key=m,46,0&target=iconPicker
@@ -72,7 +72,7 @@ expect-log symbol picker keyword: scope=suggested search=home count=[0-9]+ first
 cra://debug?key=%1B,53,0
 wait 0.5
 cra://debug?symbolPicker=cleared
-expect-log symbol picker cleared: scope=suggested search= count=120 first=\S+ space=star\.fill$
+expect-log symbol picker cleared: scope=suggested search= count=136 first=\S+ space=star\.fill$
 cra://debug?key=%1B,53,0
 wait 1
 cra://debug?symbolPicker=closed

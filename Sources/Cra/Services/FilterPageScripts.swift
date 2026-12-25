@@ -55,7 +55,8 @@ enum FilterPageScripts {
         guard main != installed || chromium != installedInChromium else { return }
         if chromium != installedInChromium {
             installedInChromium = chromium
-            CraEngineRuntime.setDocumentStartScript(chromium, isolatedScript: PageScript.isolatedWorld, world: PageScript.world)
+            CraEngineRuntime.setDocumentStartScript(chromium, isolatedScript: PageScript.isolatedWorld + "\n;" + ChromiumPageLook.errorScript,
+                                                    world: PageScript.world)
         }
         if main != installed {
             installed = main

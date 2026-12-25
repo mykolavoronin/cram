@@ -64,14 +64,11 @@ struct SearchEnginePicker: View {
         guard let window = NSApp.windows.first(where: { $0.windowController is SettingsWindowController && $0.isVisible })
                 ?? NSApp.keyWindow else { return }
         let shared = ExtensionStore.canShareData && ExtensionStore.shared.shares.isShared(blocker.extensionID)
-        let alert = NSAlert()
-        alert.messageText = L10n.tr("“\(blocker.name)” sets your search engine")
-        alert.informativeText = shared
+        let message = shared
             ? L10n.tr("Turn it off to search with \(engine.name) in every profile it’s in. You can turn it on again in Extensions.")
             : L10n.tr("Turn it off to search with \(engine.name). You can turn it on again in Extensions.")
-        alert.addButton(withTitle: L10n.tr("Turn Off"))
-        alert.addButton(withTitle: L10n.tr("Cancel"))
-        alert.beginSheetModal(for: window) { response in
+        AppDialog(title: L10n.tr("“\(blocker.name)” sets your search engine"), message: message,
+                  actions: [DialogAction(L10n.tr("Turn Off")), .cancel]).present(over: window) { response in
             if response == .alertFirstButtonReturn {
                 SearchEngines.shared.turnOff(blocker, andPick: engine, profileID: profileID, store: store)
             }
@@ -83,24 +80,22 @@ struct SearchEnginePicker: View {
     /// The link from kagi.com ▸ Settings ▸ Account, in a field that doesn't show it, with Remove once one is set.
     private func askForKagiLink(token: String?) {
         guard let window = NSApp.keyWindow else { return }
-        let alert = NSAlert()
-        alert.messageText = L10n.tr("Kagi Private Session Link")
-        alert.informativeText = L10n.tr("Paste the private session link from Kagi's Account settings. Searches from this profile, its incognito spaces included, then use your Kagi account without signing in. Anyone with the link can search as you.")
-        let field = NSSecureTextField(frame: NSRect(x: 0, y: 0, width: 300, height: 22))
-        field.placeholderString = token.map { L10n.tr("Set (\(KagiSessionLink.masked($0)))") } ?? "https://kagi.com/search?token=…"
-        alert.accessoryView = field
-        alert.addButton(withTitle: L10n.tr("Save"))
-        alert.addButton(withTitle: L10n.tr("Cancel"))
-        if token != nil { alert.addButton(withTitle: L10n.tr("Remove")) }
-        alert.window.initialFirstResponder = field
-        alert.beginSheetModal(for: window) { response in
+        var actions = [DialogAction(L10n.tr("Save")), DialogAction.cancel]
+        if token != nil { actions.append(DialogAction(L10n.tr("Remove"), role: .secondary)) }
+        let dialog = AppDialog(title: L10n.tr("Kagi Private Session Link"),
+                               message: L10n.tr("Paste the private session link from Kagi's Account settings. Searches from this profile, its incognito spaces included, then use your Kagi account without signing in. Anyone with the link can search as you."),
+                               actions: actions, input: "",
+                               placeholder: token.map { L10n.tr("Set (\(KagiSessionLink.masked($0)))") } ?? "https://kagi.com/search?token=…",
+                               icon: .none, secureInput: true)
+        dialog.present(over: window) { [weak dialog] response in
             switch response {
             case .alertFirstButtonReturn:
-                guard let pasted = KagiSessionLink.token(in: field.stringValue) else {
-                    let wrong = NSAlert()
-                    wrong.messageText = L10n.tr("That isn't a Kagi session link")
-                    wrong.informativeText = L10n.tr("Copy the private session link from kagi.com ▸ Settings ▸ Account and paste it whole.")
-                    wrong.beginSheetModal(for: window)
+                guard let pasted = KagiSessionLink.token(in: dialog?.input ?? "") else {
+                    // Once this sheet is off the window: it holds one at a time.
+                    DispatchQueue.main.async {
+                        AppDialog(title: L10n.tr("That isn't a Kagi session link"),
+                                  message: L10n.tr("Copy the private session link from kagi.com ▸ Settings ▸ Account and paste it whole.")).present(over: window) { _ in }
+                    }
                     return
                 }
                 SearchEngines.shared.setKagiToken(pasted, profileID: profileID, store: store)

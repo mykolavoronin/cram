@@ -40,6 +40,14 @@ final class AppDialog {
 
     let requiresInput: Bool
 
+    /// The field shows dots: a link or key that signs in.
+    let secureInput: Bool
+
+    /// A second field under the first (a website's name under its address); nil for none.
+    var secondInput: String?
+
+    let secondPlaceholder: String
+
     let suppressionTitle: String?
 
     /// A name in the title and the message that stands out in bold, as Arc's space names do (#2320).
@@ -68,7 +76,8 @@ final class AppDialog {
          input: String? = nil, placeholder: String = "", requiresInput: Bool = false, suppressionTitle: String? = nil,
          icon: Icon = .mark, list: ListBox? = nil, messageSpacing: CGFloat? = nil, width: CGFloat = 450, buttonSpacing: CGFloat = 38,
          buttonOutset: CGFloat = 10.5, older: Bool = false, top: CGFloat? = nil, inputSpacing: CGFloat = 18,
-         needsClick: Bool = false, strong: String? = nil) {
+         needsClick: Bool = false, strong: String? = nil,
+         secureInput: Bool = false, secondInput: String? = nil, secondPlaceholder: String = "") {
         self.title = title
         self.message = message
         self.actions = DialogActions(actions, needsClick: needsClick)
@@ -84,6 +93,9 @@ final class AppDialog {
         self.input = input
         self.placeholder = placeholder
         self.requiresInput = requiresInput
+        self.secureInput = secureInput
+        self.secondInput = secondInput
+        self.secondPlaceholder = secondPlaceholder
         self.suppressionTitle = suppressionTitle
         self.strong = strong
     }
@@ -103,6 +115,8 @@ extension AppDialog {
         case passwordKey
         /// Arc's Clear Archive sheet (#2320): a white archive box on the same tile.
         case archive
+        /// A site's own icon (Install Page as App).
+        case picture(NSImage)
     }
 
     /// Lines in a box under the title, in Dia's style: the install sheet's "It can:" (#998).
@@ -217,7 +231,7 @@ extension AppDialog {
     func prepareWindow(over parent: NSWindow? = nil) -> DialogPanel {
         if let window = presentedWindow { return window }
         result = .abort
-        palette = DialogPalette(dark: NSApp.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) != .aqua)
+        palette = .app
         let window = DialogPanel(over: parent, content: AppDialogView(dialog: self))
         window.title = title
         window.onDismiss = { [self] in
@@ -271,16 +285,12 @@ private struct AppDialogView: View {
                 details
             }
             if dialog.input != nil {
-                DialogInputField(
-                    text: Binding(get: { dialog.input ?? "" }, set: { dialog.input = $0 }),
-                    placeholder: dialog.placeholder,
-                    width: dialog.width - 2 * dialog.inset,
-                    ink: NSColor(dialog.palette.fieldText)
-                )
-                .frame(height: 37)
-                .background(RoundedRectangle(cornerRadius: 6).fill(Color(dialog.palette.fieldFill)))
-                .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(Color(dialog.palette.fieldEdge), lineWidth: 1))
-                .padding(.top, dialog.inputSpacing)
+                field(Binding(get: { dialog.input ?? "" }, set: { dialog.input = $0 }), dialog.placeholder, secure: dialog.secureInput)
+                    .padding(.top, dialog.inputSpacing)
+            }
+            if dialog.secondInput != nil {
+                field(Binding(get: { dialog.secondInput ?? "" }, set: { dialog.secondInput = $0 }), dialog.secondPlaceholder, takesFocus: false)
+                    .padding(.top, 8)
             }
             // Arc's extra choice ("Quit, and don’t ask again") sits at the card's left edge, the rest at its right.
             HStack(spacing: 7) {
@@ -299,6 +309,14 @@ private struct AppDialogView: View {
         .fixedSize(horizontal: false, vertical: true)
         .modifier(DialogSurface(cornerRadius: 16))
         .environment(\.dialogPalette, dialog.palette)
+    }
+
+    private func field(_ text: Binding<String>, _ placeholder: String, secure: Bool = false, takesFocus: Bool = true) -> some View {
+        DialogInputField(text: text, placeholder: placeholder, width: dialog.width - 2 * dialog.inset,
+                         ink: NSColor(dialog.palette.fieldText), secure: secure, takesFocus: takesFocus)
+            .frame(height: 37)
+            .background(RoundedRectangle(cornerRadius: Design.Radius.dialogField, style: .continuous).fill(Color(dialog.palette.fieldFill)))
+            .overlay(RoundedRectangle(cornerRadius: Design.Radius.dialogField, style: .continuous).strokeBorder(Color(dialog.palette.fieldEdge), lineWidth: 1))
     }
 
     /// `text` with the first `strong` in it heavier.
@@ -324,6 +342,11 @@ private struct AppDialogView: View {
                     .accessibilityHidden(true)
             } else if dialog.icon == .archive {
                 DialogIconTile(symbol: "archivebox", height: 30)
+                    .accessibilityHidden(true)
+            } else if case .picture(let image) = dialog.icon {
+                Image(nsImage: image).resizable().interpolation(.high)
+                    .scaledToFit()
+                    .frame(width: 62, height: 62)
                     .accessibilityHidden(true)
             } else if dialog.icon != .none {
                 ZStack {
@@ -380,7 +403,7 @@ private struct AppDialogView: View {
         case .envelope: return 23.5
         // Arc 1.176.0's install sheet (2x capture, 30 Nov 2026): the title's caps 120 pt down, 20 pt under the icons' art.
         case .extensionInstall: return 16.5
-        case .passwordKey, .archive: return 17.5
+        case .passwordKey, .archive, .picture: return 17.5
         case .application: return 18
         case .mark: return 17.5
         }
@@ -543,11 +566,13 @@ private struct DialogInputField: NSViewRepresentable {
     let placeholder: String
     let width: CGFloat
     var ink = NSColor.white
+    var secure = false
+    var takesFocus = true
 
     func makeCoordinator() -> Coordinator { Coordinator(text: $text) }
 
     func makeNSView(context: Context) -> DialogInputContainer {
-        let container = DialogInputContainer(placeholder: placeholder, width: width, ink: ink)
+        let container = DialogInputContainer(placeholder: placeholder, width: width, ink: ink, secure: secure, takesFocus: takesFocus)
         container.field.delegate = context.coordinator
         container.field.stringValue = text
         return container
@@ -576,10 +601,12 @@ private struct DialogInputField: NSViewRepresentable {
 
 @MainActor
 final class DialogInputContainer: NSView {
-    let field = NSTextField()
-    private var didAutoFocus = false
+    let field: NSTextField
+    private var didAutoFocus: Bool
 
-    init(placeholder: String, width: CGFloat, ink: NSColor = .white) {
+    init(placeholder: String, width: CGFloat, ink: NSColor = .white, secure: Bool = false, takesFocus: Bool = true) {
+        field = secure ? NSSecureTextField() : NSTextField()
+        didAutoFocus = !takesFocus
         super.init(frame: NSRect(x: 0, y: 0, width: width, height: 37))
         field.isBordered = false
         field.drawsBackground = false

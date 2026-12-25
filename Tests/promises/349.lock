@@ -6,4 +6,4 @@
 #349   Packages/CraCore/Tests/CraCoreTests/ExtensionIconsTests.swift::choice  554e66819a98
 #349   Packages/CraCore/Tests/CraCoreTests/ExtensionIconsTests.swift::retinaTakesTheNextSizeUp  6e1e7d7bcd07
 #349   Packages/CraCore/Tests/CraCoreTests/ExtensionIconsTests.swift::threeTimesTakesTheLargerStill  26e4ac9aef72
-#349   Tests/Scenarios/extension-dialogs.scenario  fa087900d5c2
+#349   Tests/Scenarios/extension-dialogs.scenario  d58d9dbbc2a2

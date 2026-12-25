@@ -11,13 +11,9 @@ struct ImportArtPanel: View {
     let colors: ImportColors
 
     var body: some View {
-        // Dia paints the default browser step warm (RebrandDefaultBrowserScreenshot).
-        let theme = model.step == .defaultBrowser
-            ? SpaceTheme(colors: colors.dark ? ["#8A5038", "#5C2A1C"] : ["#E2A585", "#F1D9C8"], intensity: 1, noise: 0.2, appearance: colors.dark ? "dark" : "light")
-            : model.previewTheme ?? SpaceTheme(colors: colors.dark ? ["#2A3440", "#151A20"] : ["#DCE6F0", "#C4D3E2"],
+        let theme = model.previewTheme ?? SpaceTheme(colors: colors.dark ? ["#2A3440", "#151A20"] : ["#DCE6F0", "#C4D3E2"],
                                                intensity: 1, noise: 0.2, appearance: colors.dark ? "dark" : "light")
         ZStack(alignment: .topLeading) {
-            ArtBackdrop(theme: theme, dark: colors.dark)
             switch model.step {
             case .defaultBrowser:
                 DockArt(model: model, colors: colors)
@@ -38,8 +34,8 @@ struct ImportArtPanel: View {
                 }
             case .progress:
                 BadgeRing(model: model, colors: colors, accent: accent(model.previewTheme))
-            case .cover, .privacy:
-                // Cover and privacy show only the painted backdrop.
+            case .cover, .privacy, .tour:
+                // The picture alone, and the tour has a browser of its own on it (WelcomeTourView).
                 EmptyView()
             case .personalization:
                 // A live preview of a Cra window in the picked theme colour and layout.
@@ -73,10 +69,9 @@ struct ImportArtPanel: View {
             }
         }
         .frame(width: 477, height: 544, alignment: .topLeading)
-        .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black.opacity(0.6), location: 0.14),
-                                     .init(color: .black, location: 0.3)], startPoint: .leading, endPoint: .trailing))
-        .clipped()
-        .animation(.easeInOut(duration: 0.45), value: theme)
+        // Only over the picture: the art was drawn for a panel a little wider than the picture is beside the steps' column.
+        .mask(alignment: .trailing) { Rectangle().frame(width: ImportWindowController.size.width - WelcomeWindow.column(.step)) }
+        .animation(.easeInOut(duration: WelcomeWindow.artFade), value: theme)
     }
 
     /// Dia's badge glyphs are a pale blue (#A7D3E8); a space's accent replaces it.
@@ -86,30 +81,10 @@ struct ImportArtPanel: View {
     }
 }
 
-/// Soft blurred colour fields with grain, standing in for Dia's paintings.
-private struct ArtBackdrop: View {
-    let theme: SpaceTheme
-    let dark: Bool
-    var body: some View {
-        let c0 = Color(hex: theme.colors.first ?? "#C4D3E2")
-        let c1 = Color(hex: theme.colors.count > 1 ? theme.colors[1] : (theme.colors.first ?? "#DCE6F0"))
-        let base: Color = dark ? Color(white: 0.06) : Color(white: 0.93)
-        ZStack {
-            base
-            Ellipse().fill(c0.opacity(dark ? 0.55 : 0.75)).frame(width: 340, height: 460).blur(radius: 70).offset(x: 130, y: -120)
-            Ellipse().fill(c1.opacity(dark ? 0.5 : 0.7)).frame(width: 300, height: 360).blur(radius: 80).offset(x: 170, y: 190)
-            Ellipse().fill((dark ? Color.white : Color.white).opacity(dark ? 0.06 : 0.55)).frame(width: 220, height: 300).blur(radius: 60).offset(x: -20, y: 40)
-            Image(nsImage: NoiseTexture.image).resizable(resizingMode: .tile)
-                .opacity(dark ? 0.08 : 0.07).blendMode(dark ? .screen : .multiply)
-        }
-        .frame(width: 477, height: 544)
-    }
-}
-
 // MARK: - Dock
 
 /// After Dia's RebrandDefaultBrowserScreenshot (476×544 pt): the app's tile
-/// lifted out of a glass Dock between two neighbours, a running dot under it.
+/// lifted out of a matte Dock between two neighbours, a running dot under it.
 /// The left neighbour is the current default browser. Cra's tile is always shown lifted, with its running dot: the
 /// step has no Dock row any more (#1962), and a running Cra is in the Dock.
 private struct DockArt: View {
@@ -118,11 +93,10 @@ private struct DockArt: View {
 
     var body: some View {
         let system = model.system
-        let glass = Color.white.opacity(colors.dark ? 0.16 : 0.32)
         ZStack(alignment: .topLeading) {
             RoundedRectangle(cornerRadius: 30, style: .continuous)
-                .fill(glass)
-                .overlay(RoundedRectangle(cornerRadius: 30, style: .continuous).strokeBorder(.white.opacity(colors.dark ? 0.18 : 0.45), lineWidth: 1))
+                .fill(Color(hex: colors.dark ? "#20242F" : "#F3F5F9"))
+                .overlay(RoundedRectangle(cornerRadius: 30, style: .continuous).strokeBorder(colors.rowBorder, lineWidth: 0.5))
                 .frame(width: 420, height: 167)
                 .offset(x: 88, y: 205)
             // Left: the default browser (never Cra itself); right: Arc, or Dia when Arc is on the left.

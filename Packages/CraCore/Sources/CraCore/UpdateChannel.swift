@@ -46,7 +46,7 @@ public struct AppcastRelease: Equatable, Sendable {
     public var version: String
     /// "202611131845" (`sparkle:version`), what Sparkle compares.
     public var build: String
-    /// The update archive (`Cra.zip`, `Cra-Intel.zip`).
+    /// The update archive (`Cram.zip`, `Cram-Intel.zip`).
     public var archiveURL: String
 
     public init(version: String, build: String, archiveURL: String) {
@@ -55,7 +55,7 @@ public struct AppcastRelease: Equatable, Sendable {
         self.archiveURL = archiveURL
     }
 
-    /// The disk image released beside the archive (`Cra.zip` → `Cra.dmg`), what a person downloads to install it.
+    /// The disk image released beside the archive (`Cram.zip` → `Cram.dmg`), what a person downloads to install it.
     public var diskImageURL: String? {
         archiveURL.hasSuffix(".zip") ? String(archiveURL.dropLast(4)) + ".dmg" : nil
     }

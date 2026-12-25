@@ -95,6 +95,9 @@ enum DialogTests {
         renameWindow.sendEvent(key(36, window: renameWindow))
         expect(renamed == .alertFirstButtonReturn && rename.input == "Work", "the edited text survives dismissal")
 
+        checkTwoFields(over: parent)
+        checkSecretField(over: parent)
+
         let profile = AppDialog(title: "Change Profile", actions: [DialogAction("Change Profile"), .cancel], suppressionTitle: "Don’t ask again")
         var suppressed = false
         profile.present(over: parent) { _ in suppressed = profile.isSuppressed }
@@ -616,6 +619,38 @@ enum DialogTests {
         }
         expect(quit.runModal(over: parent) == .alertFirstButtonReturn, "⌘Q again while Quit Cra? runs modal answers Quit")
         expect(parent.attachedSheet == nil, "⌘Q's answer takes the sheet down")
+    }
+
+    /// A home page tile's address and name: both fields write their own text, and a sheet opens in the first.
+    @MainActor
+    private static func checkTwoFields(over parent: NSWindow) {
+        let site = AppDialog(title: "Edit Website", actions: [DialogAction("Save"), .cancel], input: "example.com", requiresInput: true, icon: .none, secondInput: "Example")
+        site.present(over: parent) { _ in }
+        let fields = inputContainers(in: sheet(over: parent).contentView).sorted { $0.convert(NSPoint.zero, to: nil).y > $1.convert(NSPoint.zero, to: nil).y }
+        expect(fields.count == 2 && fields[0].field.stringValue == "example.com" && fields[1].field.stringValue == "Example", "a second field stands under the first")
+        fields[1].field.stringValue = "News"
+        NotificationCenter.default.post(name: NSControl.textDidChangeNotification, object: fields[1].field)
+        expect(site.input == "example.com" && site.secondInput == "News", "typing in the second field changes that text alone")
+        site.select(1)
+    }
+
+    /// A link that signs in (Kagi's) shows as dots, and is read as any text is.
+    @MainActor
+    private static func checkSecretField(over parent: NSWindow) {
+        let link = AppDialog(title: "Paste your link", actions: [DialogAction("Save"), .cancel], input: "", icon: .none, secureInput: true)
+        link.present(over: parent) { _ in }
+        let fields = inputContainers(in: sheet(over: parent).contentView)
+        expect(fields.count == 1 && fields[0].field is NSSecureTextField, "a secret is typed into a field of dots")
+        fields[0].field.stringValue = "https://example.com/token"
+        NotificationCenter.default.post(name: NSControl.textDidChangeNotification, object: fields[0].field)
+        expect(link.input == "https://example.com/token", "what is typed into it is read")
+        link.select(1)
+    }
+
+    @MainActor
+    private static func inputContainers(in view: NSView?) -> [DialogInputContainer] {
+        guard let view else { return [] }
+        return (view as? DialogInputContainer).map { [$0] } ?? view.subviews.flatMap { inputContainers(in: $0) }
     }
 
     @MainActor

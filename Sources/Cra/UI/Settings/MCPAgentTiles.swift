@@ -103,8 +103,8 @@ private struct MCPAgentCard: View {
                     .background(Capsule().fill(state == .current ? Color.green.opacity(0.15) : Color.primary.opacity(installed ? 0.07 : 0)))
             }
             .frame(maxWidth: .infinity, minHeight: 112)
-            .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.primary.opacity(hovering && installed ? 0.08 : 0.04)))
-            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous)
+            .background(RoundedRectangle(cornerRadius: SettingsMetrics.cardCorner, style: .continuous).fill(Color.primary.opacity(hovering && installed ? 0.08 : 0.04)))
+            .overlay(RoundedRectangle(cornerRadius: SettingsMetrics.cardCorner, style: .continuous)
                 .strokeBorder(state == .current ? Color.green.opacity(0.7) : Color.primary.opacity(0.1), lineWidth: state == .current ? 1.5 : 1))
             .overlay(alignment: .topTrailing) {
                 if state == .current {
@@ -117,6 +117,7 @@ private struct MCPAgentCard: View {
         .disabled(!installed)
         .opacity(installed ? 1 : 0.45)
         .onHover { hovering = $0 }
+        .animation(.easeOut(duration: Design.Motion.hover), value: hovering)
         .help(tileHelp(agent, state, installed: installed))
         .contextMenu {
             if state == .current || state == .outdated { Button(L10n.tr("Remove Cra from \(agent.name)")) { installer.remove(agent) } }

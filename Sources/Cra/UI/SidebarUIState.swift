@@ -38,6 +38,9 @@ final class SidebarUIState {
 
     var loadedTabIDs: Set<UUID> = []
 
+    /// The menu under the magnifying glass is open (SearchMenuController): its button keeps its fill.
+    var searchMenuOpen = false
+
     /// Tabs with a live page in some window: loaded and not discarded by tab sleeping ("Fade pinned tabs that aren’t
     /// loaded", UnloadedTabFade).
     var awakeTabIDs: Set<UUID> = []
@@ -67,6 +70,10 @@ final class SidebarUIState {
 
     /// The window's sidebar player (NowPlayingTrayView), fed by its BrowserManager.
     @ObservationIgnored let nowPlaying = NowPlaying()
+
+    /// Runs a script in a tab's page, in Cra's isolated world, and hands back the string it answers: nil for a tab with no
+    /// page. For what a hover card shows of the app in the tab (AppCardReader).
+    @ObservationIgnored var askPage: (UUID, String, @escaping (String?) -> Void) -> Void = { _, _, done in done(nil) }
 
     var canGoBack = false
 
@@ -373,6 +380,8 @@ final class SidebarActions {
     var moveBlankWindow: (UUID) -> Void = { _ in }
     var goBack: () -> Void = {}
     var goForward: () -> Void = {}
+    /// The toolbar's Add button: its menu hung from the button (AddPaneMenu).
+    var showAddMenu: (NSView) -> Void = { _ in }
     /// Right-click (or hold) Back or Forward: the tab's history that way, hung under the button
     /// (#416). The tab is a split pane's, or nil for the one in front.
     var showBackForwardMenu: (UUID?, BackForwardMenu.Direction, NSView) -> Void = { _, _, _ in }
@@ -398,6 +407,8 @@ final class SidebarActions {
     var changeSpaceIcon: (Space, NSView) -> Void = { _, _ in }
     var renameSpace: (Space) -> Void = { _ in }
     var editSpaceTheme: (Space) -> Void = { _ in }
+    /// Space Color…: the swatches and the knob (SpaceColorDial).
+    var spaceColor: (Space) -> Void = { _ in }
     /// The theme editor beside a Spaces page card (the second view), opened by its brush (the third).
     var editSpaceThemeBeside: (Space, NSView, NSView) -> Void = { _, _, _ in }
     var pageEngine: (UUID) -> (current: PageEngine, choose: (PageEngine) -> Void)? = { _ in nil }
@@ -406,6 +417,8 @@ final class SidebarActions {
     var deleteSpace: (Space) -> Void = { _ in }
     var toggleSidebar: () -> Void = {}
     var toggleLibrary: () -> Void = {}
+    /// The magnifying glass: its menu under the button (its frame on screen), or away again.
+    var toggleSearchMenu: (NSRect) -> Void = { _ in }
     /// The Library in the sidebar: open it on a page, leave it, restore an archived tab from it.
     var showLibrary: (LibraryPage) -> Void = { _ in }
     var closeLibrary: () -> Void = {}
@@ -436,6 +449,11 @@ final class SidebarActions {
     var toggleReader: (UUID?) -> Void = { _ in }
     /// Split view: close one pane (Arc: "Close this Split Pane").
     var closePane: (UUID) -> Void = { _ in }
+    /// A pane shrunk to its picture beside Add, and brought back (MinimizedPanes).
+    var minimizePane: (UUID) -> Void = { _ in }
+    var restorePane: (UUID) -> Void = { _ in }
+    /// The card of what the open tab holds, hung from its pill (TabCardController).
+    var showTabCard: (NSView) -> Void = { _ in }
     /// Split view: move a pane out into its own tab (Arc: "Separate Tab from Split").
     var separatePane: (UUID) -> Void = { _ in }
     /// Split view: put the panes in a layout from the pane's split menu, that pane the big one (Links ▸ "Stack panes in a split").

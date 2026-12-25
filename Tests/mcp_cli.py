@@ -62,11 +62,11 @@ url = f"http://127.0.0.1:{server.server_port}/"
 home = folder / "home"
 (home / ".local/bin").mkdir(parents=True)
 # Legacy scriptMarker (MCPCommandLineInstall.legacyScriptMarkers): Cra upgrades it to the current marker and executable at launch.
-(home / ".local/bin/cra").write_text("#!/bin/sh\n# Written by Cra (Settings ▸ Agents ▸ Command line). Cra rewrites this file.\nexec '/Volumes/Old/Cra.app/Contents/MacOS/Cra' --cli \"$@\"\n")
-(home / ".claude/skills/cra").mkdir(parents=True)
-(home / ".claude/skills/cra/SKILL.md").write_text("---\nname: cra\n---\n<!-- Written by Cra. old version -->\n")
-(home / ".cursor/skills/cra").mkdir(parents=True)
-(home / ".cursor/skills/cra/SKILL.md").write_text("---\nname: cra\n---\nsomeone else's skill\n")
+(home / ".local/bin/cram").write_text("#!/bin/sh\n# Written by Cra (Settings ▸ Agents ▸ Command line). Cra rewrites this file.\nexec '/Volumes/Old/Cra.app/Contents/MacOS/Cra' --cli \"$@\"\n")
+(home / ".claude/skills/cram").mkdir(parents=True)
+(home / ".claude/skills/cram/SKILL.md").write_text("---\nname: cram\n---\n<!-- Written by Cra. old version -->\n")
+(home / ".cursor/skills/cram").mkdir(parents=True)
+(home / ".cursor/skills/cram/SKILL.md").write_text("---\nname: cra\n---\nsomeone else's skill\n")
 env = dict(os.environ, CRA_DATA_DIR=str(profile), CRA_COMMAND_FILE=str(commands), CRA_TEST_BACKGROUND="1", CRA_AGENT_CONFIG_HOME=str(home))
 env.pop("CRA_SESSION", None)
 process = subprocess.Popen([exe, "-mcpEnabled", "YES", "-mcpSessionGrace", str(GRACE)], env=env, stdout=log, stderr=log)
@@ -117,17 +117,17 @@ try:
             s.connect(str(profile / "mcp.sock"))
             return True
     check("Cra listens", eventually(listening, 90))
-    check("an installed cra from an older place runs this Cra after launch",
-          eventually(lambda: f"exec '{exe}' --cli" in (home / ".local/bin/cra").read_text()
-                     and "# Written by Cra (Settings ▸ AI ▸ Agents ▸ Command line). Cra rewrites this file." in (home / ".local/bin/cra").read_text(), 10),
-          (home / ".local/bin/cra").read_text())
+    check("an installed cram from an older place runs this Cra after launch",
+          eventually(lambda: f"exec '{exe}' --cli" in (home / ".local/bin/cram").read_text()
+                     and "# Written by Cra (Settings ▸ AI ▸ Agents ▸ Command line). Cra rewrites this file." in (home / ".local/bin/cram").read_text(), 10),
+          (home / ".local/bin/cram").read_text())
     skill = subprocess.run([exe, "--cli", "skill"], env=env, capture_output=True, text=True).stdout
-    check("Cra's older skill is this version's", eventually(lambda: (home / ".claude/skills/cra/SKILL.md").read_text() + "\n" == skill, 10))
+    check("Cra's older skill is this version's", eventually(lambda: (home / ".claude/skills/cram/SKILL.md").read_text() + "\n" == skill, 10))
     check("someone else's skill and missing folders are left alone",
-          (home / ".cursor/skills/cra/SKILL.md").read_text() == "---\nname: cra\n---\nsomeone else's skill\n" and not (home / ".agents").exists())
+          (home / ".cursor/skills/cram/SKILL.md").read_text() == "---\nname: cra\n---\nsomeone else's skill\n" and not (home / ".agents").exists())
 
     first = cli("--no-wait", "tabs_list")
-    check("the first command asks the user and, with --no-wait, exits 1", first.returncode == 1 and "asking the user to allow Cra CLI" in first.stderr, first)
+    check("the first command asks the user and, with --no-wait, exits 1", first.returncode == 1 and "asking the user to allow Cram CLI" in first.stderr, first)
     # Without --no-wait the command waits for the answer and then runs.
     line = " ".join([shlex.quote(exe), "--cli", "tabs_list"])
     waiting = subprocess.Popen(["/bin/zsh", "-c", line], env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
@@ -136,8 +136,8 @@ try:
     debug("cra://debug?mcpAnswer=allow")
     out, err = waiting.communicate(timeout=30)
     check("the waiting command runs once the user allows it", waiting.returncode == 0 and isinstance(json.loads(out), list)
-          and "Waiting for the user to allow Cra CLI in Cra" in err, (waiting.returncode, out[:200], err))
-    entry = eventually(lambda: next((a for a in json.loads((profile / "mcp.json").read_text()).get("agents", []) if a.get("name") == "Cra CLI"), None)) or {}
+          and "Waiting for the user to allow Cram CLI in Cram" in err, (waiting.returncode, out[:200], err))
+    entry = eventually(lambda: next((a for a in json.loads((profile / "mcp.json").read_text()).get("agents", []) if a.get("name") == "Cram CLI"), None)) or {}
     check("the approval is for the program above the shell, not zsh", "zsh" not in (entry.get("path") or "") and "python" in (entry.get("path") or "").lower(), entry)
 
     # Commands one after another share their session: a windowless page outlives the command that opened it.
@@ -177,7 +177,7 @@ try:
     check("another session can't close the pane", other_close.returncode == 1, other_close)
     check("the session that opened the pane closes it in a later command", cli("tab_close", "tabId=" + pane).returncode == 0)
 
-    # The pill names the agent that runs the command, not "Cra CLI": the nearest one above the shell (this suite may
+    # The pill names the agent that runs the command, not "Cram CLI": the nearest one above the shell (this suite may
     # itself run under an agent, which is farther up).
     value(cli("page_click", "tabId=" + tab, "selector=button", argv0="codex"))
     check("the pill names the agent above the shell", eventually(lambda: "mcp pill: Codex is clicking" in log_path.read_text(errors="replace"), 10),
@@ -228,7 +228,7 @@ try:
             sock.connect(str(profile / "mcp.sock"))
             f = sock.makefile("r")
             for req in [
-                {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-11-25", "capabilities": {}, "clientInfo": {"name": "Cra CLI", "version": "1.0"}, "_meta": {"craSession": ""}}},
+                {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-11-25", "capabilities": {}, "clientInfo": {"name": "Cram CLI", "version": "1.0"}, "_meta": {"craSession": ""}}},
                 {"jsonrpc": "2.0", "method": "notifications/initialized"},
                 {"jsonrpc": "2.0", "id": 2, "method": method, "params": params},
             ]:

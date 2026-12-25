@@ -93,6 +93,11 @@ extension AppDelegate {
             CraLog.note("command bar open \(how): \(main.debugCommandBarOpen(fromSidebarAddress: how == "sidebar"))")
             return true
         }
+        // commandBarCorners=<label>: the open bar's corners, its shadow's and its rows' (CommandBarShape).
+        if let label = dict["commandBarCorners"] {
+            CraLog.note("command bar corners \(label): \(main.debugCommandBarCorners ?? "none")")
+            return true
+        }
         // commandBarShadow=<label> (#1049): the open bar's shadow panel (room round the bar, opacity, blur, drop).
         if let label = dict["commandBarShadow"] {
             NSLog("Cra command bar shadow %@: %@", label, main.debugCommandBarShadow ?? "none")
@@ -227,6 +232,8 @@ extension AppDelegate {
         }
         // moreFolderIconsOn=1|0: Settings ▸ Tabs ▸ "More folder icons" switched (FolderIconLook).
         if let v = dict["moreFolderIconsOn"] { store.settings.moreFolderIcons = v == "1"; return true }
+        // spaceIconShape=arc|rounder: Settings ▸ Design ▸ Sidebar ▸ "Space icons" picked (SpaceIconShape).
+        if let v = dict["spaceIconShape"].flatMap(SpaceIconShape.init(rawValue:)) { store.settings.spaceIconShape = v; return true }
         // siteIconsOnFoldersOn=1|0: Settings ▸ Tabs ▸ "Site icons on folders" switched (GroupIcon).
         if let v = dict["siteIconsOnFoldersOn"] { store.settings.siteIconsOnFolders = v == "1"; return true }
         // folderIconSet=<pick>&id=<uuid>[&replaces=1|0]: a pick in a folder's picker under More folder icons, as the
@@ -397,6 +404,10 @@ extension AppDelegate {
             }
             return true
         }
+        // twofold=<path of a stand-in helper>|0: a scenario's copy has Twofold, or not (FileShower).
+        // commandBarBackground=1: ⌘Return in the open bar.
+        if let helper = dict["twofold"] { FileShower.debugTwofold(helper); return true }
+        if dict["commandBarBackground"] != nil { main.commandBar.commitInBackground(); return true }
         if let label = dict["commandBarRows"] {
             let icons = dict["icons"] == "1"
             func line(_ name: String, _ bar: CommandBarController) {
@@ -406,6 +417,7 @@ extension AppDelegate {
                     case .switchToTab: kind = "tab"
                     case .archived: kind = "archived"
                     case .history: kind = "history"
+                    case .file: kind = "file"
                     default: kind = "other"
                     }
                     let picture = row.faviconKey.flatMap { favicons.image(forKey: $0) } != nil
@@ -573,7 +585,7 @@ extension AppDelegate {
         // routes Services and Shortcuts-app keyboard shortcuts through, and whether it is the Cra menu's Services row.
         if let label = dict["servicesMenu"] {
             let services = NSApp.servicesMenu
-            let craMenu = NSApp.mainMenu?.items.first { $0.title == "Cra" }?.submenu
+            let craMenu = NSApp.mainMenu?.items.first { $0.title == ProductName.current }?.submenu
             let row = craMenu?.items.first { $0.title == AppMenu.servicesTitle }
             let same = row?.submenu != nil && row?.submenu === services
             CraLog.note("services menu \(label): registered=\(services == nil ? 0 : 1) row=\(row == nil ? "none" : same ? "Services" : "other")")
@@ -1145,18 +1157,18 @@ extension AppDelegate {
             return true
         }
         // splitDivider=<index>[&by=<pt>]: a double-click on that divider of the split, or with `by` a drag of it that many
-        // points right or down, as AppKit sends them to the divider, no pointer (#2320).
+        // points right or down, as AppKit sends them to the divider, no pointer (#2320). `by=900,0` goes there and back in one drag.
         if let index = dict["splitDivider"].flatMap(Int.init), main.shell.dividerHandles.indices.contains(index) {
-            let handle = main.shell.dividerHandles[index], by = dict["by"].flatMap(Double.init)
+            let handle = main.shell.dividerHandles[index], by = (dict["by"] ?? "").split(separator: ",").compactMap { Double($0) }
             func send(_ type: NSEvent.EventType, clicks: Int, moved: Double, to action: (NSEvent) -> Void) {
                 let at = handle.orientation == .horizontal ? NSPoint(x: 100 + moved, y: 100) : NSPoint(x: 100, y: 100 - moved)
                 NSEvent.mouseEvent(with: type, location: at, modifierFlags: [], timestamp: 0, windowNumber: 0, context: nil,
                                    eventNumber: 0, clickCount: clicks, pressure: 1).map(action)
             }
-            for clicks in 1...(by == nil ? 2 : 1) {
+            for clicks in 1...(by.isEmpty ? 2 : 1) {
                 send(.leftMouseDown, clicks: clicks, moved: 0, to: handle.mouseDown)
-                if let by { send(.leftMouseDragged, clicks: clicks, moved: by, to: handle.mouseDragged) }
-                send(.leftMouseUp, clicks: clicks, moved: by ?? 0, to: handle.mouseUp)
+                for by in by { send(.leftMouseDragged, clicks: clicks, moved: by, to: handle.mouseDragged) }
+                send(.leftMouseUp, clicks: clicks, moved: by.last ?? 0, to: handle.mouseUp)
             }
             return true
         }

@@ -15,8 +15,8 @@ wait 1
 # how Cra opens.
 cra://debug?settingsPane=general
 wait 1
-cra://debug?settingsRows=general&find=Address bar|New tab opens|Default browser|Search engine|Web engine|Open Cra at login|Restore windows from the last session|Start on a new tab|Edit the address in place
-expect-log settings rows general: Address bar=shown, New tab opens=shown, Default browser=shown, Search engine=shown, Web engine=shown, Open Cra at login=shown, Restore windows from the last session=shown, Start on a new tab=shown, Edit the address in place=hidden$
+cra://debug?settingsRows=general&find=Address bar|New tab opens|Default browser|Search engine|Web engine|Open Cram at login|Restore windows from the last session|Start on a new tab|Edit the address in place
+expect-log settings rows general: Address bar=shown, New tab opens=shown, Default browser=shown, Search engine=shown, Web engine=shown, Open Cram at login=shown, Restore windows from the last session=shown, Start on a new tab=shown, Edit the address in place=hidden$
 # Both picture pairs are Settings' colour pictures, the address bar's too (Victor, 14 Dec 2026: it had onboarding's grey ones).
 cra://debug?settingsPictures=general&find=Address bar ▸ Sidebar|Address bar ▸ Toolbar|New tab opens ▸ Command Bar|New tab opens ▸ Home Page
 expect-log settings pictures general: Address bar ▸ Sidebar=picture, Address bar ▸ Toolbar=picture, New tab opens ▸ Command Bar=picture, New tab opens ▸ Home Page=picture$
@@ -33,8 +33,8 @@ wait 1
 cra://debug?settingsRows=sidebar&find=Space header|Tab size|Favorites per row|Open folders on cards|Site icons on folders|Sidebar player|Player with artwork
 expect-log settings rows sidebar: Space header=shown, Tab size=shown, Favorites per row=shown, Open folders on cards=shown, Site icons on folders=hidden, Sidebar player=shown, Player with artwork=shown$
 # Every row on the page has its picture, the two that sat as text among them too (Victor, 11 Dec 2026).
-cra://debug?settingsPictures=sidebar&find=Translucent sidebar|Show the hidden sidebar without waiting|Click beside the Library closes it
-expect-log settings pictures sidebar: Translucent sidebar=picture, Show the hidden sidebar without waiting=picture, Click beside the Library closes it=picture$
+cra://debug?settingsPictures=sidebar&find=Translucent sidebar|Show the hidden sidebar without waiting|Space icons
+expect-log settings pictures sidebar: Translucent sidebar=picture, Show the hidden sidebar without waiting=picture, Space icons=picture$
 
 # Folders on cards brings Site icons on folders in under it.
 cra://debug?folderCardsOn=1
@@ -84,8 +84,8 @@ expect-log settings pictures commandbar: Fill the command bar with the site’s 
 # Tabs & Links: Behavior holds what tabs do and where links go; New tabs where new tabs go.
 cra://debug?settingsPane=tabs/behavior
 wait 1
-cra://debug?settingsRows=behavior&find=Share Favorites across Spaces|Show a toast when tabs are archived|Fade tabs that aren’t loaded|Reset pinned tabs when Cra opens|Websites that open links|Full-screen videos in their own Space
-expect-log settings rows behavior: Share Favorites across Spaces=shown, Show a toast when tabs are archived=shown, Fade tabs that aren’t loaded=shown, Reset pinned tabs when Cra opens=shown, Websites that open links=shown, Full-screen videos in their own Space=shown$
+cra://debug?settingsRows=behavior&find=Share Favorites across Spaces|Show a toast when tabs are archived|Fade tabs that aren’t loaded|Reset pinned tabs when Cram opens|Websites that open links|Full-screen videos in their own Space
+expect-log settings rows behavior: Share Favorites across Spaces=shown, Show a toast when tabs are archived=shown, Fade tabs that aren’t loaded=shown, Reset pinned tabs when Cram opens=shown, Websites that open links=shown, Full-screen videos in their own Space=shown$
 cra://debug?settingsPane=tabs/newTabs
 wait 1
 cra://debug?settingsRows=newtabs&find=New tabs at the top|New Tab button above tabs|Open background tabs below the current tab
@@ -94,8 +94,8 @@ expect-log settings rows newtabs: New tabs at the top=shown, New Tab button abov
 # System: About holds updates and the rest of Cra opening and quitting; Environment the page engines past General's, and memory.
 cra://debug?settingsPane=system/about
 wait 1
-cra://debug?settingsRows=about&find=Automatically update Cra|Update channel|Dock|Default browser|Restore windows from the last session|Warn before quitting|Keep Cra in the menu bar
-expect-log settings rows about: Automatically update Cra=shown, Update channel=shown, Dock=shown, Default browser=hidden, Restore windows from the last session=hidden, Warn before quitting=shown, Keep Cra in the menu bar=shown$
+cra://debug?settingsRows=about&find=Automatically update Cram|Update channel|Dock|Default browser|Restore windows from the last session|Warn before quitting|Keep Cram in the menu bar
+expect-log settings rows about: Automatically update Cram=shown, Update channel=shown, Dock=shown, Default browser=hidden, Restore windows from the last session=hidden, Warn before quitting=shown, Keep Cram in the menu bar=shown$
 cra://debug?settingsPane=system/environment
 wait 1
 cra://debug?settingsRows=environment&find=Engine|Chrome extensions and DevTools|Sites with their own engine|Free memory from unused tabs|Power saving mode

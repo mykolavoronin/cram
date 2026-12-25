@@ -18,5 +18,5 @@ expect-log floating sidebar sheet: stays asked=0 held=1$
 cra://debug?floatingSidebar=state:quit
 expect-log floating sidebar quit: out$
 cra://debug?answerDialog=Cancel
-expect-log dialog Quit Cra\? answered Cancel
+expect-log dialog Quit Cram\? answered Cancel
 reject-log floating sidebar sheet: away

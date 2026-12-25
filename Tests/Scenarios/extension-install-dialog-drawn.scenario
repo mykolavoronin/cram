@@ -7,10 +7,10 @@ budget rss=600
 
 # No permissions: Arc's line, and Add Extension off at first. Cancel answers no and takes the sheet down.
 cra://debug?extensionInstallAsk=Snake
-expect-log extension install asked Snake: title=Add the “Snake” extension to Cra\? message=This extension requires no special permissions\. add=off
+expect-log extension install asked Snake: title=Add the “Snake” extension to Cram\? message=This extension requires no special permissions\. add=off
 wait 1
 cra://debug?extensionInstall=snake
-expect-log extension install snake: title=Add the “Snake” extension to Cra\? message=This extension requires no special permissions\. add=on frame=.* onScreen=1
+expect-log extension install snake: title=Add the “Snake” extension to Cram\? message=This extension requires no special permissions\. add=on frame=.* onScreen=1
 cra://debug?answerDialog=Cancel
 expect-log extension install Snake answered false
 cra://debug?extensionInstall=after-cancel
@@ -18,10 +18,10 @@ expect-log extension install after-cancel: none
 
 # Two permissions: the "It can:" box with both lines instead of Arc's line. Add Extension answers yes.
 cra://debug?extensionInstallAsk=Claude&lines=Read and change all your data on all websites|Display notifications
-expect-log extension install asked Claude: title=Add the “Claude” extension to Cra\? heading=It can: lines=2 add=off
+expect-log extension install asked Claude: title=Add the “Claude” extension to Cram\? heading=It can: lines=2 add=off
 wait 1
 cra://debug?extensionInstall=claude
-expect-log extension install claude: title=Add the “Claude” extension to Cra\? heading=It can: lines=2 add=on frame=.* onScreen=1
+expect-log extension install claude: title=Add the “Claude” extension to Cram\? heading=It can: lines=2 add=on frame=.* onScreen=1
 cra://debug?answerDialog=Add Extension
 expect-log extension install Claude answered true
 cra://debug?extensionInstall=after-add

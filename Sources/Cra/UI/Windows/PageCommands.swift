@@ -10,6 +10,7 @@ protocol PageCommandHost: AnyObject {
     /// The page's address and title; nil when the window shows no page.
     var commandPage: (url: String, title: String)? { get }
     var commandWindow: NSWindow? { get }
+    var isIncognito: Bool { get }
     /// Where the page sits on screen: Share's list hangs from its top centre.
     var commandPageScreenRect: NSRect? { get }
     /// The page's colour as its toolbar takes it (a CSS hex), for Capture in Portrait Mode's Use Website Color.

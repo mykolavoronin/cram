@@ -19,7 +19,7 @@ struct PrivacyPane: View {
                                        : L10n.tr("Cra’s lists still block on pages in Safari’s engine, where uBlock Origin can’t run."),
                                    trailing: {
                     Picker(L10n.tr("Ad blocker"), selection: $store.settings.adBlocker) {
-                        Text(verbatim: "Cra").tag(AdBlocker.cra)
+                        Text(verbatim: ProductName.current).tag(AdBlocker.cra)
                         Text(verbatim: "uBlock Origin").tag(AdBlocker.uBlockOrigin)
                     }
                     .pickerStyle(.segmented).labelsHidden().fixedSize()
@@ -94,6 +94,11 @@ struct PrivacyPane: View {
             // (8 Dec 2026). PasskeyAccess decides what it says.
             SettingsHeader("Passkeys").padding(.top, 20)
             SettingsFeatureCard {
+                // Not in Arc, which has the iCloud Passwords extension: ApplePasswords says why a build can lack that.
+                SettingsToggleRow("Passwords key in sign-in fields",
+                                  detail: "Click the key to fill from Apple’s Passwords app.",
+                                  isOn: $store.settings.passwordsKey)
+                SettingsCardDivider()
                 SettingsPlainRow("Passkeys saved on this Mac", detail: passkeys.access.explanation, trailing: {
                     switch passkeys.access.action {
                     case .ask:

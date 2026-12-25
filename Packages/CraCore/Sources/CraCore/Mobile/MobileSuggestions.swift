@@ -114,7 +114,7 @@ public enum MobileSuggestions {
     public static func siteMatches(typed: String, in sites: [Site]) -> (byHost: [Site], byTitle: [Site]) {
         let query = typed.trimmingCharacters(in: .whitespaces).lowercased()
         guard !query.isEmpty else { return ([], []) }
-        let queryWords = UnspacedScript.words(query)
+        let queryWords = UnspacedScript.words(SearchFold.fold(query))
         var byHost: [Site] = []
         var byTitle: [Site] = []
         var seen: Set<String> = []
@@ -125,7 +125,7 @@ public enum MobileSuggestions {
             if bare(host).hasPrefix(query) || host.hasPrefix(query) {
                 byHost.append(site)
             } else if !queryWords.isEmpty {
-                let titleWords = UnspacedScript.words(site.title.lowercased())
+                let titleWords = UnspacedScript.words(SearchFold.fold(site.title))
                 if queryWords.allSatisfy({ word in titleWords.contains { UnspacedScript.finds(word, in: $0) } }) {
                     byTitle.append(site)
                 }

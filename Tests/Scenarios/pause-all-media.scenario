@@ -75,4 +75,4 @@ expect-log "value":"little song:paused
 cra://debug?applescript=tell%20current%20application%0Areturn%20%22space%20profile%3D%22%20%26%20%C2%ABproperty%20prFl%C2%BB%20of%20%C2%ABclass%20acSp%C2%BB%20of%20%C2%ABclass%20WiND%C2%BB%201%0Aend%20tell
 expect-log Cra applescript → space profile=Default
 cra://debug?applescript=tell%20current%20application%0A%C2%ABevent%20CrSuPaMe%C2%BB%20given%20%C2%ABclass%20prFl%C2%BB%3A%22Nope%22%0Aend%20tell
-expect-log Cra applescript → error -1728 Cra has no profile named "Nope".
+expect-log Cra applescript → error -1728 Cram has no profile named "Nope".

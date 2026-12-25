@@ -253,7 +253,7 @@ final class CommandTextField {
             // ⌃J and ⌃K move the selection, as in Arc (#1102): the field would delete to the end of the line on ⌃K
             // (deleteToEndOfParagraph:) and do nothing on ⌃J (noop:).
             if let e = NSApp.currentEvent, e.type == .keyDown,
-               let step = CommandBarSelectionKeys.step(character: e.charactersIgnoringModifiers,
+               let step = CommandBarSelectionKeys.step(character: e.latinKey,
                                                        controlOnly: e.modifierFlags.intersection([.control, .command, .option, .shift]) == .control) {
                 controller.moveSelection(by: step)
                 return true

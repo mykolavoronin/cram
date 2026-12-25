@@ -62,6 +62,11 @@ jobs:
       - name: Normalise version
         run: echo "CRA_VERSION=${CRA_VERSION#v}" >> "$GITHUB_ENV"
 
+      # A published version has its entry in CHANGELOG.md; found missing here, not after the build.
+      - name: Check the version history
+        if: ${{ startsWith(github.ref, 'refs/tags/') }}
+        run: python3 scripts/changelog.py notes "$CRA_VERSION"
+
       # build.sh keeps the runner's own CPU in vendor/engine and the other one in vendor/engine-<arch>.
       - name: Cache the engine
         uses: actions/cache@v6
@@ -149,6 +154,18 @@ jobs:
           if-no-files-found: ignore
           overwrite: true
 
+      # What the web features and snapshots logged, so a failure's cause can be read without another build.
+      - name: Upload what the scenarios logged
+        if: ${{ failure() && matrix.arch == 'arm64' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: scenarios-${{ env.CRA_VERSION }}
+          path: |
+            build/scenarios/*.out
+            build/scenarios/*/*.log
+            build/scenarios/*/snapshots
+          if-no-files-found: ignore
+
       - name: Upload artifacts
         uses: actions/upload-artifact@v7
         with:
@@ -182,11 +199,11 @@ jobs:
       - name: Checksums for both CPUs
         run: |
           cd dist
-          for f in Cra.dmg Cra.zip Cra-dSYMs.zip appcast.xml appcast-stable.xml Cra-Intel.dmg Cra-Intel.zip Cra-Intel-dSYMs.zip appcast-intel.xml appcast-stable-intel.xml; do
+          for f in Cram.dmg Cram.zip Cram-dSYMs.zip appcast.xml appcast-stable.xml Cram-Intel.dmg Cram-Intel.zip Cram-Intel-dSYMs.zip appcast-intel.xml appcast-stable-intel.xml; do
             [ -f "$f" ] || { echo "Missing $f" >&2; exit 1; }
           done
           shopt -s nullglob
-          sha256sum Cra*.zip Cra*.dmg Cra*.delta > SHA256SUMS.txt
+          sha256sum Cram*.zip Cram*.dmg Cram*.delta > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
       - name: Upload artifacts
@@ -202,17 +219,11 @@ jobs:
           SIGNED: ${{ needs.build.outputs.signed == 'true' }}
         run: |
           NOTES="$RUNNER_TEMP/notes.md"
-          echo "Cra ${CRA_VERSION} for macOS 14 and later, on Apple silicon and Intel." > "$NOTES"
-          echo >> "$NOTES"
           # Unsigned builds stay regular releases: releases/latest (the website and
           # scripts/install.sh) skips pre-releases.
-          if [ "$SIGNED" = "true" ]; then
-            echo "Download \`Cra.dmg\` (Apple silicon) or \`Cra-Intel.dmg\` (Intel) below, open it and drag Cra to Applications." >> "$NOTES"
-          else
-            cat .github/release-notes-unsigned.md >> "$NOTES"
-          fi
+          python3 scripts/changelog.py release "$CRA_VERSION" $([ "$SIGNED" = "true" ] && echo --signed) > "$NOTES"
           gh release create "${{ github.ref_name }}" dist/* \
-            --title "Cra ${CRA_VERSION}" --notes-file "$NOTES" --verify-tag
+            --title "Cram ${CRA_VERSION}" --notes-file "$NOTES" --verify-tag
 
       # The Cra bot announces it in Discord's #announcements once the release notes page is up.
       - name: Announce on Discord

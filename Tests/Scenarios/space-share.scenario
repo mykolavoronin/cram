@@ -1,0 +1,20 @@
+# Share Space… in a space's menu (Arc published the space on arc.net): once the space has a web page pinned, the row
+# copies a crabrowser.app/folder link that carries the pinned part, after Arc's warning. What goes in is CraCore's
+# (FolderShareLinkTests, SpaceMenuLayoutTests).
+budget rss=700 stalls50=10
+arg -skipsShareLinkWarning
+arg NO
+seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true, "showToolbar": false}
+cra://open?url=${PAGE}?n=pinned
+expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
+wait 1
+cra://debug?spaceMenu=empty
+expect-log space menu empty: .*Live Folders ▸\|──\|Export 
+cra://action/pinTab
+wait 1
+cra://debug?listMenu=share&run=Share Space…
+expect-log list menu share: .*Live Folders ▸\|──\|Share Space…\|Export 
+wait 0.5
+cra://debug?answerDialog=Copy Link to Space
+expect-log dialog Send this Space to anyone, on any browser\. answered Copy Link to Space: https://crabrowser\.app/folder#[A-Za-z0-9_-]+$
+reject-log fault:

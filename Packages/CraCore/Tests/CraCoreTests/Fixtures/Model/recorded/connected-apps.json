@@ -1,0 +1,24 @@
+{
+  "isAutomatic": true,
+  "links": [
+    {
+      "app": "gmail",
+      "byItself": true,
+      "site": "https://mail.google.com/mail/u/1",
+      "status": "on"
+    },
+    {
+      "app": "drive",
+      "byItself": false,
+      "profile": "A0000000-0000-0000-0000-000000000001",
+      "site": "https://drive.google.com/drive/u/0",
+      "status": "off"
+    },
+    {
+      "app": "spotify",
+      "byItself": false,
+      "site": "https://open.spotify.com",
+      "status": "signedOut"
+    }
+  ]
+}

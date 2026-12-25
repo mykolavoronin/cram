@@ -49,7 +49,7 @@ extension MainWindowController {
                                                          batteryLevel: PowerSource.shared.batteryLevel)
         let kind = WindowShadow.kind(seeThrough: !w.isOpaque, powerSaving: saving,
                                      fullScreen: w.styleMask.contains(.fullScreen) || fullScreenTransitioning, liveResize: w.inLiveResize,
-                                     inDock: dockTrip.inDock(at: CACurrentMediaTime()),
+                                     inDock: dockTrip.inDock(at: CACurrentMediaTime()), diaLook: DrawnWindowShadow.diaLook(of: w),
                                      macOSMajor: DrawnWindowShadow.macOS.major, macOSMinor: DrawnWindowShadow.macOS.minor)
         // A closed window's children are gone (teardown); a late call doesn't hang a shadow on it again.
         if isTornDown { drawnShadow?.hide(); return }
@@ -115,8 +115,8 @@ extension MainWindowController {
         }
         // Settings ▸ Tabs ▸ "Sidebar player" (#1317): the window's player shows its cards, or none.
         if sidebarUI.nowPlaying.playerOn != store.settings.sidebarPlayer { sidebarUI.nowPlaying.playerOn = store.settings.sidebarPlayer }
-        if SidebarDensitySetting.current != store.settings.tabSize {
-            SidebarDensitySetting.current = store.settings.tabSize
+        if SidebarDensitySetting.current != SidebarDensitySetting.size(store.settings) {
+            SidebarDensitySetting.current = SidebarDensitySetting.size(store.settings)
             SpaceListView.densityChanged()
             FavoritesGridView.densityChanged()
             SpaceHeaderView.densityChanged()
@@ -151,14 +151,18 @@ extension MainWindowController {
         // While one of its panes is dragged by its bar, it shows as it would be with the pane let go (PaneMoveDrag).
         let stored = selected.flatMap { store.splitContaining($0) }
         let split = paneMoveDrag.preview(of: stored)
-        let panes = split.flatMap { $0.children == stored?.children ? nil : $0.children } ?? store.visiblePaneTabIDs(in: focusedSpaceID, window: windowID)
+        let panes = split.flatMap { split in
+            split.children == stored?.children ? nil : selected.flatMap { split.split?.shownPanes(split.children, selected: $0) } ?? split.children
+        } ?? store.visiblePaneTabIDs(in: focusedSpaceID, window: windowID)
         let factors = SplitPaneLayout.normalizedFactors(ids: panes, stored: split?.split?.widthFactors ?? [:])
         let empty = Set(panes.filter { store.item($0)?.isEmptyTab == true })
         // A lone page's bar: the toolbar, or the developer bar on a Developer Mode site (#185).
-        let loneBar = store.settings.showsBar(above: panes.count == 1 ? store.item(panes[0])?.tab?.url : nil)
+        // A shrunk pane's picture needs a bar to stand in, also with the toolbar off.
+        let hasPictures = selected.map { !store.minimizedPaneIDs(for: $0).isEmpty } ?? false
+        let loneBar = hasPictures || store.settings.showsBar(above: panes.count == 1 ? store.item(panes[0])?.tab?.url : nil)
         if shell.showToolbar != loneBar { shell.showToolbar = loneBar }
         // That bar floats over the page when the setting says so (ToolbarAutoHide); a split's bars never do.
-        let hidesBar = store.settings.hidesToolbar(above: panes.count == 1 ? store.item(panes[0])?.tab?.url : nil)
+        let hidesBar = !hasPictures && store.settings.hidesToolbar(above: panes.count == 1 ? store.item(panes[0])?.tab?.url : nil)
         if shell.autoHideToolbar != hidesBar { shell.autoHideToolbar = hidesBar }
         shell.revealToolbarAtOnce = store.settings.revealToolbarAtOnce
         if shell.edgeToEdge != store.settings.edgeToEdgeContent { shell.edgeToEdge = store.settings.edgeToEdgeContent }
@@ -177,8 +181,9 @@ extension MainWindowController {
         syncNavStates(panes)
         syncReaders()
         shell.splitGrid = store.settings.splitGrid
+        shell.makesRoom = store.settings.showAddButton
         shell.setPanes(panes, factors: factors, orientation: split?.split?.orientation ?? .horizontal, grid: split?.split?.grid,
-                       stacks: store.settings.splitStacks ? split?.split?.stacks : nil, focused: selected, empty: empty, animated: true, moving: paneMoveDrag.rearranges)
+                       stacks: store.settings.splitStacks ? split?.split?.stacks?.pruned(to: panes) : nil, focused: selected, empty: empty, animated: true, moving: paneMoveDrag.rearranges)
         syncHomePage(panes: panes, inSplit: split != nil)
         // A page is on screen in one window at a time. Arc keeps the tab selected in every window
         // that has it open: the window in use holds the page, the others show its snapshot dimmed
@@ -232,6 +237,7 @@ extension MainWindowController {
         syncPeeks(onScreen: panes)
         syncRingPanel()
         syncSidebarUI()
+        chatView?.refreshPages()
         window?.title = selectedTab?.displayTitle ?? space.title
 
         // Another space came to the front (a shortcut, the menu) while one was being made: the page goes.
@@ -643,7 +649,7 @@ extension MainWindowController {
                 .joined(separator: "|"))
         }
         for item in menu.items where item.submenu != nil
-            && (["Edit Pinned Page", "Move to", "Move to Folder", "Move to Group"].contains(item.title) || split) {
+            && (["Edit Pinned Page", "Move to", "Move to Folder", "Move to Group", "Snooze"].contains(item.title) || split) {
             // Move to Folder's rows with their depth ("› " each) and the folder the tab is in (✓), discussion #987.
             let rows = item.title == "Move to Folder"
                 ? item.submenu!.items.map { $0.isSeparatorItem ? "──" : String(repeating: "› ", count: $0.indentationLevel) + $0.title + ($0.state == .on ? " ✓" : "") }

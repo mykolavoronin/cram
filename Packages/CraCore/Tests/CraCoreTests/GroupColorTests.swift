@@ -85,6 +85,28 @@ struct GroupColorTests {
         #expect(light.box == .black && light.boxAlpha == 0.07 && light.title == nil)
     }
 
+    /// Elena, 25 Dec 2026: the cards were the heaviest thing in the sidebar, and an orange name on a dark one could hardly
+    /// be read. Every card stays well under the open tab's white 22 %, a colored name reads at 4.5:1 or more on its card over a
+    /// dark grey space, and keeps its hue; light colored cards are Dia's.
+    @Test func theSidebarsCardsAreCalmAndTheirNamesRead() throws {
+        let neutral = GroupColor.neutral
+        #expect(neutral.sidebarTones(dark: true).boxAlpha == 0.10 && neutral.sidebarTones(dark: false).boxAlpha == 0.05)
+        #expect(neutral.sidebarTones(dark: true).title == nil)
+        func channel(_ x: Double) -> Double { x <= 0.04045 ? x / 12.92 : pow((x + 0.055) / 1.055, 2.4) }
+        func linear(_ c: RGB) -> Double { luminance(RGB(channel(c.r), channel(c.g), channel(c.b))) }
+        let colors: [GroupColor] = GroupColor.dias.filter { $0 != .neutral } + [.custom(0x4AC925), .custom(0x2030FF)]
+        for color in colors {
+            let dias = color.tones(dark: true), drawn = color.sidebarTones(dark: true)
+            #expect(drawn.boxAlpha < 0.13 && drawn.boxAlpha < dias.boxAlpha, "\(color)")
+            #expect(color.sidebarTones(dark: false) == color.tones(dark: false), "\(color)")
+            let name = try #require(drawn.title), before = try #require(dias.title), space = 48.0 / 255, a = drawn.boxAlpha
+            let card = RGB(space + a * (drawn.box.r - space), space + a * (drawn.box.g - space), space + a * (drawn.box.b - space))
+            #expect((linear(name) + 0.05) / (linear(card) + 0.05) >= 4.5, "\(color)")
+            let turn = abs(GroupColor.oklch(name).h - GroupColor.oklch(before).h)
+            #expect(min(turn, 360 - turn) < 6, "\(color)")
+        }
+    }
+
     @Test(.bug("https://github.com/VictorKildahl/cra/issues/2178"))
     func tabColorsAreOptIn() throws {
         #expect(!AppSettings().tabColors)

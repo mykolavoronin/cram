@@ -37,15 +37,19 @@ public enum DesignGallery {
         .init("Badge", Design.Radius.badge, arc: "Arc 1.172.2", source: "PermissionPopover"),
         .init("Settings card", Design.Radius.settingsCard, arc: "Arc 1.172.2", source: "SettingsMetrics"),
         .init("Dialog field", Design.Radius.dialogField, arc: "Arc 1.171", source: "EditPinnedURLDialog"),
-        .init("Page card", Design.Radius.pageCard, arc: "Arc 1.170", source: "CraMetrics"),
         .init("Glyph button", Design.Radius.glyphButton, arc: nil, source: "PaneToolbarView"),
-        .init("Menu row", Design.Radius.menuRow, arc: "Arc 1.172", source: "BackForwardMenu"),
         .init("Dialog button", Design.Radius.dialogButton, arc: nil, source: "DialogButton"),
-        .init("Popover", Design.Radius.popover, arc: "Arc 1.172.2", source: "PermissionPopover"),
-        .init("Menu", Design.Radius.menu, arc: "Arc 1.172", source: "BackForwardMenu"),
+        .init("Tile", Design.Radius.tile, arc: nil, source: "CraMetrics.tileCorner"),
+        .init("Menu row", Design.Radius.menuRow, arc: nil, source: "BackForwardMenu"),
         .init("Hover card", Design.Radius.hoverCard, arc: "Arc 1.171", source: "LinkSummaryCardLayout"),
         .init("Toast", Design.Radius.toast, arc: "Arc 1.177", source: "ShinyToast"),
-        .init("Tile", Design.Radius.tile, arc: "Arc 1.177", source: "CraMetrics.tileCorner"),
+        .init("Page card", Design.Radius.pageCard, arc: nil, source: "CraMetrics"),
+        .init("Popover", Design.Radius.popover, arc: nil, source: "PermissionPopover"),
+        .init("Menu", Design.Radius.menu, arc: nil, source: "BackForwardMenu"),
+        .init("Dialog", Design.Radius.dialog, arc: nil, source: "AppDialog"),
+        .init("Window", Design.Radius.window, arc: nil, source: "DrawnWindowShadow"),
+        .init("Card with a tail", Design.Radius.tailCard, arc: nil, source: "TabCardView"),
+        .init("Field", Design.Radius.field, arc: nil, source: "CommandBarView"),
     ]
 
     /// Every duration role.
@@ -121,25 +125,19 @@ public enum DesignGallery {
                   lightArc: nil, darkArc: "Arc 1.176.1", source: "FindBarButtons"),
             .init("Little Arc strip", light: .init(white: 0, alpha: 0.06), dark: .init(white: 1, alpha: 0.05),
                   lightArc: nil, darkArc: "Arc", source: "LittleChromeTones"),
-            .init("Extension side panel", light: .init(white: 0, alpha: 0.08), dark: .init(white: 1, alpha: 0.08),
-                  lightArc: nil, darkArc: nil, source: "ExtensionSidePanel"),
         ]
     }()
 
     /// As drawn today: card corners that share a role and differ.
     public static let cornersToday: [Entry<CGFloat>] = [
         .init("Token: Settings card", Design.Radius.settingsCard, arc: "Arc 1.172.2", source: "SettingsMetrics"),
-        .init("Settings, Agents card", 12, arc: nil, source: "AgentsPane"),
-        .init("Settings, agent tile", 10, arc: nil, source: "MCPAgentTiles"),
         .init("Downloads tray card", DownloadsTrayRow.corner, arc: nil, source: "DownloadsTrayRow"),
-        .init("Library item card", 12, arc: nil, source: "LibraryItemCell"),
+        .init("Library item card", 12, arc: "Arc 1.177", source: "LibraryItemCell"),
     ]
 
     /// As drawn today: hover fades outside the sidebar, beside the measured one.
     public static let hoverFadesToday: [Entry<Double>] = [
         .init("Token: hover", Design.Motion.hover, arc: "Arc 1.177", source: "SidebarHoverTiming"),
-        .init("Dialog button", 0.10, arc: nil, source: "DialogButton"),
-        .init("Space style editor", 0.12, arc: nil, source: "SpaceStyleEditor"),
         .init("Ask on Page", 0.20, arc: nil, source: "AskOnPageCard"),
     ]
 }

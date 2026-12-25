@@ -102,13 +102,9 @@ public enum CustomBlocklist {
     /// The row's second line: how many domains it blocks, and how many of its rules (hiding, path,
     /// exception and per-site ones) Cra can't use.
     public static func summary(domains: Int, skippedRules: Int) -> String {
-        let f = NumberFormatter()
-        f.numberStyle = .decimal
-        f.locale = Locale(identifier: "en_US")
-        let n = { (value: Int) in f.string(from: NSNumber(value: value)) ?? String(value) }
-        var text = domains == 1 ? L10n.tr("1 domain") : L10n.tr("\(n(domains)) domains")
+        var text = domains == 1 ? L10n.tr("1 domain") : L10n.tr("\(L10n.number(domains)) domains")
         if skippedRules > 0 {
-            text += " · " + (skippedRules == 1 ? L10n.tr("1 rule Cra can’t use") : L10n.tr("\(n(skippedRules)) rules Cra can’t use"))
+            text += " · " + (skippedRules == 1 ? L10n.tr("1 rule Cra can’t use") : L10n.tr("\(L10n.number(skippedRules)) rules Cra can’t use"))
         }
         return text
     }
@@ -117,13 +113,9 @@ public enum CustomBlocklist {
     /// (its domain lines among them) and how many can't; a list of domains says it as before.
     public static func summary(_ rules: BlocklistRules) -> String {
         guard rules.hasFilterRules else { return summary(domains: rules.domains.count, skippedRules: rules.skippedRules) }
-        let f = NumberFormatter()
-        f.numberStyle = .decimal
-        f.locale = Locale(identifier: "en_US")
-        let n = { (value: Int) in f.string(from: NSNumber(value: value)) ?? String(value) }
         var text = BlockListCount.rules(rules.appliedRules)
         if rules.skippedRules > 0 {
-            text += " · " + (rules.skippedRules == 1 ? L10n.tr("1 rule Cra can’t use") : L10n.tr("\(n(rules.skippedRules)) rules Cra can’t use"))
+            text += " · " + (rules.skippedRules == 1 ? L10n.tr("1 rule Cra can’t use") : L10n.tr("\(L10n.number(rules.skippedRules)) rules Cra can’t use"))
         }
         return text
     }

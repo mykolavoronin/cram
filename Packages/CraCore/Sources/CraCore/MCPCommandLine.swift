@@ -6,7 +6,7 @@ import Foundation
 /// what goes on the wire and what comes out.
 public enum MCPCommandLine {
     /// The name the approval prompt shows ("Let “Cra CLI” use Cra?").
-    public static let clientName = "Cra CLI"
+    public static let clientName = ProductName.apply("Cra CLI")
 
     public enum Command: Equatable {
         case help
@@ -73,7 +73,7 @@ public enum MCPCommandLine {
         case file(String)
     }
 
-    public static let unreachable = "Cra isn't reachable and couldn't be opened. Open Cra and check Settings ▸ AI ▸ Agents ▸ Allow local agents to control Cra."
+    public static let unreachable = ProductName.apply("Cra isn't reachable and couldn't be opened. Open Cra and check Settings ▸ AI ▸ Agents ▸ Allow local agents to control Cra.")
 
     public struct Failure: Error, Equatable {
         public let message: String
@@ -138,13 +138,13 @@ public enum MCPCommandLine {
                    description: "Show general help, a subcommand's usage, or one tool's arguments."),
         Subcommand(name: "tools", aliases: [],
                    usage: "Usage: cra tools [--schema]",
-                   description: "List every tool the running Cra offers (add --schema for full JSON schemas and annotations)."),
+                   description: ProductName.apply("List every tool the running Cra offers (add --schema for full JSON schemas and annotations).")),
         Subcommand(name: "schema", aliases: [],
                    usage: "Usage: cra [--json] schema <tool>",
                    description: "Print one tool's full JSON schema (descriptions, choices and limits)."),
         Subcommand(name: "doctor", aliases: [],
                    usage: "Usage: cra [--json] doctor --mcp",
-                   description: "Passive local MCP preflight without connecting or opening Cra."),
+                   description: ProductName.apply("Passive local MCP preflight without connecting or opening Cra.")),
         Subcommand(name: "sessions", aliases: [],
                    usage: "Usage: cra sessions",
                    description: "List kept or active sessions for this agent."),
@@ -371,7 +371,7 @@ public enum MCPCommandLine {
         }
         // Cra rejects lines over messageLimit with an error rather than running them: say so here, where nothing has run.
         guard data.count <= MCPProtocol.messageLimit - 1024 else {
-            return .failure(Failure(message: "The arguments are over 1 MB, more than Cra takes in one call. Send long text in parts."))
+            return .failure(Failure(message: ProductName.apply("The arguments are over 1 MB, more than Cra takes in one call. Send long text in parts.")))
         }
         return .success(.call(first, arguments: json))
     }
@@ -423,10 +423,10 @@ public enum MCPCommandLine {
     /// What to print for the reply, whether the command failed (exit status 1), and any canonical JSON `structuredContent`.
     public static func output(for line: Data, command: Command, json: Bool = false, compact: Bool = false) -> (outputs: [Output], failed: Bool, structuredContent: String?) {
         guard let reply = (try? JSONSerialization.jsonObject(with: line)) as? [String: Any] else {
-            return ([.text("Cra sent an answer that isn't JSON.")], true, nil)
+            return ([.text(ProductName.apply("Cra sent an answer that isn't JSON."))], true, nil)
         }
         if let error = reply["error"] as? [String: Any] {
-            return ([.text(error["message"] as? String ?? "Cra refused the request.")], true, nil)
+            return ([.text(error["message"] as? String ?? ProductName.apply("Cra refused the request."))], true, nil)
         }
         let result = reply["result"] as? [String: Any] ?? [:]
         if case .tools(let includeSchema) = command {
@@ -565,7 +565,7 @@ public enum MCPCommandLine {
     private static func unknown(_ name: String) -> Failure {
         let names = MCPProtocol.tools.compactMap { $0["name"] as? String } + subcommands.map(\.name)
         let guess = nearest(name, among: names).map { " Did you mean \($0)?" } ?? ""
-        return Failure(message: "Cra has no tool \(name).\(guess) `cra tools` lists them.")
+        return Failure(message: ProductName.apply("Cra has no tool \(name).\(guess) `cra tools` lists them."))
     }
 
     /// The closest name to a mistyped one, when it is close: at most a third of its letters apart, or two.
@@ -801,51 +801,51 @@ public enum MCPCommandLine {
             case .missing:
                 if agentsOn == false {
                     let detail = copies == .thisFolder
-                        ? "Cra is running on this data folder, but Allow local agents to control Cra is off in saved settings and no MCP socket file exists."
+                        ? ProductName.apply("Cra is running on this data folder, but Allow local agents to control Cra is off in saved settings and no MCP socket file exists.")
                         : MCPAgentLaunch.agentsOffMessage
                     return Report(
                         status: "disabled", exit: .unreachable, summary: detail,
-                        next: "Open Cra and turn on Settings ▸ AI ▸ Agents ▸ Allow local agents to control Cra.")
+                        next: ProductName.apply("Open Cra and turn on Settings ▸ AI ▸ Agents ▸ Allow local agents to control Cra."))
                 }
                 if copies == .thisFolder {
                     return Report(
                         status: "no_socket", exit: .unreachable,
-                        summary: "Cra is running on this data folder, but no MCP socket file exists yet.",
-                        next: "Wait if Cra is still starting, or check Settings ▸ AI ▸ Agents ▸ Allow local agents to control Cra for that run.")
+                        summary: ProductName.apply("Cra is running on this data folder, but no MCP socket file exists yet."),
+                        next: ProductName.apply("Wait if Cra is still starting, or check Settings ▸ AI ▸ Agents ▸ Allow local agents to control Cra for that run."))
                 }
                 if let copies {
                     let detail = copies == .otherFoldersOnly
-                        ? "Cra is not running on this data folder (another Cra instance is using a different data folder; doctor did not launch Cra)."
-                        : "Cra is not running on this data folder (doctor did not launch Cra)."
+                        ? ProductName.apply("Cra is not running on this data folder (another Cra instance is using a different data folder; doctor did not launch Cra).")
+                        : ProductName.apply("Cra is not running on this data folder (doctor did not launch Cra).")
                     let next = noOpen
-                        ? "CRA_MCP_NO_OPEN=1 disables automatic launch; open Cra manually on this data folder or unset CRA_MCP_NO_OPEN."
-                        : "Open Cra, or run a normal `cra` / `Cra --mcp` command to launch Cra hidden on demand."
+                        ? ProductName.apply("CRA_MCP_NO_OPEN=1 disables automatic launch; open Cra manually on this data folder or unset CRA_MCP_NO_OPEN.")
+                        : ProductName.apply("Open Cra, or run a normal `cra` / `Cra --mcp` command to launch Cra hidden on demand.")
                     return Report(status: "not_running", exit: .unreachable, summary: detail, next: next)
                 }
                 return Report(
                     status: "no_socket", exit: .unreachable,
                     summary: "No MCP socket file exists at the target path.",
-                    next: "Open Cra and turn on Settings ▸ AI ▸ Agents ▸ Allow local agents to control Cra.")
+                    next: ProductName.apply("Open Cra and turn on Settings ▸ AI ▸ Agents ▸ Allow local agents to control Cra."))
             case .socketPresent:
                 if copies == .thisFolder {
                     return Report(
                         status: "preflight_passed", exit: .ok,
-                        summary: "Local MCP socket file is present and a Cra process is running on this data folder (passive file and process clues only; no socket connection was made).",
+                        summary: ProductName.apply("Local MCP socket file is present and a Cra process is running on this data folder (passive file and process clues only; no socket connection was made)."),
                         next: "Run `cra tools` to verify live MCP connectivity and available tools.")
                 }
                 if copies != nil {
                     if agentsOn == false {
                         return Report(
                             status: "disabled", exit: .unreachable,
-                            summary: "Allow local agents to control Cra is off in saved settings and no Cra is running on this data folder (existing socket file left untouched).",
-                            next: "Open Cra and turn on Settings ▸ AI ▸ Agents ▸ Allow local agents to control Cra.")
+                            summary: ProductName.apply("Allow local agents to control Cra is off in saved settings and no Cra is running on this data folder (existing socket file left untouched)."),
+                            next: ProductName.apply("Open Cra and turn on Settings ▸ AI ▸ Agents ▸ Allow local agents to control Cra."))
                     }
                     let next = noOpen
-                        ? "CRA_MCP_NO_OPEN=1 disables automatic launch; open Cra manually on this data folder or unset CRA_MCP_NO_OPEN."
-                        : "Open Cra, or run a normal `cra` / `Cra --mcp` command (Cra replaces its own stale socket when MCP starts)."
+                        ? ProductName.apply("CRA_MCP_NO_OPEN=1 disables automatic launch; open Cra manually on this data folder or unset CRA_MCP_NO_OPEN.")
+                        : ProductName.apply("Open Cra, or run a normal `cra` / `Cra --mcp` command (Cra replaces its own stale socket when MCP starts).")
                     return Report(
                         status: "not_running", exit: .unreachable,
-                        summary: "No Cra process is running on this data folder, though a socket file is present (passive check only; doctor did not connect to it, remove it, or launch Cra).",
+                        summary: ProductName.apply("No Cra process is running on this data folder, though a socket file is present (passive check only; doctor did not connect to it, remove it, or launch Cra)."),
                         next: next)
                 }
                 return Report(
@@ -1049,7 +1049,7 @@ public enum MCPCommandLine {
         case usage(String)
     }
 
-    public static let bridgeUsage = "Usage: Cra --mcp [--repl-only] <socket-path>"
+    public static let bridgeUsage = ProductName.apply("Usage: Cra --mcp [--repl-only] <socket-path>")
 
     /// Inspects `CommandLine.arguments` for `Cra --mcp`: accepts optional `--repl-only` before or after the socket path,
     /// and rejects missing, empty, duplicate, unknown flag, or extra arguments instead of launching the desktop GUI.

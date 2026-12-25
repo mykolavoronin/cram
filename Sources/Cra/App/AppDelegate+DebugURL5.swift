@@ -1,5 +1,6 @@
 import AppKit
 import Carbon.HIToolbox
+import CoreSpotlight
 import CraEngine
 import SwiftUI
 
@@ -151,6 +152,36 @@ extension AppDelegate {
         if let label = dict["sync"] { CraLog.note("sync \(label): \(composition.sync.readout())"); return true }
         // handoff=<label>: the page Handoff offers the user's iPhone now (#745).
         if let label = dict["handoff"] { CraLog.note("handoff \(label): \(handoff.offered?.absoluteString ?? "none")"); return true }
+        // handoffTitle=<label>: the title that goes with it (a Quick Note's Add Link).
+        if let label = dict["handoffTitle"] { CraLog.note("handoff title \(label): \(handoff.offeredTitle ?? "none")"); return true }
+        // continueFrom=mac|phone|pad&url=…&title=…: the question about a page just used there, as when its file has arrived.
+        if let device = dict["continueFrom"].flatMap(LastTab.Device.init(rawValue:)) {
+            let tab = LastTab(address: dict["url"] ?? "", title: dict["title"] ?? "", device: device, offTheRecord: false, usedAt: Date())
+            if let tab { askToContinue(tab) } else { CraLog.note("continue: no page") }
+            return true
+        }
+        // spotlight=<label>: what Spotlight is given now; spotlightOpen=<title>: that entry picked there.
+        if let label = dict["spotlight"] {
+            spotlight?.update()
+            CraLog.note("spotlight \(label): \(spotlight?.readout ?? "off")")
+            return true
+        }
+        if let title = dict["spotlightOpen"] {
+            let activity = NSUserActivity(activityType: CSSearchableItemActionType)
+            activity.userInfo = [CSSearchableItemActivityIdentifier: spotlight?.indexed.first { $0.title == title }?.target.identifier ?? ""]
+            CraLog.note("spotlight open: \(application(NSApp, continue: activity) { _ in })")
+            return true
+        }
+        // service=search|open&text=…: a row of the Services menu, with that text selected in the other app.
+        if let service = dict["service"] {
+            let pasteboard = NSPasteboard.withUniqueName()
+            pasteboard.setString(dict["text"] ?? "", forType: .string)
+            var error: NSString = ""
+            if service == "open" { openInCra(pasteboard, userData: nil, error: &error) } else { searchWithCra(pasteboard, userData: nil, error: &error) }
+            CraLog.note("service \(service): \(error.length == 0 ? "ok" : error as String)")
+            pasteboard.releaseGlobally()
+            return true
+        }
         if let label = dict["dockTile"] {
             let readout = AppIconManager.shared.dockTileReadout()
             CraLog.note("dock tile \(label): \(readout)")
@@ -471,6 +502,18 @@ extension AppDelegate {
             return true
         }
         if let v = dict["banner"] { SoftwareUpdater.shared.debugUpdated(v == "none" ? nil : v); return true }
+        // whatsNew=<label>: what the version history window shows ("what's new <label>: visible=1 open=1.0.0 …");
+        // press=github|close presses that button. whatsNewLaunch=<version>&seen=<version>: a launch of that version after an
+        // update, or without one with &updated=0.
+        if let label = dict["whatsNew"] {
+            if let press = dict["press"] { WhatsNewWindow.shared.debugPress(press) }
+            CraLog.note("what's new \(label): \(WhatsNewWindow.shared.readout)")
+            return true
+        }
+        if let version = dict["whatsNewLaunch"] {
+            SoftwareUpdater.shared.debugWhatsNewLaunch(version, seen: dict["seen"], updated: dict["updated"] != "0")
+            return true
+        }
         // updatedCard=<label>: the "Cra updated!" card's rows ("updated card <label>: …"); press=<row>
         // (whatsNew, star, sponsor) presses one as a click does.
         if let label = dict["updatedCard"] {
@@ -861,6 +904,7 @@ extension AppDelegate {
         // rowEnds:1 logs how the row fades at its ends (#2320),
         // press:<pt> presses the pad that far right of its centre (#754), and
         // log "theme editor pad <n>: wheel=… key=…" (#632).
+        if let step = dict["spaceDial"] { main.debugSpaceDial(step); return true }
         if let step = dict["themeEditor"] {
             let parts = step.split(separator: ":").map(String.init)
             // themeEditor=at:<y>: opened by a click <y> pt below the window's top (#942).
@@ -1221,6 +1265,43 @@ extension AppDelegate {
             CraLog.note("drag drop \(label): \(SpaceListView.debugDropKept(ui: main.sidebarUI))")
             return true
         }
+        // sections=<label>: "sections <label>: pinned=shown|none recents=shown|none|line rows=<title>,…", the names over the
+        // shown space's lists and what is pinned (SidebarSections). click=recents|pinned: first a click on that
+        // name, which folds it.
+        if let label = dict["sections"] {
+            if dict["click"] == "pinned" { SpaceListView.debugFoldPinned(ui: main.sidebarUI) }
+            if dict["click"] == "recents" { SpaceListView.debugFoldRecents(ui: main.sidebarUI) }
+            CraLog.note("sections \(label): \(SpaceListView.debugSections(ui: main.sidebarUI))")
+            return true
+        }
+        // clearFlight=<label>[&clear=1]: "clear flight <label>: icons=<n> landing=<ms>|none", what the last Clear sent to the
+        // magnifying glass (ClearFlights), after one now.
+        if let label = dict["clearFlight"] {
+            if dict["clear"] == "1" { main.clearToday(fromSidebar: true) }
+            CraLog.note("clear flight \(label): \(ClearFlights.debugLast)")
+            return true
+        }
+        // searchMenu=<label>[&toggle=1][&type=<text>][&key=down|up|left|right|return|esc]: the magnifying glass's menu, "search menu
+        // <label>: button=<x>,<y>|none rows=[<heading>],*<selected row>,<row with a submenu>>,- …", after what is asked.
+        if let label = dict["searchMenu"] {
+            if dict["toggle"] == "1" { main.toggleSearchMenu() }
+            if let text = dict["type"] { main.searchMenu.debugEnter(text) }
+            for key in (dict["key"] ?? "").split(separator: ",") { _ = main.searchMenu.debugKey(String(key)) }
+            let button = SidebarTopBarView.searchFrame(ui: main.sidebarUI).flatMap { f in
+                main.window.map { "\(Int(f.minX - $0.frame.minX)),\(Int($0.frame.maxY - f.maxY))" }
+            } ?? "none"
+            CraLog.note("search menu \(label): button=\(button) rows=\(main.searchMenu.debugRows)")
+            return true
+        }
+        // dropLanding=<label>&drag=<id>&off=<x>,<y>: "drop landing <label>: travel <x>,<y>|grow|none", how the row comes into
+        // its place let go that far off it (SidebarDropLanding).
+        if let label = dict["dropLanding"] {
+            let off = (dict["off"] ?? "").split(separator: ",").compactMap { Double($0) }
+            guard let id = dict["drag"].flatMap({ UUID(uuidString: $0) }), off.count == 2 else { return true }
+            let read = SpaceListView.debugDropLanding(id, off: CGPoint(x: off[0], y: off[1]), ui: main.sidebarUI)
+            CraLog.note("drop landing \(label): \(read ?? "no row")")
+            return true
+        }
         // dragRest=<label>: "drag rest <label>: nudged=<row><dy>,…|none hover=<row>|none", the rows drawn off their place
         // beside Arc's line and the hovered row under a kept drag (SidebarDragStill, #1760).
         if let label = dict["dragRest"] {
@@ -1525,6 +1606,8 @@ extension AppDelegate {
         }
         // Notify Me's popover, checks and what they found (Tests/Scenarios/page-watch.scenario; NotifyMeDebug.swift).
         if let step = dict["pageWatch"] { main.debugPageWatch(step, label: dict["label"] ?? "now"); return true }
+        // Autopilot's runs, questions and schedules (Tests/Scenarios/autopilot.scenario; AutopilotDebug.swift).
+        if let step = dict["autopilot"] { main.debugAutopilot(step, label: dict["label"] ?? "now"); return true }
         // notifications=<label>: Cra's notification center, which Notify Me and Chromium's page banners share, and the
         // relay that keeps both on it (GitHub #1310; Tests/Scenarios/page-notification-center.scenario).
         if let label = dict["notifications"] {

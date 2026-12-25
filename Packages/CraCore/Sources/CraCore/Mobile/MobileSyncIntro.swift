@@ -22,6 +22,16 @@ public enum MobileSyncIntro {
             : L10n.tr("In Cra on your Mac, open Settings and, on its first tab (the one with your name), turn on \(SettingsTab.syncSwitch). Your Spaces come over through iCloud. Sign in to iCloud on this iPhone too.")
     }
 
+    /// Sync through a folder both devices can open, for a Mac or a phone whose Cra can't use iCloud itself.
+    public static var folderButton: String { L10n.tr("Choose a sync folder") }
+    public static var folderRow: String { L10n.tr("Sync Folder") }
+    public static var folderRowDetail: String { L10n.tr("Sync through a folder in iCloud Drive instead") }
+    public static var folderChooseAnother: String { L10n.tr("Choose Another Folder") }
+    public static var folderStop: String { L10n.tr("Stop Using This Folder") }
+    public static var folderHint: String { L10n.tr("If Sync with iCloud can\u{2019}t be turned on there, choose Use a Folder\u{2026} below it, pick a folder in iCloud Drive, and choose the same folder here.") }
+    public static var folderEmptyTitle: String { L10n.tr("No Spaces in this folder") }
+    public static var folderEmptyBody: String { L10n.tr("Choose the folder your Mac syncs into. If you just turned sync on there, wait a minute and try again.") }
+
     public static let noMacTitle = L10n.tr("Get Cra on your computer first")
     public static let noMacBody = L10n.tr("Visit crabrowser.app to download Cra for Mac.")
 

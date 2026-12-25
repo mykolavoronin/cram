@@ -31,7 +31,7 @@ public enum MCPProtocol {
     /// (Discussion #1183), so the words don't tell them apart.
     public static let unknownTab = "No tab with that tabId is open to agents. tabs_list shows the ones they can use."
     /// The answer to a line over messageLimit; MCPLines skips the oversized line and keeps the connection open.
-    public static let oversizeMessage = "The message is over 1 MB, more than Cra reads at once, so nothing in it ran. Send long text in parts."
+    public static let oversizeMessage = ProductName.apply("The message is over 1 MB, more than Cra reads at once, so nothing in it ran. Send long text in parts.")
     public static let version = "2025-11-25"
     public static let inputTools: Set<String> = ["page_click", "page_type", "page_fill", "page_press", "page_hover", "page_scroll", "page_select", "page_drag", "page_upload"]
     public static let waitDefaultTimeoutMs = 10_000
@@ -78,7 +78,7 @@ public enum MCPProtocol {
             return "Eight agent tabs are retained. Use tabs_list and tab_close to release open or timed-out tabs."
         }
         if owners.count >= windowlessTotalLimit {
-            return "Other agents hold \(windowlessTotalLimit) windowless pages, as many as Cra keeps at once. Use a normal tab (tab_open without windowless), or try again when they close some."
+            return ProductName.apply("Other agents hold \(windowlessTotalLimit) windowless pages, as many as Cra keeps at once. Use a normal tab (tab_open without windowless), or try again when they close some.")
         }
         return nil
     }
@@ -338,7 +338,7 @@ public enum MCPProtocol {
             guard let property = properties[key], let type = property["type"] as? String else { return "\(name) has no argument \(key)." }
             if type == "string" {
                 guard let text = value as? String else { return "\(key) must be a string." }
-                guard text.utf8.count <= stringLimit else { return "\(key) is over 100 KB, more than Cra takes in one argument." }
+                guard text.utf8.count <= stringLimit else { return ProductName.apply("\(key) is over 100 KB, more than Cra takes in one argument.") }
                 if let options = property["enum"] as? [String], !options.contains(text) {
                     return "\(key) must be one of " + options.joined(separator: ", ") + "."
                 }
@@ -539,7 +539,7 @@ public enum MCPProtocol {
 
     /// What a call gets while Cra asks the user to allow its agent; `cra` waits and tries again while it does.
     public static func askingMessage(_ name: String) -> String {
-        "Cra is asking the user to allow \(name). Wait for their answer, then try again."
+        ProductName.apply("Cra is asking the user to allow \(name). Wait for their answer, then try again.")
     }
 
     /// The `_meta` key that marks the answer as Cra asking the user. `cra` retries on the key alone, never on the words,
@@ -601,7 +601,7 @@ public enum MCPProtocol {
     public static let requestTimeoutCode = -32002
     /// JSON-RPC error code for a request rejected because this connection already has inFlightLimit active requests.
     public static let overloadCode = -32003
-    public static let fullMessage = "Cra already has \(clientLimit) agent connections open. Close an agent session you aren't using, then reconnect."
+    public static let fullMessage = ProductName.apply("Cra already has \(clientLimit) agent connections open. Close an agent session you aren't using, then reconnect.")
 
     public static func isValidRequestID(_ id: Any) -> Bool {
         (id as? String).map { $0.utf8.count <= 256 }
@@ -638,7 +638,7 @@ public enum MCPProtocol {
 
     public static func timeoutReply(id: Any, seconds: Double) -> Data {
         let safeID = isValidRequestID(id) ? id : NSNull()
-        let message = "Request timed out after \(formattedSeconds(seconds)) s. The operation may still be finishing in Cra, so inspect state before retrying."
+        let message = ProductName.apply("Request timed out after \(formattedSeconds(seconds)) s. The operation may still be finishing in Cra, so inspect state before retrying.")
         return (try? JSONSerialization.data(withJSONObject: error(id: safeID, code: requestTimeoutCode, message: message), options: [.sortedKeys])) ?? Data()
     }
 

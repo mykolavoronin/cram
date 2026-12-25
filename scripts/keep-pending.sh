@@ -13,12 +13,12 @@ for ARCH in ${CRA_ARCHS:-arm64 x86_64}; do
   if [ "$ARCH" = "$(uname -m)" ]; then APP="build/Cra.app"; else APP="build/$ARCH/Cra.app"; fi
   [ -d "$APP" ] || continue
   SUFFIX="$(scripts/asset-suffix.sh "$APP")"
-  DMG="build/dist/Cra$SUFFIX.dmg"
+  DMG="build/dist/Cram$SUFFIX.dmg"
   [ -s "$DMG.submission" ] && [ -f "$DMG" ] || continue
   mkdir -p "$OUT/$ARCH"
   ditto -c -k --keepParent "$APP" "$OUT/$ARCH/Cra.app.zip"
   cp "$DMG" "$DMG.submission" "$OUT/$ARCH/"
-  DSYM_ZIP="build/dist/Cra$SUFFIX-dSYMs.zip"
+  DSYM_ZIP="build/dist/Cram$SUFFIX-dSYMs.zip"
   [ -f "$DSYM_ZIP" ] && cp "$DSYM_ZIP" "$OUT/$ARCH/"
   echo "Kept $ARCH: $(basename "$DMG"), submission $(cat "$DMG.submission")"
 done

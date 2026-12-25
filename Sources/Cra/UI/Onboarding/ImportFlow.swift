@@ -6,13 +6,14 @@ import SwiftUI
 // docs/arc-reverse-engineering.md, "Dia import onboarding" and "Dia onboarding
 // steps"). First launch runs Dia's order: cover page, default browser, privacy,
 // import (browser → Safari export / unlock passwords → spaces → extensions →
-// progress → passwords result), pinned tabs, personalization, outro. Import
-// from the menu runs only the import part.
+// progress → passwords result), pinned tabs, personalization, outro, and the
+// tour for whoever wants it. Import from the menu runs only the import part, and
+// Help ▸ Welcome to Cra the opening and the tour (WelcomeWindow.Purpose).
 
 enum ImportStep: Int, Comparable {
     case cover, defaultBrowser, privacy
     case source, safariExport, passwordsFile, unlock, spaces, extensions, progress, credentialsResult
-    case pinnedTabs, personalization, outro
+    case pinnedTabs, personalization, outro, tour
     static func < (a: ImportStep, b: ImportStep) -> Bool { a.rawValue < b.rawValue }
 }
 
@@ -158,14 +159,34 @@ final class ImportFlowModel {
     // Personalization step.
     private(set) var chosenTheme: Int?
 
+    // Tour.
+    private(set) var chapter = WelcomeWindow.Chapter.clear
+
+    /// The chapter's thing was done, by hand or by Show Me.
+    private(set) var chapterTried = false
+
+    /// Show Me was pressed: the pointer does it.
+    private(set) var showingHow = false
+
+    /// The words come in only once the picture has drawn aside.
+    private(set) var turning = false
+
+    /// The arrows' ring and what Space picks.
+    let keys = ChoiceKeys()
+
     private var faviconCache: [String: NSImage] = [:]
 
     private let store: SidebarStore
 
     private let favicons: FaviconCache
 
+    let purpose: WelcomeWindow.Purpose
+
     /// First launch: the flow is the onboarding, so it cannot be closed, only skipped or finished.
-    let firstRun: Bool
+    var firstRun: Bool { purpose == .firstRun }
+
+    /// None for an import alone.
+    @ObservationIgnored private var sounds: WelcomeSounds?
 
     /// The first launch's intro over the cover (#1877), while it plays.
     private(set) var intro: FirstLaunchIntroPlayer?
@@ -174,21 +195,24 @@ final class ImportFlowModel {
 
     private let onFinish: (ImportOutcome) -> Void
 
-    init(store: SidebarStore, favicons: FaviconCache, firstRun: Bool, onClose: @escaping () -> Void,
+    init(store: SidebarStore, favicons: FaviconCache, purpose: WelcomeWindow.Purpose, onClose: @escaping () -> Void,
          onFinish: @escaping (ImportOutcome) -> Void) {
         self.store = store
         self.favicons = favicons
-        self.firstRun = firstRun
+        self.purpose = purpose
         self.onClose = onClose
         self.onFinish = onFinish
-        step = firstRun ? .cover : .source
+        step = purpose == .importOnly ? .source : .cover
         setAsDefault = !system.isDefaultBrowser
-        if firstRun { startIntro() }
+        if purpose != .importOnly {
+            sounds = WelcomeSounds()
+            startIntro()
+        }
     }
 
-    /// Once per Mac, before the cover; never with Reduce Motion on.
+    /// Before the cover: once per Mac on a first launch, each time from Help ▸ Welcome to Cra; never with Reduce Motion on.
     private func startIntro() {
-        let start = FirstLaunchIntro.start(firstRun: firstRun, played: store.settings.introPlayed,
+        let start = FirstLaunchIntro.start(firstRun: true, played: firstRun && store.settings.introPlayed,
                                            reduceMotion: ReduceMotion.isOn)
         switch start {
         case .plays: CraLog.note("first launch intro: plays")
@@ -198,7 +222,7 @@ final class ImportFlowModel {
         }
         guard start == .plays else { return }
         store.settings.introPlayed = true
-        intro = FirstLaunchIntroPlayer { [weak self] _ in self?.intro = nil }
+        intro = FirstLaunchIntroPlayer(sounds: sounds) { [weak self] _ in self?.intro = nil }
     }
 }
 
@@ -221,14 +245,84 @@ extension ImportFlowModel {
     }
 
     func finish() {
+        sounds?.close()
         onFinish(ImportOutcome(focusSpaceID: importedSpaceID, extensionsImported: importedExtensionCount,
                                credentialsStaged: credentialsStaged))
     }
 
     func go(_ s: ImportStep) {
         forward = s > step
-        withAnimation(.easeInOut(duration: 0.28)) { step = s }
+        turn(to: Self.page(of: s))
+        keys.focused = nil
+        withAnimation(.easeInOut(duration: WelcomeLook.stepFade)) { step = s }
     }
+
+    /// How the window is shared between the picture and the words.
+    var page: WelcomeWindow.Page { Self.page(of: step) }
+
+    private static func page(of step: ImportStep) -> WelcomeWindow.Page {
+        switch step {
+        case .cover, .outro: .whole
+        case .tour: .tour
+        default: .step
+        }
+    }
+
+    /// How far along the line under the buttons is; none on the picture's own pages.
+    var progress: Double? {
+        switch step {
+        case .cover, .outro: nil
+        case .defaultBrowser: WelcomeWindow.progress(.browser)
+        case .privacy: WelcomeWindow.progress(.privacy)
+        case .source, .safariExport, .passwordsFile, .unlock, .spaces, .extensions, .progress, .credentialsResult: WelcomeWindow.progress(.importing)
+        case .pinnedTabs: WelcomeWindow.progress(.favorites)
+        case .personalization: WelcomeWindow.progress(.look)
+        case .tour: WelcomeWindow.progress(chapter)
+        }
+    }
+
+    private func turn(to next: WelcomeWindow.Page) {
+        turning = next != page
+        guard let sound = WelcomeSound.turning(from: page, to: next) else { return }
+        sounds?.hushOpening(over: WelcomeWindow.turn)
+        sounds?.play(sound)
+    }
+
+    // MARK: Tour
+
+    /// "Show me around", or the chapter's Continue.
+    func goToChapter(_ next: WelcomeWindow.Chapter) {
+        forward = true
+        turn(to: .tour)
+        keys.focused = nil
+        withAnimation(.easeInOut(duration: WelcomeLook.stepFade)) {
+            chapter = next
+            chapterTried = false
+            showingHow = false
+            step = .tour
+        }
+        CraLog.note("welcome tour: \(next)")
+    }
+
+    func continueFromChapter() {
+        if let next = chapter.next { goToChapter(next) } else { finish() }
+    }
+
+    /// Done by hand, or by the pointer: its movement starts now.
+    func tried() {
+        guard step == .tour, !chapterTried else { return }
+        chapterTried = true
+        sounds?.play(WelcomeSound.trying(chapter))
+        CraLog.note("welcome tour: \(chapter) tried")
+    }
+
+    func showHow() {
+        guard step == .tour, !chapterTried, !showingHow else { return }
+        showingHow = true
+    }
+
+    /// Closed or finished: nothing plays on.
+    func windowClosed() { sounds?.close() }
 
     // MARK: Onboarding steps
 
@@ -522,6 +616,13 @@ extension ImportFlowModel {
 
     // MARK: Preview data
 
+    /// The picture's colour: the chapter's, the picked theme's, or a previewed space's; nil for the mark's own four.
+    var pictureColour: String? {
+        if step == .tour { return chapter.colour }
+        if step == .outro || step == .personalization { return chosenTheme.flatMap { SpaceTheme.presets[$0].colors.first } }
+        return previewTheme?.colors.first
+    }
+
     var previewTheme: SpaceTheme? {
         // Personalization previews the picked swatch, or the space's current theme.
         if step == .personalization { return chosenTheme.map { SpaceTheme.presets[$0] } ?? store.focusedSpace.theme }
@@ -675,7 +776,7 @@ extension ImportFlowModel {
         if importedExtensionCount > 0 { store.settings.chromeEngine = true }
         categories[i].detail = L10n.plural("%lld extensions", importedExtensionCount)
         categories[i].state = failed.isEmpty ? .done : .failed
-        if !failed.isEmpty { failures.append(L10n.tr("Extensions import failed for \(failed.joined(separator: ", "))")) }
+        if !failed.isEmpty { failures.append(L10n.tr("Extensions import failed for \(L10n.list(failed))")) }
     }
 
     /// Restarting is needed for extensions and for staged passwords and cookies.
@@ -775,7 +876,7 @@ extension ImportFlowModel {
 /// Dia shows the import as its own 928×544 window with no title bar.
 @MainActor
 final class ImportWindowController: NSWindowController, NSWindowDelegate {
-    static let size = NSSize(width: 928, height: 544)
+    static let size = NSSize(width: WelcomeWindow.size.width, height: WelcomeWindow.size.height)
     private let model: ImportFlowModel
     /// For scenarios (#1917): the browser step's cards in order, after going to that step as Get Started does.
     func debugShowSources() -> String {
@@ -833,22 +934,47 @@ final class ImportWindowController: NSWindowController, NSWindowDelegate {
         }
         return "step=\(model.step) applying=\(model.applyingSystemOptions) error=\(model.systemError ?? "none")"
     }
-    private let onClosed: () -> Void
+    /// For scenarios: what the window shows, after pressing what a key would: "enter", "space", "escape", an arrow, or
+    /// "around" and "try" for Show Me Around and the chapter's own button.
+    func debugWelcome(_ press: String?) -> String {
+        switch press {
+        case "enter" where model.intro == nil:
+            switch model.step {
+            case .cover: if model.firstRun { model.continueFromCover() } else { model.finish() }
+            case .tour: model.continueFromChapter()
+            case .outro: model.finish()
+            default: break
+            }
+        case "around": model.goToChapter(.clear)
+        case "show": model.showHow()
+        case "left": model.keys.arrow(.left)
+        case "right": model.keys.arrow(.right)
+        case "up": model.keys.arrow(.up)
+        case "down": model.keys.arrow(.down)
+        case "space": _ = model.keys.pick()
+        default: break
+        }
+        return "purpose=\(model.purpose) step=\(model.step) page=\(model.page) chapter=\(model.step == .tour ? "\(model.chapter)" : "none")"
+            + " tried=\(model.chapterTried) choices=\(model.keys.choices.count) ring=\(model.keys.focused != nil)"
+    }
 
-    init(store: SidebarStore, favicons: FaviconCache, firstRun: Bool,
+    private let onClosed: () -> Void
+    private var keyMonitor: Any?
+
+    init(store: SidebarStore, favicons: FaviconCache, purpose: WelcomeWindow.Purpose,
          onFinish: @escaping (ImportOutcome) -> Void, onClosed: @escaping () -> Void) {
         self.onClosed = onClosed
         let window = NSWindow(contentRect: NSRect(origin: .zero, size: Self.size),
-                              styleMask: firstRun ? [.titled, .fullSizeContentView] : [.titled, .closable, .fullSizeContentView],
+                              styleMask: purpose == .firstRun ? [.titled, .fullSizeContentView] : [.titled, .closable, .fullSizeContentView],
                               backing: .buffered, defer: false)
         window.titlebarAppearsTransparent = true
         window.titleVisibility = .hidden
-        window.title = firstRun ? L10n.tr("Welcome to Cra") : L10n.tr("Import")
+        window.title = purpose == .importOnly ? L10n.tr("Import") : L10n.tr("Welcome to Cra")
         window.isMovableByWindowBackground = true
         window.isReleasedWhenClosed = false
         for b in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] { window.standardWindowButton(b)?.isHidden = true }
         var closeWindow: () -> Void = {}
-        model = ImportFlowModel(store: store, favicons: favicons, firstRun: firstRun,
+        model = ImportFlowModel(store: store, favicons: favicons, purpose: purpose,
                                 onClose: { closeWindow() },
                                 onFinish: { outcome in closeWindow(); onFinish(outcome) })
         super.init(window: window)
@@ -859,6 +985,12 @@ final class ImportWindowController: NSWindowController, NSWindowDelegate {
         window.contentView = host
         // A titled window adds the title bar to the content rect; Dia's is 544 pt overall.
         window.setFrame(NSRect(origin: .zero, size: Self.size), display: false)
+        // The tour's tab is dragged by hand, which must not take the window along.
+        observeChanges(for: model, of: { $0.step == .tour }) { [weak window] _, touring in window?.isMovableByWindowBackground = !touring }
+        keyMonitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .leftMouseDown]) { [weak self, weak window] event in
+            guard let self, let window, event.window === window else { return event }
+            return model.keys.takes(event) ? nil : event
+        }
     }
 
     required init?(coder: NSCoder) { fatalError() }
@@ -879,5 +1011,10 @@ final class ImportWindowController: NSWindowController, NSWindowDelegate {
         model.intro?.begin()
     }
 
-    func windowWillClose(_ notification: Notification) { onClosed() }
+    func windowWillClose(_ notification: Notification) {
+        if let keyMonitor { NSEvent.removeMonitor(keyMonitor) }
+        keyMonitor = nil
+        model.windowClosed()
+        onClosed()
+    }
 }

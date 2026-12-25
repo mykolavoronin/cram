@@ -114,6 +114,8 @@ final class AppDelegate {
     let store: SidebarStore
     let composition: AppCompositionStub
     let main = MainWindowStub()
+    var isOnboarding = false
+    var welcomesAtLaunch = false
 
     init(clock: Scheduler) {
         store = SidebarStore(clock: clock)
@@ -133,6 +135,15 @@ final class UpdaterWindowController {
     init(updater: SoftwareUpdater) {}
     func showWindow(_ sender: Any?) {}
     func close() {}
+}
+
+/// The version history's window, with no history: nothing opens by itself.
+@MainActor
+final class WhatsNewWindow {
+    static let shared = WhatsNewWindow()
+    static let history = VersionHistory("")
+    @discardableResult
+    func show(seen: String? = nil, current: String = "", openWeb: @escaping () -> Void) -> Bool { false }
 }
 
 @MainActor

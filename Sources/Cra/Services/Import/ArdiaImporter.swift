@@ -167,7 +167,7 @@ enum ArdiaImporter {
         guard let raw, !raw.isEmpty else { return ("", nil) }
         if raw.hasPrefix("symbol:") {
             let name = String(raw.dropFirst("symbol:".count))
-            return NSImage(systemSymbolName: name, accessibilityDescription: nil) != nil ? ("", name) : ("🗂️", nil)
+            return NSImage(systemSymbolName: name, accessibilityDescription: nil) != nil ? ("", name) : ("", ArcSpaceIcon.fallbackSymbol)
         }
         return (raw, nil)
     }

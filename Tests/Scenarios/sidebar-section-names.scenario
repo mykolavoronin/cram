@@ -1,0 +1,69 @@
+# "Pinned" and "Recents" over a space's lists, as Dia has them (Elena, 25 Dec 2026; SidebarSections). Nothing pinned: no
+# "Pinned" and no room for it. What is dragged over the tabs under "Recents" is pinned and the name comes: a tab, a group
+# and a group with a group in it, each with what it holds. The last one dragged back out takes the name with it.
+budget rss=900 stalls50=20
+env CRA_TEST_KEEP_LINE=0
+seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true, "autoArchiveEnabled": false, "folderCards": true}
+seed windows.json {"expandedFolders":["F0000000-0000-0000-0000-000000000001","F0000000-0000-0000-0000-000000000002","F0000000-0000-0000-0000-000000000003"]}
+seed sidebar.json {"version":1,"spaceOrder":["A0000000-0000-0000-0000-000000000001"],"spaces":[{"id":"A0000000-0000-0000-0000-000000000001","title":"Home","emoji":"🏠","theme":{"colors":["#8389FF","#8389FF"],"intensity":0.5,"noise":0,"appearance":"light","accent":"#8389FF","solid":true,"key":["#8389FF"]},"favoritesContainerID":"C0000000-0000-0000-0000-000000000011","pinnedContainerID":"C0000000-0000-0000-0000-000000000012","todayContainerID":"C0000000-0000-0000-0000-000000000013","createdAt":"2026-11-06T08:00:00Z"}],"items":[{"id":"C0000000-0000-0000-0000-000000000011","children":[],"isUnread":false,"createdAt":"2026-11-06T08:00:00Z","data":{"container":{"_0":{"favorites":{"spaceID":"A0000000-0000-0000-0000-000000000001"}}}}},{"id":"C0000000-0000-0000-0000-000000000012","children":[],"isUnread":false,"createdAt":"2026-11-06T08:00:00Z","data":{"container":{"_0":{"pinned":{"spaceID":"A0000000-0000-0000-0000-000000000001"}}}}},{"id":"C0000000-0000-0000-0000-000000000013","children":["E0000000-0000-0000-0000-000000000001","E0000000-0000-0000-0000-000000000002","F0000000-0000-0000-0000-000000000001","F0000000-0000-0000-0000-000000000002"],"isUnread":false,"createdAt":"2026-11-06T08:00:00Z","data":{"container":{"_0":{"today":{"spaceID":"A0000000-0000-0000-0000-000000000001"}}}}},{"id":"E0000000-0000-0000-0000-000000000001","children":[],"isUnread":false,"createdAt":"2026-11-06T08:00:00Z","data":{"tab":{"_0":{"url":"http://127.0.0.1:9/?n=1","savedTitle":"One"}}},"parentID":"C0000000-0000-0000-0000-000000000013"},{"id":"E0000000-0000-0000-0000-000000000002","children":[],"isUnread":false,"createdAt":"2026-11-06T08:00:00Z","data":{"tab":{"_0":{"url":"http://127.0.0.1:9/?n=2","savedTitle":"Two"}}},"parentID":"C0000000-0000-0000-0000-000000000013"},{"id":"F0000000-0000-0000-0000-000000000001","children":["E0000000-0000-0000-0000-000000000003"],"isUnread":false,"createdAt":"2026-11-06T08:00:00Z","data":{"folder":{}},"parentID":"C0000000-0000-0000-0000-000000000013","title":"Trip"},{"id":"E0000000-0000-0000-0000-000000000003","children":[],"isUnread":false,"createdAt":"2026-11-06T08:00:00Z","data":{"tab":{"_0":{"url":"http://127.0.0.1:9/?n=3","savedTitle":"Three"}}},"parentID":"F0000000-0000-0000-0000-000000000001"},{"id":"F0000000-0000-0000-0000-000000000002","children":["F0000000-0000-0000-0000-000000000003"],"isUnread":false,"createdAt":"2026-11-06T08:00:00Z","data":{"folder":{}},"parentID":"C0000000-0000-0000-0000-000000000013","title":"Work"},{"id":"F0000000-0000-0000-0000-000000000003","children":["E0000000-0000-0000-0000-000000000004"],"isUnread":false,"createdAt":"2026-11-06T08:00:00Z","data":{"folder":{}},"parentID":"F0000000-0000-0000-0000-000000000002","title":"Notes"},{"id":"E0000000-0000-0000-0000-000000000004","children":[],"isUnread":false,"createdAt":"2026-11-06T08:00:00Z","data":{"tab":{"_0":{"url":"http://127.0.0.1:9/?n=4","savedTitle":"Four"}}},"parentID":"F0000000-0000-0000-0000-000000000003"}]}
+wait 3
+cra://debug?sections=rest
+expect-log sections rest: pinned=none recents=shown new=row rows=none$
+# A tab, let go on "Recents", over New Tab and the first row. With the name's room split down its middle it stayed in Recents.
+cra://debug?reorder=tab&drag=E0000000-0000-0000-0000-000000000002&path=E0000000-0000-0000-0000-000000000001:-1.3&hold=0&apply=1
+expect-log reorder tab: ticks=[0-9]+ places=insert 0$
+wait 0.6
+cra://debug?sections=tab
+expect-log sections tab: pinned=shown recents=shown new=row rows=Two$
+# A group, let go on "Pinned", over its first row: first in Pinned.
+cra://debug?reorder=group&drag=F0000000-0000-0000-0000-000000000001&path=E0000000-0000-0000-0000-000000000002:-0.4&hold=0&apply=1
+expect-log reorder group: ticks=[0-9]+ places=insert 0$
+wait 0.6
+cra://debug?sections=group
+expect-log sections group: pinned=shown recents=shown new=row rows=Trip,Two$
+# A group with a group in it.
+cra://debug?reorder=nested&drag=F0000000-0000-0000-0000-000000000002&path=F0000000-0000-0000-0000-000000000001:-0.4&hold=0&apply=1
+expect-log reorder nested: ticks=[0-9]+ places=insert 0$
+wait 0.6
+cra://debug?sections=nested
+expect-log sections nested: pinned=shown recents=shown new=row rows=Work,Trip,Two$
+cra://debug?groupRows=nested
+expect-log group rows nested: Work d0, Notes d1, Four d2, Trip d0, Three d1, Two d0, One d0$
+# Back into Recents, over One, one after another; the last takes "Pinned" with it.
+cra://debug?reorder=out1&drag=F0000000-0000-0000-0000-000000000002&path=E0000000-0000-0000-0000-000000000001:0.1&hold=0&apply=1
+expect-log reorder out1: ticks=[0-9]+ places=insert 0$
+wait 0.6
+cra://debug?sections=out1
+expect-log sections out1: pinned=shown recents=shown new=row rows=Trip,Two$
+cra://debug?reorder=out2&drag=F0000000-0000-0000-0000-000000000001&path=E0000000-0000-0000-0000-000000000001:0.1&hold=0&apply=1
+expect-log reorder out2: ticks=[0-9]+ places=insert 1$
+wait 0.6
+cra://debug?sections=out2
+expect-log sections out2: pinned=shown recents=shown new=row rows=Two$
+cra://debug?reorder=out3&drag=E0000000-0000-0000-0000-000000000002&path=E0000000-0000-0000-0000-000000000001:0.1&hold=0&apply=1
+expect-log reorder out3: ticks=[0-9]+ places=insert 2$
+wait 0.6
+cra://debug?sections=out3
+expect-log sections out3: pinned=none recents=shown new=row rows=none$
+# A click on "Recents" folds its rows, and another opens them. No tab is open here, so none stays in sight.
+cra://debug?sections=folded&click=recents
+wait 0.6
+cra://debug?groupRows=folded
+expect-log group rows folded: none$
+# New goes with them, to a + beside Clear.
+cra://debug?sections=plus
+expect-log sections plus: pinned=none recents=shown new=plus rows=none$
+cra://debug?sections=opened&click=recents
+wait 0.6
+cra://debug?groupRows=opened
+expect-log group rows opened: Work d0, Notes d1, Four d2, Trip d0, Three d1, Two d0, One d0$
+# "Pinned" folds the same way (Elena, 25 Dec 2026, as Dia): the open tab stays under it, and folds away once another is picked.
+cra://debug?selectTab=n=2
+cra://action/pinTab
+until-log cra://debug?sections=pinned sections pinned: pinned=shown recents=shown new=row rows=Two$
+cra://debug?sections=pinfold&click=pinned
+until-log cra://debug?groupRows=pinopen group rows pinopen: Two d0, Work d0, Notes d1, Four d2, Trip d0, Three d1, One d0$
+cra://debug?selectTab=n=1
+until-log cra://debug?groupRows=pinaway group rows pinaway: Work d0, Notes d1, Four d2, Trip d0, Three d1, One d0$
+cra://debug?sections=pinback&click=pinned
+until-log cra://debug?groupRows=pinback group rows pinback: Two d0, Work d0, Notes d1, Four d2, Trip d0, Three d1, One d0$

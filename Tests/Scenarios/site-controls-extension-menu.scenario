@@ -12,11 +12,11 @@ wait 2
 cra://debug?siteControls=1
 wait 2
 cra://debug?siteControlsPress=Menu:Cra%20Scenario%20Fixture
-expect-log site controls menu Cra Scenario Fixture: Cra Scenario Fixture\|-\|Options\|Remove from Cra\|Pin\|-\|Manage Extension\|View Web Permissions$
+expect-log site controls menu Cra Scenario Fixture: Cra Scenario Fixture\|-\|Options\|Remove from Cram\|Pin\|-\|Manage Extension\|View Web Permissions$
 
 # Pinned (the Site Control Center builds itself again), its tile's menu is the toolbar button's: Unpin, then Cra's Icon choices.
 cra://debug?pinExtension=jeackjeedkojbpbfclolioidbpgjnnjg
 wait 2
 cra://debug?siteControlsPress=Menu:Cra%20Scenario%20Fixture
-expect-log site controls menu Cra Scenario Fixture: Cra Scenario Fixture\|-\|Options\|Remove from Cra\|Unpin\|-\|Manage Extension\|View Web Permissions\|-\|Icon$
+expect-log site controls menu Cra Scenario Fixture: Cra Scenario Fixture\|-\|Options\|Remove from Cram\|Unpin\|-\|Manage Extension\|View Web Permissions\|-\|Icon$
 reject-log fault:

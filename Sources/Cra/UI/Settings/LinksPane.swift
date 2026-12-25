@@ -88,6 +88,14 @@ struct LinksPane: View {
                     }
                     .padding(.top, 20)
 
+                    SettingsFeatureCard {
+                        // Not in Arc: Arc 1.176.0 ignores a click on the page beside the open Library (LibraryClickBeside).
+                        SettingsSwitchRow("Click beside the Library closes it",
+                                          detail: "Clicking the page beside the open Library closes it.",
+                                          isOn: $store.settings.libraryClickBesideCloses) { SettingsArt.libraryClickBeside }
+                    }
+                    .padding(.top, 20)
+
                     // Not in Arc (GitHub #498, Discussion #1050): all off by default, a split holds Arc's four panes and a middle
                     // click opens a tab behind the page.
                     SettingsHeader("Split View").padding(.top, 20)

@@ -69,6 +69,19 @@ extension Easel {
         return out
     }
 
+    /// Below the lowest item, once ⌘↓ has scrolled to it.
+    static let endMargin: Double = 40
+
+    /// Where the view's top goes on ⌘↑ and ⌘↓ (Arc, Jan 2023), as a page's: the canvas's top, or with the lowest item at the
+    /// view's bottom. The empty sheet under the items isn't the end of anything, so with everything in one view both go
+    /// to the top.
+    public static func scrollEnd(top: Bool, home: Rect, items: [Rect], viewHeight: Double) -> Double {
+        let reachable = items.filter { $0.y.isFinite && $0.height.isFinite && abs($0.y) + $0.height <= canvasReach }
+        let start = min(home.y, reachable.map(\.y).min() ?? home.y)
+        guard !top, let low = reachable.map({ $0.y + $0.height }).max() else { return start }
+        return max(start, low + endMargin - viewHeight)
+    }
+
     static func union(_ a: Rect, _ b: Rect) -> Rect {
         let minX = min(a.x, b.x), minY = min(a.y, b.y)
         return Rect(x: minX, y: minY, width: max(a.x + a.width, b.x + b.width) - minX, height: max(a.y + a.height, b.y + b.height) - minY)

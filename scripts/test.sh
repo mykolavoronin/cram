@@ -52,6 +52,9 @@ suite "Discord iPhone release post" python3 Tests/test_discord_release_ios.py
 suite "Taking an issue (/take, /drop)" python3 Tests/test_issue_take.py
 suite "iPhone UI test result (scripts/ios.sh test)" python3 Tests/test_ios_test_result.py
 suite "Cram's own releases and update key" python3 Tests/test_release_config.py
+suite "Version history" python3 Tests/test_changelog.py
+suite "Release tested elsewhere" python3 Tests/test_release_tested.py
+suite "Cram's name and identity" python3 Tests/test_stamp_identity.py
 suite "Notarize dist (#720)" scripts/test-notarize-dist.sh
 suite "Load paths (#720)" scripts/test-load-paths.sh
 suite "Strip release binaries and dSYMs" scripts/test-strip-release-binaries.sh
@@ -86,6 +89,7 @@ if [ "${1:-}" != core ]; then
   suite "Overlays drawn in the browser window (#1927)" scripts/test-in-window-panel.sh
   suite "Space pages mask" scripts/test-pager-mask.sh
   suite "Space pager window" scripts/test-space-pager.sh
+  suite "Sidebar lists see their window shown (crash-sidebar-empty-after-relaunch)" scripts/test-window-show-watch.sh
   suite "Sidebar button repeated presses (crash-sidebar-button-press-loop)" scripts/test-repeat-press.sh
   suite "Sidebar row layers and jump pill" scripts/test-sidebar-row-layers.sh
   suite "Global shortcut next to Chrome's (crash-global-hotkey-chrome-listener)" scripts/test-global-hotkey.sh
@@ -142,6 +146,7 @@ if [ "${1:-}" != core ]; then
   suite "Tidy title model" scripts/test-tidy-titles-model.sh
   suite "Tidy group names" scripts/test-tidy-group-names.sh
   suite "Notify Me" scripts/test-page-watch.sh
+  suite "Autopilot" scripts/test-autopilot.sh
   suite "Idle timers and prefs" scripts/test-idle-timers-prefs.sh
   suite "Emoji label" scripts/test-emoji-label.sh
   suite "Sidebar names on whole pixels (#2374)" scripts/test-sidebar-label.sh

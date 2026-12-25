@@ -582,7 +582,7 @@ enum DiaImporter {
                     }
                 }
             }
-            if !openTabs.isEmpty { plan.spaces.append(ImportedSpace(title: "Dia", emoji: "🌀", theme: nil, today: openTabs, skipped: openSkipped)) }
+            if !openTabs.isEmpty { plan.spaces.append(ImportedSpace(title: "Dia", emoji: "", symbol: "globe", theme: nil, today: openTabs, skipped: openSkipped)) }
             else { plan.skipped += openSkipped }
         }
 
@@ -618,7 +618,7 @@ enum DiaImporter {
                     if item.pageTitle.lowercased() == "favorites" { plan.favorites.append(contentsOf: item.children.filter { !$0.isFolder }) }
                     else if !item.children.isEmpty {
                         if let i = plan.spaces.firstIndex(where: { $0.title == item.pageTitle }) { plan.spaces[i].pinned.append(contentsOf: item.children) }
-                        else { plan.spaces.append(ImportedSpace(title: item.pageTitle, emoji: "📁", theme: nil, pinned: item.children)) }
+                        else { plan.spaces.append(ImportedSpace(title: item.pageTitle, emoji: "", symbol: "folder.fill", theme: nil, pinned: item.children)) }
                     }
                     file(refused, in: kind == .favorites || item.children.isEmpty ? nil : item.pageTitle)
                 } else {
@@ -629,7 +629,7 @@ enum DiaImporter {
             kind = .tabs
             refused = []
             if let other = roots["other"] as? [String: Any], let kids = (other["children"] as? [[String: Any]])?.compactMap(convert), !kids.isEmpty {
-                plan.spaces.append(ImportedSpace(title: L10n.tr("Other Bookmarks"), emoji: "🔖", theme: nil, pinned: kids))
+                plan.spaces.append(ImportedSpace(title: L10n.tr("Other Bookmarks"), emoji: "", symbol: "bookmark.fill", theme: nil, pinned: kids))
                 file(refused, in: L10n.tr("Other Bookmarks"))
             } else {
                 file(refused, in: nil)

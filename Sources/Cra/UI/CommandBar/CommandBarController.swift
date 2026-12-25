@@ -83,9 +83,17 @@ final class CommandBarController {
 
     @ObservationIgnored private var searchEngineWatcher: DispatchSourceFileSystemObject?
 
+    @ObservationIgnored private let fileFinder = FileFinder()
+
     unowned let engine: SuggestionEngine
 
     unowned let store: SidebarStore
+
+    /// What a new tab can be besides a page (CraCore NewTabTiles), none in most bars, and the colour they are drawn in.
+    /// Set before `open`.
+    var tiles: [AddPaneMenu.Row] = []
+    var tileAccent = ""
+    var onTile: (AddPaneMenu.Item) -> Void = { _ in }
 
     var onCommit: (Suggestion?, String, CommandBarMode) -> Void = { _, _, _ in }
 
@@ -150,6 +158,10 @@ extension CommandBarController {
         store.settings.commandBarGlass(supported: SidebarControlGlass.isSupported, reduceTransparency: ReduceTransparency.shared.isOn)
     }
 
+    var tilesShown: Bool {
+        !tiles.isEmpty && NewTabTiles.shows(typed: query, scoped: scope != nil, notice: showsNoticeBanner)
+    }
+
     var placeholder: String {
         if case .site(let site)? = scope { return site.placeholder }
         if scope != nil { return L10n.tr("Search…") }
@@ -162,6 +174,9 @@ extension CommandBarController {
     func open(mode: CommandBarMode, prefill: String?, group: UUID? = nil) {
         openings += 1
         let hasPrefill = !(prefill?.trimmingCharacters(in: .whitespaces).isEmpty ?? true)
+        fileFinder.cancel()
+        engine.findsFiles = FileShower.searchHelper != nil
+        engine.savesToTwofold = TwofoldSaver.isOffered
         engine.beginSession(spaceShown: spaceShown, prepareAsync: !hasPrefill) { [weak self] in
             guard let self, self.isOpen else { return }
             self.relist()
@@ -225,6 +240,7 @@ extension CommandBarController {
         self.allowCompletion = allowCompletion
         arrowed = false
         quickActionCommit = nil
+        fileFinder.cancel()
         refreshQuickAction()
         if let scope {
             switch scope {
@@ -241,6 +257,20 @@ extension CommandBarController {
                 result = listed(engine.suggestions(for: newQuery, inTabsOf: focusedSpaceID ?? store.focusedSpaceID, currentTabID: store.selectedTabID))
             case .actions:
                 result = listed(engine.suggestions(forActionsMatching: newQuery, currentTabID: store.selectedTabID, spaceShown: spaceShown))
+            case .files:
+                // The rows that still fit stay until Twofold's answer comes.
+                let kept = result.items.compactMap { row -> FileSearch.File? in
+                    guard case .file(let path) = row.kind, FileSearch.stays(row.title, for: newQuery) else { return nil }
+                    return FileSearch.File(path: path, name: row.title)
+                }
+                result = listed(engine.suggestions(files: kept, for: newQuery))
+                fileFinder.find(newQuery, limit: CommandBarRowWindow.rows(store.settings)) { [weak self] files in
+                    guard let self, self.isOpen, self.query == newQuery, self.scope == .files, !self.arrowed else { return }
+                    let selectedID = self.result.items.indices.contains(self.selectedIndex) ? self.result.items[self.selectedIndex].id : nil
+                    self.result = self.listed(self.engine.suggestions(files: files, for: newQuery))
+                    // A row the pointer picked stays picked while more files come in.
+                    self.selectedIndex = self.selectedIndex == 0 ? 0 : self.result.items.firstIndex { $0.id == selectedID } ?? 0
+                }
             }
             selectedIndex = 0
             previewText = nil
@@ -332,7 +362,7 @@ extension CommandBarController {
     private func fillText(for s: Suggestion) -> String {
         if s.id == "typed" { return query }
         switch s.kind {
-        case .search, .command, .switchSpace, .moveToSpace, .moveToFolder, .revealFolder:
+        case .search, .command, .switchSpace, .moveToSpace, .moveToFolder, .revealFolder, .file:
             return s.title
         case .switchToTab, .archived, .history, .navigate, .topDomain:
             // Arc's: https:// stays, so the field copies as a working link; http:// goes (#1074).
@@ -448,6 +478,12 @@ extension CommandBarController {
     func commitInBackground() {
         if waitForQuickAction({ [weak self] in self?.commitInBackground() }) { return }
         guard let (selected, typed) = committed() else { return }
+        // A file has no tab to open in: ⌘Return shows it in its folder, from any window's bar.
+        if case .file(let path)? = selected?.kind {
+            close(for: .dismissed)
+            FileShower.show([URL(fileURLWithPath: path)])
+            return
+        }
         if onOpenInBackground(selected, typed) { return }
         close(for: .pick)
         onCommit(selected, typed, mode)
@@ -478,8 +514,8 @@ extension CommandBarController {
             return site.homeURL.map { (nil, $0) }
         }
         let selected = result.items.indices.contains(selectedIndex) ? result.items[selectedIndex] : nil
-        // No tab or action matched: Return has nowhere to go, and neither scope searches the web.
-        if scope == .tabs || scope == .actions, selected == nil { return nil }
+        // No tab, action or file matched: Return has nowhere to go, and none of these scopes searches the web.
+        if scope == .tabs || scope == .actions || scope == .files, selected == nil { return nil }
         var typed = query
         // Enter on the typed row with an inline completion goes to the completion.
         if selectedIndex == 0, let c = result.inlineCompletion, selected?.id == "typed" { typed = c }
@@ -667,6 +703,7 @@ extension CommandBarController {
         quickActionURL = nil
         quickActionCommit = nil
         scope = nil
+        fileFinder.cancel()
         searchEngineWatcher?.cancel()
         searchEngineWatcher = nil
         engine.endSession()

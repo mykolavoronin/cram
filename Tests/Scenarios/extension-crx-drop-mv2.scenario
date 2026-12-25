@@ -15,7 +15,7 @@ expect-log dropFile: entered=.* performed=true
 expect-log info bars: Package is invalid: 'CRX_SIGNATURE_VERIFICATION_FAILED'
 cra://debug?dropFile=${FIXTURES}/DroppedMV2.crx
 expect-log dropFile: entered=.* performed=true
-expect-log extension install asked Cra Dropped MV2 CRX: title=Add the “Cra Dropped MV2 CRX” extension to Cra\? .*add=off
+expect-log extension install asked Cra Dropped MV2 CRX: title=Add the “Cra Dropped MV2 CRX” extension to Cram\? .*add=off
 # Add Extension takes a click a moment after Cra's sheet shows (#998, engine .74-4), as Chromium's Add did.
 wait 1
 cra://debug?answerDialog=Add Extension

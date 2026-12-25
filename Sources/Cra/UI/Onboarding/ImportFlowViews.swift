@@ -1,23 +1,25 @@
 import SwiftUI
 
+/// The welcome window and the import: one picture under everything (LightPicture), which fills the window on the cover and
+/// the last page and draws aside for the words in between.
 struct ImportFlowView: View {
     @Bindable var model: ImportFlowModel
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         let c = ImportColors(dark: scheme == .dark)
-        Group {
+        ZStack(alignment: .topLeading) {
+            LightPicture(colour: model.pictureColour, dark: c.dark, intro: model.intro)
             if let intro = model.intro {
                 // The first launch's intro over the cover (#1877): the cover's words wait under it and come in as the
                 // intro's mark lands in the cover's own mark's place.
                 TimelineView(.animation) { context in
                     let frame = intro.frame(at: context.date)
                     ZStack(alignment: .topLeading) {
-                        c.background
                         flow(c)
                             .environment(\.coverReveal, frame.cover)
                             .disabled(frame.cover.button < 1)
-                        FirstLaunchIntroView(player: intro, frame: frame, c: c)
+                        FirstLaunchIntroView(player: intro, frame: frame)
                     }
                 }
             } else {
@@ -25,6 +27,12 @@ struct ImportFlowView: View {
             }
         }
         .frame(width: ImportWindowController.size.width, height: ImportWindowController.size.height)
+        .coordinateSpace(name: ChoiceFrames.space)
+        .onPreferenceChange(ChoiceFrames.self) { [keys = model.keys] choices in
+            MainActor.assumeIsolated { keys.choices = choices }
+        }
+        .environment(model.keys)
+        .environment(\.getsReady, model.purpose != .importOnly)
         .ignoresSafeArea()
         // Back from System Settings with Full Disk Access on: read the picked browser again.
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
@@ -32,48 +40,125 @@ struct ImportFlowView: View {
         }
     }
 
+    /// The picture drawing aside or opening, and the mark with it.
+    private var turn: Animation? {
+        ReduceMotion.isOn ? nil : .timingCurve(0.5, 0, 0.1, 1, duration: WelcomeWindow.turn)
+    }
+
     private func flow(_ c: ImportColors) -> some View {
-        ZStack(alignment: .topLeading) {
+        let page = model.page
+        let wait = model.turning && !ReduceMotion.isOn ? WelcomeWindow.wordsAfterTurn : 0
+        let late = AnyTransition.opacity.animation(.easeOut(duration: WelcomeWindow.artFade).delay(wait))
+        return ZStack(alignment: .topLeading) {
+            // The column slides in over the picture, so the waves never stop or jump.
             c.background
-            if model.step == .outro {
-                // Dia's RebrandOutroView fills the window: logo, then the welcome line.
-                OutroStep(model: model, c: c)
-                    .transition(.opacity)
-            } else {
+                .frame(width: WelcomeWindow.column(.step), height: ImportWindowController.size.height)
+                .offset(x: WelcomeWindow.column(page) - WelcomeWindow.column(.step))
+                .animation(turn, value: page)
+            switch page {
+            case .whole:
+                Group {
+                    if model.step == .cover { CoverStep(model: model, c: c) } else { OutroStep(model: model, c: c) }
+                }
+                .transition(.asymmetric(insertion: late, removal: .opacity))
+            case .step:
                 ImportArtPanel(model: model, colors: c)
                     .frame(width: ImportWindowController.size.width - ImportMetrics.artX, height: ImportWindowController.size.height)
                     .offset(x: ImportMetrics.artX)
-                    .transition(.opacity)
-                Group {
-                    switch model.step {
-                    case .cover: CoverStep(model: model, c: c)
-                    case .defaultBrowser: DefaultBrowserStep(model: model, c: c)
-                    case .privacy: PrivacyStep(model: model, c: c)
-                    case .source: SourceStep(model: model, c: c)
-                    case .safariExport, .passwordsFile: ExportedFileStep(model: model, c: c)
-                    case .unlock: UnlockStep(model: model, c: c)
-                    case .spaces: SpacesStep(model: model, c: c)
-                    case .extensions: ExtensionsStep(model: model, c: c)
-                    case .progress: ProgressStep(model: model, c: c)
-                    case .credentialsResult: CredentialsResultStep(model: model, c: c)
-                    case .pinnedTabs: PinnedTabsStep(model: model, c: c)
-                    case .personalization: PersonalizationStep(model: model, c: c)
-                    case .outro: EmptyView()
-                    }
-                }
-                .frame(width: ImportMetrics.columnWidth + 2, height: ImportWindowController.size.height, alignment: .topLeading)
-                .offset(x: ImportMetrics.inset)
-                .id(model.step)
-                .transition(.asymmetric(insertion: .opacity.combined(with: .offset(x: model.forward ? 16 : -16)),
-                                        removal: .opacity.combined(with: .offset(x: model.forward ? -16 : 16))))
+                    .transition(.asymmetric(insertion: late, removal: .opacity))
+                step(c)
+                    .frame(width: ImportMetrics.columnWidth + 2, height: ImportWindowController.size.height, alignment: .topLeading)
+                    .offset(x: ImportMetrics.inset)
+                    .environment(\.wordsWait, wait)
+                    .environment(\.besideMark, model.purpose != .importOnly)
+                    .id(model.step)
+                    .transition(.asymmetric(insertion: late, removal: .opacity.combined(with: .offset(x: model.forward ? -16 : 16))))
+            case .tour:
+                WelcomeTourView(model: model, c: c)
+                    .environment(\.wordsWait, wait)
+                    .transition(.asymmetric(insertion: late, removal: .opacity))
             }
-            if !model.firstRun && (model.step != .progress || model.finished) {
+            if model.purpose != .importOnly {
+                WelcomeMark(place: WelcomeWindow.mark(page)).animation(turn, value: page)
+                if let done = model.progress { ProgressLine(done: done, c: c).transition(.opacity) }
+            }
+            if model.step == .tour && model.firstRun {
+                SecondaryButton(title: L10n.tr("Skip"), c: c, key: .escape, onPicture: true) { model.finish() }
+                    .frame(width: 92)
+                    .offset(x: ImportWindowController.size.width - 92 - 16, y: 16)
+                    .transition(.opacity)
+            } else if !model.firstRun && model.intro == nil && (model.step != .progress || model.finished) {
                 CloseButton(c: c) { model.onClose() }
                     .offset(x: 887, y: 16)
             }
         }
         .frame(width: ImportWindowController.size.width, height: ImportWindowController.size.height)
     }
+
+    @ViewBuilder private func step(_ c: ImportColors) -> some View {
+        switch model.step {
+        case .defaultBrowser: DefaultBrowserStep(model: model, c: c)
+        case .privacy: PrivacyStep(model: model, c: c)
+        case .source: SourceStep(model: model, c: c)
+        case .safariExport, .passwordsFile: ExportedFileStep(model: model, c: c)
+        case .unlock: UnlockStep(model: model, c: c)
+        case .spaces: SpacesStep(model: model, c: c)
+        case .extensions: ExtensionsStep(model: model, c: c)
+        case .progress: ProgressStep(model: model, c: c)
+        case .credentialsResult: CredentialsResultStep(model: model, c: c)
+        case .pinnedTabs: PinnedTabsStep(model: model, c: c)
+        case .personalization: PersonalizationStep(model: model, c: c)
+        case .cover, .outro, .tour: EmptyView()
+        }
+    }
+}
+
+/// The app's mark: large in the middle of the picture, small in the column's corner. The intro draws it until it lands.
+private struct WelcomeMark: View {
+    let place: CGRect
+    @Environment(\.coverReveal) private var reveal
+
+    var body: some View {
+        let size = FirstLaunchIntro.coverMark.width
+        BrandMark(size: size)
+            .scaleEffect(place.width / size)
+            .position(x: place.midX, y: place.midY)
+            .opacity(reveal.mark)
+            .allowsHitTesting(false)
+    }
+}
+
+/// How far along the setup or the tour is.
+private struct ProgressLine: View {
+    let done: Double
+    let c: ImportColors
+
+    var body: some View {
+        let line = WelcomeLook.progress
+        ZStack(alignment: .leading) {
+            Capsule().fill(c.secondaryFill)
+            Capsule().fill(c.title).frame(width: line.width * done)
+        }
+        .frame(width: line.width, height: line.height)
+        .animation(ReduceMotion.isOn ? nil : .spring(Design.Motion.settle), value: done)
+        .offset(x: line.minX, y: line.minY)
+        .accessibilityHidden(true)
+    }
+}
+
+private struct BesideMarkKey: EnvironmentKey { static let defaultValue = false }
+
+extension EnvironmentValues {
+    /// The mark stands in the column's corner: Back goes to its right.
+    var besideMark: Bool {
+        get { self[BesideMarkKey.self] }
+        set { self[BesideMarkKey.self] = newValue }
+    }
+}
+
+extension Animation {
+    /// One of the design system's springs.
+    static func spring(_ s: Design.Spring) -> Animation { .spring(response: s.response, dampingFraction: s.damping) }
 }
 
 // MARK: - Steps
@@ -88,15 +173,17 @@ struct StepHeader: View {
             .font(.system(size: 29, weight: .regular, design: .serif))
             .tracking(-0.6)
             .foregroundStyle(c.title)
-            .lineLimit(1)
+            .lineLimit(1).minimumScaleFactor(0.7)
             .frame(width: ImportMetrics.columnWidth, height: 36, alignment: .leading)
             .offset(y: ImportMetrics.titleTop)
+            .comesIn(0)
         Text(subtitle)
             .font(.system(size: 15))
             .lineSpacing(2.5)
             .foregroundStyle(c.body)
             .frame(width: 431, height: 46, alignment: .topLeading)
             .offset(y: ImportMetrics.subtitleTop)
+            .comesIn(1)
     }
 }
 
@@ -116,6 +203,7 @@ private struct DefaultBrowserStep: View {
                 .lineSpacing(1)
                 .frame(width: ImportMetrics.columnWidth, alignment: .topLeading)
                 .offset(y: ImportMetrics.titleTop)
+                .comesIn(0)
             VStack(alignment: .leading, spacing: 8) {
                 SelectableRow(c: c, checked: system.isDefaultBrowser || model.setAsDefault, disabled: system.isDefaultBrowser,
                               toggle: { model.setAsDefault.toggle() }) {
@@ -129,13 +217,14 @@ private struct DefaultBrowserStep: View {
             }
             .frame(width: ImportMetrics.columnWidth)
             .offset(y: ImportMetrics.listTop)
+            .comesIn(1)
             if let err = model.systemError {
                 Text(err).font(.system(size: 12)).foregroundStyle(.red.opacity(0.8))
                     .frame(width: ImportMetrics.columnWidth, alignment: .leading)
                     .offset(y: ImportMetrics.buttonTop - 28)
             }
             HStack(spacing: 6) {
-                SecondaryButton(title: L10n.tr("Skip"), c: c) { model.continueFromDefaultBrowser(applying: false) }
+                SecondaryButton(title: L10n.tr("Skip"), c: c, key: model.firstRun ? .escape : nil) { model.continueFromDefaultBrowser(applying: false) }
                     .frame(width: 146)
                 PrimaryButton(title: system.isPromptingDefault ? L10n.tr("Confirm in the macOS dialog") : L10n.tr("Continue"),
                               c: c, enabled: !model.applyingSystemOptions, width: 290) { model.continueFromDefaultBrowser() }
@@ -182,7 +271,7 @@ private struct SourceStep: View {
             if model.firstRun {
                 // Dia's onboarding offers "skip the importing process" beside Continue.
                 HStack(spacing: 6) {
-                    SecondaryButton(title: L10n.tr("Skip"), c: c) { model.skipImport() }.frame(width: 146)
+                    SecondaryButton(title: L10n.tr("Skip"), c: c, key: model.firstRun ? .escape : nil) { model.skipImport() }.frame(width: 146)
                     PrimaryButton(title: title, c: c, enabled: enabled, width: 290, action: action)
                 }
                 .frame(width: ImportMetrics.columnWidth + 2)
@@ -265,7 +354,7 @@ private struct ExtensionsStep: View {
                     ForEach(model.extensions) { e in
                         let installed = ExtensionStore.isInstalled(id: e.id)
                         // Arc keeps extensions per profile: say which profiles it goes to (#131).
-                        let profiles = model.profileNames(of: e).map { " · " + $0.joined(separator: ", ") } ?? ""
+                        let profiles = model.profileNames(of: e).map { " · " + L10n.list($0) } ?? ""
                         SelectableRow(c: c, checked: model.selectedExtensions.contains(e.id), toggle: { model.toggleExtension(e.id) }) {
                             ExtensionIcon(image: e.icon, size: 24, c: c)
                             RowTitle(title: e.name,
@@ -277,7 +366,7 @@ private struct ExtensionsStep: View {
                 }
             }
             HStack(spacing: 6) {
-                SecondaryButton(title: L10n.tr("Skip"), c: c) { model.startImport(withExtensions: false) }
+                SecondaryButton(title: L10n.tr("Skip"), c: c, key: model.firstRun ? .escape : nil) { model.startImport(withExtensions: false) }
                     .frame(width: 146)
                 PrimaryButton(title: model.selectedExtensions.isEmpty ? L10n.tr("Continue") : L10n.plural("Import %lld Extensions", model.selectedExtensions.count),
                               c: c, enabled: true, width: 290) { model.startImport(withExtensions: true) }
@@ -379,7 +468,7 @@ private struct BrowserCard: View {
                     Text(L10n.tr("An HTML file")).font(.system(size: 11)).foregroundStyle(c.caption).lineLimit(1)
                 } else if !available {
                     Text(source.isInstalled ? L10n.tr("Nothing to import") : L10n.tr("Not on this Mac"))
-                        .font(.system(size: 11)).foregroundStyle(c.caption).lineLimit(1)
+                        .font(.system(size: 11)).foregroundStyle(c.caption).lineLimit(2).fixedSize(horizontal: false, vertical: true)
                 } else if blocked {
                     Text(L10n.tr("Needs Full Disk Access")).font(.system(size: 11)).foregroundStyle(c.body)
                         .lineLimit(2).fixedSize(horizontal: false, vertical: true)
@@ -403,6 +492,7 @@ private struct BrowserCard: View {
         .contentShape(shape)
         .onHover { hover = $0 }
         .onTapGesture { withAnimation(.easeOut(duration: 0.18)) { model.select(source) } }
+        .keyChoice(corner: 22, enabled: available) { withAnimation(.easeOut(duration: Design.Motion.fade)) { model.select(source) } }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(available ? source.rawValue : L10n.tr("\(source.rawValue), \(source.isInstalled ? L10n.tr("Nothing to import") : L10n.tr("Not on this Mac"))"))
         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
@@ -467,6 +557,7 @@ struct SelectableRow<Content: View>: View {
         .contentShape(shape)
         .onHover { hover = $0; onHover($0) }
         .onTapGesture { if !disabled { withAnimation(.easeOut(duration: 0.15)) { toggle() } } }
+        .keyChoice(corner: 14, enabled: !disabled) { withAnimation(.easeOut(duration: Design.Motion.fade)) { toggle() } }
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(checked ? [.isButton, .isSelected] : .isButton)
         .accessibilityAction { if !disabled { withAnimation(.easeOut(duration: 0.15)) { toggle() } } }
@@ -477,12 +568,12 @@ struct RowTitle: View {
     let title: String
     let caption: String
     let c: ImportColors
-    /// More than one for a caption that has to be read whole, however long its translation is.
-    var captionLines = 1
+    /// Two lines: a caption has to be read whole, however long its translation is.
+    private static let captionLines = 2
     var body: some View {
         VStack(alignment: .leading, spacing: 1) {
             Text(title).font(.system(size: 14, weight: .medium)).foregroundStyle(c.title).lineLimit(1)
-            Text(caption).font(.system(size: 12)).foregroundStyle(c.caption).lineLimit(captionLines)
+            Text(caption).font(.system(size: 12)).foregroundStyle(c.caption).lineLimit(Self.captionLines)
         }
     }
 }
@@ -530,7 +621,7 @@ struct CategoryTile: View {
                     }
                     .font(.system(size: 12)).foregroundStyle(c.caption).lineLimit(1).underline(hover)
                 } else {
-                    Text(category.detail).font(.system(size: 12)).foregroundStyle(c.caption).lineLimit(1)
+                    Text(category.detail).font(.system(size: 12)).foregroundStyle(c.caption).lineLimit(2)
                 }
             }
             Spacer(minLength: 4)
@@ -581,18 +672,33 @@ struct PrimaryButton: View {
     var width: CGFloat = ImportMetrics.columnWidth + 2
     let action: () -> Void
     @State private var hover = false
+    /// Its step has arrived. Only how it looks: Return and a click work from the start.
+    @State private var arrived = false
+    @Environment(\.getsReady) private var getsReady
+    @Environment(\.wordsWait) private var wait
 
     var body: some View {
+        let ready = arrived || !getsReady
+        let ink = !ready ? c.title : enabled ? c.primaryText : c.primaryTextDisabled
+        let shape = RoundedRectangle(cornerRadius: ImportMetrics.buttonCorner, style: .continuous)
         Button { if enabled { action() } } label: {
-            HStack(spacing: 8) {
+            HStack(spacing: 10) {
                 Text(title).font(.system(size: 13, weight: .semibold))
-                Image(systemName: "return").font(.system(size: 12, weight: .medium)).opacity(0.75)
+                KeyCap(key: .enter, ink: ink)
             }
-            .foregroundStyle(enabled ? c.primaryText : c.primaryTextDisabled)
+            .foregroundStyle(ink)
             .frame(maxWidth: .infinity)
             .frame(height: ImportMetrics.buttonHeight)
-            .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(hover && enabled ? c.primaryFillHover : c.primaryFill))
+            .background {
+                // Pale on a ground of its own, since on the cover it stands over the picture.
+                shape.fill(c.background)
+                shape.fill(!ready ? c.secondaryFill : hover && enabled ? c.primaryFillHover : c.primaryFill)
+            }
+            .background { if getsReady && arrived && enabled { ReadyRing(ink: c.primaryFill, corner: ImportMetrics.buttonCorner) } }
             .contentShape(Rectangle())
+        }
+        .onAppear {
+            withAnimation(.easeOut(duration: WelcomeLook.ready).delay(ReduceMotion.isOn ? 0 : wait + WelcomeWindow.wordsIn)) { arrived = true }
         }
         .buttonStyle(.plain)
         .keyboardShortcut(.defaultAction)
@@ -605,18 +711,32 @@ struct PrimaryButton: View {
 struct SecondaryButton: View {
     let title: String
     let c: ImportColors
+    /// The key that presses it, drawn on it.
+    var key: KeyCap.Key?
+    /// Over the picture it has a ground of its own.
+    var onPicture = false
     let action: () -> Void
     @State private var hover = false
 
     var body: some View {
+        let ink = onPicture ? c.title : c.body
         Button(action: action) {
-            Text(title).font(.system(size: 13, weight: .semibold)).foregroundStyle(c.body)
+            HStack(spacing: 8) {
+                Text(title).font(.system(size: 13, weight: .semibold)).lineLimit(1)
+                if let key { KeyCap(key: key, ink: ink) }
+            }
+                .foregroundStyle(ink)
                 .frame(maxWidth: .infinity)
                 .frame(height: ImportMetrics.buttonHeight)
-                .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(hover ? c.secondaryFillHover : c.secondaryFill))
+                .background {
+                    let shape = RoundedRectangle(cornerRadius: ImportMetrics.buttonCorner, style: .continuous)
+                    shape.fill(onPicture ? c.background : .clear)
+                    shape.fill(hover ? c.secondaryFillHover : onPicture ? .clear : c.secondaryFill)
+                }
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .keyboardShortcut(key?.shortcut)
         .onHover { hover = $0 }
         .accessibilityLabel(title)
     }
@@ -626,6 +746,7 @@ struct BackLink: View {
     let c: ImportColors
     let action: () -> Void
     @State private var hover = false
+    @Environment(\.besideMark) private var besideMark
     var body: some View {
         Button(action: action) {
             HStack(spacing: 4) {
@@ -637,7 +758,7 @@ struct BackLink: View {
         }
         .buttonStyle(.plain)
         .onHover { hover = $0 }
-        .offset(y: 22)
+        .offset(x: besideMark ? WelcomeWindow.mark(.step).maxX + 10 - ImportMetrics.inset : 0, y: besideMark ? 19 : 22)
     }
 }
 

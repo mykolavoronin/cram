@@ -57,7 +57,7 @@ enum SidebarExport {
         let panel = NSSavePanel()
         panel.title = L10n.tr("Export Spaces")
         panel.message = L10n.tr("Spaces, favorites and pinned tabs, as a bookmarks file any browser can import.")
-        panel.nameFieldStringValue = "Cra Spaces \(Date().formatted(.iso8601.year().month().day())).html"
+        panel.nameFieldStringValue = "\(ProductName.current) Spaces \(Date().formatted(.iso8601.year().month().day())).html"
         panel.allowedContentTypes = [.html]
         panel.canCreateDirectories = true
         let html = bookmarksHTML(store)
@@ -65,7 +65,7 @@ enum SidebarExport {
             guard response == .OK, let url = panel.url else { return }
             do {
                 try html.write(to: url, atomically: true, encoding: .utf8)
-                NSWorkspace.shared.activateFileViewerSelecting([url])
+                FileShower.show([url])
             } catch {
                 DispatchQueue.main.async { AppDialog(error: error).runModal(over: window ?? AppDialog.parentWindow) }
             }

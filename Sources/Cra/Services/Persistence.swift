@@ -48,7 +48,9 @@ enum AppPaths {
     /// The data folder without CRA_DATA_DIR. The dev bundle must still stay out of the signed application's profile
     /// when opened directly.
     static var defaultSupportDir: URL {
-        let folder = Bundle.main.bundleIdentifier == "dk.kildahl.cra.dev" ? "CraDev" : "Cra"
+        // Cram Test (scripts/cram-test.sh) names a folder of its own in its Info.plist, as MCPConnection.appContext reads it.
+        let folder = Bundle.main.object(forInfoDictionaryKey: "CraDataFolder") as? String
+            ?? (Bundle.main.bundleIdentifier == "dk.kildahl.cra.dev" ? "CraDev" : "Cra")
         return FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent(folder, isDirectory: true)
     }

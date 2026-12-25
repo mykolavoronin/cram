@@ -151,6 +151,13 @@ public struct SplitData: Codable, Equatable {
     /// A split whose panes sit in stacks (Links ▸ "Stack panes in a split", not in Arc): its lines and
     /// their panes, with their sizes (`SplitStacks`). Nil for Arc's one row or column. Older Cra skips the key.
     public var stacks: SplitStacks?
+    /// Panes shrunk to a picture beside Add (MinimizedPanes, not in Arc), in the order they were. Older Cra skips the key
+    /// and shows them.
+    public var minimized: [UUID]?
+    /// Panes the chat doesn't read (TabContents, not in Arc). Older Cra skips the key.
+    public var unread: [UUID]?
+    /// The color picked in the tab's card (not in Arc): it tints the split's row and its pill. Older Cra skips the key.
+    public var color: GroupColor?
 
     /// The icon as the picker gives it; `.none` clears it. A picture isn't offered for a split.
     public var icon: SpaceIcon {
@@ -172,6 +179,9 @@ public struct SplitData: Codable, Equatable {
         symbol = try c.decodeIfPresent(String.self, forKey: .symbol)
         grid = try? c.decodeIfPresent(SplitGridFactors.self, forKey: .grid)
         stacks = try? c.decodeIfPresent(SplitStacks.self, forKey: .stacks)
+        minimized = try? c.decodeIfPresent([UUID].self, forKey: .minimized)
+        unread = try? c.decodeIfPresent([UUID].self, forKey: .unread)
+        color = (try? c.decodeIfPresent(String.self, forKey: .color)).flatMap { $0 }.flatMap(GroupColor.init(rawValue:))
     }
 }
 
@@ -530,8 +540,8 @@ public struct SidebarDocument: Codable, Equatable {
         let fav = SidebarItem.container(.favorites(spaceID: spaceID))
         let pinned = SidebarItem.container(.pinned(spaceID: spaceID))
         let today = SidebarItem.container(.today(spaceID: spaceID))
-        let space = Space(id: spaceID, title: L10n.tr("Personal"), emoji: "🌱", theme: SpaceTheme.firstSpace, favoritesContainerID: fav.id,
-                          pinnedContainerID: pinned.id, todayContainerID: today.id, createdAt: Date())
+        let space = Space(id: spaceID, title: L10n.tr("Personal"), emoji: SpaceIcon.newSpace.emoji, theme: SpaceTheme.firstSpace, favoritesContainerID: fav.id,
+                          pinnedContainerID: pinned.id, todayContainerID: today.id, createdAt: Date(), symbol: SpaceIcon.newSpace.symbol)
         return SidebarDocument(spaceOrder: [spaceID], spaces: [space], items: [fav, pinned, today])
     }
 }
@@ -661,6 +671,9 @@ public struct AppSettings: Codable, Equatable {
     /// Cra 0.1.0 saved `showToolbar` as on for everyone; settings without this mark
     /// take the toolbar from Arc's own preference once (off without Arc).
     public var toolbarDefaultMigrated: Bool = true
+    /// Spaces had emoji for icons, 🌱 to begin with. Settings without this mark turn them into the matching icons
+    /// once (`migrateSpaceEmoji`); an emoji picked after that stays.
+    public var spaceEmojiMigrated: Bool = true
     /// Arc's "Show Full URL" on the toolbar address's menu (toolbarShowFullURLsEnabledPreference):
     /// the normal bar shows the host and the dimmer path. Off like Arc, which shows the host only.
     public var toolbarShowsFullURL: Bool = false
@@ -691,6 +704,9 @@ public struct AppSettings: Codable, Equatable {
     /// The first launch's intro (FirstLaunchIntro, GitHub #1877) has played on this Mac: it plays once, even when
     /// that launch quit before onboarding was done.
     public var introPlayed: Bool = false
+    /// The opening with sound and its tour (WelcomeWindow) was shown on this Mac: someone who was here before them sees
+    /// them once, after the update that brought them.
+    public var welcomeSeen: Bool = false
     /// Arc's per-site Developer Mode (⌃D): the toolbar shows the full URL in
     /// monospace with the developer icons, and the nav buttons move to the sidebar.
     public var developerHosts: Set<String> = []
@@ -781,6 +797,16 @@ public struct AppSettings: Codable, Equatable {
     /// Cra's own, not in Arc (GitHub #971, after Dia), off by default: an open folder and its rows sit on a rounded
     /// card, Dia's tab group card (`SidebarFolderCards`).
     public var folderCards: Bool = false
+    /// Whether `folderCards` was turned on once for this data folder (Elena, 25 Dec 2026: Dia's nested groups from the
+    /// start). `adoptGroupCards` sets it, so a person who turns the cards off again keeps them off.
+    public var groupCardsAdopted: Bool = false
+    /// The same mark for `tabHoverCard` (`adoptTabHoverCard`).
+    public var tabHoverCardAdopted: Bool = false
+    /// The same mark for `pageMargin` going from Arc's to Dia's (`adoptDiaMargin`).
+    public var diaMarginAdopted: Bool = false
+    /// Cra's own, not in Arc (after Dia's Link Rules), on by default: moving a site's tabs to another space offers an Air
+    /// Traffic Control route that opens the site's links there from then on (`LinkRuleSuggestion`).
+    public var suggestLinkRules: Bool = true
     /// Turning off row colors hides the palette and tints without discarding saved choices.
     public var tabColors: Bool = false
     /// GitHub #2180: manually name Today headers without Tidy Tabs or Apple Intelligence, off by default.
@@ -793,6 +819,8 @@ public struct AppSettings: Codable, Equatable {
     /// Icon… offers emoji, Inside Folder or Replace Folder, and with Apple Intelligence on a row of the symbols it
     /// suggests (`FolderIconLook`, `FolderIconSuggestion`). Off, a folder looks as in Arc.
     public var moreFolderIcons: Bool = false
+    /// Settings ▸ Design ▸ Sidebar ▸ Space icons: Arc's shapes, by default, or rounder ones, not in Arc (`SpaceIconShape`).
+    public var spaceIconShape: SpaceIconShape = .arc
     /// On Open folders on cards, the custom colors last picked in the picker the ring after Dia's 8 swatches opens,
     /// newest first, at most 3 (`GroupColor.recents`). Empty until one is picked.
     public var recentGroupColors: [GroupColor] = []
@@ -930,6 +958,9 @@ public struct AppSettings: Codable, Equatable {
     /// GitHub #1311: pages are translated by Chromium's Google Translate instead of on the Mac (OnDeviceTranslation).
     /// Off by default, so page text stays on the Mac.
     public var translateWithGoogle: Bool = false
+    /// Privacy ▸ "Passwords key in sign-in fields" (not in Arc): a key at the end of the sign-in field with the keys, which
+    /// opens macOS's Passwords panel (ApplePasswords).
+    public var passwordsKey: Bool = true
     /// Tabs ▸ "Always keep these sites active" (GitHub #458), Arc's list at arc://settings/performance:
     /// their pages are never closed by the clock or frozen, and go last when the Mac is short of memory.
     /// For every profile: Cra's settings are one file.
@@ -1069,6 +1100,12 @@ public struct AppSettings: Codable, Equatable {
     /// closed folder or group keeps every tab inside it whose page is loaded in sight, not only the open one
     /// (`FolderPeek.shown`). Off is Arc's.
     public var showLoadedTabsInClosedFolders: Bool = false
+    /// Settings ▸ Tabs & Links ▸ Behavior ▸ "Leave Favorites out of ⌘1 to ⌘9": the numbers start at the first pinned or
+    /// Today tab. Off, Favorites count first. Arc had the switch the other way round ("Include Favorites in Ordering", 2022).
+    public var numbersSkipFavorites: Bool = false
+    /// Settings ▸ Design ▸ "Name the sidebar’s sections" (Dia's; Elena, 25 Dec 2026), on by default: "Pinned" and
+    /// "Recents" over the lists (`SidebarSections`). Off, Arc's line is between them.
+    public var sidebarSectionNames: Bool = true
     /// Settings ▸ Advanced ▸ Command bar ▸ "Fill the command bar with the site’s color" (not in Arc,
     /// GitHub #457): while Tab's site search is on, the bar takes the site's colour
     /// (`ScopedSearchFill`). Off, the bar stays Arc's: the site only in the pill and a one-second wash.
@@ -1099,6 +1136,14 @@ public struct AppSettings: Codable, Equatable {
     /// Mac: Reader's button in the toolbar, after the Extensions button, and in the sidebar's URL field
     /// (`ToolbarComposition.ReaderButton.shown`). ⌥⌘R, View ▸ Show Reader and the command bar open Reader either way.
     public var showReaderButton: Bool = false
+    /// Settings ▸ Design ▸ "Show the Add button" (not in Arc; Dia's, Elena 25 Dec 2026): Add at the toolbar's end puts a
+    /// page, note, easel or open tab beside the page (`AddPaneMenu`). Off, Arc's Add Split View button is there.
+    public var showAddButton: Bool = true
+    /// The tiles of Add's menu picked away before there was an order (`AddPaneMenu.Item.tileKey`).
+    public var addMenuHidden: [String] = AddPaneMenu.hiddenAtFirst
+    /// Add's tiles in the order picked in its Customize (`AddTileList`); nil until something is picked there, so older
+    /// settings stay as they were.
+    public var addMenuOrder: [String]?
     /// Settings ▸ Tabs ▸ Space header (not in Arc; SherpaScott on Discord, 30 Nov 2026): off, no space shows its
     /// header, with any number of spaces (SpaceHeaderVisibility). On by default.
     public var showSpaceHeader: Bool = true
@@ -1244,6 +1289,13 @@ public struct AppSettings: Codable, Equatable {
     /// Arc Max's Tidy Tabs (tidyTabsEnabled), done by the Mac's Apple Intelligence model: the Today
     /// divider's Tidy button. On by default; the button only shows while Apple Intelligence is on.
     public var tidyTabs: Bool = true
+    /// Settings ▸ Max ▸ "Runs on", Cram's own: what answers Max's requests. Apple Intelligence by default; an installed AI
+    /// command-line tool sends them to its provider (`MaxEngine`).
+    public var maxEngine: MaxEngine = .appleIntelligence
+    /// The tool picked in a chat's + menu: none, the one Max runs on (`ChatEngine`).
+    public var maxChatEngine: MaxEngine?
+    /// The model picked for Max's chat, by tool (`MaxEngine.rawValue`): none, the tool's own default.
+    public var maxChatModels: [String: MaxModelChoice] = [:]
     /// Arc Max's Tidy Tab Titles (renamePinnedTabsEnabled): a tab you pin gets a shorter name from the
     /// Mac's Apple Intelligence model. Off by default: it renames, where Tidy waits for a click.
     public var tidyTabTitles: Bool = false
@@ -1284,6 +1336,9 @@ public struct AppSettings: Codable, Equatable {
     /// Intelligence model whether it changed the way the person described (PageWatch). Off by default, as Max's
     /// other features are.
     public var notifyMe: Bool = false
+    /// Max ▸ Autopilot (Cram's own, after Dia's): an AI command-line tool works in a tab, by hand or on a schedule. Off until
+    /// the person turns it on, also from Turn On All: it acts on pages, and they leave the Mac.
+    public var autopilot: Bool = false
     /// Arc's per-profile Download location (#190), by DownloadLocation.key(profileID:). A profile
     /// that isn't here saves to the Downloads folder without asking.
     public var downloadLocations: [String: DownloadLocation] = [:]
@@ -1402,6 +1457,12 @@ public struct AppSettings: Codable, Equatable {
         showToolbar = arcShowsToolbar() ?? false
         toolbarDefaultMigrated = true
     }
+    /// The spaces whose emoji becomes an icon, for settings saved without `spaceEmojiMigrated`; none after that.
+    public mutating func migrateSpaceEmoji(_ spaces: [Space]) -> [Space] {
+        guard !spaceEmojiMigrated else { return [] }
+        spaceEmojiMigrated = true
+        return spaces.compactMap(\.withEmojiAsIcon)
+    }
 }
 
 /// One browser window. Each window shows its own space and remembers its own
@@ -1440,6 +1501,8 @@ public struct WindowPrefs: Codable, Equatable {
     public var expandedFolders: Set<UUID> = []
     public var collapsedTabGroups: Set<UUID> = []
     public var collapsedPinnedSpaces: Set<UUID> = []
+    /// The spaces whose "Recents" is folded (SidebarSections).
+    public var collapsedRecentsSpaces: Set<UUID> = []
     /// Arc's topAppsEmptyStateDismissedForProfiles: favorites containers whose empty-state card
     /// ("Drag to add Favorites") was closed with its ×. It stays closed.
     public var favoritesEmptyStateDismissed: Set<UUID> = []
@@ -1541,6 +1604,7 @@ extension AppSettings {
         showStatusBar = try c.decodeIfPresent(Bool.self, forKey: .showStatusBar) ?? true
         // Without the mark, `showToolbar` waits for migrateToolbarDefault(arcShowsToolbar:).
         toolbarDefaultMigrated = try c.decodeIfPresent(Bool.self, forKey: .toolbarDefaultMigrated) == true
+        spaceEmojiMigrated = try c.decodeIfPresent(Bool.self, forKey: .spaceEmojiMigrated) == true
         if toolbarDefaultMigrated {
             showToolbar = try c.decodeIfPresent(Bool.self, forKey: .showToolbar) ?? false
         }
@@ -1553,6 +1617,7 @@ extension AppSettings {
         peekClosesOnBack = try c.decodeIfPresent(Bool.self, forKey: .peekClosesOnBack) ?? false
         hasSeenImportPrompt = try c.decodeIfPresent(Bool.self, forKey: .hasSeenImportPrompt) ?? false
         introPlayed = try c.decodeIfPresent(Bool.self, forKey: .introPlayed) ?? false
+        welcomeSeen = try c.decodeIfPresent(Bool.self, forKey: .welcomeSeen) ?? false
         developerHosts = try c.decodeIfPresent(Set<String>.self, forKey: .developerHosts) ?? []
         disabledDefaultDeveloperHosts = try c.decodeIfPresent(Set<String>.self, forKey: .disabledDefaultDeveloperHosts) ?? []
         ignoreCacheHosts = try c.decodeIfPresent(Set<String>.self, forKey: .ignoreCacheHosts) ?? []
@@ -1610,9 +1675,14 @@ extension AppSettings {
         linksStayInPinnedFolders = try c.decodeIfPresent(Bool.self, forKey: .linksStayInPinnedFolders) ?? false
         openPinnedTabsInToday = try c.decodeIfPresent(Bool.self, forKey: .openPinnedTabsInToday) ?? false
         folderCards = try c.decodeIfPresent(Bool.self, forKey: .folderCards) ?? false
+        groupCardsAdopted = try c.decodeIfPresent(Bool.self, forKey: .groupCardsAdopted) ?? false
+        tabHoverCardAdopted = try c.decodeIfPresent(Bool.self, forKey: .tabHoverCardAdopted) ?? false
+        diaMarginAdopted = try c.decodeIfPresent(Bool.self, forKey: .diaMarginAdopted) ?? false
+        suggestLinkRules = try c.decodeIfPresent(Bool.self, forKey: .suggestLinkRules) ?? true
         tabColors = try c.decodeIfPresent(Bool.self, forKey: .tabColors) ?? false
         manualTabHeaders = try c.decodeIfPresent(Bool.self, forKey: .manualTabHeaders) ?? false
         moreFolderIcons = try c.decodeIfPresent(Bool.self, forKey: .moreFolderIcons) ?? false
+        spaceIconShape = (try? c.decodeIfPresent(SpaceIconShape.self, forKey: .spaceIconShape)) ?? .arc
         siteIconsOnFolders = try c.decodeIfPresent(Bool.self, forKey: .siteIconsOnFolders) ?? true
         // A color this Cra can't read, such as one a newer Cra adds, is left out, not a settings.json that can't be read.
         recentGroupColors = (try? c.decodeIfPresent([String].self, forKey: .recentGroupColors))?
@@ -1642,6 +1712,7 @@ extension AppSettings {
         tabSleepOnMemoryPressure = try c.decodeIfPresent(Bool.self, forKey: .tabSleepOnMemoryPressure) ?? false
         tabSleepAtCriticalMemory = (try? c.decodeIfPresent(Bool.self, forKey: .tabSleepAtCriticalMemory)) ?? true
         translateWithGoogle = (try? c.decodeIfPresent(Bool.self, forKey: .translateWithGoogle)) ?? false
+        passwordsKey = (try? c.decodeIfPresent(Bool.self, forKey: .passwordsKey)) ?? true
         adBlocker = (try? c.decodeIfPresent(AdBlocker.self, forKey: .adBlocker)) ?? .cra
         keepActiveSites = (try? c.decodeIfPresent([KeepActiveSite].self, forKey: .keepActiveSites)) ?? []
         httpsOnly = try c.decodeIfPresent(Bool.self, forKey: .httpsOnly) ?? false
@@ -1695,7 +1766,9 @@ extension AppSettings {
         resetPinnedTabsOnLaunch = try c.decodeIfPresent(Bool.self, forKey: .resetPinnedTabsOnLaunch) ?? false
         loadPinnedTabsOnLaunch = try c.decodeIfPresent(Bool.self, forKey: .loadPinnedTabsOnLaunch) ?? false
         renamedPinnedTabsShowPage = try c.decodeIfPresent(Bool.self, forKey: .renamedPinnedTabsShowPage) ?? false
+        numbersSkipFavorites = try c.decodeIfPresent(Bool.self, forKey: .numbersSkipFavorites) ?? false
         showLoadedTabsInClosedFolders = try c.decodeIfPresent(Bool.self, forKey: .showLoadedTabsInClosedFolders) ?? false
+        sidebarSectionNames = try c.decodeIfPresent(Bool.self, forKey: .sidebarSectionNames) ?? true
         commandBarSiteColor = try c.decodeIfPresent(Bool.self, forKey: .commandBarSiteColor) ?? false
         if try c.decodeIfPresent(Bool.self, forKey: .siteSearchHistoryDefaultMigrated) == true {
             siteSearchHistory = try c.decodeIfPresent(Bool.self, forKey: .siteSearchHistory) ?? true
@@ -1704,6 +1777,9 @@ extension AppSettings {
         editAddressInPlace = try c.decodeIfPresent(Bool.self, forKey: .editAddressInPlace) ?? false
         suggestionsUnderToolbarAddress = try c.decodeIfPresent(Bool.self, forKey: .suggestionsUnderToolbarAddress) ?? false
         showReaderButton = try c.decodeIfPresent(Bool.self, forKey: .showReaderButton) ?? false
+        showAddButton = try c.decodeIfPresent(Bool.self, forKey: .showAddButton) ?? true
+        addMenuHidden = (try? c.decodeIfPresent([String].self, forKey: .addMenuHidden)) ?? AddPaneMenu.hiddenAtFirst
+        addMenuOrder = try? c.decodeIfPresent([String].self, forKey: .addMenuOrder)
         showSpaceHeaderOnSingleSpace = try c.decodeIfPresent(Bool.self, forKey: .showSpaceHeaderOnSingleSpace) ?? true
         showSpaceHeader = (try? c.decodeIfPresent(Bool.self, forKey: .showSpaceHeader)) ?? true
         sharedFavorites = try c.decodeIfPresent(Bool.self, forKey: .sharedFavorites) ?? false
@@ -1745,6 +1821,9 @@ extension AppSettings {
         perfRecording = try c.decodeIfPresent(Bool.self, forKey: .perfRecording) ?? Self.perfRecordingDefault
         perfHidesSiteNames = try c.decodeIfPresent(Bool.self, forKey: .perfHidesSiteNames) ?? false
         tidyTabs = try c.decodeIfPresent(Bool.self, forKey: .tidyTabs) ?? true
+        maxEngine = (try? c.decodeIfPresent(MaxEngine.self, forKey: .maxEngine)) ?? .appleIntelligence
+        maxChatEngine = (try? c.decodeIfPresent(MaxEngine.self, forKey: .maxChatEngine)) ?? nil
+        maxChatModels = (try? c.decodeIfPresent([String: MaxModelChoice].self, forKey: .maxChatModels)) ?? [:]
         tidyTabTitles = try c.decodeIfPresent(Bool.self, forKey: .tidyTabTitles) ?? false
         responsiveTabTitles = try c.decodeIfPresent(Bool.self, forKey: .responsiveTabTitles) ?? false
         tidyDownloads = try c.decodeIfPresent(Bool.self, forKey: .tidyDownloads) ?? false
@@ -1756,6 +1835,7 @@ extension AppSettings {
         instantLinks = try c.decodeIfPresent(Bool.self, forKey: .instantLinks) ?? false
         chatGPTInCommandBar = try c.decodeIfPresent(Bool.self, forKey: .chatGPTInCommandBar) ?? false
         notifyMe = try c.decodeIfPresent(Bool.self, forKey: .notifyMe) ?? false
+        autopilot = try c.decodeIfPresent(Bool.self, forKey: .autopilot) ?? false
         downloadLocations = (try? c.decodeIfPresent([String: DownloadLocation].self, forKey: .downloadLocations)) ?? [:]
         newDocumentApps = NewDocumentApp.decodeMap(try? c.decodeIfPresent([String: String].self, forKey: .newDocumentApps))
         profileAutoArchive = (try? c.decodeIfPresent([String: String].self, forKey: .profileAutoArchive)) ?? [:]
@@ -1786,6 +1866,7 @@ extension WindowPrefs {
         expandedFolders = try c.decodeIfPresent(Set<UUID>.self, forKey: .expandedFolders) ?? []
         collapsedTabGroups = try c.decodeIfPresent(Set<UUID>.self, forKey: .collapsedTabGroups) ?? []
         collapsedPinnedSpaces = try c.decodeIfPresent(Set<UUID>.self, forKey: .collapsedPinnedSpaces) ?? []
+        collapsedRecentsSpaces = try c.decodeIfPresent(Set<UUID>.self, forKey: .collapsedRecentsSpaces) ?? []
         favoritesEmptyStateDismissed = try c.decodeIfPresent(Set<UUID>.self, forKey: .favoritesEmptyStateDismissed) ?? []
         searchSuggestionsNoticeDismissed = try c.decodeIfPresent(Bool.self, forKey: .searchSuggestionsNoticeDismissed) ?? false
         peekedFolders = (try? c.decodeIfPresent([UUID: [UUID]].self, forKey: .peekedFolders)) ?? [:]
