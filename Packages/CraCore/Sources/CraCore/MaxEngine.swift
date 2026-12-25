@@ -56,6 +56,51 @@ public enum MaxEngine: String, Codable, CaseIterable, Sendable {
     }
 }
 
+/// A model a tool offers, as the tool itself lists them (`MaxCLI.loadModels`): no list of ours goes out of date.
+public struct MaxModel: Equatable, Identifiable, Sendable {
+    /// What the tool is started with.
+    public let id: String
+    public let title: String
+    /// The tool's own line about it, empty when it has none.
+    public let detail: String
+    /// How hard it can think, least first, in the tool's words ("low", "medium", "high"…). Empty: no choice.
+    public let efforts: [String]
+    /// The tool's own pick.
+    public let isDefault: Bool
+    /// The tool keeps it for those who ask: an earlier version.
+    public let isOlder: Bool
+
+    public init(id: String, title: String, detail: String = "", efforts: [String] = [], isDefault: Bool = false, isOlder: Bool = false) {
+        self.id = id
+        self.title = title
+        self.detail = detail
+        self.efforts = efforts
+        self.isDefault = isDefault
+        self.isOlder = isOlder
+    }
+}
+
+/// The model and effort picked for one tool. Nil follows the tool's own default, also when that changes.
+public struct MaxModelChoice: Codable, Hashable, Sendable {
+    public var model: String?
+    public var effort: String?
+
+    public init(model: String? = nil, effort: String? = nil) {
+        self.model = model
+        self.effort = effort
+    }
+
+    /// The model this stands for in `models`, nil when the tool no longer offers it.
+    public func model(in models: [MaxModel]) -> MaxModel? {
+        models.first { model == nil ? $0.isDefault : $0.id == model }
+    }
+
+    /// The choice after picking `new`: an effort it doesn't have goes back to its own.
+    public func picking(_ new: MaxModel) -> MaxModelChoice {
+        MaxModelChoice(model: new.isDefault ? nil : new.id, effort: effort.flatMap { new.efforts.contains($0) ? $0 : nil })
+    }
+}
+
 /// The shape of an answer, as the tools' JSON Schema. Fields keep their order, which the model writes them in, so a field
 /// that prepares another comes first. Every field is required and nothing else is allowed, as Codex demands; an optional
 /// one may be null.
@@ -125,14 +170,38 @@ public struct MaxCLIInvocation: Equatable, Sendable {
     public let environment: [String: String]
     /// A tool that keeps every conversation and has no switch for it gets a home of its own in that folder.
     public let home: Home?
+    /// The tool is answered while it runs, so its input stays open.
+    var keepsInputOpen = false
 
     /// The variable that names the tool's home, its folder there, and the person's files it needs from the real one: the
-    /// sign-in and the settings that say which one it is.
+    /// sign-in and the settings that say which one it is. `namesFolder`: the variable holds the folder itself.
     public struct Home: Equatable, Sendable {
         public let variable: String
         public let folder: String
         public let links: [String]
+        public var namesFolder = false
     }
+
+    init(arguments: [String], input: String, files: [String: String] = [:], environment: [String: String] = [:], home: Home? = nil) {
+        self.arguments = arguments
+        self.input = input
+        self.files = files
+        self.environment = environment
+        self.home = home
+    }
+
+    // What a chat (MaxChat) needs switched off as well.
+    static let claudeAlone = ["--safe-mode", "--tools", "", "--strict-mcp-config", "--disable-slash-commands", "--no-session-persistence"]
+    /// No commands, plugins, helpers of its own or waiting. What stays can't read a file, and the sandbox refuses its edits.
+    static let codexAlone = ["shell_tool", "unified_exec", "apps", "plugins", "hooks", "multi_agent", "view_image", "image_generation",
+                             "browser_use", "computer_use", "memories", "goals", "sleep_tool"].flatMap { ["-c", "features.\($0)=false"] }
+        + ["-c", "agents.enabled=false", "-c", "skills.include_instructions=false", "-c", "web_search=\"disabled\""]
+    static let geminiAlone = ["--skip-trust", "-e", "none", "--allowed-mcp-server-names", "none", "--admin-policy", "no-tools.toml"]
+    static let geminiFiles = ["no-tools.toml": "[[rule]]\ntoolName = \"*\"\ndecision = \"deny\"\npriority = 999\n"]
+    /// It starts itself a second time to get more memory; stopping the first would leave the second running.
+    static let geminiEnvironment = ["GEMINI_CLI_NO_RELAUNCH": "true"]
+    static let geminiHome = Home(variable: "GEMINI_CLI_HOME", folder: ".gemini",
+                                 links: ["settings.json", ".env", "oauth_creds.json", "google_accounts.json", "gemini-credentials.json", "installation_id"])
 
     public init(_ engine: MaxEngine, _ request: MaxCLIRequest) {
         let schema = request.schema.json
@@ -148,50 +217,51 @@ public struct MaxCLIInvocation: Equatable, Sendable {
         case .appleIntelligence:
             arguments = []; input = ""; files = [:]; environment = [:]; home = nil
         case .claude:
-            arguments = ["-p", "--output-format", "json", "--safe-mode", "--tools", "", "--strict-mcp-config",
-                         "--disable-slash-commands", "--no-session-persistence",
-                         "--model", request.depth == .quick ? "haiku" : "sonnet",
-                         "--system-prompt", request.instructions, "--json-schema", schema]
+            arguments = ["-p", "--output-format", "json"] + Self.claudeAlone
+                + ["--model", request.depth == .quick ? "haiku" : "sonnet",
+                   "--system-prompt", request.instructions, "--json-schema", schema]
             input = request.prompt
             files = [:]
             environment = [:]
             home = nil
         case .codex:
-            let off = ["shell_tool", "unified_exec", "apps", "plugins", "hooks", "multi_agent", "view_image", "image_generation",
-                       "browser_use", "computer_use", "memories"]
             arguments = ["exec", "--skip-git-repo-check", "--ephemeral", "--ignore-user-config", "--ignore-rules",
-                         "--sandbox", "read-only", "--color", "never", "-c", "web_search=\"disabled\"",
+                         "--sandbox", "read-only", "--color", "never",
                          "-c", "model_reasoning_effort=\"\(request.depth == .quick ? "low" : "medium")\""]
-                + off.flatMap { ["-c", "features.\($0)=false"] } + ["--output-schema", "schema.json", "-"]
+                + Self.codexAlone + ["--output-schema", "schema.json", "-"]
             input = whole
             files = ["schema.json": schema]
             environment = [:]
             home = nil
         case .gemini:
-            arguments = ["-p", "", "--output-format", "json", "--skip-trust", "-e", "none", "--allowed-mcp-server-names", "none",
-                         "--admin-policy", "no-tools.toml"] + (request.depth == .quick ? ["-m", "flash"] : [])
+            arguments = ["-p", "", "--output-format", "json"] + Self.geminiAlone + (request.depth == .quick ? ["-m", "flash"] : [])
             input = whole
-            files = ["no-tools.toml": "[[rule]]\ntoolName = \"*\"\ndecision = \"deny\"\npriority = 999\n"]
-            // It starts itself a second time to get more memory; stopping the first would leave the second running.
-            environment = ["GEMINI_CLI_NO_RELAUNCH": "true"]
-            home = Home(variable: "GEMINI_CLI_HOME", folder: ".gemini",
-                        links: ["settings.json", ".env", "oauth_creds.json", "google_accounts.json", "gemini-credentials.json", "installation_id"])
+            files = Self.geminiFiles
+            environment = Self.geminiEnvironment
+            home = Self.geminiHome
         }
     }
 }
 
+/// What to do after a line of a tool that is talked to while it runs.
+struct MaxCLIStep: Equatable, Sendable {
+    var replies: [String] = []
+    var isFinished = false
+}
+
 /// Why a tool gave no answer. The text a tool prints can quote the request, so only the kind is kept.
 public enum MaxCLIError: String, Error, Equatable, Sendable {
-    case notInstalled, signedOut, usageLimit, outdated, timedOut, failed
+    case notInstalled, signedOut, usageLimit, outdated, modelUnavailable, timedOut, failed
 
     /// Asking again at once would fail the same way.
-    public var isLasting: Bool { self != .timedOut && self != .failed }
+    public var isLasting: Bool { self != .timedOut && self != .failed && self != .modelUnavailable }
 
     init(output: String) {
         let text = output.lowercased()
         func has(_ words: String...) -> Bool { words.contains(where: text.contains) }
-        if has("unknown option", "unexpected argument", "unknown argument", "unrecognized") { self = .outdated }
+        if has("unknown option", "unexpected argument", "unknown argument", "unrecognized", "unknown configuration field") { self = .outdated }
         else if has("usage limit", "rate limit", "hit your limit", "quota", "resource_exhausted", "credit balance") { self = .usageLimit }
+        else if has("issue with the selected model", "model_not_found", "model is not supported", "modelnotfound", "requires a newer version") { self = .modelUnavailable }
         else if has("not logged in", "/login", "codex login", "api key", "unauthorized", "authentication", "auth method", "oauth") { self = .signedOut }
         else { self = .failed }
     }

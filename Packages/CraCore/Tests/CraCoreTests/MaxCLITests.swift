@@ -97,6 +97,16 @@ struct MaxCLITests {
         #expect(try FileManager.default.contentsOfDirectory(atPath: real.path) == ["settings.json"])
     }
 
+    /// Quitting Cra while a tool runs leaves its folder, with what the tool wrote there.
+    @Test func foldersOfAnEarlierRunGo() throws {
+        let tools = try Tools(nil)
+        for name in ["cra-max-11-A", "cra-max-22-B", "cra-max-other", "mine"] {
+            try FileManager.default.createDirectory(at: tools.folder.appendingPathComponent(name), withIntermediateDirectories: true)
+        }
+        MaxCLIProcess.sweep(tools.folder) { $0 == 22 }
+        #expect(try FileManager.default.contentsOfDirectory(atPath: tools.folder.path).sorted() == ["cra-max-22-B", "cra-max-other", "mine"])
+    }
+
     @Test func aToolThatHangsIsStopped() async throws {
         let cli = cli(try Tools("claude", "exec sleep 30"), timeout: 0.3)
         cli.use(.claude)
