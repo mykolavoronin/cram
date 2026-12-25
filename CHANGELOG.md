@@ -16,7 +16,7 @@ The first Cram. It is built on Cra, with its spaces, pinned tabs, favorites, com
 - **Repeating tasks.** Say what you want and when, such as a morning brief every day at 8, and the answer waits in a pinned tab. <!-- repeat -->
 - **Snooze a tab.** Send a tab away until this evening, tomorrow or next week. It comes back by itself. <!-- moon.zzz -->
 - **Listen to an article.** Reader reads the page aloud in one of your Mac's voices, at the speed you like. <!-- speaker.wave.2 -->
-- **Fill from Apple Passwords.** A key in sign-in fields opens your Mac's Passwords panel. <!-- key -->
+- **Apple Passwords at hand.** A key in sign-in fields opens your Mac's Passwords panel. <!-- key -->
 - **Search everything open.** The search button in the sidebar, or ⇧⌘A, finds open and recently closed tabs, files, history and bookmarks. <!-- magnifyingglass -->
 
 ### Better
