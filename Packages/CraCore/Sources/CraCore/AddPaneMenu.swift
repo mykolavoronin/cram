@@ -30,19 +30,6 @@ public enum AddPaneMenu {
             case .note, .tab: nil
             }
         }
-
-        /// A tile's drawn picture; nil for a row.
-        public var icon: PartIcon? {
-            switch self {
-            case .page: .page
-            case .chat: .chat
-            case .newNote: .note
-            case .schedule: .repeat
-            case .autopilot: .task
-            case .newEasel: .easel
-            case .note, .tab: nil
-            }
-        }
     }
 
     public struct Row: Equatable, Sendable {
@@ -110,8 +97,6 @@ public enum AddPaneMenu {
     public static let moreHeight: CGFloat = 16
     /// Above and below the rule over a heading.
     public static let gap: CGFloat = 6
-    /// The side of a tile's picture, which is square, and its top in the tile.
-    public static let picture: CGFloat = 44, pictureTop: CGFloat = 7
     /// From the button's bottom edge to the menu.
     public static let drop: CGFloat = 6
     /// Under the pointer a tile's picture leans, grows and rises this much, on `Design.Motion.lively`.

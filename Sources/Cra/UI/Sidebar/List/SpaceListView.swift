@@ -1048,11 +1048,7 @@ final class SpaceListView: NSView, NSDraggingSource {
     static let easelGlyph = NSImage(systemSymbolName: "pencil.and.scribble", accessibilityDescription: L10n.tr("Easel"))
 
     /// A note's, likewise.
-    static let noteGlyph: NSImage? = {
-        let image = PartIconImage.glyph(.note)
-        image?.accessibilityDescription = L10n.tr("Note")
-        return image
-    }()
+    static let noteGlyph = NSImage(systemSymbolName: Note.symbol, accessibilityDescription: L10n.tr("Note"))
 
     /// The glyph of a tab that shows an easel or a note, unless an icon was picked for it; nil for a page.
     static func nativeGlyph(_ tab: TabData) -> NSImage? {

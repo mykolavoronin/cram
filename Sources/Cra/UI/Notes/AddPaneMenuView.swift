@@ -116,8 +116,6 @@ final class AddPaneMenuView: NSView, ArcMenuContent {
         let image: NSImage?
         /// A site's own icon keeps its colors; a glyph takes the menu's ink.
         var isGlyph = true
-        /// A tile's drawing, in `image`'s stead.
-        var part: PartIcon?
     }
 
     private let items: [Item], headings: [String]
@@ -129,7 +127,7 @@ final class AddPaneMenuView: NSView, ArcMenuContent {
     /// The "…" pressed, with its frame here.
     var onMore: (NSRect) -> Void = { _ in }
     private let more = NSImageView()
-    private var icons: [NSView] = []
+    private var icons: [NSImageView] = []
     /// Behind the picked item.
     private let shade = NSView()
     private var pressed: Int?
@@ -144,7 +142,7 @@ final class AddPaneMenuView: NSView, ArcMenuContent {
     /// The button's middle: the menu opens from there.
     var arrowX: CGFloat = AddPaneMenu.width
 
-    init(sections: [(heading: String?, items: [Item])], colors: SidebarCreationMenuColors, accent: NSColor, onPick: @escaping (Int?) -> Void) {
+    init(sections: [(heading: String?, items: [Item])], colors: SidebarCreationMenuColors, onPick: @escaping (Int?) -> Void) {
         items = sections.flatMap(\.items)
         headings = sections.compactMap(\.heading)
         tiles = sections.first?.items.count ?? 0
@@ -192,7 +190,12 @@ final class AddPaneMenuView: NSView, ArcMenuContent {
             button.action = #selector(choose(_:))
             button.tag = index
             addSubview(button)
-            let icon = picture(item, in: frame, accent: accent)
+            let icon = NSImageView(frame: index < tiles
+                ? NSRect(x: frame.midX - 21, y: frame.minY + 12, width: 42, height: 34)
+                : NSRect(x: frame.minX + 10, y: frame.midY - 8, width: 16, height: 16))
+            icon.image = item.image
+            icon.imageScaling = .scaleProportionallyDown
+            icon.contentTintColor = item.isGlyph ? colors.ink : nil
             icon.wantsLayer = true
             icon.setAccessibilityElement(false)
             addSubview(icon)
@@ -205,19 +208,6 @@ final class AddPaneMenuView: NSView, ArcMenuContent {
                          ink: colors.ink, weight: .medium)
             }
         }
-    }
-
-    private func picture(_ item: Item, in frame: NSRect, accent: NSColor) -> NSView {
-        if let part = item.part {
-            let side = AddPaneMenu.picture
-            return PartIconView(part, frame: NSRect(x: frame.midX - side / 2, y: frame.minY + AddPaneMenu.pictureTop, width: side, height: side),
-                                accent: accent, dark: colors.isDark)
-        }
-        let icon = NSImageView(frame: NSRect(x: frame.minX + 10, y: frame.midY - 8, width: 16, height: 16))
-        icon.image = item.image
-        icon.imageScaling = .scaleProportionallyDown
-        icon.contentTintColor = item.isGlyph ? colors.ink : nil
-        return icon
     }
 
     private func addLabel(_ text: String, in frame: NSRect, ink: NSColor, weight: NSFont.Weight, centred: Bool = false) {
@@ -259,7 +249,6 @@ final class AddPaneMenuView: NSView, ArcMenuContent {
         layer.transform = target
         layer.add(move, forKey: "lean")
         CATransaction.commit()
-        if leans { (icons[index] as? PartIconView)?.play() }
     }
 
     @objc private func choose(_ sender: NSButton) { onPick(sender.tag) }
@@ -339,8 +328,7 @@ extension MainWindowController {
                                             hasAction: { KeyBindingRegistry.shared.action($0) != nil })
         let items = sections.flatMap { $0.rows.map(\.item) }
         let menu = AddPaneMenuView(sections: sections.map { ($0.heading, $0.rows.map(addMenuItem)) },
-                                   colors: backForwardMenuColors(),
-                                   accent: NSColor(hex: space.theme.accentSource(systemDark: SystemAppearance.shared.isDark))) { [weak self] index in
+                                   colors: backForwardMenuColors()) { [weak self] index in
             guard let self else { return }
             self.backForwardMenu.close()
             if let index { self.addPane(items[index]) }
@@ -380,8 +368,9 @@ extension MainWindowController {
         }
         switch row.item {
         case .page, .chat, .newNote, .newEasel, .schedule, .autopilot:
-            return .init(title: row.title, image: nil, part: row.item.icon)
-        case .note: return .init(title: row.title, image: SpaceListView.noteGlyph)
+            let art = AddTileArt.picture(row.item)
+            return .init(title: row.title, image: art.image, isGlyph: art.isGlyph)
+        case .note: return glyph(Note.symbol, size: Design.TypeSize.body)
         case .tab(let id):
             guard let tab = store.item(id)?.tab else { return glyph("globe", size: Design.TypeSize.body) }
             if let native = SpaceListView.nativeGlyph(tab) { return .init(title: row.title, image: native) }
