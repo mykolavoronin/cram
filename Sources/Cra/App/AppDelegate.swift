@@ -388,6 +388,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             if WelcomeWindow.showsAtLaunch(launch, onboarded: true, introPlayed: store.settings.introPlayed, seen: store.settings.welcomeSeen) {
                 // Once, for someone who was here before the opening and the tour.
                 CraLog.note("launch: the welcome window, once")
+                welcomesAtLaunch = true
                 DispatchQueue.main.async { [weak self] in self?.showWelcome() }
             } else if startOnNewTab {
                 // As ⌘T: the command bar makes the new tab, Esc leaves the window empty.
@@ -663,6 +664,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 
     /// The browser windows a web app's launch held back (#2072), until Cra itself is asked for.
     private(set) var windowsHeldBack = false
+
+    /// This launch opens the welcome window by itself, so What's New waits on the updated card.
+    private(set) var welcomesAtLaunch = false
 
     /// Cra is asked for after a web app's launcher started it (its Dock icon clicked, ⌘⇥ to it, `open -a Cra`): the
     /// browser windows that launch held back come up as any launch's would.

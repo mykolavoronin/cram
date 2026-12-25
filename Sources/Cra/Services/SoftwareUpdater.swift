@@ -451,7 +451,7 @@ extension SoftwareUpdater {
         seenVersion = d.string(forKey: Keys.seenVersion)
         d.set(Self.appVersion, forKey: Keys.seenVersion)
         guard WhatsNewWindow.history.opensByItself(seen: seenVersion, current: Self.appVersion, updated: updatedTo != nil,
-                                                   onboarding: app.isOnboarding) else { return }
+                                                   onboarding: app.isOnboarding || app.welcomesAtLaunch) else { return }
         showWhatsNewWhenHere()
     }
 

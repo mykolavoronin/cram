@@ -12,6 +12,7 @@ The first Cram. It is built on Cra, with its spaces, pinned tabs, favorites, com
 - **Chat beside the page.** Ask about what you are reading and the answer appears next to it. The chat uses the AI tool already on your Mac: Claude Code, Codex or Gemini CLI. Open it with ⌃⇧C. <!-- bubble.left.and.text.bubble.right -->
 - **Notes.** A page of text with headings, lists, checkboxes and tables, right beside a web page. Press ⌃⇧N. <!-- note.text -->
 - **One tab, several things.** Put pages, notes and chats together in one tab with the Add button. Shrink the ones you don't need right now to a small picture. <!-- plus.square.on.square -->
+- **A first look around.** The first launch opens with light and a little sound, sets Cram up with you, then shows you around if you like. Help ▸ Welcome to Cram plays it again. <!-- sparkles -->
 - **Autopilot.** Give Cram a task and it works through it in a tab. It asks before it sends, buys, posts or deletes anything, and stays away from passwords and cards. It is off until you turn it on. <!-- wand.and.stars -->
 - **Repeating tasks.** Say what you want and when, such as a morning brief every day at 8, and the answer waits in a pinned tab. <!-- repeat -->
 - **Snooze a tab.** Send a tab away until this evening, tomorrow or next week. It comes back by itself. <!-- moon.zzz -->
@@ -21,7 +22,9 @@ The first Cram. It is built on Cra, with its spaces, pinned tabs, favorites, com
 
 ### Better
 
-- Tabs are lighter, with one soft shadow, and the sidebar opens, closes and takes drops in one smooth motion.
+- Windows, tabs and the sidebar share one calm look, with rounder corners and softer shadows, and the sidebar opens, closes and takes drops in one smooth motion.
+- Settings, extensions, history and error pages match Cram, in your space's color.
+- Help ▸ Release Notes shows what each version brought, inside Cram.
 - Spaces have drawn icons in their own color instead of emoji.
 - Hovering over a tab shows a card with its details, and the song or unread chats when it has them.
 - Groups fold and unfold with their card, and can hold other groups.
