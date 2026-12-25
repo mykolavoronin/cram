@@ -262,7 +262,7 @@ enum FolderGlyphTests {
     @MainActor
     private static func liveFolderArtwork() {
         let glyph = makeGlyph()
-        for artwork in [GitHubMark.image, GitLabMark.image, AzureDevOpsMark.image] {
+        for artwork in [GitHubMark.image, GitLabMark.image, AzureDevOpsMark.image, BitbucketMark.image] {
             expect(artwork.isTemplate, "live folder marks use the folder's ink")
             show(glyph, emblem: FolderEmblem(image: artwork, coloring: .template))
             let mark = imageLayer(in: glyph.layer!)!

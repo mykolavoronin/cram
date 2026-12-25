@@ -30,7 +30,8 @@ final class FavoritePreviewCard {
         var pullRequest: () -> LiveFolderPluginItem? = { nil }
         var checks: (LiveFolderPluginItem) -> PullRequestChecks? = { _ in nil }
         var reservesChecksSlot: (LiveFolderPluginItem) -> Bool = { _ in true }
-        var fetchChecks: (LiveFolderPluginItem) -> Void = { _ in }
+        var review: (LiveFolderPluginItem) -> LiveFolderPluginItem.Details.Review? = { _ in nil }
+        var fetchPreview: (LiveFolderPluginItem) -> Void = { _ in }
 
         /// A pinned tab's row: the card goes right of this view (the sidebar's list), level with
         /// the row's top, instead of under a favorite's tile.
@@ -70,7 +71,7 @@ final class FavoritePreviewCard {
             LiveCalendarClient.shared.refresh(favorite: Self.googleCalendar(target), profilePath: target.profilePath, ifOlderThan: 60)
         case .outlookMail, .outlookCalendar: OutlookClient.shared.refresh(favorite: target.favorite, profilePath: target.profilePath, ifOlderThan: 60)
         case .pullRequest:
-            if let item = target.pullRequest() { target.fetchChecks(item) }
+            if let item = target.pullRequest() { target.fetchPreview(item) }
         case .recentPages, nil: break
         }
         let work = DispatchWorkItem { [weak self, weak tile] in
@@ -204,7 +205,8 @@ final class FavoritePreviewCard {
             return AnyView(CalendarPreviewView(state: state, now: Date(), service: service, actions: calendarActions(target)))
         case .pullRequest:
             guard let item = target.pullRequest() else { return nil }
-            return AnyView(PullRequestPreviewView(card: PullRequestPreview.card(item: item, checks: target.checks(item), now: Date()),
+            return AnyView(PullRequestPreviewView(card: PullRequestPreview.card(item: item, checks: target.checks(item),
+                                                                                review: target.review(item), now: Date()),
                                                   reservesChecksSlot: target.reservesChecksSlot(item),
                                                   open: { [weak self] in self?.open(item.url) }))
         case .outlookMail:
@@ -402,7 +404,8 @@ extension FavoritePreviewCard.Target {
             t.pullRequest = { LiveFolderManager.shared.pullRequestItem(for: id) }
             t.checks = { LiveFolderManager.shared.checks(for: $0, tab: id) }
             t.reservesChecksSlot = { LiveFolderManager.shared.reservesChecksSlot(for: $0, tab: id) }
-            t.fetchChecks = { LiveFolderManager.shared.fetchChecks(for: $0, tab: id) }
+            t.review = { LiveFolderManager.shared.review(for: $0, tab: id) }
+            t.fetchPreview = { LiveFolderManager.shared.fetchPreview(for: $0, tab: id) }
         }
         t.beside = beside
         return t
@@ -1025,6 +1028,14 @@ private struct PullRequestPreviewView: View {
                             }
                             if let count = card.commentCount { status("bubble.left", "\(count)") }
                             if let tasks = card.tasks { status("checklist", "\(tasks.done)/\(tasks.total)") }
+                            // Last, as it can arrive after the rest.
+                            if let review = card.review {
+                                switch review.tone {
+                                case .approved: status("person.fill.checkmark", review.title, color: green)
+                                case .changesRequested: status("person.fill.xmark", review.title, color: red)
+                                case .waiting: status("eye", review.title, color: amber)
+                                }
+                            }
                         }
                     }
                     ForEach(Array(card.failing.enumerated()), id: \.offset) { _, name in
