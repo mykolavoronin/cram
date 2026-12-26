@@ -187,6 +187,24 @@ public struct SpaceTheme: Codable, Equatable {
         return shown.accent ?? shown.colors.first ?? "#808080"
     }
 
+    /// How far a button in the space's colour stands out from dark paper, as a contrast ratio.
+    static let minimumDarkFillContrast = 2.0
+
+    /// `accentSource` for what is filled with it on a page's paper: Add, Connect, a chat's Send and bubbles. Graphite, a
+    /// fresh install's dark half, is all but the dark paper itself, and Add and Connect were bare words on it: such a
+    /// colour goes towards white until the button shows. Light paper takes every colour as it is.
+    public func accentFill(systemDark: Bool) -> String {
+        let source = accentSource(systemDark: systemDark)
+        guard systemDark, let c = HexColor.components(source), let p = HexColor.components(NoteLook.paper(dark: true)) else { return source }
+        let wanted = RGB(c.r, c.g, c.b), paper = RGB(p.r, p.g, p.b)
+        var fill = wanted, step = 0.0
+        while step < 1, ChromiumPageLook.contrast(fill, paper) < Self.minimumDarkFillContrast {
+            step += 0.01
+            fill = wanted.mixed(with: .white, step)
+        }
+        return step == 0 ? source : PartIcon.hex(fill).uppercased()
+    }
+
     /// Whether a one-colour sidebar is drawn over Arc's light material rather than its dark one. Arc's
     /// follows its own appearance (View ▸ Appearance, which the theme editor's sun and moon set) and
     /// never changes the colour for it (offline Arc 1.172, 17 Nov 2026); a Cra space's Light or Dark

@@ -351,7 +351,7 @@ final class ChatView: NSView {
     /// Everything that depends on the page beside the chat and on the tools: the chip, the greeting and what it offers.
     func refresh() {
         let tabs = tabs, engine = ChatModel.engine(settings)
-        let accent = main.map { NSColor(hex: $0.focusedSpace.theme.accentSource(systemDark: SystemAppearance.shared.isDark)) } ?? .controlAccentColor
+        let accent = main.map { NSColor(hex: $0.focusedSpace.theme.accentFill(systemDark: SystemAppearance.shared.isDark)) } ?? .controlAccentColor
         if accent != self.accent {
             self.accent = accent
             for row in rows { row.view.accent = accent }

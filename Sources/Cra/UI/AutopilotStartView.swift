@@ -70,7 +70,7 @@ final class AutopilotStartView: NSView {
     private var app: AppDelegate? { NSApp.delegate as? AppDelegate }
     private var main: MainWindowController? { window?.windowController as? MainWindowController }
     private var accent: NSColor {
-        main.map { NSColor(hex: $0.focusedSpace.theme.accentSource(systemDark: SystemAppearance.shared.isDark)) } ?? .controlAccentColor
+        main.map { NSColor(hex: $0.focusedSpace.theme.accentFill(systemDark: SystemAppearance.shared.isDark)) } ?? .controlAccentColor
     }
 
     override func viewDidMoveToWindow() {

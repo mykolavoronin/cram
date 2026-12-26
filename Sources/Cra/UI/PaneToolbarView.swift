@@ -292,7 +292,7 @@ final class PaneToolbarView: NSView {
         // Only with Settings ▸ General ▸ "Show the Reader button" on (#1253).
         m.reader = (m.tabID.map { ui.navState(for: $0).reader } ?? .none).shown(store.settings.showReaderButton)
         m.addButton = store.settings.showAddButton
-        m.addFill = store.focusedSpace(window: ui.windowID).theme.accentSource(systemDark: SystemAppearance.shared.isDark)
+        m.addFill = store.focusedSpace(window: ui.windowID).theme.accentFill(systemDark: SystemAppearance.shared.isDark)
         if paneTabID == nil || ui.splitPaneIDs.isEmpty || ui.splitPaneIDs.last == paneTabID, let open = store.selectedTabID(window: ui.windowID) {
             m.pictures = store.minimizedPaneIDs(for: open).compactMap { id in
                 store.item(id).map { .init(id: id, title: $0.displayTitle, image: PanePictures.button(id)) }

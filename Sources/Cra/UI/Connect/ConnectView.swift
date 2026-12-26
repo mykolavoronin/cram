@@ -67,7 +67,7 @@ final class ConnectView: NSView {
         // A turn later its tab is the one in front.
         DispatchQueue.main.async { [weak self] in
             guard let self, let main else { return }
-            accent = NSColor(hex: main.focusedSpace.theme.accentSource(systemDark: SystemAppearance.shared.isDark))
+            accent = NSColor(hex: main.focusedSpace.theme.accentFill(systemDark: SystemAppearance.shared.isDark))
             applyColors()
             onAppearanceChange()
             update(animated: false)
