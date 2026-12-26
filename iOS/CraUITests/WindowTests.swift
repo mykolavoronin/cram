@@ -7,6 +7,12 @@ final class WindowTests: BrowserTestCase {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "an iPhone has one window and no pointer")
     }
 
+    /// A window left open comes back with the next test's launch, and iPadOS then shows its "hidden window" button over
+    /// the bar.
+    override func tearDown() {
+        if UIDevice.current.userInterfaceIdiom == .pad { closeEveryWindow() }
+    }
+
     /// The label of the window showing `title`'s page.
     private func window(showing title: String) -> XCUIElement {
         app.windows.containing(.staticText, identifier: title).firstMatch
@@ -16,7 +22,7 @@ final class WindowTests: BrowserTestCase {
     func testALinkOpensInANewWindow() {
         let target = "data:text/html,<title>Second</title><h1>Second</h1>".replacingOccurrences(of: " ", with: "/")
         launch(["-CraOpenURL", "data:text/html,<meta/name=viewport/content=width=device-width><title>First</title><h1>First</h1>"
-                    + "<a/style=font-size:40px/href=\(target.replacingOccurrences(of: "<", with: "%3C").replacingOccurrences(of: ">", with: "%3E"))>Link</a>",
+                    + "<a style=font-size:40px href=\(target.replacingOccurrences(of: "<", with: "%3C").replacingOccurrences(of: ">", with: "%3E"))>Link</a>",
                 "-CraSearch", "NO"])
         waitForPage("First")
         app.webViews.links["Link"].press(forDuration: 1.5)
@@ -62,7 +68,7 @@ final class WindowTests: BrowserTestCase {
     /// A right click on a link opens Cra's menu by the link, as a long press does.
     func testARightClickOpensTheLinksMenu() {
         launch(["-CraOpenURL", "data:text/html,<meta/name=viewport/content=width=device-width><title>First</title><h1>First</h1>"
-                    + "<a/style=font-size:40px/href=https://example.com/>Link</a>", "-CraSearch", "NO"])
+                    + "<a style=font-size:40px href=https://example.com/>Link</a>", "-CraSearch", "NO"])
         waitForPage("First")
         app.webViews.links["Link"].rightClick()
         XCTAssertTrue(app.buttons["link-menu-openInNewWindow"].waitForExistence(timeout: 5))
