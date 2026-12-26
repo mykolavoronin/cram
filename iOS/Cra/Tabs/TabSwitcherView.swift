@@ -6,6 +6,10 @@ protocol TabSwitcherDelegate: AnyObject {
     func tabSwitcher(_ switcher: TabSwitcherView, mayPick id: UUID)
     func tabSwitcher(_ switcher: TabSwitcherView, didSelect id: UUID)
     func tabSwitcher(_ switcher: TabSwitcherView, didClose id: UUID)
+    /// The page's address, for a card dragged to another app.
+    func tabSwitcher(_ switcher: TabSwitcherView, addressOf id: UUID) -> URL?
+    /// "Open in New Window" in a card's menu.
+    func tabSwitcher(_ switcher: TabSwitcherView, openInNewWindow id: UUID)
     /// A tap on the row's background, away from the cards.
     func tabSwitcherDidTapOutside(_ switcher: TabSwitcherView)
 }
@@ -79,7 +83,13 @@ final class TabSwitcherView: UIView, UIGestureRecognizerDelegate {
 
         pan.addTarget(self, action: #selector(panned(_:)))
         pan.delegate = self
+        // Two fingers on a trackpad move the row and throw a card, as a finger does.
+        pan.allowedScrollTypesMask = .continuous
         addGestureRecognizer(pan)
+        if BrowserWindows.canOpenMore {
+            addInteraction(UIContextMenuInteraction(delegate: self))
+            addInteraction(UIDragInteraction(delegate: self))
+        }
         addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(tapped(_:))))
         accessibilityIdentifier = "tab-switcher"
     }
@@ -101,6 +111,13 @@ final class TabSwitcherView: UIView, UIGestureRecognizerDelegate {
     var focusedIndex: Int { min(max(0, Int(position.rounded())), max(0, cards.count - 1)) }
     var focusedID: UUID? { cards.indices.contains(focusedIndex) ? cards[focusedIndex].tabID : nil }
     var isEmpty: Bool { cards.isEmpty }
+    fileprivate var tabCount: Int { cards.count }
+
+    /// `id`'s card alone, lifted off the row for its menu or a drag.
+    fileprivate func cardPreview(for id: UUID) -> UITargetedPreview? {
+        guard window != nil, let card = views[id], card.window != nil else { return nil }
+        return UITargetedPreview(view: card.face)
+    }
 
     /// Shows `tabs`, oldest first, focused on `focus`.
     func setTabs(_ tabs: [MobileTab], focus: UUID?, snapshot: (UUID) -> UIImage?, favicon: (MobileTab) -> UIImage?,
@@ -298,7 +315,7 @@ final class TabSwitcherView: UIView, UIGestureRecognizerDelegate {
         delegate?.tabSwitcher(self, mayPick: card.tabID)
     }
 
-    private func card(at point: CGPoint) -> TabCardView? {
+    fileprivate func card(at point: CGPoint) -> TabCardView? {
         // Newer cards are on top. One flying off is out of reach.
         cards.reversed().first { row.canTake($0.tabID) && ($0.cardFrame.contains(point) || $0.headerFrame.contains(point)) }
     }
@@ -471,6 +488,59 @@ final class TabSwitcherView: UIView, UIGestureRecognizerDelegate {
     }
 }
 
+// MARK: A card's menu and drag, where there can be more than one window
+
+extension TabSwitcherView: UIContextMenuInteractionDelegate, UIDragInteractionDelegate {
+    /// The tab whose card can go to a window of its own at `point`.
+    private func movable(at point: CGPoint) -> TabCardView? {
+        guard expansion == 0, isUserInteractionEnabled,
+              MobileNewWindow.offers(windows: BrowserWindows.canOpenMore, tabs: tabCount) else { return nil }
+        return card(at: point)
+    }
+
+    /// Held or right-clicked, a card offers its tab a window of its own.
+    func contextMenuInteraction(_ interaction: UIContextMenuInteraction,
+                                configurationForMenuAtLocation location: CGPoint) -> UIContextMenuConfiguration? {
+        guard let id = movable(at: location)?.tabID else { return nil }
+        return UIContextMenuConfiguration(identifier: id as NSUUID, previewProvider: nil) { [weak self] _ in
+            UIMenu(children: [UIAction(title: L10n.tr("Open in New Window"),
+                                       image: UIImage(systemName: MobileLinkMenu.Item.openInNewWindow.symbol)) { _ in
+                guard let self else { return }
+                self.delegate?.tabSwitcher(self, openInNewWindow: id)
+            }])
+        }
+    }
+
+    func contextMenuInteraction(_ interaction: UIContextMenuInteraction, configuration: UIContextMenuConfiguration,
+                                highlightPreviewForItemWithIdentifier identifier: any NSCopying) -> UITargetedPreview? {
+        (identifier as? UUID).flatMap(cardPreview(for:))
+    }
+
+    func contextMenuInteraction(_ interaction: UIContextMenuInteraction, configuration: UIContextMenuConfiguration,
+                                dismissalPreviewForItemWithIdentifier identifier: any NSCopying) -> UITargetedPreview? {
+        (identifier as? UUID).flatMap(cardPreview(for:))
+    }
+
+    /// Dragged to the screen's edge, a card's tab opens a window there; dropped on another app, it is the page's address.
+    /// An incognito tab's address stays in Cra.
+    func dragInteraction(_ interaction: UIDragInteraction, itemsForBeginning session: UIDragSession) -> [UIDragItem] {
+        guard let card = movable(at: session.location(in: self)) else { return [] }
+        let provider = NSItemProvider()
+        if !card.isIncognito, let url = delegate?.tabSwitcher(self, addressOf: card.tabID) {
+            provider.registerObject(url as NSURL, visibility: .all)
+        }
+        provider.registerObject(BrowserWindows.activity(for: card.tabID), visibility: .all)
+        let item = UIDragItem(itemProvider: provider)
+        item.localObject = card.tabID
+        return [item]
+    }
+
+    func dragInteraction(_ interaction: UIDragInteraction, previewForLifting item: UIDragItem, session: UIDragSession) -> UITargetedDragPreview? {
+        guard let id = item.localObject as? UUID, let preview = cardPreview(for: id) else { return nil }
+        return UITargetedDragPreview(view: preview.view, parameters: UIDragPreviewParameters())
+    }
+}
+
 /// How a tab's card looks, on screen: for a stand-in flying to or from it (`TabFlightCard`).
 struct TabCardLook {
     var frame: CGRect
@@ -507,6 +577,8 @@ final class TabCardView: UIView {
     let tabID: UUID
     private let shadow = UIView()
     private let clip = UIView()
+    /// The rounded card itself, without its shadow and title.
+    var face: UIView { clip }
     private let band = UIView()
     private let picture = UIImageView()
     /// A private tab's card: no picture of its page, only a blur of what is behind it, in the card's shape. Grown to

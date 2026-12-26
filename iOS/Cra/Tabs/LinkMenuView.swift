@@ -176,6 +176,7 @@ final class LinkMenuView: UIView {
             accessibilityTraits = .button
             accessibilityLabel = item.title
             accessibilityIdentifier = "link-menu-\(item.rawValue)"
+            PointerHover.add(.tint, to: self)
         }
 
         required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }

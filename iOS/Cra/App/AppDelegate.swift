@@ -18,4 +18,9 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
                      options: UIScene.ConnectionOptions) -> UISceneConfiguration {
         UISceneConfiguration(name: "Default", sessionRole: connectingSceneSession.role)
     }
+
+    /// Windows iPadOS won't bring back. One swiped away only disconnects (`SceneDelegate.sceneDidDisconnect`).
+    func application(_ application: UIApplication, didDiscardSceneSessions sceneSessions: Set<UISceneSession>) {
+        BrowserWindows.shared.close(sceneSessions)
+    }
 }

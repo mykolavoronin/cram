@@ -11,17 +11,23 @@ extension BrowserViewController: UIGestureRecognizerDelegate {
         let barPan = UIPanGestureRecognizer(target: self, action: #selector(barSwiped(_:)))
         barPan.name = Name.bar
         barPan.delegate = self
+        // Two fingers on a trackpad drag along the bar, the page and the sheet as a finger does.
+        barPan.allowedScrollTypesMask = .continuous
         bar.addGestureRecognizer(barPan)
 
         let pagePan = UIPanGestureRecognizer(target: self, action: #selector(pageSwiped(_:)))
         pagePan.name = Name.page
         pagePan.delegate = self
         pagePan.maximumNumberOfTouches = 1
+        pagePan.allowedScrollTypesMask = .continuous
+        // The pointer pressed and dragged selects the page's text; only its two-finger swipe goes Back.
+        pagePan.allowedTouchTypes = [UITouch.TouchType.direct, .pencil].map { NSNumber(value: $0.rawValue) }
         pageContainer.addGestureRecognizer(pagePan)
 
         let sheetPan = UIPanGestureRecognizer(target: self, action: #selector(sheetDragged(_:)))
         sheetPan.name = Name.sheet
         sheetPan.delegate = self
+        sheetPan.allowedScrollTypesMask = .continuous
         sheet.addGestureRecognizer(sheetPan)
 
         let pinch = UIPinchGestureRecognizer(target: self, action: #selector(pagePinched(_:)))
@@ -56,9 +62,11 @@ extension BrowserViewController: UIGestureRecognizerDelegate {
         case Name.page:
             guard !isSearching, switcher == nil, menuHost == nil, let page = shownPage else { return false }
             let mode = settings.value.options(for: page.webView.url?.host).swipeToNavigate
+            let trackpad = pan.isTrackpadScroll
+            if trackpad { pageSwipeTouchView = page.webView.hitTest(pan.location(in: page.webView), with: nil) }
             return MobileSwipe.pageSwipeStarts(at: pan.location(in: view).x - pan.translation(in: view).x, width: view.bounds.width,
                                                mode: mode, touches: pan.numberOfTouches, velocity: velocity,
-                                               scrollers: scrollRooms(under: pageSwipeTouchView, in: page.webView))
+                                               scrollers: scrollRooms(under: pageSwipeTouchView, in: page.webView), trackpad: trackpad)
         case Name.sheet:
             // From anywhere on the sheet, its suggestions too while they are at their top (#623).
             guard isSearching else { return false }
@@ -337,7 +345,7 @@ extension BrowserViewController: UIGestureRecognizerDelegate {
         case .changed:
             // The card grows straight with the hand, all the way to the top of the screen.
             let drag = pan.translation(in: view)
-            let startY = pan.location(in: view).y - drag.y
+            let startY = pan.location(in: view).y - (pan.isTrackpadScroll ? 0 : drag.y)
             let progress = MobileSwipe.previousTabProgress(dragUp: up, to: startY)
             flick.swingTarget = MobileMotion.flickSwingTarget(velocityX: pan.velocity(in: view).x)
             flick.swingAt = CACurrentMediaTime()
@@ -591,7 +599,8 @@ extension BrowserViewController: UIGestureRecognizerDelegate {
             // And a page swipe's picture still over the page: the page is in hand again.
             endPageSwipe()
             let at = pan.location(in: bar), moved = pan.translation(in: bar)
-            let startedAt = barSwipeStart ?? CGPoint(x: at.x - moved.x, y: at.y - moved.y)
+            // The pointer stays where it is as two fingers scroll, and no touch came down.
+            let startedAt = pan.isTrackpadScroll ? at : barSwipeStart ?? CGPoint(x: at.x - moved.x, y: at.y - moved.y)
             barSwipeStart = nil
             barSwipeStartedAt = startedAt
             let zone = MobileBottomBar.previousTabZone(in: bar.bounds.size, safeBottom: bar.bounds.height - MobileBottomBar.height,
@@ -772,4 +781,10 @@ extension BrowserViewController: UIGestureRecognizerDelegate {
         share.popoverPresentationController?.sourceView = bar.menuButton
         present(share, animated: true)
     }
+}
+
+extension UIPanGestureRecognizer {
+    /// Two fingers scrolling on a trackpad: nothing touches the screen, and the pointer stays put. Only until the pan
+    /// ends: a finger lifted is no touch either.
+    var isTrackpadScroll: Bool { numberOfTouches == 0 && [.possible, .began, .changed].contains(state) }
 }

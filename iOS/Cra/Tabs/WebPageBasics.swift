@@ -171,6 +171,11 @@ extension WebPage: WKDownloadDelegate, UIGestureRecognizerDelegate {
         return false
     }
 
+    /// A right click opens the menu where the pointer is.
+    @objc func pointerMoved(_ hover: UIHoverGestureRecognizer) {
+        linkPressPoint = hover.location(in: webView)
+    }
+
     func webView(_ webView: WKWebView, contextMenuConfigurationFor elementInfo: WKContextMenuElementInfo) async -> UIContextMenuConfiguration? {
         guard let url = elementInfo.linkURL else { return nil }
         var sourceRect: CGRect?
@@ -195,7 +200,7 @@ extension WebPage: WKDownloadDelegate, UIGestureRecognizerDelegate {
         guard let window = webView.window else { return nil }
         let pressed = linkPressPoint.map { CGRect(origin: $0, size: .zero).insetBy(dx: -1, dy: -1) }
         let link = webView.convert(sourceRect ?? pressed ?? CGRect(x: webView.bounds.midX, y: webView.bounds.midY, width: 0, height: 0), to: window)
-        LinkMenuView.show(in: window, url: url, items: MobileLinkMenu.items(incognito: isIncognito), link: link) { [weak self] item in
+        LinkMenuView.show(in: window, url: url, items: MobileLinkMenu.items(incognito: isIncognito, windows: BrowserWindows.canOpenMore), link: link) { [weak self] item in
             self?.linkMenu(picked: item, url: url, from: sourceRect)
         }
         // nil is no answer: WebKit then shows its own menu for an http(s) link. A configuration with
@@ -211,6 +216,8 @@ extension WebPage: WKDownloadDelegate, UIGestureRecognizerDelegate {
             delegate?.webPage(self, openInNewTab: url)
         case .openInBackgroundTab:
             delegate?.webPage(self, openInBackground: url)
+        case .openInNewWindow:
+            delegate?.webPage(self, openInNewWindow: url)
         case .openInIncognito:
             delegate?.webPage(self, openInIncognito: url)
         case .copyLink:

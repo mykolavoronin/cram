@@ -24,6 +24,8 @@ protocol WebPageDelegate: AnyObject {
     func webPage(_ page: WebPage, openInNewTab url: URL)
     /// "Open in Background Tab" on a link: a tab in the row, the page stays on screen (#572).
     func webPage(_ page: WebPage, openInBackground url: URL)
+    /// "Open in New Window" on a link: a window of its own, private from a private page.
+    func webPage(_ page: WebPage, openInNewWindow url: URL)
     /// "Open in Incognito" on a link: a new private tab, shown (#572).
     func webPage(_ page: WebPage, openInIncognito url: URL)
     /// WebKit keeps the original navigation (including POST and window.opener) in this view.
@@ -189,6 +191,7 @@ final class WebPage: NSObject, WKNavigationDelegate, WKUIDelegate, UIScrollViewD
         let press = UILongPressGestureRecognizer()
         press.delegate = self
         webView.addGestureRecognizer(press)
+        webView.addGestureRecognizer(UIHoverGestureRecognizer(target: self, action: #selector(pointerMoved(_:))))
         webView.scrollView.delegate = self
         // The bar rides the finger itself, not the scroll view's own events: a page with nothing
         // to scroll (one exactly as tall as the screen) still drags it away, and a resize of the
@@ -511,6 +514,17 @@ final class WebPage: NSObject, WKNavigationDelegate, WKUIDelegate, UIScrollViewD
                                                       isBackForward: navigationAction.navigationType == .backForward) {
                 decisionHandler(.cancel, preferences)
                 return answerRefusal(of: url)
+            }
+        }
+        // ⌘-click and a middle click open a tab, as on the Mac (`MobilePointer.click`).
+        if #available(iOS 18.4, *), let url = navigationAction.request.url, !isErrorPage {
+            let keys = navigationAction.modifierFlags
+            let click = MobilePointer.click(isLink: navigationAction.navigationType == .linkActivated, command: keys.contains(.command),
+                                            shift: keys.contains(.shift), middle: navigationAction.buttonNumber == .button(3))
+            if click != .page {
+                decisionHandler(.cancel, preferences)
+                if click == .newTab { delegate?.webPage(self, openInNewTab: url) } else { delegate?.webPage(self, openInBackground: url) }
+                return
             }
         }
         if navigationAction.targetFrame?.isMainFrame == true {

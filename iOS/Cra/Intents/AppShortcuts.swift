@@ -16,9 +16,23 @@ enum LaunchAction: Equatable {
     /// Set before the browser exists; it picks it up when it appears.
     static var pending: LaunchAction?
 
-    static func perform(_ action: LaunchAction) {
+    /// The window it was asked in; nil for a shortcut or Siri, which the window used last answers.
+    private static weak var window: BrowserViewController?
+
+    /// Leaves `action` for `window` to pick up as it appears.
+    static func ask(_ action: LaunchAction, in window: BrowserViewController?) {
         pending = action
+        self.window = window
+    }
+
+    static func perform(_ action: LaunchAction, in window: BrowserViewController? = nil) {
+        ask(action, in: window)
         NotificationCenter.default.post(name: notification, object: nil)
+    }
+
+    /// Whether something is asked of `browser` now.
+    static func isPending(for browser: BrowserViewController) -> Bool {
+        pending != nil && BrowserWindows.shared.answers(browser, askedIn: window)
     }
 
     /// A widget's link: `cra://search`, `cra://voice`, `cra://spaces`. Nothing else in the `cra`

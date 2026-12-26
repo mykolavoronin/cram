@@ -2,11 +2,56 @@ import CraCore
 import UIKit
 import WebKit
 
-/// The iPhone app's tabs: `tabs.json` in the data folder (`MobileTabsDocument` decides what
-/// changes), the live web views, and each tab's last picture.
+/// The tabs of every window (`MobileWindows`), in `tabs.json` and, with more than one window, `windows.json`.
+final class TabLibrary {
+    var windows: MobileWindows
+    let directory: URL
+    private let tabsURL: URL
+    private let windowsURL: URL
+    private var savedFile: MobileWindows.File
+    private var saveScheduled = false
+
+    init(directory: URL) {
+        self.directory = directory
+        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        tabsURL = directory.appendingPathComponent("tabs.json")
+        windowsURL = directory.appendingPathComponent(MobileWindows.fileName)
+        func read<Value: Decodable>(_ url: URL) -> Value? {
+            (try? Data(contentsOf: url)).flatMap { try? JSONDecoder().decode(Value.self, from: $0) }
+        }
+        savedFile = read(windowsURL) ?? MobileWindows.File()
+        windows = MobileWindows(main: read(tabsURL) ?? MobileTabsDocument(), file: savedFile)
+    }
+
+    func scheduleSave() {
+        guard !saveScheduled else { return }
+        saveScheduled = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in self?.saveNow() }
+    }
+
+    func saveNow() {
+        saveScheduled = false
+        // The windows first: a tab on its way between the files is then in both, never in neither (`MobileWindows.init`).
+        let file = windows.file
+        if file != savedFile, let data = try? JSONEncoder().encode(file), (try? data.write(to: windowsURL, options: .atomic)) != nil {
+            savedFile = file
+        }
+        // Incognito tabs are never written down (`MobileTabsDocument.forDisk`).
+        guard let data = try? JSONEncoder().encode(windows.main.forDisk) else { return }
+        try? data.write(to: tabsURL, options: .atomic)
+    }
+}
+
+/// One window's tabs (`MobileTabsDocument` decides what changes), kept by the `TabLibrary` with the other windows', the
+/// live web views, and each tab's last picture.
 final class TabStore {
-    private(set) var document: MobileTabsDocument
-    private let fileURL: URL
+    let library: TabLibrary
+    /// The window's name in the library.
+    let window: String
+    private(set) var document: MobileTabsDocument {
+        get { library.windows[window: window] }
+        set { library.windows[window: window] = newValue }
+    }
     private let snapshotsURL: URL
     /// Each tab's place in its page: WKWebView's interactionState (back and forward list, scroll
     /// position) in a PageHistory, as the Mac keeps its WebKit pages' (#273). A tab whose page is made
@@ -14,22 +59,24 @@ final class TabStore {
     private let historiesURL: URL
     private var pages: [UUID: WebPage] = [:]
     private var snapshots: [UUID: UIImage] = [:]
-    private var saveScheduled = false
     private let now: () -> Date
 
-    init(directory: URL, now: @escaping () -> Date = Date.init) {
+    /// The only window's tabs, in a data folder of their own.
+    convenience init(directory: URL, now: @escaping () -> Date = Date.init) {
+        let library = TabLibrary(directory: directory)
+        library.windows.connect("only", known: [], single: true)
+        self.init(library: library, window: "only", now: now)
+    }
+
+    init(library: TabLibrary, window: String, now: @escaping () -> Date = Date.init) {
+        self.library = library
+        self.window = window
         self.now = now
-        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        fileURL = directory.appendingPathComponent("tabs.json")
+        let directory = library.directory
         snapshotsURL = directory.appendingPathComponent("Snapshots", isDirectory: true)
         try? FileManager.default.createDirectory(at: snapshotsURL, withIntermediateDirectories: true)
         historiesURL = directory.appendingPathComponent("PageHistory", isDirectory: true)
         try? FileManager.default.createDirectory(at: historiesURL, withIntermediateDirectories: true)
-        if let data = try? Data(contentsOf: fileURL), let loaded = try? JSONDecoder().decode(MobileTabsDocument.self, from: data) {
-            document = loaded
-        } else {
-            document = MobileTabsDocument()
-        }
     }
 
     static var defaultDirectory: URL {
@@ -211,6 +258,19 @@ final class TabStore {
     }
 
     func existingPage(_ id: UUID) -> WebPage? { pages[id] }
+
+    /// A tab going to another window: its live page and its picture, which this window lets go of.
+    func handOver(_ id: UUID) -> (page: WebPage?, snapshot: UIImage?) {
+        (pages.removeValue(forKey: id), snapshots.removeValue(forKey: id))
+    }
+
+    /// A tab come from another window, with what that one had of it (`handOver`).
+    func adopt(_ id: UUID, page: WebPage?, snapshot: UIImage?) {
+        guard document.tabs.contains(where: { $0.id == id }) else { return }
+        pages[id] = page
+        snapshots[id] = snapshot
+    }
+
     /// Every tab's page that is loaded now.
     var loadedPages: [WebPage] { Array(pages.values) }
 
@@ -278,16 +338,7 @@ final class TabStore {
 
     // MARK: Saving
 
-    private func scheduleSave() {
-        guard !saveScheduled else { return }
-        saveScheduled = true
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in self?.saveNow() }
-    }
+    private func scheduleSave() { library.scheduleSave() }
 
-    func saveNow() {
-        saveScheduled = false
-        // Incognito tabs are never written down (`MobileTabsDocument.forDisk`).
-        guard let data = try? JSONEncoder().encode(document.forDisk) else { return }
-        try? data.write(to: fileURL, options: .atomic)
-    }
+    func saveNow() { library.saveNow() }
 }

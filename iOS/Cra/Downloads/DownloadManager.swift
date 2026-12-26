@@ -24,7 +24,9 @@ final class DownloadManager: NSObject, WKDownloadDelegate {
         return url
     }
 
+    /// Once: a second window finds the list as it is, with an incognito tab's downloads, which no file has.
     func load(from directory: URL) {
+        guard listURL == nil else { return }
         let url = directory.appendingPathComponent("downloads.json")
         listURL = url
         if let data = try? Data(contentsOf: url), let loaded = try? JSONDecoder().decode(MobileDownloads.self, from: data) { list = loaded }

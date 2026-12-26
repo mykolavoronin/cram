@@ -8,8 +8,9 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options connectionOptions: UIScene.ConnectionOptions) {
         guard let scene = scene as? UIWindowScene else { return }
         BrowseForMe.model.refresh()
-        let directory = LaunchOptions.dataDirectory
-        let browser = BrowserViewController(store: TabStore(directory: directory), settings: MobileSettingsStore(directory: directory))
+        let (browser, isFirst, hasNewTab) = BrowserWindows.shared.connect(session, activities: connectionOptions.userActivities)
+        // A window opened for a tab or a link shows it, not the search sheet over it.
+        browser.launchedWithLink = hasNewTab
         let window = UIWindow(windowScene: scene)
         window.rootViewController = browser
         // Tests and screenshots can ask for one appearance whatever the device's is.
@@ -19,26 +20,32 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         self.browser = browser
         let context = connectionOptions.urlContexts.first
         // `-CraOpenLink` stands in for a link another app launches Cra with, for a test (#2119).
-        let opened = context?.url ?? LaunchOptions.openLink
+        let opened = context?.url ?? (isFirst ? LaunchOptions.openLink : nil)
         if let action = opened.flatMap(LaunchAction.init(link:)) {
             // A link that launches Cra gets the same check as one while it runs (#1242).
-            LaunchAction.pending = action.fromLink(sourceApplication: context?.options.sourceApplication)
-        } else if let url = LaunchOptions.openURL ?? opened?.absoluteString {
+            LaunchAction.ask(action.fromLink(sourceApplication: context?.options.sourceApplication), in: browser)
+        } else if let url = (isFirst ? LaunchOptions.openURL : nil) ?? opened?.absoluteString {
             browser.loadViewIfNeeded()
             browser.open(url)
             // A link from another app opens to its page, not under the search sheet (#2119).
             browser.launchedWithLink = opened != nil
         }
-        if let action = (connectionOptions.shortcutItem?.type ?? LaunchOptions.value("CraShortcut")).flatMap(LaunchAction.init(shortcutType:)) {
-            LaunchAction.pending = action
+        if let action = (connectionOptions.shortcutItem?.type ?? (isFirst ? LaunchOptions.value("CraShortcut") : nil)).flatMap(LaunchAction.init(shortcutType:)) {
+            LaunchAction.ask(action, in: browser)
         }
+    }
+
+    /// iOS brought this window forward for an activity instead of making a new one for it.
+    func scene(_ scene: UIScene, continue userActivity: NSUserActivity) {
+        guard let browser, BrowserWindows.shared.take(userActivity, into: browser) else { return }
+        browser.tabArrived()
     }
 
     /// A home-screen quick action while the app is running.
     func windowScene(_ windowScene: UIWindowScene, performActionFor shortcutItem: UIApplicationShortcutItem,
                      completionHandler: @escaping (Bool) -> Void) {
         guard let action = LaunchAction(shortcutType: shortcutItem.type) else { return completionHandler(false) }
-        LaunchAction.perform(action)
+        LaunchAction.perform(action, in: browser)
         completionHandler(true)
     }
 
@@ -47,13 +54,33 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         let url = context.url
         if url.scheme == "cra" {
             guard let action = LaunchAction(link: url) else { return }
-            LaunchAction.perform(action.fromLink(sourceApplication: context.options.sourceApplication))
+            LaunchAction.perform(action.fromLink(sourceApplication: context.options.sourceApplication), in: browser)
             return
         }
         browser?.open(url.absoluteString)
     }
 
+    // Each window comes and goes on its own: with two side by side, one leaving says nothing about the app.
+
+    func sceneDidBecomeActive(_ scene: UIScene) {
+        guard let browser else { return }
+        BrowserWindows.shared.activated(browser)
+        browser.windowDidBecomeActive()
+    }
+
+    func sceneWillResignActive(_ scene: UIScene) {
+        browser?.windowWillResignActive()
+    }
+
+    func sceneDidDisconnect(_ scene: UIScene) {
+        if let browser { BrowserWindows.shared.disconnect(browser) }
+        browser = nil
+        window = nil
+    }
+
     func sceneDidEnterBackground(_ scene: UIScene) {
+        browser?.windowDidEnterBackground()
+        browser?.leaveForBackground()
         browser?.store.saveHistories()
         browser?.store.saveNow()
     }

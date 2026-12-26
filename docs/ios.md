@@ -73,8 +73,28 @@ no test needs the network. The exceptions are the tests that need a real http(s)
 (attributes separated by slashes). Web content changed by script does not reach the test's view
 of the page: assert on native UI instead (a menu label, a tab card's title).
 
-Data lives in the app's `Application Support/Cra`: `tabs.json` (open and archived tabs),
+Data lives in the app's `Application Support/Cra`: `tabs.json` (open and archived tabs), `windows.json` (an iPad's
+other windows and their tabs),
 `settings.json`, and `Snapshots/` with each tab's last picture.
+
+## Windows and the pointer on the iPad
+
+Each iPad window has its own tabs; the archive, settings, favorites, site icons and downloads are shared
+(`BrowserWindows`). `MobileWindows` in CraCore decides which window has which tabs. One is the main window, whose
+tabs are in `tabs.json` as on an iPhone. A window that goes puts its tabs in the archive, except the last one,
+whose tabs wait for the next launch. iPadOS only disconnects a window swiped away, and doesn't call
+`didDiscardSceneSessions` (seen on 27.3), so a window that comes back takes its tabs out of the archive again. What each window does as it comes and goes hangs off `SceneDelegate`, not the
+app's notifications, which say nothing while another window is still in front.
+
+New windows come from ⌘N, "Open in New Window" on a link or a tab's card, or a card dragged to the screen's edge. A
+tab that moves takes its live page along (`TabStore.handOver`). The activity that opens the window has only an id.
+
+`MobilePointer` has the pointer's rules. Two fingers on a trackpad work the page swipe, the bar, the search sheet and
+the tab row through the same pan recognizers as a finger (`allowedScrollTypesMask`); a scroll has no touches, so
+code that reads `numberOfTouches` or where a touch began asks `isTrackpadScroll` first. New controls take
+`PointerHover.add`.
+
+    CRA_IOS_SIM="Cra iPad" scripts/ios.sh test CraUITests/WindowTests
 
 ## Matching Arc Search
 

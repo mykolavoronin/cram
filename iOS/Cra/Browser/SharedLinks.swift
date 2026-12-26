@@ -14,7 +14,9 @@ extension BrowserViewController {
     /// `-CraDataDir fresh` is a fresh install, whose App Group holds no inbox either: the inbox outlived the data
     /// folder, so a UI test's share picker opened on the place the test before it saved to (a Mac Space, "Work"),
     /// and its link went there instead of to Tabs (ShareExtensionTests, #829).
-    static func saveFakeShareForTest() {
+    static let fakeShareSaved: Void = saveFakeShareForTest()
+
+    private static func saveFakeShareForTest() {
         if LaunchOptions.value("CraDataDir") == "fresh", let folder = shareInboxFolder {
             try? FileManager.default.removeItem(at: folder.appendingPathComponent(MobileShareInbox.fileName))
         }
