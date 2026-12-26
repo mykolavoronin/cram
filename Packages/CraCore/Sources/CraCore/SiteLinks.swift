@@ -44,6 +44,20 @@ public enum SiteLinks {
     }
 }
 
+/// What the app says about its own releases: Cra's on crabrowser.app, Cram's on its GitHub page.
+public enum OwnSite {
+    public static let cram = "https://github.com/mykolavoronin/cram"
+
+    public static func releaseNotes(from origin: SiteLinks.Origin, original: Bool = ProductName.isOriginal) -> String {
+        original ? SiteLinks.tagged("https://crabrowser.app/release-notes", from: origin) : cram + "/releases"
+    }
+
+    /// The link Share Cra sends.
+    public static func share(original: Bool = ProductName.isOriginal) -> String {
+        original ? SiteLinks.tagged("https://crabrowser.app/move-from-arc", from: .share) : cram
+    }
+}
+
 /// Help's links, in the order the menu shows them. A link with no URL is a command the app adds
 /// itself (Release Notes, so the ⌘T bar finds it too, #1025). crabrowser.app links carry the
 /// Help menu's tag; GitHub and Discord are left as they are.
@@ -56,12 +70,17 @@ public enum HelpMenuLinks {
     /// The Cra Discord server's permanent invite (lands in #general).
     public static let discord = "https://discord.gg/nQMSBTgFRy"
 
-    public static let all: [Link] = [
+    public static let all = links(original: ProductName.isOriginal)
+
+    /// Cra's issues are for Cra: an app made from it leaves Report an Issue… out (Cram's repository takes none).
+    static func links(original: Bool) -> [Link] { [
         Link(title: L10n.tr("Cra Help"), url: SiteLinks.tagged("https://crabrowser.app/help", from: .helpMenu)),
         Link(title: L10n.tr("Release Notes"), url: nil),
-        Link(title: L10n.tr("Report an Issue…"), url: "https://github.com/crabrowser/cra/issues"),
+        Link(title: L10n.tr("Report an Issue…"), url: issues),
         Link(title: L10n.tr("Join the Cra Discord…"), url: discord),
         Link(title: L10n.tr("Star Cra on GitHub"), url: SiteLinks.tagged(UpdatedCardRow.starLink, from: .helpMenu)),
         Link(title: L10n.tr("Support Cra…"), url: SiteLinks.tagged("https://crabrowser.app/support", from: .helpMenu)),
-    ]
+    ].filter { original || $0.url != issues } }
+
+    static let issues = "https://github.com/crabrowser/cra/issues"
 }

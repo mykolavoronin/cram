@@ -6,10 +6,10 @@ budget rss=600
 cra://action/appearanceLight
 wait 1
 cra://debug?dialogLook=light
-expect-log dialog look light: Quit Cra\? card=#FAFBFF title=#191B1F cancel=#FFFFFF dark=0
+expect-log dialog look light: Quit Cram\? card=#FAFBFF title=#191B1F cancel=#FFFFFF dark=0
 cra://action/appearanceDark
 wait 1
 cra://debug?dialogLook=dark
-expect-log dialog look dark: Quit Cra\? card=#161C2F title=#FFFFFF cancel=#302F60 dark=1
+expect-log dialog look dark: Quit Cram\? card=#161C2F title=#FFFFFF cancel=#302F60 dark=1
 cra://action/appearanceAutomatic
 wait 1

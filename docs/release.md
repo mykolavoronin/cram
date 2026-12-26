@@ -42,6 +42,8 @@ steps in `.github/release-notes-unsigned.md`.
 
 ## Installing unsigned builds
 
+For Cram, the files and the command are in [cram-releases.md](cram-releases.md).
+
 Gatekeeper only checks files carrying the quarantine flag, which browsers set and curl
 does not. So the friction-free path for an ad-hoc build is `scripts/install.sh`, run as
 
@@ -76,6 +78,8 @@ While Apple notarizes, `release.sh` runs the web features (`scripts/scenario.sh 
 print, dialogs, prompts, choosers) on the release's own build, and stops the release when one fails
 ([web-features.md](web-features.md)). The result goes into the release as `web-features-arm64.txt`;
 `scripts/promote.sh` makes only a release whose file says `result: passed` Stable.
+The few that can't pass on GitHub's Macs, and the snapshots, may have passed on another Mac instead:
+`Tests/release-tested/<version>.txt` names each, and `scripts/release-tested.py` takes it for the tested code only.
 
 Clips come after the tag, not before: the build and Apple's check run while they're recorded. The
 clip hook checks the website push, not the tag (see "Clips in the release notes").
@@ -268,7 +272,12 @@ with a provisioning profile, the way Chrome, Arc and Dia ship:
 | `keychain-access-groups` = `<team>.dk.kildahl.cra.webauthn` | Chromium's Touch ID passkeys, stored in Cra's keychain group. `engine/chromium/patches/webauthn-keychain-access-group.patch` derives the group from the app's `application-identifier` (Chromium's branding has no team ID). |
 | `com.apple.developer.web-browser.public-key-credential` | iCloud Keychain passkeys (Passwords app), through Chromium's own iCloud Keychain code. Managed: Apple must approve it. |
 
-One-time setup, as the Account Holder:
+One-time setup, as the Account Holder of an **organization's** Apple Developer account (Apple's page for the entitlement
+says so; an individual membership isn't enough). A fork needs its own: Apple grants it to one team's App ID, so
+`dk.kildahl.cra`'s approval doesn't carry over. Apple asks that the app names `http` and `https` in its Info.plist, offers a
+URL field, search or bookmarks at launch, and shows the pages people go to. See
+https://developer.apple.com/documentation/bundleresources/entitlements/com.apple.developer.web-browser.public-key-credential
+
 
 1. Request the entitlement for `dk.kildahl.cra` at
    https://developer.apple.com/contact/request/macos-browsers-passkeys/ (Account Holder
@@ -291,6 +300,14 @@ app that claims an entitlement its profile lacks. Ad-hoc builds never get them.
 any of them (Touch ID and iCloud Keychain passkeys, the iCloud container, CloudKit and push for Sync
 through CloudKit) or whose profile expires within 30 days; `CRA_SKIP_ENTITLEMENTS="<why>"` releases
 anyway (and skips `build.sh`'s CloudKit check too).
+
+The same managed entitlement opens Apple's iCloud Passwords extension: macOS starts its helper only for a browser on
+Apple's own list or one with the entitlement, and kills it in any other. A build without the entitlement doesn't link the
+helper's manifest (CraCore `ApplePasswords`). A build with it needs no switch: the key in sign-in fields offers the extension
+once, opens its Web Store page and then its setup page (the 6-digit code), and goes where the extension is on, as that has
+its own list. macOS's Passwords panel (Edit ▸ AutoFill ▸ Passwords…, the key in sign-in
+fields, Fill from Apple Passwords…) needs no entitlement. macOS offers it in a page's password field only to an
+app LaunchServices knows as a browser, so not in scripts/dev.sh's CraDev, which claims no http links.
 
 ## iCloud sync
 
@@ -327,7 +344,7 @@ account's iCloud and sync within seconds; two Macs on one Apple ID is the full t
 store test and a check without an entitlement.
 
 Sync through CloudKit records, which works on Macs whose iCloud Drive is off (#1670), is Settings ▸
-Sync ▸ Sync through CloudKit, per Mac and off by default. It needs CloudKit and Push Notifications on
+Sync ▸ Sync through CloudKit, per Mac and on by default. It needs CloudKit and Push Notifications on
 the App ID, in the profile (`icloud-services` `*` and `aps-environment`, the profile since 16 Dec
 2026) and the record types deployed to Production. Every signed release checks the profile and the
 signed app for CloudKit and push (`scripts/build.sh`, `scripts/check-entitlements.sh`), since any Mac

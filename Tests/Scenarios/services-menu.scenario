@@ -8,8 +8,8 @@ seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true}
 cra://open?url=${PAGE}?n=services
 expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
 wait 1
-cra://debug?menuRows=Cra
-expect-log menu rows Cra: About Cra\|──\|Settings…\|.*\|Check for Updates…\|Services\|──\|Hide Cra\|
+cra://debug?menuRows=Cram
+expect-log menu rows Cram: About Cram\|──\|Settings…\|.*\|Check for Updates…\|Services\|──\|Hide Cram\|
 cra://debug?servicesMenu=launch
 expect-log services menu launch: registered=1 row=Services$
 cra://action/settings

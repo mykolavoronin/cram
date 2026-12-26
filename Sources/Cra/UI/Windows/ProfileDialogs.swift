@@ -8,18 +8,19 @@ struct ProfileSpacesStep: View {
     @Binding var ticked: Set<UUID>
     let onBack: () -> Void
     let onCreate: () -> Void
+    @Environment(\.dialogPalette) private var palette
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             ProfileAvatar().padding(.top, 38.5)
             Text(L10n.tr("Which Spaces should use this Profile?"))
                 .font(.system(size: 17.5, weight: .semibold))
-                .foregroundStyle(.white)
+                .foregroundStyle(Color(palette.title))
                 .padding(.top, 19)
             Text(L10n.tr("These Spaces will start fresh in your brand new Profile — so you’ll have to log back in to websites, re-save your passwords, add extensions, etc. You can always switch back to your previous Profile though if you forgot something!"))
                 .font(.system(size: 14))
                 .lineSpacing(0.7)
-                .foregroundStyle(NewProfileDialog.body)
+                .foregroundStyle(Color(palette.body))
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(width: 375.5, alignment: .leading)
                 .padding(.top, 12)
@@ -38,7 +39,7 @@ struct ProfileSpacesStep: View {
             .padding(.top, 14)
             HStack(spacing: 7) {
                 Spacer()
-                DialogButton(title: L10n.tr("Back"), key: "ESC", enabled: true, primary: false, action: onBack)
+                DialogButton(title: L10n.tr("Back"), key: "ESC", enabled: true, style: .secondary, action: onBack)
                     .keyboardShortcut(.cancelAction)
                 DialogButton(title: L10n.tr("Create Profile"), key: "↩", enabled: true, style: .accent, action: onCreate)
                     .keyboardShortcut(.defaultAction)
@@ -57,6 +58,7 @@ private struct SpaceChoice: View {
     let space: Space
     let on: Bool
     let toggle: () -> Void
+    @Environment(\.dialogPalette) private var palette
 
     var body: some View {
         Button(action: toggle) {
@@ -67,7 +69,7 @@ private struct SpaceChoice: View {
                 }
                 .frame(width: 63, height: 95)
                 .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(.white.opacity(0.3), lineWidth: 1))
+                .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(palette.isDark ? .white.opacity(0.3) : .black.opacity(0.12), lineWidth: 1))
                 ZStack {
                     if on {
                         Circle().fill(Color(hex: "#007C00"))
@@ -84,7 +86,7 @@ private struct SpaceChoice: View {
                     Text(space.title)
                 }
                 .font(.system(size: 12))
-                .foregroundStyle(Color(hex: "#C8CAD2"))
+                .foregroundStyle(Color(palette.body))
                 .lineLimit(1)
                 .frame(width: 76)
             }
@@ -108,20 +110,24 @@ struct ChangeProfileDialog: View {
     let others: [Space]
     /// Sync is on, for Create a new Profile's line (#1453).
     var syncOn = false
+    /// With passwords and history.
+    var syncsHistory = false
     let onChange: (UUID?) -> Void
     let onCreate: (String, Set<UUID>) -> Void
     let onCancel: () -> Void
     @State private var choice: SpaceProfileChoice
     @State private var creating = false
     @State private var pill = CGRect.zero
+    @Environment(\.dialogPalette) private var palette
 
-    init(space: Space, profiles: [BrowserProfile], defaultName: String = ProfileNames.defaultName, spaces: [Space], syncOn: Bool = false, onChange: @escaping (UUID?) -> Void,
+    init(space: Space, profiles: [BrowserProfile], defaultName: String = ProfileNames.defaultName, spaces: [Space], syncOn: Bool = false, syncsHistory: Bool = false, onChange: @escaping (UUID?) -> Void,
          onCreate: @escaping (String, Set<UUID>) -> Void, onCancel: @escaping () -> Void) {
         self.space = space
         self.profiles = profiles
         self.defaultName = defaultName
         self.others = spaces
         self.syncOn = syncOn
+        self.syncsHistory = syncsHistory
         self.onChange = onChange
         self.onCreate = onCreate
         self.onCancel = onCancel
@@ -130,7 +136,7 @@ struct ChangeProfileDialog: View {
 
     var body: some View {
         if creating {
-            NewProfileDialog(spaces: others, ticked: [space.id], syncOn: syncOn, onCreate: onCreate, onCancel: onCancel)
+            NewProfileDialog(spaces: others, ticked: [space.id], syncOn: syncOn, syncsHistory: syncsHistory, onCreate: onCreate, onCancel: onCancel)
         } else {
             picker
         }
@@ -170,19 +176,19 @@ struct ChangeProfileDialog: View {
             SpaceProfileIcon(space: space).padding(.top, 38)
             Text(L10n.tr("Change \(L10nSlots.at(0)) Profile"), slots: [Text(L10n.tr("\(space.title)’s")).bold()])
                 .font(.system(size: 17.5))
-                .foregroundStyle(.white)
+                .foregroundStyle(Color(palette.title))
                 .padding(.top, 17)
             Text(L10n.tr("Each Profile has different browser data, so you might get logged out of some websites, see different Favorites up top, or need to re-install extensions."))
                 .font(.system(size: 14))
                 .lineSpacing(0.7)
-                .foregroundStyle(NewProfileDialog.body)
+                .foregroundStyle(Color(palette.body))
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(width: 375.5, alignment: .leading)
                 .padding(.top, 12)
             HStack(spacing: 6) {
                 Text(L10n.tr("\(L10nSlots.at(0)) Profile"), slots: [Text(L10n.tr("\(space.title)’s")).bold()])
                     .font(.system(size: 14))
-                    .foregroundStyle(Color(hex: "#DBDCDF"))
+                    .foregroundStyle(Color(palette.title))
                 // An NSMenu under the pill, like Arc's (Default, the other profiles, New Profile).
                 Button(action: showMenu) {
                     // Arc's lavender circle with the chevron cut in the pill's blue, 14 pt.
@@ -211,7 +217,7 @@ struct ChangeProfileDialog: View {
             .padding(.top, 8)
             HStack(spacing: 7) {
                 Spacer()
-                DialogButton(title: L10n.tr("Cancel"), key: "ESC", enabled: true, primary: false, action: onCancel)
+                DialogButton(title: L10n.tr("Cancel"), key: "ESC", enabled: true, style: .secondary, action: onCancel)
                     .keyboardShortcut(.cancelAction)
                 DialogButton(title: L10n.tr("Change Profile"), key: "↩", enabled: true, style: .accent, action: confirm)
                     .keyboardShortcut(.defaultAction)
@@ -228,6 +234,7 @@ struct ChangeProfileDialog: View {
 /// The space's emoji (or Icon-tab glyph) on Arc's 62 pt blue tile, with the profile smiley badge.
 private struct SpaceProfileIcon: View {
     let space: Space
+    @Environment(\.dialogPalette) private var palette
 
     var body: some View {
         ZStack(alignment: .bottomTrailing) {
@@ -239,7 +246,11 @@ private struct SpaceProfileIcon: View {
                 } else if let symbol = space.symbol {
                     SpaceSymbolImage(name: symbol, size: 26, weight: .medium).foregroundStyle(.white)
                 } else {
-                    Text(space.emoji.isEmpty ? "🌱" : space.emoji).font(.system(size: 30))
+                    if space.emoji.isEmpty, let symbol = SpaceIcon.newSpace.symbol {
+                        SpaceSymbolImage(name: symbol, size: 26, weight: .medium).foregroundStyle(.white)
+                    } else {
+                        Text(space.emoji).font(.system(size: 30))
+                    }
                 }
             }
             .frame(width: 62, height: 62)
@@ -257,7 +268,7 @@ private struct SpaceProfileIcon: View {
                 }
             }
             .frame(width: 23, height: 23)
-            .overlay(Circle().strokeBorder(NewProfileDialog.card, lineWidth: 2))
+            .overlay(Circle().strokeBorder(Color(palette.card), lineWidth: 2))
         }
         .frame(width: 68, height: 68)
     }

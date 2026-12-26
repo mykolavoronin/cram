@@ -1,0 +1,27 @@
+# The tiles at the foot of ⌘T's bar (after Dia's new tab; not in Arc): there with nothing typed, gone while something is,
+# a note opens as the new tab, and Arc's bar is back with the Add button off.
+budget rss=900 stalls50=20
+seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true, "showToolbar": true}
+wait 2
+cra://debug?activate=1
+cra://open?url=${ORIGIN}/reader-article.html
+wait 2
+cra://debug?showAddButton=on
+wait 0.5
+cra://action/newTab
+wait 0.5
+cra://debug?newTabTile=list
+expect-log new tab tile list: Chat\|Note
+cra://debug?newTabTile=Note
+expect-log new tab tile Note: pressed$
+wait 1.5
+cra://debug?note=type:Fresh&as=tile
+expect-log note tile: title=Fresh text=Fresh$
+cra://debug?showAddButton=off
+wait 0.5
+cra://action/newTab
+wait 0.5
+cra://debug?newTabTile=list
+expect-log new tab tile list: none$
+cra://dismiss
+reject-log fault:

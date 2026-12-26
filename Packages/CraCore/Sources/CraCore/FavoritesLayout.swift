@@ -54,7 +54,7 @@ public struct FavoritesLayout: Equatable {
     public var dense: Bool { size.narrow || size.favoritesPerRow > Self.arcPerRow }
 
     /// The space between two tiles side by side.
-    public var spacing: CGFloat { dense ? Self.narrowGap : Self.gap }
+    public var spacing: CGFloat { dense ? Self.narrowGap : size.look.tileGap }
 
     /// The space between two rows.
     public var rowSpacing: CGFloat {

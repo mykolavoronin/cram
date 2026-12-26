@@ -185,7 +185,7 @@ public final class MCPOnDemand {
                                            options: [.sortedKeys])
     }
 
-    public nonisolated static let closedMessage = "Cra closed before it answered (it quit or restarted), so this may or may not have happened. The next call connects to Cra again: look at the page before you repeat it."
+    public nonisolated static let closedMessage = ProductName.apply("Cra closed before it answered (it quit or restarted), so this may or may not have happened. The next call connects to Cra again: look at the page before you repeat it.")
 
     public nonisolated static func isInitialize(_ line: Data) -> Bool {
         ((try? JSONSerialization.jsonObject(with: line)) as? [String: Any])?["method"] as? String == "initialize"

@@ -39,7 +39,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     private var startUpPages: ExtensionStartUpPages?
     /// The front window's page offered to the user's iPhone through Handoff (#745).
     lazy var handoff = HandoffPublisher { [weak self] in self?.handoffPage() }
+    /// "Continue with this page from your iPhone?" (AppDelegate+Continuity).
+    lazy var continuity = makeContinuity()
+    var continuityWasOn: Bool?
+    var continuityMonitor: Any?
     private var pendingURLs: [String] = []
+    /// Picked in Spotlight before Cra was up.
+    private var pendingSpotlight: SpotlightEntry.Target?
+    private(set) var spotlight: SpotlightIndexer?
     var settingsWindow: NSWindow?
     var settingsController: SettingsWindowController?
     private var isRelaunching = false
@@ -60,7 +67,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     private var littleWindowLastUsed: [ObjectIdentifier: Date] = [:]
     private var littleWindowArchiveCheck: ScheduledWork?
     /// The app in use before Cra came forward, which a Little Window opened from it goes back to (#430).
-    private var frontmostApps = FrontmostAppHistory()
+    private(set) var frontmostApps = FrontmostAppHistory()
     /// The apps behind `frontmostApps`' ids (#2570).
     private var knownApps = FrontmostApps<NSRunningApplication>()
 
@@ -92,6 +99,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     func bootstrapIfNeeded() {
         guard !bootstrapped else { return }
         bootstrapped = true
+        // Groups on cards, once (AppSettings.adoptGroupCards), before a window draws the sidebar. Scenarios written with
+        // the switch off keep it so (scripts/scenario.sh).
+        if ProcessInfo.processInfo.environment["CRA_TEST_KEEP_CARDS"] != "1", !store.settings.groupCardsAdopted {
+            _ = store.settings.adoptGroupCards()
+        }
+        // Dia's card beside a resting tab, the same way (AppSettings.adoptTabHoverCard).
+        if ProcessInfo.processInfo.environment["CRA_TEST_KEEP_CARDS"] != "1", !store.settings.tabHoverCardAdopted {
+            _ = store.settings.adoptTabHoverCard()
+        }
+        // Dia's room round the page card, once, over Arc's (AppSettings.adoptDiaMargin).
+        if ProcessInfo.processInfo.environment["CRA_TEST_KEEP_LINE"] != "1", !store.settings.diaMarginAdopted {
+            _ = store.settings.adoptDiaMargin()
+        }
+        // The Add button takes Add Split View's place on the bar, which scenarios written before it read.
+        if ProcessInfo.processInfo.environment["CRA_TEST_KEEP_CARDS"] == "1" { store.settings.showAddButton = false }
         // An installed site's app opened on its own starts Cra with no Dock icon (#2334); main.swift set it so already.
         inDock = MenuBarMode.showsInDockAtLaunch(startedByAppLauncher: WebAppLaunch.startedByLauncher(arguments: CommandLine.arguments))
         NSApp.setActivationPolicy(inDock ? .regular : .accessory)
@@ -235,6 +257,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             GroupAutoColorService.shared.cancelAll()
         }
         TidyTabsService.shared.notifyMeUnavailable = { PageWatchService.shared.cancelAll() }
+        // Settings ▸ Max ▸ "Runs on": Apple Intelligence, or an installed AI command-line tool (MaxCLI).
+        let maxEngine = { (engine: MaxEngine) in
+            MaxCLI.shared.use(engine)
+            TidyTabsService.shared.refresh()
+        }
+        store.maxEngineChanged = maxEngine
+        maxEngine(store.settings.maxEngine)
         // Max ▸ Tidy Group Names: a ⌘-click link group named from its tabs (LinkGroupNames).
         store.linkGroupChanged = { [unowned self] in TidyGroupNamesService.shared.groupChanged($0, store: self.store) }
         store.tidyGroupNamesChanged = { enabled in if !enabled { TidyGroupNamesService.shared.cancelAll() } }
@@ -306,7 +335,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         if startOnNewTab { logWhatEndsTheNewTabStart() }
         // Before any page is made: an easel's tab opens its canvas.
         EaselBrowser.register()
+        NoteBrowser.register()
+        ChatBrowser.register()
+        RepeatBrowser.register()
+        ConnectBrowser.register()
         CaptureOverlay.easels = { EaselFiles.all().map { CaptureMenuLayout.Destination(id: $0.id, title: $0.title) } }
+        CaptureOverlay.twofold = {
+            guard TwofoldSaver.isOffered else { return nil }
+            return { TwofoldSaver.save($0, name: LibraryCaptures.fileName(), from: nil) }
+        }
+        TwofoldSaver.removeOld()
         CaptureEditors.make = { frame, image in CaptureEditorView(frame: frame, image: image) }
         EaselBrowser.registerServices(self)
         // Arc's Boosts: each page on a boosted site gets its boosts; an edit shows at once.
@@ -340,7 +378,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         // the browser window appears once they are done (Dia does the same).
         if needsOnboarding {
             isOnboarding = true
-            main.showImport(firstRun: true)
+            main.showImport(.firstRun)
         } else if windowsHeldBack {
             // Hidden, as the launcher starts Cra (NSWorkspace's hides) and as `open -j` would: a window that a page
             // orders in on the way (its Chrome window attached to the browser window) stays off screen too.
@@ -348,15 +386,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             CraLog.note("launch: a web app's launcher started Cra, browser windows wait until Cra is opened")
         } else {
             presentLaunchWindows()
-            // As ⌘T: the command bar makes the new tab, Esc leaves the window empty.
-            if startOnNewTab { DispatchQueue.main.async { [weak self] in self?.main.openCommandBar(.newTab) } }
+            if WelcomeWindow.showsAtLaunch(launch, onboarded: true, introPlayed: store.settings.introPlayed, seen: store.settings.welcomeSeen) {
+                // Once, for someone who was here before the opening and the tour.
+                CraLog.note("launch: the welcome window, once")
+                welcomesAtLaunch = true
+                DispatchQueue.main.async { [weak self] in self?.showWelcome() }
+            } else if startOnNewTab {
+                // As ⌘T: the command bar makes the new tab, Esc leaves the window empty.
+                DispatchQueue.main.async { [weak self] in self?.main.openCommandBar(.newTab) }
+            }
         }
         installKeyFallbackMonitor()
         installSideButtonKeyMonitor()
         installCommandFileWatcher()
         handoff.start()
+        startContinuity()
         MCPServer.shared.start(app: self)
-        composition.startPeriodicWork(autoArchived: { [weak self] in self?.noteAutoArchived($0) }) { [weak self] in self?.sleepIdleTabs() }
+        composition.startPeriodicWork(autoArchived: { [weak self] in self?.noteAutoArchived($0) }, woke: { [weak self] in self?.noteWoken($0) }) { [weak self] in self?.sleepIdleTabs() }
         composition.sync.keybindingsChanged = { [weak self] in self?.bindings.reloadOverrides() }
         composition.sync.changeOpenEasel = { EaselFiles.changeOpen($0, $1) }
         composition.sync.easelsChanged = { [weak self] removed in
@@ -378,6 +424,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             guard let zone = zoneSetting.zone, let transport = CloudKitSyncTransport(zone: zone) else { return nil }
             return CloudSyncMirror(folder: AppPaths.file(CloudSync.mirrorFolderName), transport: transport)
         }
+        // Boosts, the Archive, and with a sync code history and passwords (SyncLibrary).
+        let library = SyncLibrary(store: store, clock: composition.clock, device: composition.sync.deviceID)
+        library.boosts = { (BoostStore.shared.boosts, BoostStore.shared.unfinished) }
+        library.takeBoosts = { BoostStore.shared.takeSynced($0) }
+        library.deletePage = { CraEngineRuntime.deleteHistoryURL($0, profilePath: $1) }
+        composition.sync.library = library
         composition.sync.registerForPush = { NSApp.registerForRemoteNotifications() }
         // Opened at login, Cra starts behind other apps and never resigns: the poller starts at that pace (#2224).
         composition.sync.appBecame(active: NSApp.isActive)
@@ -390,6 +442,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         logSidebarProblems()
         // Max ▸ Notify Me: watched pages checked in the background, whether or not Cra is in front.
         startNotifyMe()
+        startAutopilot()
+        startConnectedApps()
         // What shows nothing at launch starts on the main thread's next turn, so it doesn't hold up the first window.
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
@@ -401,6 +455,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             self.bookmarksMirror = mirror
             if self.bookmarksEngineReady { mirror.engineReady() }
             LiveFolderManager.shared.start(store: self.store)
+            self.spotlight = SpotlightIndexer(store: self.store)
             self.store.whenSecondaryLoaded { [weak self] in
                 guard let self else { return }
                 // Saved page histories of tabs that are gone (PageHistory, #273).
@@ -577,6 +632,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         let urls = pendingURLs
         pendingURLs = []
         for u in urls { openExternalURL(u) }
+        if let target = pendingSpotlight {
+            pendingSpotlight = nil
+            openFromSpotlight(target)
+        }
+        // Search with Cra and Open in Cra: macOS sends their text only now, with a window to open it in.
+        NSApp.servicesProvider = self
         Perf.phase("windowsShown")
     }
 
@@ -605,6 +666,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 
     /// The browser windows a web app's launch held back (#2072), until Cra itself is asked for.
     private(set) var windowsHeldBack = false
+
+    /// This launch opens the welcome window by itself, so What's New waits on the updated card.
+    private(set) var welcomesAtLaunch = false
 
     /// Cra is asked for after a web app's launcher started it (its Dock icon clicked, ⌘⇥ to it, `open -a Cra`): the
     /// browser windows that launch held back come up as any launch's would.
@@ -640,12 +704,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         !store.settings.hasSeenImportPrompt && store.allTabs().count <= 2
     }
 
+    /// Help ▸ Welcome to Cra: the opening and the tour, on a normal window.
+    func showWelcome() {
+        store.settings.welcomeSeen = true
+        let normal = useNormalWindow()
+        normal.showWindow(nil)
+        normal.showImport(.welcome)
+    }
+
     /// End of the import flow. Onboarding counts as done only here, so quitting halfway
     /// shows it again on the next launch.
     func importFinished(_ outcome: ImportOutcome, firstRun: Bool) {
         if firstRun {
             isOnboarding = false
             store.settings.hasSeenImportPrompt = true
+            store.settings.welcomeSeen = true
         }
         if let id = outcome.focusSpaceID { store.focusSpace(id) }
         // Chromium reads --load-extension only at start-up, and imported passwords
@@ -752,7 +825,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             CraLog.note("website appearance from Chromium settings: \(appearance.rawValue)")
             store.settings.websiteAppearance = appearance
         }
-        observeChanges(of: { [store] in store.settings.soundEffects }) { CaptureSound.enabled = $0 }
+        observeChanges(of: { [store] in store.settings.soundEffects }) { CaptureSound.enabled = $0; AppSounds.enabled = $0 }
+        AppSounds.busy = { [weak self] in
+            self?.mainWindows.contains { $0.browsers.runtimes.values.contains { $0.isAudible || $0.isReadingAloud || $0.browser.isCapturingMedia } } == true
+        }
+        DownloadHistory.shared.finished = { AppSounds.play(.downloadFinished) }
         installEngineLabels()
         observeLinkMenu()
         askBeforeRemoteDebugging()
@@ -885,6 +962,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         window?.showToast(text) { [weak window] in window?.showLibrary(.archive) }
     }
 
+    /// Snoozed tabs came back (TabSnooze): their unread dots wait in the sidebar, and a toast says so to someone who is at
+    /// Cra now. Its button opens the tab, the last one due when several came.
+    private func noteWoken(_ tabs: [SidebarItem]) {
+        CraLog.note("snooze: \(tabs.count) back")
+        guard let last = tabs.last, NSApp.isActive, !isOnboarding, !mainWindows.isEmpty, let window = main else { return }
+        window.showToast(SnoozedTabs.backText(titles: tabs.map(\.displayTitle)), action: ShinyToast.Action(title: L10n.tr("Open")) { [weak window] in
+            guard let window, window.store.item(last.id) != nil else { return }
+            window.store.selectTab(last.id, window: window.windowID)
+        })
+        AppSounds.play(.snoozedTabBack)
+    }
+
     private func watchForReturnToAutoArchiveNotice() {
         guard autoArchiveReturnMonitor == nil else { return }
         autoArchiveReturnMonitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .leftMouseDown, .rightMouseDown, .scrollWheel, .mouseMoved]) { [weak self] event in
@@ -907,6 +996,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         CraLog.note(AudioServiceWake.line(beforeSleep: audioServiceBeforeSleep, now: PerfProcessSampler.audioServicePID()))
         audioServiceBeforeSleep = nil
         for w in mainWindows { w.browsers.systemDidWake() }
+        composition.wakeSnoozedTabs()
         sleepIdleTabs()
         MCPServer.shared.expireDueSessions()
     }
@@ -1012,6 +1102,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             DarkWebsitesSetting.apply(store: store)
             // …and loses Chrome's "Sync history" card, which opens a Google 404 page in Cra (#1344).
             ChromeSyncPromoSetting.apply(store: store)
+            // …and its own dialogs the space's colour.
+            ChromiumThemeSetting.observe(store: store)
             // …and has Arc's site searches in its keywords, once (#2563).
             SiteSearchSeeding.apply(store: store)
             // …and the sidebar in every profile's Chrome bookmarks.
@@ -1183,6 +1275,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         showAutoArchiveNotice(becameActive: true)
         // Sync's poller looks every 5 minutes behind other apps, and once now (#2224).
         composition.sync.appBecame(active: true)
+        if bootstrapped { continuity.appBecame(active: true) }
         // Read now: a press on a Picture in Picture window brings Cra forward with the pointer down (#1275).
         let pointerDown = NSEvent.pressedMouseButtons != 0
         DispatchQueue.main.async { [self] in raiseBrowserWindowOnAnotherSpace(pointerDown: pointerDown) }
@@ -1236,6 +1329,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 
     func applicationDidResignActive(_ notification: Notification) {
         composition.sync.appBecame(active: false)
+        if bootstrapped { continuity.appBecame(active: false) }
         store.flushSavesAsync()
         PageHistoryStore.shared.flushAllAsync()
     }
@@ -1268,7 +1362,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     /// window: a link clicked in another app brings Cra forward (LaunchServices) before it arrives, so the browser
     /// window had already risen over that app when the Little Window opened (#607), and the window AppKit made key
     /// had become the one in use.
-    private var beforeComingForward: BeforeComingForward?
+    private(set) var beforeComingForward: BeforeComingForward?
     /// Cra is coming forward (from applicationWillBecomeActive to applicationDidBecomeActive): AppKit picks its key
     /// window then, the browser window at times before a Little Window, which isn't the browser in use (#659).
     private var comingForward = false
@@ -1351,6 +1445,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         for u in urls {
             if bootstrapped { openExternalURL(u.absoluteString) } else { pendingURLs.append(u.absoluteString) }
         }
+    }
+
+    /// A tab or space picked in Spotlight: shown in the normal window in use. One that is gone since only brings Cra up.
+    func openFromSpotlight(_ target: SpotlightEntry.Target) {
+        guard bootstrapped else { pendingSpotlight = target; return }
+        CraLog.note("spotlight: opened a \(target.identifier.prefix { $0 != "." })")
+        let window: MainWindowController
+        switch target {
+        case .tab(let id):
+            let space = store.spaceID(ofItem: id).flatMap(openableSpace)
+            window = space.map(useNormalWindow(forSpace:)) ?? useNormalWindow()
+            if space != nil { store.selectTab(id, window: window.windowID) }
+        case .space(let id):
+            let space = openableSpace(id)
+            window = space.map(useNormalWindow(forSpace:)) ?? useNormalWindow()
+            if let space { store.focusSpace(space, window: window.windowID) }
+        }
+        window.showWindow(nil)
+        if !HitchMonitor.background { NSApp.activate(ignoringOtherApps: true) }
     }
 
     /// The Dock icon clicked, or Cra opened again by a launcher (Raycast, Spotlight, `open -a`): the window with the
@@ -1453,6 +1566,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         for w in mainWindows { w.saveFrameNow() }
         store.saveAll()
         PageWatchService.shared.flush()
+        AutopilotService.shared.flush()
         // Each page's back and forward list, scroll positions included, as it is now (PageHistory,
         // #273). A page that doesn't answer in time keeps what was saved after its last load.
         let group = DispatchGroup()
@@ -1501,6 +1615,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         store.saveAll()
         PageHistoryStore.shared.flushAll()
         PageWatchService.shared.flush()
+        AutopilotService.shared.flush()
     }
 
     /// Sparkle quits Cra to install an update and starts it again: no quit confirmation.
@@ -1510,6 +1625,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         store.saveAll()
         PageHistoryStore.shared.flushAll()
         PageWatchService.shared.flush()
+        AutopilotService.shared.flush()
     }
 
     /// Why an automatic update restart should wait (Arc: downloads in progress,
@@ -1650,11 +1766,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             ContainerLinkOpen.offer(url, over: normal.window, from: "another app")
             return
         }
-        if let u = URL(string: url), u.scheme?.lowercased() == "cra" {
+        if let u = URL(string: url), ["cra", "cram"].contains(u.scheme?.lowercased()) {
             if Self.isUserFacing(u) || UserDefaults.standard.bool(forKey: "scriptingURLs") {
                 handleInternalURL(u)
             } else {
-                NSLog("Cra: ignored %@ from another app (defaults write dk.kildahl.cra scriptingURLs -bool YES allows it)", url)
+                NSLog("Cra: ignored %@ from another app (defaults write %@ scriptingURLs -bool YES allows it)", url, Bundle.main.bundleIdentifier ?? "dk.kildahl.cra")
             }
             return
         }
@@ -1673,6 +1789,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         switch store.settings.destination(forExternalURL: url) {
         case .littleWindow(let space):
             // #258: the route's space names the page's profile and where ⌘O sends it.
+            // The same link clicked again: its Little Window comes forward, as in Arc (LittleWindowReuse).
+            if let open = littleWindow(having: url, space: openableSpace(space)) { bringBack(open); return }
             openLittleWindow(url: url, space: openableSpace(space), fromOtherApp: true)
             return
         case .space(let id) where store.space(id) != nil:
@@ -2312,7 +2430,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 
     func applicationDockMenu(_ sender: NSApplication) -> NSMenu? {
         let menu = NSMenu()
-        for (title, id) in [(L10n.tr("New Window"), "newWindow"), (L10n.tr("New Incognito Window"), "newIncognitoWindow")] {
+        // Arc's Show All and Hide All Little Arcs, while there are some (LittleWindowDockRow).
+        for (title, id) in [(L10n.tr("New Window"), "newWindow"), (L10n.tr("New Incognito Window"), "newIncognitoWindow")]
+            + littleWindowDockRows.map({ ($0.title, $0.rawValue) }) {
             let item = NSMenuItem(title: title, action: #selector(menuAction(_:)), keyEquivalent: "")
             item.representedObject = id
             item.target = self
@@ -2378,12 +2498,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
                           fromOtherApp: Bool = false, fromTab: UUID? = nil) -> LittleWindowController {
         // The browser windows stay where they were (#607): for a link, where they were before Cra came forward for it.
         // They go back at once, before the Little Window is made, and again as it comes up.
-        var behind = BrowserWindowsBehind.none
-        if activate {
-            let before = fromOtherApp ? beforeComingForward?.forLink(at: store.clock.now, craActive: NSApp.isActive)?.stack : nil
-            behind = BrowserWindowsBehind(mainWindows.compactMap(\.window), stack: before ?? StackedWindow.onScreen())
-            behind.putBack(clickedIfKey: false)
-        }
+        let behind = activate ? browserWindowsBehind(fromOtherApp: fromOtherApp) : .none
         let w = makeLittleWindow(url: url, opener: opener, space: space, fromTab: fromTab)
         // Opened over another app (a link from it, the shortcut pressed in it): it goes back there (#430).
         if activate {
@@ -2696,6 +2811,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             if let title = state.title, item.title != title { item.title = title }
             return state.enabled
         }
+        if item.representedObject as? String == Twofold.savePageAction { item.isHidden = !TwofoldSaver.isOffered }
         switch item.representedObject as? String {
         // Not while the space's header is hidden: the pinned tabs show then (#1715).
         case "collapsePinned": return !main.isStandalone && store.canCollapsePinned(main.focusedSpaceID)
@@ -2713,13 +2829,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
                 && (store.settings.darkenWebsites || (dark && DarkWebsitesSetting.engineSupportsAdaptiveDark))
             item.state = eligible && url.map { store.settings.darkensSite(url: $0) } == true ? .on : .off
             return eligible
-        case "copyURLQuote", "savePageAs", "captureFullPage", "capturePortrait", "share", "installApp":
+        case "copyURLQuote", "savePageAs", "captureFullPage", "capturePortrait", "share", "installApp", Twofold.savePageAction:
             if let little = keyLittleWindow { return little.hasPage }
             return store.selectedTabID != nil
         case "revealTab": return store.selectedTabID != nil
         case "unloadTab": return keyLittleWindow == nil && store.selectedTabID != nil
+        case "snoozeTab": return keyLittleWindow == nil && store.selectedTabID.map(store.canSnooze) == true
         // Reader reads the window's selected tab; a Little Window in front has none of its own (#1202).
-        case "readerMode": return keyLittleWindow == nil && store.selectedTabID != nil
+        case "readerMode", "listenToPage": return keyLittleWindow == nil && store.selectedTabID != nil
         case "closeTab":
             // Arc shows Close Tab only while a tab is selected; ⌘W still closes the window (#279).
             item.isHidden = !FileMenu.shows("closeTab", tabSelected: store.selectedTabID != nil)
@@ -2754,8 +2871,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         case "checkForUpdates": return SoftwareUpdater.shared.validateMenuItem(item)
         case "closeSplitPane", "separateFromSplit", "flipSplitOrientation", "expandSplitPane":
             return store.selectedTabID.flatMap { store.splitContaining($0) } != nil
-        case "addSplitView", "addRightSplit", "addBottomSplit": return store.selectedTabID != nil
-        case "editTheme", "renameSpace", "deleteSpace", "nextSpace", "previousSpace", "manageSpaces", "changeProfile": return !main.isStandalone
+        case "addSplitView", "addRightSplit", "addBottomSplit", "addLeftSplit", "addTopSplit": return store.selectedTabID != nil
+        case "editTheme", "spaceColor", "renameSpace", "deleteSpace", "nextSpace", "previousSpace", "manageSpaces", "changeProfile": return !main.isStandalone
         // A Blank Window has no favorites or pinned section to put a tab in (Arc).
         case "favoriteTab", "newFolder", "resetTab": return !main.isBlank
         case let id? where LiveFolderPluginStore.shared.entry(forCommand: id) != nil: return !main.isStandalone
@@ -3107,7 +3224,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         guard let json = CraEngineRuntime.preference("extensions.commands", forProfile: path) else { return false }
         let bindings = ExtensionCommands.bindings(prefJSON: json)
         guard !bindings.isEmpty,
-              let binding = ExtensionCommands.binding(in: bindings, characters: event.charactersIgnoringModifiers ?? "",
+              let binding = ExtensionCommands.binding(in: bindings, characters: event.latinKey,
                                                       keyCode: event.keyCode, modifiers: event.modifierFlags.rawValue) else { return false }
         extensionCommandPress = event.timestamp
         noteExtensionUse(profile: main.profileDirectoryName)
@@ -3125,12 +3242,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     }
 
     /// The page Handoff offers: a Little Window's or Peek's while it is in front, else the active window's selected tab.
-    private func handoffPage() -> HandoffPublisher.Page? {
+    func handoffPage() -> HandoffPublisher.Page? {
         if let little = keyLittleWindow {
-            return .init(address: little.state.url, offTheRecord: little.browser?.isIncognito ?? false)
+            return .init(address: little.state.url, title: little.state.title, offTheRecord: little.browser?.isIncognito ?? false)
         }
         guard let main else { return nil }
-        return .init(address: main.selectedTab?.tab?.url ?? "", offTheRecord: main.isIncognito)
+        return .init(address: main.selectedTab?.tab?.url ?? "", title: main.selectedTab?.displayTitle ?? "", offTheRecord: main.isIncognito)
     }
 
     /// ⌃⌘ and an arrow (SplitPaneFocus) while a split shows and the shortcut prefers Cra: runs it, before the page's view
@@ -3416,6 +3533,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             dialog.close()
             return
         }
+        // The version history in front closes on ⌘W, not the tab in the window behind it.
+        if let whatsNew = WhatsNewWindow.shared.window, NSApp.keyWindow === whatsNew, ["closeTab", "closeWindow"].contains(id) {
+            whatsNew.close()
+            return
+        }
         store.recordCommandUse(id)
         // A shortcut that moves the window to another tab closes the command bar over it, as Arc's does when the
         // focus moves (#1428): ⌘Y, ⌘1, ⌃Tab. One that works in the bar keeps it, and so does a space switch, which
@@ -3482,6 +3604,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         switch id {
         case "newLittleWindow": openLittleWindow(url: "")
         case "closeLittleWindows": closeLittleWindows()
+        case LittleWindowDockRow.showAll.rawValue: showLittleWindows()
+        case LittleWindowDockRow.hideAll.rawValue: hideLittleWindows()
         case "promoteLittleWindow", "littleWindowOpenInMenu": break  // only meaningful while a little window is key
         case "newTab":
             // A second ⌘T closes the ⌘T bar, as Arc's does (#2010; CommandBarShortcut.newTabClosesBar).
@@ -3521,6 +3645,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             guard !main.isIncognito else { break }
             let easel = EaselFiles.create()
             _ = store.createTab(url: easel.url, title: easel.title, select: true, window: main.windowID)
+        case "newNote":
+            // An incognito window leaves nothing behind, and a note stays on the Mac.
+            guard !main.isIncognito else { break }
+            _ = store.createTab(url: Note.url(UUID()), title: Note.title(of: ""), select: true, window: main.windowID)
+        case ChatAsk.actionID: main.openChat()
+        case ConnectPage.actionID: main.openConnectPage()
         case SafariEngineCommand.id: main.runSafariEngineCommand()
         case ReplacePinCommand.id:
             // The tab in front's page becomes its pinned page, as the context menu's Replace Pinned URL with Current (#1537).
@@ -3532,6 +3662,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             _ = store.createTab(url: doc.url, select: true, window: main.windowID)
         // From the menu bar or the command bar the theme editor grows from its middle, not from where the click was.
         case "editTheme": if !main.isStandalone { main.showSpaceStyleEditor(space: store.focusedSpace, click: nil) }
+        case "spaceColor": if !main.isStandalone { main.showSpaceColorDial(space: store.focusedSpace) }
         case "renameSpace": if !main.isStandalone { main.showRenameSpaceDialog(space: store.focusedSpace) }
         case "changeProfile": if !main.isStandalone { main.showChangeProfileDialog(forSpace: store.focusedSpace.id) }
         case "deleteSpace": if !main.isStandalone { confirmDeleteSpace(store.focusedSpace) }
@@ -3585,7 +3716,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             pasteAndGo(clipboard: Self.pasteboard.string(forType: .string), in: main)
         case "savePageAs": main.savePageAs()
         case "installApp": main.installPageAsApp()
+        case Twofold.savePageAction: PageCommands.savePageToTwofold(main)
         case PageWatchCommand.id: main.showNotifyMe()
+        case AutopilotCommand.start: main.showAutopilot()
+        case AutopilotCommand.schedule: main.scheduleAutopilot()
+        case AutopilotCommand.tasks: AutopilotWindow.shared.show()
+        case let id where AutopilotCommand.prompt(in: id) != nil: AutopilotCommand.prompt(in: id).map(main.runSavedPrompt)
         case "captureFullPage": main.captureFullPage()
         case "capturePortrait": main.capturePortrait()
         case "collapsePinned": if !main.isStandalone { store.togglePinnedCollapsed(main.focusedSpaceID) }
@@ -3619,15 +3755,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
                 self?.settingsController?.show(SettingsPlace(.shortcuts))
             }
         case "revealData": NSWorkspace.shared.activateFileViewerSelecting([AppPaths.supportDir])
-        // Arc's Release Notes (#1025): Cra's, in a new tab, from the Help menu or the ⌘T bar.
-        case "releaseNotes":
-            useNormalWindow()
-            store.createTab(url: SiteLinks.tagged("https://crabrowser.app/release-notes", from: .helpMenu), select: true)
-            main.showWindow(nil)
+        // Arc's Release Notes (#1025): Cram's version history in a window of its own, from the Help menu or the ⌘T bar.
+        case "releaseNotes": SoftwareUpdater.shared.openReleaseNotes()
         case "copyAppInfo":
             copy(appInfo())
             main.showToast(L10n.tr("Copied Cra Info!"))  // Arc's `basicInfoCopied` toast, "Copied Arc Info!"
-        case "print": main.currentBrowser?.print()
+        case "print": PrintWindow.open(main)
         case "capturePage": main.capturePage()
         case ChatGPTCommandBar.actionID: main.newChatGPTMessage()
         case "find": main.showFindBarForCommand()
@@ -3636,6 +3769,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         case "useSelectionForFind": main.useSelectionForFind()
         case "jumpToSelection": main.jumpToSelection()
         case "toggleSidebar": main.toggleSidebar()
+        case "searchMenu": main.toggleSearchMenu()
         case "toggleToolbar": store.settings.showToolbar.toggle()
         case "toggleDeveloperMode": if let url = store.selectedTab?.tab?.url { store.settings.toggleDeveloperMode(url: url) }
         // A site picked to refresh ignoring the cache in Developer Mode's ⌄ menu does so on ⌘R and ↻ too (#942).
@@ -3657,6 +3791,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             let window = useNormalWindow()
             openExtensionPage(page, window: window.windowID, profile: profile, singleton: true)
             window.showWindow(nil)
+        case "fillFromApplePasswords": fillFromApplePasswords()
+        case "openApplePasswords": openApplePasswords()
+        case "setUpVerificationCode": setUpVerificationCode()
         case "clearSiteData": main.currentBrowser?.clearSiteDataAndReload(.siteData)
         // View ▸ Stop Loading while an agent's pill is up in the window: its Take Over (AgentPill).
         case "stop": if !main.takeOverFromAgent() { main.currentBrowser?.stopLoading() }
@@ -3702,6 +3839,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
                 if picks.count > 1 { store.togglePinned(picks, following: c) } else { store.togglePinned(c) }
                 // Arc's toast says where it went (#1503).
                 if store.isPinned(c) != was {
+                    if !was { AppSounds.play(.tabPinned) }
                     let title = store.spaceID(ofItem: c).flatMap { store.space($0)?.title } ?? ""
                     main.showToast(PinTabToast.text(pinned: !was, spaceTitle: title))
                 }
@@ -3735,6 +3873,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             if let group = current.flatMap({ store.groupForNewTab(of: $0) }) { main.openCommandBar(.newTab, group: group) } else { NSSound.beep() }
         case "resetTab": if let c = current { main.resetPinnedTab(c) }
         case "unloadTab": if let c = current { main.unloadTab(c) }
+        case "snoozeTab": main.showSnoozeMenu()
         case "muteTab":
             if let c = current, let t = store.item(c)?.tab {
                 store.setMuted(c, !t.muted)
@@ -3743,6 +3882,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         case "clearToday": main.clearToday()
         case "pictureInPicture": main.currentBrowser?.requestPictureInPicture(automatic: false)
         case "readerMode": main.toggleReader()
+        case "listenToPage": main.listenToPage()
         case "nextTab": main.cycleTab(1)
         case "previousTab": main.cycleTab(-1)
         // ⌃Tab lists every space's recent tabs, as Arc 1.177's does, unless "⌃Tab stays in the current Space" (#1526).
@@ -3756,6 +3896,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         case "addSplitView": main.addSplitPane()
         case "addRightSplit": main.addSplitPane(on: .right)
         case "addBottomSplit": main.addSplitPane(on: .bottom)
+        case "addLeftSplit": main.addSplitPane(on: .left)
+        case "addTopSplit": main.addSplitPane(on: .top)
         case "closeSplitPane": if let c = current { main.closeSplitPane(c) }
         case "separateFromSplit": if let c = current { main.separatePane(c) }
         case "expandSplitPane": if let c = current { main.expandSplitPane(c) }
@@ -3776,6 +3918,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             normal.showWindow(nil)
             normal.showShareCra()
         case "importData": main.showImport()
+        case "welcome": showWelcome()
         case "connectAgent": showSettingsWindow(on: SettingsPlace(.agents))
         case "rebuildArcProfiles": ArcProfileRebuilder.run(store: store) { [weak self] in self?.relaunch() }
         case "setDefaultBrowser": Task { await SystemIntegration.shared.makeDefaultBrowser() }
@@ -3791,7 +3934,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             _ = store.createTab(url: BrowsingDataClear.pageURL, select: true)
             normal.showWindow(nil)
         default:
-            if id.hasPrefix("item"), let n = Int(id.dropFirst(4)) {
+            if let create = QuickCreateCommand(id: id) {
+                guard !main.isIncognito else { break }
+                _ = store.createTab(url: create.url, select: true, window: main.windowID)
+            } else if id.hasPrefix("item"), let n = Int(id.dropFirst(4)) {
                 let tabs = store.numberedTabs(in: main.focusedSpaceID, window: main.windowID)
                 // ⌘9 is the last one (Arc's "Go to last Sidebar Item").
                 if n == 9, let last = tabs.last { store.selectTab(last, window: main.windowID) } else if n - 1 < tabs.count { store.selectTab(tabs[n - 1], window: main.windowID) }
@@ -3984,6 +4130,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         return m
     }
 
+    /// File ▸ Save Page to Twofold, after Save Page As (Elena, 25 Dec 2026). validateMenuItem shows it with Twofold on the Mac.
+    private var savePageToTwofoldItem: NSMenuItem {
+        let m = NSMenuItem(title: L10n.tr("Save Page to Twofold"), action: #selector(menuAction(_:)), keyEquivalent: "")
+        m.representedObject = Twofold.savePageAction
+        m.target = self
+        m.isHidden = !TwofoldSaver.isOffered
+        return m
+    }
+
     private func std(_ title: String, _ sel: Selector, _ key: String = "", _ mods: NSEvent.ModifierFlags = .command,
                      beforePage: Bool = false) -> NSMenuItem {
         let m = NSMenuItem(title: title, action: sel, keyEquivalent: key)
@@ -3999,7 +4154,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         nativePageShortcuts.removeAll()
         let menubar = NSMenu()
 
-        let appMenu = NSMenu(title: "Cra")
+        let appMenu = NSMenu(title: ProductName.current)
         appMenu.addItem(withTitle: L10n.tr("About Cra"), action: #selector(showAbout), keyEquivalent: "").target = self
         appMenu.addItem(.separator())
         // Arc's rows and sections (AppMenu): Settings…, Share Arc, Set as Default Browser, then the import and updates.
@@ -4025,13 +4180,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         appMenu.addItem(std(L10n.tr("Show All"), #selector(NSApplication.unhideAllApplications(_:))))
         appMenu.addItem(.separator())
         appMenu.addItem(std(L10n.tr("Quit Cra"), #selector(NSApplication.terminate(_:)), "q", beforePage: true))
-        menubar.addItem(submenu: appMenu, title: "Cra")
+        menubar.addItem(submenu: appMenu, title: ProductName.current)
 
         // Arc's File menu, its sections and rows (FileMenu, #279).
         let file = NSMenu(title: L10n.tr("File"))
         for (i, section) in FileMenu.sections.enumerated() {
             if i > 0 { file.addItem(.separator()) }
-            for id in section { file.addItem(item(id)) }
+            for id in section {
+                file.addItem(item(id))
+                if id == "savePageAs" { file.addItem(savePageToTwofoldItem) }
+            }
         }
         menubar.addItem(submenu: file, title: L10n.tr("File"))
 
@@ -4083,7 +4241,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         view.addItem(item("pictureInPicture")); view.addItem(item("cast"))
         view.addItem(.separator())
         // Arc's order: Add, Close, Separate, Expand Current Split (Cra's Right and Bottom after Add, its Flip last).
-        for id in ["addSplitView", "addRightSplit", "addBottomSplit", "closeSplitPane", "separateFromSplit", "expandSplitPane", "flipSplitOrientation"] { view.addItem(item(id)) }
+        for id in ["addSplitView", "addRightSplit", "addBottomSplit", "addLeftSplit", "addTopSplit", "closeSplitPane", "separateFromSplit", "expandSplitPane", "flipSplitOrientation"] { view.addItem(item(id)) }
         view.addItem(.separator())
         let dev = NSMenu(title: L10n.tr("Developer"))
         for id in ["viewSource", "devTools", "inspectElement", "jsConsole"] { dev.addItem(item(id)) }
@@ -4133,6 +4291,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         window.addItem(std(L10n.tr("Zoom"), #selector(NSWindow.performZoom(_:))))
         window.addItem(.separator())
         window.addItem(item("openLibrary")); window.addItem(item("viewDownloads")); window.addItem(item("viewEasels")); window.addItem(item("viewMedia")); window.addItem(item("viewBoosts"))
+        window.addItem(item(AutopilotCommand.tasks))
         window.addItem(.separator())
         window.addItem(item("littleWindowOpenInMenu")); window.addItem(item("closeLittleWindows"))
         window.addItem(.separator())
@@ -4143,6 +4302,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         let help = NSMenu(title: L10n.tr("Help"))
         help.addItem(withTitle: EngineVersion.label(chromium: CraEngineRuntime.chromiumVersion()), action: nil, keyEquivalent: "")
         help.addItem(.separator())
+        help.addItem(item("welcome"))
         help.addItem(item("essentialShortcuts"))
         for entry in HelpMenuLinks.all {
             // Release Notes is a command, so the ⌘T bar finds it too (#1025).
@@ -4184,7 +4344,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         let version = info?["CFBundleShortVersionString"] as? String ?? ""
         let build = info?["CFBundleVersion"] as? String ?? ""
         NSApp.orderFrontStandardAboutPanel(options: [
-            .applicationName: "Cra",
+            .applicationName: ProductName.current,
             .applicationVersion: version,
             .version: "\(build) · Chromium \(CraEngineRuntime.chromiumVersion())",
         ])

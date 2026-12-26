@@ -18,6 +18,9 @@ struct HomeExtrasData {
 
     /// The page's switches (AppSettings.homePage).
     var choices = HomePageChoices()
+    /// What a new tab can be besides a page (CraCore NewTabTiles), and the colour of the pictures.
+    var tiles: [AddPaneMenu.Row] = []
+    var tileAccent = ""
     var greeting = ""
     var spaceTitle = ""
     var whatsNew: Line?
@@ -36,6 +39,7 @@ struct HomeExtrasData {
 
 /// What a click on an extra asks the window for.
 enum HomeExtraAction {
+    case tile(AddPaneMenu.Item)
     case open(String)
     case whatsNew, dismissWhatsNew(String)
     /// The Default Browser bar: macOS's own confirmation now, or for a week; its ×; at the week's end, Keep Cra or go

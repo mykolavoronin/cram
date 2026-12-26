@@ -1,0 +1,105 @@
+{
+  "prompts": [
+    {
+      "id": "F0000000-0000-0000-0000-000000000001",
+      "name": "Sum up",
+      "prompt": "Sum up this page in five lines"
+    },
+    {
+      "id": "F0000000-0000-0000-0000-000000000002",
+      "name": "No prompt"
+    }
+  ],
+  "schedules": [
+    {
+      "id": "F1000000-0000-0000-0000-000000000001",
+      "name": "Morning news",
+      "prompt": "Sum up the front page",
+      "startURL": "https://news.example.com/",
+      "spaceID": "B0000000-0000-0000-0000-000000000002",
+      "timing": {
+        "kind": "weekly",
+        "days": [
+          6,
+          2,
+          9
+        ],
+        "hour": 8,
+        "minute": 30
+      },
+      "isOn": true,
+      "nextAt": "2026-12-28T06:30:00Z"
+    },
+    {
+      "id": "F1000000-0000-0000-0000-000000000002",
+      "prompt": "Check the price of the kettle",
+      "timing": {
+        "kind": "once",
+        "at": "2026-12-26T09:00:00Z"
+      },
+      "isOn": false
+    },
+    {
+      "id": "F1000000-0000-0000-0000-000000000003",
+      "name": "From a newer Cram",
+      "prompt": "a",
+      "timing": {
+        "kind": "hourly"
+      }
+    },
+    {
+      "id": "F1000000-0000-0000-0000-000000000004",
+      "name": "Bad time",
+      "prompt": "a",
+      "timing": {
+        "kind": "daily",
+        "hour": 25,
+        "minute": 0
+      }
+    }
+  ],
+  "runs": [
+    {
+      "id": "F2000000-0000-0000-0000-000000000001",
+      "scheduleID": "F1000000-0000-0000-0000-000000000001",
+      "title": "Morning news",
+      "task": "Sum up the front page",
+      "startedAt": "2026-12-25T06:30:00Z",
+      "endedAt": "2026-12-25T06:31:10Z",
+      "outcome": "done",
+      "answer": "Three stories.",
+      "isUnread": true,
+      "steps": [
+        {
+          "text": "Scrolled news.example.com",
+          "approved": false
+        },
+        {
+          "text": "no approval"
+        },
+        {
+          "text": "Clicked “Next” on news.example.com",
+          "approved": true
+        }
+      ]
+    },
+    {
+      "id": "F2000000-0000-0000-0000-000000000002",
+      "title": "Newer",
+      "task": "a",
+      "startedAt": "2026-12-25T07:00:00Z",
+      "endedAt": "2026-12-25T07:01:00Z",
+      "outcome": "paused",
+      "problem": "lunch"
+    },
+    {
+      "id": "F2000000-0000-0000-0000-000000000003",
+      "title": "Cut off",
+      "task": "a",
+      "startedAt": "2026-12-25T07:30:00Z"
+    },
+    {
+      "title": "no id"
+    }
+  ]
+}

@@ -517,7 +517,7 @@ try:
     # A new agent gets nothing until the user allows it; Cra asks once and remembers.
     asked = client.tool("tabs_list")
     check("a new agent waits for the user's answer", "asking the user to allow cra-agent" in failure(asked))
-    check("Cra asks the user", eventually(lambda: "Let \u201ccra-agent\u201d use Cra?" in window_titles(), timeout=20))
+    check("Cra asks the user", eventually(lambda: "Let \u201ccra-agent\u201d use Cram?" in window_titles(), timeout=20))
     command("cra://debug?mcpAnswer=allow")
     eventually(lambda: not client.tool("tabs_list")["result"]["isError"])
     check("approving an agent persists launcher path without '-' signingID",

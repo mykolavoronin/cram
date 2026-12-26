@@ -34,6 +34,11 @@ struct DesignAddressBarPage: View {
                 SettingsSwitchRow("Show the Reader button",
                                   detail: L10n.tr("A Reader button on article pages. \(KeyBindingRegistry.shared.action("readerMode")?.primary?.display ?? "⌥⌘R") opens Reader either way."),
                                   isOn: $store.settings.showReaderButton) { SettingsArt.readerButton }
+                SettingsCardDivider()
+                // Not in Arc, after Dia: off, Arc's Add Split View button is back.
+                SettingsSwitchRow("Show the Add button",
+                                  detail: "Adds a page, note, easel or open tab beside the page.",
+                                  isOn: $store.settings.showAddButton) { SettingsArt.addButton }
                 // Arc's Advanced ▸ "Show full URL when Toolbar is enabled", only while the toolbar is on.
                 if SettingsGate.toolbarFullURL.isOpen(gate) {
                     SettingsCardDivider()
@@ -65,6 +70,15 @@ struct DesignSidebarPage: View {
                                        SettingsMenu("Space header", selection: Binding(get: { SpaceHeaderChoice(store.settings) },
                                                                                        set: { store.settings = $0.applied(to: store.settings) }),
                                                     values: SpaceHeaderChoice.allCases) { $0.title }
+                                   })
+                SettingsCardDivider()
+                // Not in Arc past its own shapes: the space icons with softer corners (SpaceIconShape).
+                SettingsFeatureRow("Space icons",
+                                   detail: "Arc’s shapes, or the same icons with softer corners.",
+                                   picture: { SettingsArt.spaceIcons(store.settings.spaceIconShape) },
+                                   trailing: {
+                                       SettingsMenu("Space icons", selection: $store.settings.spaceIconShape,
+                                                    values: SpaceIconShape.allCases) { $0.title }
                                    })
                 SettingsCardDivider()
                 // Ideas #366, not in Arc: the space's colours thin over a glass (SidebarGlass).
@@ -102,11 +116,6 @@ struct DesignSidebarPage: View {
                                                                         step: AppSettings.sidebarGlassOpacityStep) })
                 }
                 SettingsCardDivider()
-                // Not in Arc (Safari's bar): the sidebar takes the colour the toolbar takes from the page (PageTint).
-                SettingsSwitchRow("Sidebar follows the page",
-                                  detail: "The sidebar takes the color of the page you’re on.",
-                                  isOn: $store.settings.sidebarFollowsPage) { SettingsArt.sidebarFollowsPage }
-                SettingsCardDivider()
                 // GitHub #464, not in Arc: the window's layout in a mirror (SidebarSide).
                 SettingsSwitchRow("Sidebar on the right",
                                   detail: "The sidebar and window buttons sit on the right.",
@@ -122,11 +131,6 @@ struct DesignSidebarPage: View {
                 SettingsSwitchRow("Show the hidden sidebar without waiting",
                                   detail: "The hidden sidebar slides out without Arc’s short pause.",
                                   isOn: $store.settings.revealHiddenSidebarAtOnce) { SettingsArt.revealHiddenSidebarAtOnce }
-                SettingsCardDivider()
-                // Not in Arc: Arc 1.176.0 ignores a click on the page beside the open Library (LibraryClickBeside).
-                SettingsSwitchRow("Click beside the Library closes it",
-                                  detail: "Clicking the page beside the open Library closes it.",
-                                  isOn: $store.settings.libraryClickBesideCloses) { SettingsArt.libraryClickBeside }
             }
 
             SettingsHeader("Tabs").padding(.top, 20)
@@ -198,6 +202,11 @@ struct DesignSidebarPage: View {
                 SettingsSwitchRow("Fit more in a narrow sidebar",
                                   detail: "Smaller favorites and icons for a sidebar under 200 pt.",
                                   isOn: $store.settings.narrowSidebar) { SettingsArt.narrowSidebar }
+                SettingsCardDivider()
+                // Elena, 25 Dec 2026, not in Arc (Dia has it): "Pinned" and "Recents" instead of Arc's line (SidebarSections).
+                SettingsSwitchRow("Name the sidebar’s sections",
+                                  detail: "“Pinned” and “Recents” above their tabs, instead of a line.",
+                                  isOn: $store.settings.sidebarSectionNames) { SettingsArt.sidebarSectionNames }
             }
 
             SettingsHeader("Folders").padding(.top, 20)
@@ -304,6 +313,12 @@ struct DesignPagesPage: View {
                                           isOn: $store.settings.revealToolbarAtOnce) { SettingsArt.autoHideToolbar }
                     }
                 }
+                SettingsCardDivider()
+                // Not in Arc (Safari's bar): the sidebar takes the colour the toolbar takes from the page (PageTint).
+                // Here since the Sidebar page has its 30 rows (SettingsGateTests).
+                SettingsSwitchRow("Sidebar follows the page",
+                                  detail: "The sidebar takes the color of the page you’re on.",
+                                  isOn: $store.settings.sidebarFollowsPage) { SettingsArt.sidebarFollowsPage }
                 SettingsCardDivider()
                 // Discussion #751, not in Arc: Chromium darkens pages with no dark look of their own (DarkWebsites).
                 SettingsSwitchRow("Dark websites",

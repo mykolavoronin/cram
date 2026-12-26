@@ -180,7 +180,7 @@ public struct UsageStats: Codable, Equatable, Sendable {
 
     /// On/off, choice and number settings: the ones a report may name when they differ from the default.
     public static let reportedSettings: Set<String> = [
-        "askOnPage", "autoArchive", "autoArchiveEnabled", "autoArchiveToast", "autoPictureInPicture", "backgroundTabsBelowCurrent", "adAwayEnabled", "adBlocker", "anudeepEnabled", "personalFiltersEnabled", "blockCookieBanners",
+        "askOnPage", "autoArchive", "autoArchiveEnabled", "autoArchiveToast", "autoPictureInPicture", "autopilot", "backgroundTabsBelowCurrent", "adAwayEnabled", "adBlocker", "anudeepEnabled", "personalFiltersEnabled", "blockCookieBanners",
         "boostsEnabled", "calendarHoverPreview", "commandBarCurrentSpaceOnly", "calendarMeetingLink", "calendarTimeToNextMeeting", "chatGPTInCommandBar", "chromeEngine",
         "crashReports", "defaultLinkDestination", "edgeToEdgeContent", "editAddressInPlace", "favoriteLogoOutline", "favoritePreviews", "fingerprintingProtection", "fiveSecondPreviews",
         "folderPreviews", "followSidebarOrderOnClose", "sidebarCloseDirection", "fullscreenVideosOwnSpace", "hapticFeedbackOnReorder", "hapticFeedbackOnSpaceSwipe", "httpsOnly", "instantLinks", "keepInMenuBar", "littleWindowArchiveAfter",
@@ -188,12 +188,12 @@ public struct UsageStats: Codable, Equatable, Sendable {
         "openLinksInForeground", "pageTopWindowDrag", "disableSidebarEmptyWindowDrag", "peekExpandInSourceTab", "peekInEveryTab", "peekLinksToOtherSites", "peekOnShiftClick",
         "perfRecording", "powerSavingMode", "powerSavingOnBatteryOnly", "powerSavingLowBatteryOnly", "pullRequestPreviews", "recentPagesPreviews", "reopenClosedTabCurrentSpaceOnly", "reopenClosedTabKeepsSelection", "restoreWindows", "searchEngine", "searchSuggestions", "shareThemeWithWebsites",
         "reuseExistingTabs", "sharedFavorites", "favoritesInDraggedOutWindows", "showLaunchAnimation", "showSpaceHeaderOnSingleSpace", "showStatusBar", "showToolbar", "soundEffects", "splitMiddleClickAddsPane", "splitMorePanes", "splitGrid", "splitStacks",
-        "startOnNewTab", "tabContainersEnabled", "tabSleepAfter", "tabSleepAtCriticalMemory", "tabSleepOnMemoryPressure", "tabSleepTimerEnabled", "translateWithGoogle", "tidyDownloads",
+        "startOnNewTab", "tabContainersEnabled", "tabSleepAfter", "tabSleepAtCriticalMemory", "tabSleepOnMemoryPressure", "tabSleepTimerEnabled", "translateWithGoogle", "passwordsKey", "tidyDownloads",
         "tidyGroupNames", "groupAutoColor", "groupEmoji", "tidyTabTitles", "responsiveTabTitles", "tidyTabs", "toolbarShowsFullURL", "warnBeforeQuitting", "websiteAppearance",
         "allowAppleEventsJavaScript", "perfHidesSiteNames", "tabColors",
         "autoHideToolbar", "revealToolbarAtOnce", "autoHideLittleWindowToolbar", "autoHidePeekToolbar", "peekClosesOnBack", "commandBarSiteColor", "siteSearchHistory", "liquidGlassCommandBar", "sidebarSide", "edgeToEdgeRoundedCorners", "pageMargin", "darkenWebsites", "translucentSidebar", "sidebarFollowsPage", "liquidGlassSidebarControls", "glassStyle", "selectedTabGlow", "sidebarGlassActiveOnly", "sidebarGlassMonochromeTint", "sidebarGlassOpacity", "floatingSidebarOutline", "nowPlayingTint", "nowPlayingStyle", "sidebarPlayer", "commandBarRecentRows", "commandBarRows",
-        "sidebarDensity", "tabHeight", "tabTextSize", "cornerRoundness", "showSpaceHeader", "folderCards", "siteIconsOnFolders", "moreFolderIcons", "groupCommandClickedLinks", "switchTabsFromBehind", "recentTabsInCurrentSpace", "tabSwitcherRingsAcrossSpaces", "fadeUnloadedPinnedTabs", "fadeUnloadedTodayTabs", "fadeUnloadedFavorites", "resetPinnedTabsOnLaunch", "loadPinnedTabsOnLaunch", "renamedPinnedTabsShowPage", "newFoldersAtTop", "suggestionsUnderToolbarAddress", "showReaderButton", "showLoadedTabsInClosedFolders", "swipeBetweenSpaces", "autoPictureInPictureOnSpaceSwitch", "narrowSidebar", "favoritesPerRow", "stretchLastFavoritesRow", "revealHiddenSidebarAtOnce", "tabHoverCard",
-        "sidePanelHeaderAbove", "extensionPopupsAttachedToIcon", "appLinks", "libraryClickBesideCloses", "optionShiftClickOpensTabInGroup", "linksStayInPinnedFolders", "openPinnedTabsInToday", "newTabOpens",
+        "sidebarDensity", "tabHeight", "tabTextSize", "cornerRoundness", "showSpaceHeader", "folderCards", "siteIconsOnFolders", "moreFolderIcons", "spaceIconShape", "groupCommandClickedLinks", "switchTabsFromBehind", "recentTabsInCurrentSpace", "tabSwitcherRingsAcrossSpaces", "fadeUnloadedPinnedTabs", "fadeUnloadedTodayTabs", "fadeUnloadedFavorites", "resetPinnedTabsOnLaunch", "loadPinnedTabsOnLaunch", "renamedPinnedTabsShowPage", "newFoldersAtTop", "suggestionsUnderToolbarAddress", "showReaderButton", "showAddButton", "showLoadedTabsInClosedFolders", "sidebarSectionNames", "numbersSkipFavorites", "swipeBetweenSpaces", "autoPictureInPictureOnSpaceSwitch", "narrowSidebar", "favoritesPerRow", "stretchLastFavoritesRow", "revealHiddenSidebarAtOnce", "tabHoverCard",
+        "sidePanelHeaderAbove", "extensionPopupsAttachedToIcon", "appLinks", "libraryClickBesideCloses", "optionShiftClickOpensTabInGroup", "suggestLinkRules", "linksStayInPinnedFolders", "openPinnedTabsInToday", "newTabOpens",
         "readerFont", "readerTextSize", "readerWidth", "readerTheme",
     ]
 
@@ -202,11 +202,11 @@ public struct UsageStats: Codable, Equatable, Sendable {
     /// its use shows and an unused one can be cleaned up.
     public static let unreportedSettings: Set<String> = [
         "language", "developerHosts", "disabledDefaultDeveloperHosts", "ignoreCacheHosts", "autoPictureInPictureSites", "keepActiveSites", "linkRoutes", "mediaFolders", "mediaHidden",
-        "downloadLocations", "newDocumentApps", "newTabPageAddress", "profileAutoArchive", "askToCleanUpTabs", "oldTabsCardAnswers", "hasSeenImportPrompt", "introPlayed", "toolbarDefaultMigrated", "newTabButtonDefaultMigrated", "commandBarScopeMigrated", "splitStacksDefaultMigrated", "backgroundTabsBelowCurrentDefaultMigrated",
-        "littleWindowOnOptionCommandClickDefaultMigrated", "warnBeforeQuittingDefaultMigrated", "siteSearchHistoryDefaultMigrated",
+        "downloadLocations", "newDocumentApps", "newTabPageAddress", "profileAutoArchive", "askToCleanUpTabs", "oldTabsCardAnswers", "hasSeenImportPrompt", "introPlayed", "welcomeSeen", "toolbarDefaultMigrated", "newTabButtonDefaultMigrated", "commandBarScopeMigrated", "splitStacksDefaultMigrated", "groupCardsAdopted", "tabHoverCardAdopted", "diaMarginAdopted", "backgroundTabsBelowCurrentDefaultMigrated",
+        "littleWindowOnOptionCommandClickDefaultMigrated", "warnBeforeQuittingDefaultMigrated", "siteSearchHistoryDefaultMigrated", "spaceEmojiMigrated",
         "autoArchiveDays", "sendAnonymousData", "shareUsageStats", "askedToShare", "askedToStar", "customBlocklists", "disabledCustomBlocklists", "strictListsVersion",
-        "recentGroupColors", "homeHiddenSites", "homePage", "memberName", "customSearchEngines", "siteSearchAddresses",
-        "adaptiveDarkSites", "favoriteBadgeOffHosts", "lightWebsites", "pausedFilterHosts", "personalBlockFilters",
+        "recentGroupColors", "addMenuHidden", "addMenuOrder", "homeHiddenSites", "homePage", "memberName", "customSearchEngines", "siteSearchAddresses",
+        "adaptiveDarkSites", "maxChatEngine", "maxChatModels", "maxEngine", "favoriteBadgeOffHosts", "lightWebsites", "pausedFilterHosts", "personalBlockFilters",
     ]
 
     public static func changedSettings(_ settings: AppSettings) -> [String: String] {
@@ -275,7 +275,7 @@ public enum CrashReports {
     }
 
     /// Cra itself, not one of its helpers: the report of Cra quitting.
-    public static func isAppQuit(_ name: String) -> Bool { name.hasPrefix("Cra-") }
+    public static func isAppQuit(_ name: String) -> Bool { name.hasPrefix(ProductName.current + "-") }
 
     private static let headerKeys: Set<String> = [
         "app_name", "app_version", "build_version", "slice_uuid", "bundleID", "bug_type", "os_version", "name", "platform",

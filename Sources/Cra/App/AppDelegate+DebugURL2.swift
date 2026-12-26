@@ -115,6 +115,38 @@ extension AppDelegate {
             }
             return true
         }
+        // note=<step>&as=<label>: a step in the open note (NoteEditorView.debug); cra.log says "note <label>: title=… text=…".
+        if let step = dict["note"] {
+            let said = (main.currentBrowser as? NoteBrowser)?.editorView.debug(step) ?? "not open"
+            CraLog.note("note \(dict["as"] ?? step): \(said)")
+            return true
+        }
+        // chat=<step>&as=<label>: a step in the window's chat (ChatView.debug); cra.log says "chat <label>: title=… turns=…".
+        if let step = dict["chat"] {
+            CraLog.note("chat \(dict["as"] ?? step): \(main.chatView?.debug(step) ?? "not open")")
+            return true
+        }
+        // connect=<step>&as=<label>: a step in the open Connect Your Apps page (ConnectView.debug); cra.log says each app's button.
+        if let step = dict["connect"] {
+            CraLog.note("connect \(dict["as"] ?? step): \((main.currentBrowser as? ConnectBrowser)?.connectView.debug(step) ?? "not open")")
+            return true
+        }
+        // addMenu=open|<row's title>: the bar's Add button pressed, or a row of its open menu; cra.log says the rows.
+        if let step = dict["addMenu"] { CraLog.note("add menu \(step): \(main.debugAddMenu(step))"); return true }
+        // newTabTile=list|<title>: the tiles at the foot of ⌘T's bar, or one of them pressed.
+        if let step = dict["newTabTile"] { CraLog.note("new tab tile \(step): \(main.debugNewTabTile(step))"); return true }
+        // panePicture=minimize|restore|read&as=<label>: the open pane shrunk, the last shrunk one brought back, or neither;
+        // cra.log says the panes on screen and the pictures beside Add.
+        if let step = dict["panePicture"] {
+            CraLog.note("pane picture \(dict["as"] ?? step): \(main.debugPanePicture(step))")
+            return true
+        }
+        // tabCard=open|close|keep:<title>|color:<name>|name:<text>|read&as=<label>: the open tab's card and what it does;
+        // cra.log says what the tab holds.
+        if let step = dict["tabCard"] {
+            CraLog.note("tab card \(dict["as"] ?? step): \(main.debugTabCard(step))")
+            return true
+        }
         // captureToEasel=1: the page's screenshot, then the capture menu's New Easel.
         if let how = dict["captureToEasel"] { main.debugCaptureToEasel(send: how == "send"); return true }
         // easelLive=<s>: the open easel's first capture shows the live website; <s> seconds later
@@ -295,8 +327,8 @@ extension AppDelegate {
             return true
         }
         // easelTileHover=1|0: the pointer over Library ▸ Easels' first tile, or gone; cra.log says
-        // how large it is drawn and how bright its backing is. easelTile=open|delete: a click on that
-        // tile (its Peek), or its menu's Delete (answered with answerDialog=Delete).
+        // how large it is drawn and how bright its backing is. easelTile=open|export|delete: a click on that
+        // tile (its Peek), its menu's Export All Easels… or its Delete (answered with answerDialog=Delete).
         if dict["easelTileHover"] != nil || dict["easelTile"] != nil {
             func first(in view: NSView) -> EaselTile? {
                 if let tile = view as? EaselTile, !tile.isHiddenOrHasHiddenAncestor { return tile }
@@ -647,6 +679,13 @@ extension AppDelegate {
             main.readerEvaluate(js) { CraLog.note("reader eval \(label): \($0)") }
             return true
         }
+        // listen=<label>[&do=skip|stop|<speed>]: Reader reading aloud (ReaderListening), after a block skipped, the end or
+        // a new speed, "listen <label>: reading block=1/8 speed=1 buttons=4".
+        if let label = dict["listen"] { CraLog.note("listen \(label): \(main.listenReadout(doing: dict["do"]))"); return true }
+        // sound=<name>: plays one of Cram's sounds as the app would (AppSound's file names). sounds=<label>: the last ones asked
+        // for, "sounds <label>: close-1 quiet clear-3", quiet for one that stayed silent.
+        if let name = dict["sound"], let sound = AppSound(debugName: name) { AppSounds.play(sound); return true }
+        if let label = dict["sounds"] { CraLog.note("sounds \(label): \(AppSounds.recent.joined(separator: " "))"); return true }
         // readerMenu=<label>: the Aa menu's themes with the settings in use, "reader menu <label>: … cut=…".
         if let label = dict["readerMenu"] {
             let menu = ReaderSettingsController(settings: store.settings.reader) { _ in }
@@ -1192,7 +1231,7 @@ extension AppDelegate {
             NSLog("Cra favorite layers %@: %@", label, tiles.enumerated().map { "tile\($0 + 1) \($1.debugOddFrames)" }.joined(separator: ", "))
             return true
         }
-        // favoriteClear=<label>: under Glass style ▸ Clear, each open favorite tile's ring and wash, "tile1 ring=<icon|soft|none>
+        // favoriteClear=<label>: each open favorite tile's ring and wash, "tile1 ring=<icon|soft|none>
         // wash=<alpha|none>", in grid order (ClearGlass, TileIcon).
         if let label = dict["favoriteClear"] {
             let tiles = visibleFavoriteTiles()

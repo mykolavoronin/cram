@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 /// Arc's dialog card (measured against Arc 1.172.1's Quit and Delete Space sheets, 7 Nov 2026: #161C2F).
-/// The profile dialogs and Edit Pinned URL still draw on it in both appearances; AppDialog's sheets take
+/// The card over a page moved to another window (PageStandInCard) draws on it in both appearances; every sheet takes
 /// `DialogPalette` for the app's appearance (#990).
 enum DialogTheme {
     static let card = Color(DialogPalette.dark.card)
@@ -58,6 +58,10 @@ struct DialogButton: View {
     var symbol: String?
     /// Arc's sheet buttons are 37 pt tall; the home bar's are lower.
     var height: CGFloat = 37
+    var radius = Design.Radius.dialogButton
+    /// A button of its symbol alone, this wide.
+    var width: CGFloat?
+    var symbolSize: CGFloat = 10
     let action: () -> Void
     @State private var hovered = false
     @Environment(\.displayScale) private var displayScale
@@ -68,7 +72,8 @@ struct DialogButton: View {
     }
 
     init(title: String, key: String, enabled: Bool, style: Style, badge: CGSize? = nil, colors: Colors? = nil, symbol: String? = nil,
-         height: CGFloat = 37, action: @escaping () -> Void) {
+         height: CGFloat = 37, radius: CGFloat = Design.Radius.dialogButton, width: CGFloat? = nil, symbolSize: CGFloat = 10,
+         action: @escaping () -> Void) {
         self.title = title
         self.key = key
         self.enabled = enabled
@@ -77,6 +82,9 @@ struct DialogButton: View {
         self.colors = colors
         self.symbol = symbol
         self.height = height
+        self.radius = radius
+        self.width = width
+        self.symbolSize = symbolSize
         self.action = action
     }
 
@@ -133,7 +141,7 @@ struct DialogButton: View {
         Button(action: action) {
             HStack(spacing: bareKey ? 6 : 9) {
                 HStack(spacing: 6) {
-                    if let symbol { Image(systemName: symbol).font(.system(size: 10, weight: .medium)) }
+                    if let symbol { Image(systemName: symbol).font(.system(size: symbolSize, weight: .medium)) }
                     if !title.isEmpty { Text(title).font(.system(size: 13, weight: .medium)) }
                 }
                 .foregroundStyle(labelColor)
@@ -155,13 +163,13 @@ struct DialogButton: View {
                         .overlay(RoundedRectangle(cornerRadius: badge == nil ? 5 : 3, style: .continuous).strokeBorder(badgeEdge, lineWidth: 1))
                 }
             }
-            .padding(.leading, colors == nil ? 12.5 : 14)
-            .padding(.trailing, colors == nil ? 12 : 14)
-            .frame(height: height)
-            .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(fillColor))
-            .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(edgeColor, lineWidth: 1))
-            .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(lipColor).offset(y: 1.5))
-            .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous)
+            .padding(.leading, width != nil ? 0 : colors == nil ? 12.5 : 14)
+            .padding(.trailing, width != nil ? 0 : colors == nil ? 12 : 14)
+            .frame(width: width, height: height)
+            .background(RoundedRectangle(cornerRadius: radius, style: .continuous).fill(fillColor))
+            .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous).strokeBorder(edgeColor, lineWidth: 1))
+            .background(RoundedRectangle(cornerRadius: radius, style: .continuous).fill(lipColor).offset(y: 1.5))
+            .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous)
                 .fill(hovered && enabled ? hoverColor : .clear)
                 .allowsHitTesting(false))
         }
@@ -169,7 +177,7 @@ struct DialogButton: View {
         .buttonStyle(.plain)
         .disabled(!enabled)
         .onHover { hovered = $0 }
-        .animation(.easeOut(duration: 0.1), value: hovered)
+        .animation(.easeOut(duration: Design.Motion.hover), value: hovered)
         .accessibilityLabel(title)
         .fixedSize()
         .clickTarget(title)
@@ -340,11 +348,18 @@ final class DialogPanel: NSPanel, SidebarAskedSheet {
     static func present<Content: View>(over parent: NSWindow, _ content: (@escaping () -> Void) -> Content) -> Bool {
         guard host(for: parent).attachedSheet == nil else { return false }
         var panel: DialogPanel?
-        let window = DialogPanel(over: parent, content: content { panel?.close() })
+        let window = DialogPanel(over: parent, content: content { panel?.close() }.environment(\.dialogPalette, .app))
         panel = window
         window.onDismiss = { panel = nil }
         window.show()
         return true
+    }
+}
+
+extension DialogPalette {
+    /// The colours of a sheet opened now: dark in Dark mode, light in Light (#990).
+    @MainActor static var app: DialogPalette {
+        DialogPalette(dark: NSApp.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) != .aqua)
     }
 }
 

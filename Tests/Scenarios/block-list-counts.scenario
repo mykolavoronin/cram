@@ -17,7 +17,7 @@ until-log cra://debug?blockListCounts=standard block list counts standard: inUse
 cra://debug?personalFilters=%7C%7Cmine.example%5E%5Cn%23%23.mine-ad%5Cn%23%23%2Bjs(set-constant)
 expect-log block lists: [0-9]+ domains, 1 added list, [0-9]+ rules in use from 4
 cra://debug?blockListCounts=mine
-expect-log block list counts mine: inUse=In use: [0-9,]+ rules from 4 lists\. .* \| mine=2 rules · 1 Cra can’t use$
+expect-log block list counts mine: inUse=In use: [0-9,]+ rules from 4 lists\. .* \| mine=2 rules · 1 Cram can’t use$
 
 # Ads and trackers off: the built-in lists leave the total, their own counts stay on their rows.
 cra://debug?blockAds=off

@@ -13,6 +13,7 @@ enum ImportMetrics {
     static let listHeight: CGFloat = 280
     static let buttonTop: CGFloat = 470
     static let buttonHeight: CGFloat = 42
+    static let buttonCorner: CGFloat = 16
     static let artX: CGFloat = 451
     static let card = CGSize(width: 215, height: 80)
     static let gap: CGFloat = 10
@@ -31,15 +32,23 @@ struct ImportList<Content: View>: View {
     /// so a fourth row of cards shows past the fade and the list reads as one that scrolls).
     var rise: CGFloat = 0
     @ViewBuilder var content: Content
+    @Environment(ChoiceKeys.self) private var keys: ChoiceKeys?
 
     var body: some View {
-        ScrollView {
-            content.padding(.top, ScrollFade.top).padding(.bottom, bottom)
+        ScrollViewReader { reader in
+            ScrollView {
+                content.padding(.top, ScrollFade.top).padding(.bottom, bottom)
+            }
+            // The arrows take the list with them.
+            .onChange(of: keys?.focused) { _, id in
+                if let id { withAnimation(.easeOut(duration: Design.Motion.fade)) { reader.scrollTo(id) } }
+            }
         }
         .scrollIndicators(.never)
         .frame(width: ImportMetrics.columnWidth, height: ImportMetrics.listHeight + bottom + rise, alignment: .topLeading)
         .mask(ScrollFade())
         .offset(y: ImportMetrics.listTop - ScrollFade.top - rise)
+        .comesIn(2)
     }
 }
 

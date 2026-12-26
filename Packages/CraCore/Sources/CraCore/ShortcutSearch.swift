@@ -7,7 +7,8 @@ import Foundation
 public enum ShortcutSearch {
     public static func matches(_ query: String, name: String, shortcuts: [KeyChord]) -> Bool {
         let q = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        if q.isEmpty || L10n.searchNames(name).contains(where: { $0.lowercased().contains(q) }) { return true }
+        let needle = SearchFold.fold(q)
+        if q.isEmpty || L10n.searchNames(name).contains(where: { SearchFold.contains($0, needle) }) { return true }
         guard let typed = chord(q) else { return false }
         return shortcuts.contains { $0.keys == typed.keys && $0.key == typed.key }
     }

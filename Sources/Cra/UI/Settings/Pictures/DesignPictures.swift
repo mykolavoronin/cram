@@ -90,6 +90,21 @@ extension SettingsArt {
         }
     }
 
+    /// Show the Add button: the pill at the toolbar's right end.
+    static var addButton: some View {
+        let t = ArtTint.mint
+        return ArtCanvas(tint: t) {
+            toolbarWindow(t, address: {
+                Capsule().fill(Color.black.opacity(0.35)).frame(width: 16, height: 1.8)
+            }, trailing: {
+                ArtSymbol(name: "plus", size: 4.4, color: t.ink, weight: .bold)
+                    .frame(width: 11, height: 6)
+                    .background(Capsule().fill(t.theme.opacity(0.6)))
+            })
+            ArtCursor(size: 8).at(56, 9)
+        }
+    }
+
     /// Show the Reader button (#1253): the Reader button at the toolbar's right end, picked out, on a page with an
     /// article.
     static var readerButton: some View {

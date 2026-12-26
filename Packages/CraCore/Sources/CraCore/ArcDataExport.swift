@@ -22,7 +22,7 @@ import Foundation
 /// SidebarExport), a blank tab is left out, a Blank Window's space too, and an unnamed space is "Space N".
 public enum ArcDataExport {
     /// The name the save panel offers: Arc's "Arc Data Export.md", saying Cra as Cra's Settings do.
-    public static let fileName = "Cra Data Export.md"
+    public static let fileName = "\(ProductName.current) Data Export.md"
 
     public static func markdown(_ doc: SidebarDocument) -> String {
         let items = Dictionary(doc.items.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
@@ -34,7 +34,9 @@ public enum ArcDataExport {
         func links(in id: UUID, current: Bool = false) -> [String] {
             children(id).flatMap { item -> [String] in
                 if item.isSplit { return links(in: item.id, current: current) }
-                guard let tab = item.tab, !item.isEmptyTab, Easel.id(fromURL: tab.url) == nil else { return [] }
+                // What only Cram can open stays out: another browser has no page for it.
+                guard let tab = item.tab, !item.isEmptyTab, Easel.id(fromURL: tab.url) == nil, Note.id(fromURL: tab.url) == nil, Chat.id(fromURL: tab.url) == nil,
+                      RepeatTab.page(fromURL: tab.url) == nil, !ConnectPage.isPage(tab.url) else { return [] }
                 let url = current || tab.savedURL.isEmpty ? tab.url : tab.savedURL
                 return url.isEmpty ? [] : [url]
             }

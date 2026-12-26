@@ -4,7 +4,7 @@ import Foundation
 import Testing
 
 /// The first launch's intro before the onboarding cover (GitHub #1877): Cra's four colours come in, circle the middle
-/// and curl into Cra's mark, which lands where the cover shows it.
+/// and curl into Cra's mark, which lands where the cover shows it: in the middle, over the picture.
 struct FirstLaunchIntroTests {
     typealias Intro = FirstLaunchIntro
 
@@ -100,7 +100,7 @@ struct FirstLaunchIntroTests {
         // Landed: exactly the SVG's arcs at the cover mark's size and place, with its stroke widths.
         let landed = Intro.mark(at: Intro.Beat.settle.upperBound)!
         let scale = Intro.coverMark.width / Intro.markViewBox
-        #expect(Intro.coverMark == CGRect(x: 32, y: 150, width: 56, height: 56), "CoverStep's BrandMark(size: 56) at y 150")
+        #expect(Intro.coverMark == CGRect(x: 416, y: 80, width: 96, height: 96), "the middle of the window, over the picture")
         for (s, ends) in zip(landed.strokes, Self.svgEnds) {
             func onCover(_ p: CGPoint) -> CGPoint { CGPoint(x: Intro.coverMark.minX + p.x * scale, y: Intro.coverMark.minY + p.y * scale) }
             #expect(hypot(s.points.first!.x - onCover(ends.0).x, s.points.first!.y - onCover(ends.0).y) < 0.02)

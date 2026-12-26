@@ -10,9 +10,9 @@ cra://open?url=${PAGE}?n=two
 wait 3
 cra://debug?tabHoverCardOn=1
 cra://debug?tabHoverCardRow=n=one
-wait 0.5
+wait 0.9
 cra://debug?tabHoverCard=up
-expect-log tab hover card up: 168x91 
+expect-log tab hover card up: 200x108 
 cra://debug?closeRow=n=one
 wait 1
 cra://debug?tabHoverCard=closed

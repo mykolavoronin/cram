@@ -401,8 +401,9 @@ struct ModelFixtureTests {
     }
 
     /// GitHub #1670: Settings ▸ Sync ▸ "Sync through CloudKit" is per Mac, so it's saved in sync.json (which never
-    /// syncs), not settings.json, as an optional key: there only while on, and an older Cra reading the file still finds
-    /// its location and last bundle. A sync.json from before the switch loads with it off and saves as it was.
+    /// syncs), not settings.json, as an optional key, and an older Cra reading the file still finds
+    /// its location and last bundle. A sync.json without the key loads with it on, the default, and saves as it was; off is
+    /// saved as false, which an older Cra reads as off.
     @Test(.bug("https://github.com/crabrowser/cra/issues/1670"))
     func syncStateLoadsAsRecordedWithTheCloudKitSwitch() throws {
         let (loaded, recorded) = try Self.load("sync.json", as: SyncState.self)
@@ -420,16 +421,21 @@ struct ModelFixtureTests {
                 "an older Cra reads the file the switch is saved in")
 
         let (legacy, legacyRecorded) = try Self.load("sync-legacy.json", as: SyncState.self)
-        #expect(legacy == legacyRecorded && legacy.cloudKit == nil && !legacy.throughCloudKit, "a file from before the switch: off")
+        #expect(legacy == legacyRecorded && legacy.cloudKit == nil && legacy.throughCloudKit, "a file without the key: on, the default")
         #expect(legacy.location == .folder("/Users/someone/Dropbox"))
         let legacySaved = try #require(JSONSerialization.jsonObject(with: Self.encoder.encode(legacy)) as? [String: Any])
-        #expect(legacySaved["cloudKit"] == nil, "off is saved as no key, so the file is as an older Cra wrote it")
+        #expect(legacySaved["cloudKit"] == nil, "undecided stays no key, so the file is as an older Cra wrote it")
         let legacyFile = try #require(JSONSerialization.jsonObject(with: Self.data("recorded", "sync-legacy.json")) as? [String: Any])
         #expect(NSDictionary(dictionary: legacySaved).isEqual(to: legacyFile))
 
         var turnedOff = loaded
         turnedOff.throughCloudKit = false
-        #expect(turnedOff.cloudKit == nil, "turned off, the key goes")
+        #expect(turnedOff.cloudKit == false && !turnedOff.throughCloudKit, "turned off is kept, or the default would turn it on again")
+        #expect(try Self.roundTrips(turnedOff))
+
+        #expect(!legacy.movesToCloudKitByDefault && !loaded.movesToCloudKitByDefault && !turnedOff.movesToCloudKitByDefault,
+                "a folder, a Mac already on CloudKit and one that turned it off have nothing to move")
+        #expect(SyncState(location: .iCloud).movesToCloudKitByDefault, "Sync with iCloud on the Documents container moves")
     }
 
     /// Since easels sync, each bundle in sync-history.json keeps its easels (without pictures), what
@@ -496,6 +502,27 @@ struct ModelFixtureTests {
         #expect(empty == ProtectedMediaChoices(told: ["Netflix"]))
         #expect(empty.telling("Netflix") == empty && empty.telling("Max").told == ["Netflix", "Max"])
         #expect(empty.choosing(.webKit, for: "https://www.viaplay.dk/").added == ["www.viaplay.dk"])
+    }
+
+    /// autopilot.json (Autopilot, 25 Dec 2026): a prompt without its text, a schedule whose timing this Cram can't run and a run
+    /// without an id are left out, not the file; an ended run with an outcome it doesn't know loads as failed, and one without an
+    /// end stays unended, for the launch to close as interrupted.
+    @Test func autopilotLoadsAsRecorded() throws {
+        let (loaded, recorded) = try Self.load("autopilot.json", as: AutopilotLibrary.self)
+        #expect(loaded == recorded)
+        #expect(try Self.roundTrips(loaded))
+        #expect(loaded.prompts.map(\.name) == ["Sum up"])
+        #expect(loaded.schedules.map(\.name) == ["Morning news", "Check the price of the kettle"])
+        #expect(loaded.schedules[0].timing == .weekly(days: [2, 6], hour: 8, minute: 30))
+        #expect(loaded.runs.map(\.outcome) == [.done, .failed, nil])
+        #expect(loaded.runs[0].steps.map(\.approved) == [false, true])
+    }
+
+    /// connected-apps.json: an app this Cram doesn't know, and an address that isn't the app's own, are left out.
+    @Test func connectedAppsLoadAsRecorded() throws {
+        let (loaded, recorded) = try Self.load("connected-apps.json", as: ConnectedApps.self)
+        #expect(loaded == recorded && loaded.isAutomatic && loaded.links.map(\.app) == [.gmail, .drive, .spotify])
+        #expect(try Self.roundTrips(loaded))
     }
 
     /// page-watches.json (Notify Me): a watch's snapshot is saved normalised; a watch from before a key existed loads

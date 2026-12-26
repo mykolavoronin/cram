@@ -4,7 +4,7 @@
 # Browser's window, which on the engine is a never-seen 1 pt strip since 0.1.49 (#346): it came out
 # 1000 × 3 pt, the button seemed to do nothing and the page waited on a dialog no one could see.
 # cra-page-dialogs.patch sizes and places it against the page. Its buttons are a web page's, which the
-# readout can't press: the quit at the end closes it. (Cra's File ▸ Print… opens the system panel instead.)
+# readout can't press: the quit at the end closes it. (File ▸ Print… opens Cram's own print window: print-window.scenario.)
 budget rss=900 stalls50=30
 pace 0.5
 seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true}

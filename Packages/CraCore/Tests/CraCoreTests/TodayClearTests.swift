@@ -45,22 +45,11 @@ struct TodayClearTests {
         #expect(TodayClear.archivesAny(rows, selected: [a, b, c], playing: []), "the last row is idle")
     }
 
-    /// PR #1612: once only the selected tab is left in Today, the next Clear takes it too. It stays when it plays
-    /// sound, when another window shows it, when it shares its row (a split or group) or when another row is left.
-    @Test func aSecondClearTakesTheLastSelectedTab() {
+    /// Elena, 25 Dec 2026: "the current tab should not clear". PR #1612's second press took it.
+    @Test func theOpenTabStaysWhenItIsTheOnlyOne() {
         let only = [TodayClear.Row(id: a, tabs: [a])]
-        #expect(TodayClear.remainingSelected(only, active: a, otherSelections: [], playing: []) == a)
-        #expect(TodayClear.remainingSelected(only, active: a, otherSelections: [], playing: [a]) == nil, "playing")
-        #expect(TodayClear.remainingSelected(only, active: a, otherSelections: [a], playing: []) == nil, "another window's")
-        #expect(TodayClear.remainingSelected(only, active: nil, otherSelections: [], playing: []) == nil, "nothing selected")
-        #expect(TodayClear.remainingSelected(only, active: b, otherSelections: [], playing: []) == nil, "not in Today")
-        let split = [TodayClear.Row(id: UUID(), tabs: [c, d])]
-        #expect(TodayClear.remainingSelected(split, active: c, otherSelections: [], playing: []) == nil, "a split stays whole")
-        let two = [TodayClear.Row(id: a, tabs: [a]), .init(id: e, tabs: [e])]
-        #expect(TodayClear.remainingSelected(two, active: a, otherSelections: [e], playing: []) == nil, "another row is left")
-        let withEmpty = [TodayClear.Row(id: UUID(), tabs: []), .init(id: a, tabs: [a])]
-        #expect(TodayClear.remainingSelected(withEmpty, active: a, otherSelections: [], playing: []) == a,
-                "an empty folder doesn't count")
+        #expect(TodayClear.archived(only, selected: [a], playing: []).isEmpty)
+        #expect(!TodayClear.archivesAny(only, selected: [a], playing: []))
     }
 
     /// Arc 1.176 shows ↓ Clear on the line above Today while the pointer is anywhere over the sidebar (a screen

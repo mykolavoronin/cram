@@ -359,4 +359,9 @@ struct GroupIconTests {
         group.groupMaker = "claude"
         #expect(try JSONDecoder().decode(SidebarItem.self, from: JSONEncoder().encode(group)).groupMaker == "claude")
     }
+
+    @Test func aRepeatingTasksTabHasAGlyphOfItsOwn() {
+        let id = UUID(), tab = TabData(url: RepeatTab.url(UUID()))
+        #expect(GroupIcon.row(id, tab) == .repeats(id) && GroupIcon.row(id, tab).commandBar.symbol == RepeatTab.symbol)
+    }
 }

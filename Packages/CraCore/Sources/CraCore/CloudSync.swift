@@ -70,9 +70,9 @@ public enum CloudSyncAvailability: Equatable, Sendable {
 }
 
 /// Settings ▸ Sync ▸ "Sync through CloudKit" (#1670): whether "Sync with iCloud" goes through CloudKit records on this
-/// Mac rather than the iCloud Documents container. Per Mac (sync.json's `cloudKit`, SyncState), off by default while
-/// CloudKit sync is new: the person whose Mac has iCloud Drive off turns it on. A later release makes CloudKit the only
-/// way and drops the switch and the Documents path (docs/sync-cloudkit.md, "Rollout").
+/// Mac rather than the iCloud Documents container. Per Mac (sync.json's `cloudKit`, SyncState), on by default in a build
+/// signed for CloudKit. A later release makes CloudKit the only way and drops the switch and the Documents path
+/// (docs/sync-cloudkit.md, "Rollout").
 public struct CloudKitSwitch: Equatable, Sendable {
     /// The switch, as sync.json keeps it.
     public var setting: Bool
@@ -146,7 +146,8 @@ public struct CloudSyncRoute: Equatable, Sendable {
     }
 
     /// Where a Mac reads the iPhone's "Pin to Space:" requests (PhonePins): the folder it syncs, and the Documents
-    /// container too while it keeps a copy there, because the phone writes its file only into the Documents container.
+    /// container too while it keeps a copy there: a phone saves its file in the zone, and an older iPhone app only in the
+    /// Documents container.
     /// A request seen in both is carried out once (PhonePins.plan skips a repeated id).
     public var phonePinsFolders: [Folder] {
         guard let folder else { return [] }
@@ -773,6 +774,8 @@ public struct CloudSyncState: Codable, Equatable, Sendable {
     /// The Archive's record (ArchiveSync, #2166), kept apart from `records`: it is no bundle file, so an upload's plan
     /// never deletes it and a download never writes it into the mirror.
     public var archive: Entry?
+    /// The Macs' own files (SyncMacFile), by record name: apart from `records` for the same reason.
+    public var macFiles: [String: Entry] = [:]
 
     public init() { records = [:] }
 
@@ -785,6 +788,7 @@ public struct CloudSyncState: Codable, Equatable, Sendable {
         documentsSynced = try c.decodeIfPresent(String.self, forKey: .documentsSynced)
         upToDateAt = try c.decodeIfPresent(Date.self, forKey: .upToDateAt)
         archive = try c.decodeIfPresent(Entry.self, forKey: .archive)
+        macFiles = try c.decodeIfPresent([String: Entry].self, forKey: .macFiles) ?? [:]
     }
 
     /// The zone's bundle files, by path.
@@ -815,6 +819,7 @@ public struct CloudSyncState: Codable, Equatable, Sendable {
         changeToken = nil
         records = [:]
         archive = nil
+        macFiles = [:]
     }
 
     /// The test zone was deleted on purpose (`cra://debug?sync=deleteTestZone`): nothing of it is kept, not even what this
@@ -828,6 +833,7 @@ public struct CloudSyncState: Codable, Equatable, Sendable {
         changeToken = nil
         records = [:]
         archive = nil
+        macFiles = [:]
         subscribed = false
     }
 }

@@ -46,6 +46,14 @@ final class PaneToolbarView: NSView {
         var blockedPopups = 0
         /// Reader's button (#1202).
         var reader = ToolbarComposition.ReaderButton.none
+        /// Dia's Add, in the space's accent (AddButtonLook).
+        var addButton = false
+        var addFill = "#808080"
+        /// Shrunk panes' pictures, in the last pane's bar.
+        struct Picture: Equatable { let id: UUID; let title: String; let image: NSImage }
+        var pictures: [Picture] = []
+        /// The tab's pill, in the first pane's bar of a tab that holds several things.
+        var pill: TabPillView.Model?
         var fill = NSColor.clear
         /// The page's site refreshes ignoring the cache: ↻ has its second head (#942).
         var reloadIgnoresCache = false
@@ -55,6 +63,10 @@ final class PaneToolbarView: NSView {
         var fgDim = NSColor.secondaryLabelColor
         var placeholder = NSColor.tertiaryLabelColor
         var closeTint = NSColor.secondaryLabelColor
+        /// The tab's pill keeps its ink in a pane that isn't in use: it speaks for the whole tab.
+        var pillInk = NSColor.labelColor
+        /// "…" stands for the pane's buttons at the end (PaneBar.foldsEnd).
+        var foldsEnd = false
         var hairline: NSColor?
         var dividerColor = NSColor.clear
         /// Icon hover fill: white 10 % on a dark bar, black 5 % on a light one, Arc's 242 on white (ToolbarColor.hover, #694);
@@ -99,8 +111,10 @@ final class PaneToolbarView: NSView {
     private let observation = ObservationGate()
     private var buttons: [String: ToolbarGlyphButton] = [:]
     /// Left group, then trailing items, as laid out.
-    private var left: [ToolbarGlyphButton] = []
+    private var left: [NSView] = []
     private var right: [NSView] = []
+    private let addPill = ToolbarAddPill()
+    private let tabPill = TabPillView()
     private let urlButton = ToolbarURLButton()
     private let placeholderLabel = NSTextField.sidebarLabel(size: 13, weight: ToolbarComposition.placeholderIsMedium ? .medium : .regular)
     private let hairline = NSView()
@@ -164,7 +178,9 @@ final class PaneToolbarView: NSView {
         }
         editVeil.wantsLayer = true
         editVeil.layer?.backgroundColor = NSColor.white.withAlphaComponent(0.09).cgColor
-        for v in [hairline, editVeil, devDivider, devSecondDivider, devTrailingDivider, urlButton, placeholderLabel] as [NSView] {
+        addPill.action = { [weak self] in _ = self?.pressAdd() }
+        tabPill.action = { [weak self] in if let self { self.actions.showTabCard(self.tabPill) } }
+        for v in [hairline, editVeil, devDivider, devSecondDivider, devTrailingDivider, urlButton, placeholderLabel, addPill, tabPill] as [NSView] {
             v.isHidden = true
             addSubview(v)
         }
@@ -178,6 +194,12 @@ final class PaneToolbarView: NSView {
     override func viewDidMoveToSuperview() {
         super.viewDidMoveToSuperview()
         (superview as? PaneCardView)?.developerBar = model.kind == .developer ? model.fill : nil
+    }
+
+    /// A bar that got narrow, or wide again, folds its end or brings it back.
+    override func setFrameSize(_ newSize: NSSize) {
+        super.setFrameSize(newSize)
+        if PaneBar.foldsEnd(width: newSize.width, inSplit: model.inSplit, addButton: model.addButton) != model.foldsEnd { sync() }
     }
 
     // Arc reveals an unfocused pane's controls while the pointer is over its bar (its
@@ -257,8 +279,11 @@ final class PaneToolbarView: NSView {
             // Arc shows the host only unless "Show Full URL" is on (#88); then the whole address, scheme included (#2000).
             let address = ToolbarAddressText.make(url: t.url, host: m.host, showsFullURL: store.settings.toolbarShowsFullURL)
             (m.lead, m.host, m.path) = (address.lead, address.host, address.path)
-            // An easel's bar shows its name (Arc 1.172.1).
-            if Easel.id(fromURL: t.url) != nil { m.lead = ""; m.host = item.displayTitle; m.path = "" }
+            // An easel's bar shows its name (Arc 1.172.1), as do the bars of a note, a chat, a repeating task and Connect Your Apps.
+            if Easel.id(fromURL: t.url) != nil || Note.id(fromURL: t.url) != nil || Chat.id(fromURL: t.url) != nil || RepeatTab.page(fromURL: t.url) != nil
+                || ConnectPage.isPage(t.url) {
+                m.lead = ""; m.host = item.displayTitle; m.path = ""
+            }
         }
         m.protectedMedia = m.tabID.flatMap { ui.navState(for: $0).protectedMedia }
         m.compass = SafariEngineNotice.showsCompass(service: m.protectedMedia, webEngine: PageEngines.defaultEngine) ? m.protectedMedia : nil
@@ -266,6 +291,22 @@ final class PaneToolbarView: NSView {
         m.blockedPopups = m.tabID.map { ui.navState(for: $0).blockedPopups } ?? 0
         // Only with Settings ▸ General ▸ "Show the Reader button" on (#1253).
         m.reader = (m.tabID.map { ui.navState(for: $0).reader } ?? .none).shown(store.settings.showReaderButton)
+        m.addButton = store.settings.showAddButton
+        m.addFill = store.focusedSpace(window: ui.windowID).theme.accentFill(systemDark: SystemAppearance.shared.isDark)
+        if paneTabID == nil || ui.splitPaneIDs.isEmpty || ui.splitPaneIDs.last == paneTabID, let open = store.selectedTabID(window: ui.windowID) {
+            m.pictures = store.minimizedPaneIDs(for: open).compactMap { id in
+                store.item(id).map { .init(id: id, title: $0.displayTitle, image: PanePictures.button(id)) }
+            }
+        }
+        if m.addButton, paneTabID == nil || ui.splitPaneIDs.isEmpty || ui.splitPaneIDs.first == paneTabID,
+           let open = store.selectedTabID(window: ui.windowID), let split = store.splitContaining(open) {
+            let contents = store.tabContents(of: open)
+            if contents.count > 1 {
+                m.pill = .init(name: split.title ?? "", spoken: split.title ?? SplitName.offered(contents.map(\.title)) ?? "",
+                               icons: TabContents.stacked(contents).map { TabIcons.icon($0.id) }, own: split.split.flatMap { TabIcons.own($0.icon) },
+                               color: split.split?.color)
+            }
+        }
         let extensions = ExtensionStore.shared
         let profile = item.map { store.profileDirectoryName(item: $0.id) }
             ?? store.profileDirectoryName(space: store.focusedSpaceID(window: ui.windowID))
@@ -320,6 +361,14 @@ final class PaneToolbarView: NSView {
             m.stripes = true
         }
         m.closeTint = m.kind == .emptyPane ? NSColor(palette.textSecondary) : m.fgDim
+        m.pillInk = m.fg
+        let ink = PaneBar.ink(inSplit: m.inSplit, focused: m.focusedPane, hovered: m.hovered, addButton: m.addButton)
+        if ink < 1 {
+            m.fg = m.fg.multipliedAlpha(ink)
+            m.fgDim = m.fgDim.multipliedAlpha(ink)
+            m.closeTint = m.closeTint.multipliedAlpha(ink)
+        }
+        m.foldsEnd = PaneBar.foldsEnd(width: bounds.width, inSplit: m.inSplit, addButton: m.addButton)
         return m
     }
 
@@ -503,6 +552,19 @@ final class PaneToolbarView: NSView {
         return buttons["reload"]?.menuProvider?()
     }
 
+    static func pictureKey(_ id: UUID) -> String { "picture:" + id.uuidString }
+
+    /// A shrunk pane's picture as the bar shows it now, for the flight to it; nil in a bar without it.
+    func picture(of id: UUID) -> (view: NSView, frame: NSRect)? {
+        sync()
+        layoutSubtreeIfNeeded()
+        let key = Self.pictureKey(id)
+        guard let view = buttons[key], let box = buttonFrameOnScreen(key) else { return nil }
+        // The page's part of the button's image: right and below its icon.
+        let whole = PanePicture.button, size = PanePicture.size
+        return (view, NSRect(x: box.midX + whole.width / 2 - size.width, y: box.midY - whole.height / 2, width: size.width, height: size.height))
+    }
+
     func buttonFrameOnScreen(_ key: String) -> NSRect? {
         // A floating bar put away above its card has no button to hang anything from.
         guard let b = buttons[key], !b.isHiddenOrHasHiddenAncestor, b.frame.width > 0, let window,
@@ -573,7 +635,8 @@ final class PaneToolbarView: NSView {
                                      focusedPane: m.focusedPane,
                                      hovered: m.hovered, canGoBack: m.canGoBack, canGoForward: m.canGoForward, isLoading: m.isLoading,
                                      pinnedExtensions: m.pinned.map(\.id), translatable: m.translation?.offersTranslation == true,
-                                     blockedPopups: m.blockedPopups > 0, reader: m.reader)
+                                     blockedPopups: m.blockedPopups > 0, reader: m.reader, addButton: m.addButton, minimized: m.pictures.map(\.id),
+                                     tabPill: m.pill != nil, search: !SidebarTopBarView.keepsNoSearch, foldsEnd: m.foldsEnd)
         // The no-tab bar and an empty pane show navigation that does nothing (Arc greys it out).
         let wide = m.kind == .noTab || m.kind == .emptyPane
         // Arc's 32 pt page toolbar draws all three navigation glyphs at 14 pt. Keep #1400 on the empty bar.
@@ -590,6 +653,11 @@ final class PaneToolbarView: NSView {
                 return glyph("toggle", m.sidebarSide.toggleSymbol, help: m.sidebarVisible ? L10n.tr("Hide Sidebar (⌘S)") : L10n.tr("Show Sidebar (⌘S)"),
                              width: m.sidebarSide == .right ? rightBox : 37, iconSize: 15.5,
                              weight: ToolbarComposition.toggleGlyphWeight.nsWeight) { $0.actions.toggleSidebar() }
+            case .search:
+                return glyph("search", "magnifyingglass", help: L10n.tr("Search Tabs and History (⇧⌘A)"), width: m.sidebarSide == .right ? rightBox : 37,
+                             iconSize: 14, weight: ToolbarComposition.toggleGlyphWeight.nsWeight) { bar in
+                    if let frame = bar.buttonFrameOnScreen("search") { bar.actions.toggleSearchMenu(frame) }
+                }
             case .back(let enabled):
                 return glyph("back", "arrow.left", help: wide ? "" : L10n.tr("Go Back (⌘[)"), enabled: enabled, width: 37, iconSize: navSize,
                              weight: navWeight, history: wide ? nil : .back) { if !wide { $0.navigate("goBack") } }
@@ -694,6 +762,11 @@ final class PaneToolbarView: NSView {
                              iconSize: CGFloat(SiteControlsGlyph.box)) {
                     if let pane = $0.paneTabID { $0.actions.paneExtensionsMenu(pane) } else { $0.actions.showExtensionsMenu() }
                 }
+            case .add where !m.inSplit:
+                addPill.show(fill: m.addFill)
+                return addPill
+            case .add:
+                return glyph("add", "plus", help: L10n.tr("Add"), width: rightBox, iconSize: 14, weight: .medium) { _ = $0.pressAdd() }
             case .addSplit, .splitOptions:
                 let options = item == .splitOptions
                 let help = options ? L10n.tr("Split View Options") : L10n.tr("Add Split View (⌃⇧=)")
@@ -703,6 +776,27 @@ final class PaneToolbarView: NSView {
                     if options { bar.showSplitMenu(from: bar.buttons["splitOptions"]) }
                     else { bar.actions.performAction("addSplitView") }
                 }
+            case .paneMenu:
+                return glyph("paneMenu", "ellipsis", help: L10n.tr("Split View Options"), width: rightBox, iconSize: 14, weight: .medium, tint: m.closeTint) {
+                    $0.showSplitMenu(from: $0.buttons["paneMenu"])
+                }
+            case .tabPill:
+                if let pill = m.pill { tabPill.show(pill, ink: m.pillInk, hover: m.hover) }
+                return tabPill
+            case .minimizePane:
+                let id = paneTabID
+                return glyph("minimize", "minus", help: L10n.tr("Shrink to a Picture"), width: rightBox, iconSize: 14, weight: .medium, tint: m.closeTint) {
+                    if let id { $0.actions.minimizePane(id) }
+                }
+            case .minimizedPane(let id):
+                let picture = m.pictures.first { $0.id == id }
+                let b = button(Self.pictureKey(id)) { ToolbarGlyphButton() }
+                b.pictureSize = PanePicture.button
+                b.scalesOnPress = true
+                b.configure(symbol: nil, image: picture?.image, help: picture?.title ?? "", enabled: true, width: PanePicture.button.width + 4,
+                            iconSize: PanePicture.button.height, tint: m.fgDim, hover: m.hover)
+                b.action = { [weak self] in self?.actions.restorePane(id) }
+                return b
             case .closePane:
                 let id = paneTabID
                 return glyph("close", "xmark", help: L10n.tr("Close this Split Pane (⌃⇧-)"), width: rightBox, iconSize: 14, weight: .medium, tint: m.closeTint) {
@@ -710,17 +804,19 @@ final class PaneToolbarView: NSView {
                 }
             }
         }
-        let l = bar.left.compactMap { view($0) as? ToolbarGlyphButton }
+        let l = bar.left.map(view)
         rightItems = bar.right
         let r = bar.right.map(view)
         devDivider.layer?.backgroundColor = m.dividerColor.cgColor
         devSecondDivider.layer?.backgroundColor = m.dividerColor.cgColor
         devTrailingDivider.layer?.backgroundColor = m.dividerColor.cgColor
-        let used = Set((l as [NSView] + r).map(ObjectIdentifier.init))
+        let used = Set((l + r).map(ObjectIdentifier.init))
         for (k, b) in buttons where !used.contains(ObjectIdentifier(b)) {
             b.removeFromSuperview()
             buttons[k] = nil
         }
+        addPill.isHidden = !r.contains { $0 === addPill }
+        tabPill.isHidden = !l.contains { $0 === tabPill }
         devDivider.isHidden = !r.contains { $0 === devDivider }
         devSecondDivider.isHidden = !r.contains { $0 === devSecondDivider }
         devTrailingDivider.isHidden = devDivider.isHidden || r.last === buttons["inspect"]
@@ -786,13 +882,17 @@ final class PaneToolbarView: NSView {
         }
         // A narrow bar keeps the address (ToolbarRoom, Arc's …HasRoom): the pins go from the front,
         // then ↻, then the sliders. The Extensions menu still has the pins; ⌘R still reloads.
-        let widthOf = { (v: NSView) in (v as? ToolbarGlyphButton)?.width ?? 26 }
+        tabPill.showsName = w >= TabPill.roomForName
+        let widthOf: (NSView) -> CGFloat = { v in (v as? ToolbarGlyphButton)?.width ?? (v as? ToolbarAddPill)?.width
+            ?? (v as? TabPillView).map { $0.width + TabPill.gap } ?? 26 }
         let pins = trailing.filter { v in m.pinned.contains { buttons["ext:" + $0.id] === v } }
         let reload = left.first { $0 === buttons["reload"] }
         let settings = trailing.first { $0 === buttons["extensions"] }
         // The gap after a box (to its right) when the next one along is a box too.
         let isBox = { (v: NSView) in
-            m.kind != .developer && (pins.contains { $0 === v } || v === settings || v === self.buttons["split"] || v === self.buttons["splitOptions"])
+            m.kind != .developer && (pins.contains { $0 === v } || v === settings || v === self.buttons["split"] || v === self.buttons["splitOptions"] || v === self.buttons["paneMenu"]
+                || v === self.addPill || v === self.buttons["add"]
+                || m.pictures.contains { self.buttons[PaneToolbarView.pictureKey($0.id)] === v })
         }
         let gapAfter = { (items: [NSView], i: Int) -> CGFloat in
             i + 1 < items.count && isBox(items[i]) && isBox(items[i + 1]) ? PaneToolbarView.rightGap : 0
@@ -833,8 +933,13 @@ final class PaneToolbarView: NSView {
         var x: CGFloat = m.kind == .emptyPane ? 1 : 2.5
         let shownLeft = left.filter { !(plan.hidesReload && $0 === reload) }
         for b in shownLeft {
-            b.frame = NSRect(x: x, y: (h - bh) / 2, width: b.width, height: bh)
-            x += b.width
+            let width = widthOf(b)
+            if b === tabPill {
+                b.frame = NSRect(x: x + TabPill.gap, y: (h - TabPill.height) / 2, width: width - TabPill.gap, height: TabPill.height)
+            } else {
+                b.frame = NSRect(x: x, y: (h - bh) / 2, width: width, height: bh)
+            }
+            x += width
         }
         let leftEnd = shownLeft.isEmpty ? 0 : x
         func placeButton(_ view: NSView) {
@@ -894,6 +999,21 @@ final class PaneToolbarView: NSView {
     }
 
     // MARK: Actions
+
+    /// The tab's pill, for the card and the Add menu it opens; nil while this bar has none.
+    var shownTabPill: TabPillView? {
+        sync()
+        layoutSubtreeIfNeeded()
+        return tabPill.isHidden || tabPill.isHiddenOrHasHiddenAncestor ? nil : tabPill
+    }
+
+    /// The Add button's menu, hung from it; false while the bar shows none.
+    func pressAdd() -> Bool {
+        guard let button: NSView = addPill.isHidden ? buttons["add"] : addPill else { return false }
+        if let id = paneTabID { actions.focusPane(id) }
+        actions.showAddMenu(button)
+        return true
+    }
 
     private func navigate(_ what: String) {
         if let id = paneTabID { actions.paneNavigate(id, what); return }
@@ -1013,6 +1133,10 @@ final class PaneToolbarView: NSView {
         ]
         for entry in items {
             guard let (title, shortcut, run) = entry else { menu.addItem(.separator()); continue }
+            // The − of a narrow bar, whose "…" opens this menu.
+            if shortcut == "closeSplitPane", model.foldsEnd {
+                menu.addItem(ToolbarMenuAction.item(L10n.tr("Shrink to a Picture"), { [weak self] in self?.actions.minimizePane(id) }))
+            }
             menu.addItem(ToolbarMenuAction.item(title, shortcut: shortcut, run))
         }
         return menu
@@ -1109,6 +1233,8 @@ final class ToolbarGlyphButton: NSView {
     var debugEnabled: Bool { enabled }
     private var hover = NSColor.white.withAlphaComponent(0.1)
     private var iconBox: NSSize?
+    /// A shrunk pane's picture, wider than it is high.
+    var pictureSize: NSSize?
     fileprivate var iconOffset = NSPoint.zero
     var cornerRadius: CGFloat = 7 { didSet { layer?.cornerRadius = cornerRadius } }
     /// Pinned extensions use the address field's press when they appear in the sidebar.
@@ -1219,7 +1345,7 @@ final class ToolbarGlyphButton: NSView {
             return
         }
         let h = bounds.height
-        imageView.frame = iconBox.map { NSRect(x: (bounds.width - $0.width) / 2, y: (iconRowHeight - $0.height) / 2, width: $0.width, height: $0.height) }
+        imageView.frame = (pictureSize ?? iconBox).map { NSRect(x: (bounds.width - $0.width) / 2, y: (iconRowHeight - $0.height) / 2, width: $0.width, height: $0.height) }
             ?? NSRect(origin: iconOffset, size: NSSize(width: width, height: h))
     }
 

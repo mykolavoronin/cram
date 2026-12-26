@@ -13,8 +13,8 @@ struct ArcSpaceIconTests {
         #expect(ArcSpaceIcon.picker.count == 56)
         #expect(Set(ArcSpaceIcon.picker.map(\.arc)).count == 56)
         #expect(SpaceIcon.pickerSymbols.prefix(56).elementsEqual(ArcSpaceIcon.picker.map(\.symbol)))
-        #expect(SpaceIcon.extraPickerSymbols.count == 64)
-        #expect(Set(SpaceIcon.pickerSymbols).count == 56 + 64)
+        #expect(SpaceIcon.extraPickerSymbols.count == 80)
+        #expect(Set(SpaceIcon.pickerSymbols).count == 56 + 80)
         #expect(Set(SpaceIcon.extraPickerSymbols).isDisjoint(with: ArcSpaceIcon.picker.map(\.symbol)))
     }
 
@@ -26,10 +26,10 @@ struct ArcSpaceIconTests {
         #expect(ArcSpaceIcon.icon(["icon": arc], symbolExists: Self.any) == .symbol(symbol))
     }
 
-    /// A glyph Cra has no symbol for (Arc's brand marks, a name from a later Arc) keeps an icon.
+    /// A glyph Cra has no symbol for (Arc's brand marks, a name from a later Arc) keeps an icon, a folder.
     @Test(arguments: ["github", "linear", "figma", "someFutureGlyph"])
     func unknownGlyphsGetTheFallback(arc: String) {
-        #expect(ArcSpaceIcon.icon(["icon": arc], symbolExists: Self.any) == .emoji("🗂️"))
+        #expect(ArcSpaceIcon.icon(["icon": arc], symbolExists: Self.any) == .symbol("folder.fill"))
     }
 
     /// Emoji read as before: `emoji_v2` first (it holds ZWJ sequences the number can't), then the number.
@@ -38,14 +38,14 @@ struct ArcSpaceIconTests {
         #expect(ArcSpaceIcon.icon(["emoji_v2": "🧑‍💻", "emoji": 11036], symbolExists: Self.any) == .emoji("🧑‍💻"))
         #expect(ArcSpaceIcon.icon(["emoji": 128038], symbolExists: Self.any) == .emoji("🐦"))
         #expect(ArcSpaceIcon.icon(nil, symbolExists: Self.any) == .none)
-        #expect(ArcSpaceIcon.icon([:], symbolExists: Self.any) == .emoji("🗂️"))
+        #expect(ArcSpaceIcon.icon([:], symbolExists: Self.any) == .symbol("folder.fill"))
     }
 
     /// Arc's `symbol` case names an SF Symbol: kept when macOS has it, the fallback otherwise.
     @Test
     func symbolCaseNeedsARealSymbol() {
         #expect(ArcSpaceIcon.icon(["symbol": "leaf.fill"], symbolExists: { $0 == "leaf.fill" }) == .symbol("leaf.fill"))
-        #expect(ArcSpaceIcon.icon(["symbol": "no.such.symbol"], symbolExists: { $0 == "leaf.fill" }) == .emoji("🗂️"))
+        #expect(ArcSpaceIcon.icon(["symbol": "no.such.symbol"], symbolExists: { $0 == "leaf.fill" }) == .symbol("folder.fill"))
     }
 }
 

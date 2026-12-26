@@ -1,0 +1,31 @@
+# The open favorite takes its icon's own colours in its rim, each side its own, as in Dia, and no wash of them inside,
+# which was too colourful (CraCore TabLook; Elena, 25 Dec 2026). An icon of one colour, or of none, keeps Arc's rim in
+# its main colour (favorite-rim-icon-colour).
+budget rss=900 stalls50=40
+pace 0.5
+seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true, "showToolbar": false}
+cra://debug?windowSize=1280x800
+
+cra://open?url=${PAGE}?n=plain
+expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
+wait 1.5
+cra://action/favoriteTab
+wait 1
+cra://debug?favoriteClear=plain
+expect-log Cra favorite clear plain: none$
+
+# One colour, a flat red: Arc's rim alone.
+cra://open?url=${PAGE}?icon=1
+wait 1.5
+cra://action/favoriteTab
+wait 1
+cra://debug?favoriteClear=red
+expect-log Cra favorite clear red: none$
+
+# Red on one side and green on the other.
+cra://open?url=${ORIGIN}/two-tone.html
+wait 1.5
+cra://action/favoriteTab
+wait 1
+cra://debug?favoriteClear=two
+expect-log Cra favorite clear two: tile3 ring=icon wash=none$

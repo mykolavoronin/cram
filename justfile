@@ -76,7 +76,7 @@ test-update *args:
 package *args:
     scripts/package.sh "$@"
 
-# Writes build/dist/appcast.xml: [Cra.zip] [Cra.app] [release-notes.html]
+# Writes build/dist/appcast.xml: [Cram.zip] [Cra.app] [release-notes.html]
 [group('release')]
 appcast *args:
     scripts/appcast.sh "$@"

@@ -51,6 +51,8 @@ final class RiseHomeView: HomeDesignView {
     private var extras = HomeExtrasData()
     private let greetingLabel = NSTextField(labelWithString: "")
     private let spaceLabel = NSTextField(labelWithString: "")
+    /// Under the bar, over the sites: a chat, a note, a task (CraCore NewTabTiles).
+    private let newTiles = NewTabTileRow()
     /// What's New after an update: one line under the search (CraCore HomeWhatsNew).
     private let whatsNewLine = HomeNoteLine()
     /// At the page's foot while another browser opens the Mac's links (CraCore HomeDefaultBrowser).
@@ -61,7 +63,7 @@ final class RiseHomeView: HomeDesignView {
     /// False while the search's rows cover the extras under the sites: clicks go past them.
     private var extrasReachable = true
     /// The widgets under the sites, in the order they fill the grid: what's happening now first.
-    private var underSites: [NSView] { [whatsNewLine] }
+    private var underSites: [NSView] { [newTiles, whatsNewLine] }
     /// Every extra the intro brings in and the search's rows push back.
     private var extraViews: [NSView] {
         underSites + [greetingLabel, spaceLabel, tipLabel, defaultBar, themeButton]
@@ -242,7 +244,12 @@ final class RiseHomeView: HomeDesignView {
         go.frame = onPixels(NSRect(x: bw - RiseLayout.buttonInsets.right - fit.goWidth, y: cy, width: fit.goWidth, height: bh))
         mic.frame = fit.mic ? onPixels(NSRect(x: go.frame.minX - 8 - 30, y: cy + (bh - 30) / 2, width: 30, height: 30)) : .zero
         // The sites: one row under the bar's resting bottom (CraCore RiseLayout), as many as fit.
-        let sitesAt = RiseLayout.siteFrames(cardWidth: w, cardHeight: h, count: tiles.count)
+        // The new tab's tiles come between them and the bar.
+        let tilesAt = NewTabTiles.pageFrames(count: extras.tiles.count, box: RiseLayout.barFrame(cardWidth: w, cardHeight: h),
+                                             width: w, height: h, sites: !tiles.isEmpty)
+        newTiles.isHidden = tilesAt.isEmpty
+        newTiles.frame = tilesAt.first.map { NSRect(x: 0, y: $0.minY, width: w, height: $0.height) } ?? .zero
+        let sitesAt = RiseLayout.siteFrames(cardWidth: w, cardHeight: h, count: tiles.count, drop: tilesAt.isEmpty ? 0 : NewTabTiles.sitesDrop)
         for (i, t) in tiles.enumerated() where drag == nil {
             t.isHidden = i >= sitesAt.count
             if i < sitesAt.count { t.frame = sitesAt[i] }
@@ -318,6 +325,7 @@ final class RiseHomeView: HomeDesignView {
             HomeAnim.move(v, dy: back ? 12 : 0, HomeMotion.smooth)
         }
         extrasReachable = !back
+        newTiles.clickable = !back
     }
 
     override func viewDidChangeBackingProperties() {
@@ -473,6 +481,12 @@ final class RiseHomeView: HomeDesignView {
     func debugScroll(_ points: Int32) -> String {
         guard let list = listView else { return "no list" }
         return "first=\(list.debugScroll(deltaY: points))"
+    }
+
+    /// cra://debug?newTabTile= : the tiles' titles, or one pressed by its title.
+    func debugNewTabTile(_ step: String) -> String {
+        guard !newTiles.isHidden, newTiles.clickable else { return "none" }
+        return step == "list" ? newTiles.debugTitles : newTiles.debugPress(step) ? "pressed" : "no tile"
     }
 
     private func goPressed() {
@@ -683,32 +697,11 @@ final class RiseHomeView: HomeDesignView {
     private func siteSheet(title: String, detail: String, button: String, name: String, url: String,
                            done: @escaping (_ url: String, _ name: String) -> Void) {
         guard let window else { return }
-        let alert = NSAlert()
-        alert.messageText = title
-        alert.informativeText = detail
-        let form = NSView(frame: NSRect(x: 0, y: 0, width: 300, height: 60))
-        let nameField = NSTextField(frame: NSRect(x: 64, y: 32, width: 236, height: 22))
-        let urlField = NSTextField(frame: NSRect(x: 64, y: 2, width: 236, height: 22))
-        nameField.placeholderString = L10n.tr("Optional")
-        nameField.stringValue = name
-        urlField.placeholderString = "example.com"
-        urlField.stringValue = url
-        for (label, field) in [(L10n.tr("Name"), nameField), (L10n.tr("URL"), urlField)] {
-            let l = NSTextField(labelWithString: label)
-            l.alignment = .right
-            l.frame = NSRect(x: 0, y: field.frame.minY + 3, width: 56, height: 17)
-            form.addSubview(l)
-            form.addSubview(field)
-        }
-        nameField.nextKeyView = urlField
-        urlField.nextKeyView = nameField
-        alert.accessoryView = form
-        alert.addButton(withTitle: button)
-        alert.addButton(withTitle: L10n.tr("Cancel"))
-        alert.window.initialFirstResponder = url.isEmpty ? urlField : nameField
-        alert.beginSheetModal(for: window) { response in
-            guard response == .alertFirstButtonReturn else { return }
-            done(urlField.stringValue, nameField.stringValue)
+        let dialog = AppDialog(title: title, message: detail, actions: [DialogAction(button), .cancel], input: url, placeholder: "example.com",
+                               requiresInput: true, icon: .none, secondInput: name, secondPlaceholder: L10n.tr("Name"))
+        dialog.present(over: window) { [weak dialog] response in
+            guard response == .alertFirstButtonReturn, let dialog else { return }
+            done(dialog.input ?? "", dialog.secondInput ?? "")
         }
     }
 
@@ -988,7 +981,7 @@ final class RiseCapsule: NSView {
 
     override func layout() {
         super.layout()
-        layer?.cornerRadius = squared ? RiseLayout.buttonRadius : kind == .mic && !raised ? 7 : bounds.height / 2
+        layer?.cornerRadius = squared ? min(RiseLayout.buttonRadius, bounds.height / 2) : kind == .mic && !raised ? 7 : bounds.height / 2
         let h = bounds.height
         let lh = ceil(label.intrinsicContentSize.height)
         let lw = ceil(label.attributedStringValue.size().width) + 4
@@ -1320,6 +1313,8 @@ extension RiseHomeView {
         greetingLabel.alignment = .center
         spaceLabel.font = .systemFont(ofSize: 13, weight: .medium)
         spaceLabel.alignment = .center
+        newTiles.isHidden = true
+        newTiles.onPick = { [weak self] in self?.host?.designExtra(.tile($0)) }
         whatsNewLine.onOpen = { [weak self] in self?.host?.designExtra(.whatsNew) }
         whatsNewLine.onClose = { [weak self] in self?.dismissWhatsNew() }
         defaultBar.onPrimary = { [weak self] in
@@ -1357,6 +1352,8 @@ extension RiseHomeView {
     fileprivate func gatherExtras() {
         extras = host?.designExtras() ?? HomeExtrasData()
         let on = extras.choices
+        go.accent = extras.tileAccent.isEmpty ? nil : extras.tileAccent
+        newTiles.show(extras.tiles, accent: extras.tileAccent, line: nil)
         greetingLabel.stringValue = extras.greeting
         spaceLabel.stringValue = extras.spaceTitle
         greetingLabel.isHidden = !on.greeting
@@ -1410,7 +1407,8 @@ extension RiseHomeView {
                           h - 18 - 32 - 10)
         themeButton.frame = NSRect(x: w - 18 - 32, y: h - 18 - 32, width: 32, height: 32)
         let restBottom = f.minY + RiseLayout.barHeight
-        let top = (sitesAt.map(\.maxY).max() ?? restBottom) + (sitesAt.isEmpty ? RiseLayout.barToSites : 26)
+        let over = sitesAt.map(\.maxY).max() ?? (newTiles.isHidden ? nil : newTiles.frame.maxY)
+        let top = over.map { $0 + NewTabTiles.under } ?? restBottom + RiseLayout.barToSites
         // Line Under the Search: under the sites (or the bar), while it clears the foot.
         let lineW = min(whatsNewLine.fittingWidth, max(0, w - 48))
         whatsNewLine.frame = top + HomeNoteLine.height > footTop ? .zero

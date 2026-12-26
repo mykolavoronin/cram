@@ -1,0 +1,2 @@
+crash-sidebar-empty-after-relaunch Packages/CraCore/Tests/CraCoreTests/SidebarListSyncTests.swift::theFirstRowsDontWaitForTheWindow  691b1a4fd63b
+crash-sidebar-empty-after-relaunch Tests/WindowShowWatchTests.swift::aWindowShownBehindAnotherAppIsSeen  4c6d73ea4bd0

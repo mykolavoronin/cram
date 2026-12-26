@@ -147,13 +147,13 @@ enum MCPConnection {
             return String(data: data, encoding: .utf8)
         }
         switch MCPCommandLine.invocation(words, environment: environment, stdin: stdin) {
-        case .failure(let failure): finish([.text(failure.message)], .usage, json: failure.json)
+        case .failure(let failure): finish([.text(MCPCommandLineSetup.named(failure.message))], .usage, json: failure.json)
         case .success(let parsed): invocation = parsed
         }
         let json = invocation.json
         switch invocation.command {
-        case .help: finish([.text(MCPCommandLine.help)], .ok, json: json)
-        case .usage(let name): finish([.text(MCPCommandLine.usage(name))], .ok, json: json)
+        case .help: finish([.text(MCPCommandLineSetup.named(MCPCommandLine.help))], .ok, json: json)
+        case .usage(let name): finish([.text(MCPCommandLineSetup.named(MCPCommandLine.usage(name)))], .ok, json: json)
         case .skill: finish([.text(MCPCommandLineSetup.skill)], .ok, json: json)
         case .schema(let name):
             finish([.text(MCPCommandLine.schemaText(for: name, pretty: !json))], .ok, json: json)
@@ -183,7 +183,7 @@ enum MCPConnection {
             }
             if !told {
                 told = true
-                _ = write(Data("Waiting for the user to allow \(MCPCommandLine.clientName) in Cra…\n".utf8), to: STDERR_FILENO)
+                _ = write(Data(ProductName.apply("Waiting for the user to allow \(MCPCommandLine.clientName) in Cra…\n").utf8), to: STDERR_FILENO)
             }
             Thread.sleep(forTimeInterval: 1)
         }
@@ -231,7 +231,7 @@ enum MCPConnection {
                 return (printed, answer.failed ? .failed : .ok, answer.failed && MCPProtocol.isAsking(reply: line), answer.structuredContent)
             }
             if reader.lastError == EAGAIN || reader.lastError == EWOULDBLOCK {
-                return ([.text("Cra didn't answer within \(formattedTimeout(invocation.timeout)) s, so the tool may or may not have run.")], .failed, false, nil)
+                return ([.text(ProductName.apply("Cra didn't answer within \(formattedTimeout(invocation.timeout)) s, so the tool may or may not have run."))], .failed, false, nil)
             }
             throw POSIXError(.ECONNRESET)
         } catch is AgentsOff {
@@ -239,7 +239,7 @@ enum MCPConnection {
         } catch {
             // Cra ended the connection after the call went out (it quit, or the user stopped the agent): the tool may
             // have run, so this isn't "unreachable".
-            if sent { return ([.text("Cra closed the connection before answering, so the tool may or may not have run.")], .failed, false, nil) }
+            if sent { return ([.text(ProductName.apply("Cra closed the connection before answering, so the tool may or may not have run."))], .failed, false, nil) }
             return ([.text(MCPCommandLine.unreachable)], .unreachable, false, nil)
         }
     }
@@ -279,7 +279,8 @@ enum MCPConnection {
         guard bundle.pathExtension == "app", let identifier = Bundle.main.bundleIdentifier else { return nil }
         // The data folder whose socket the agent gave (nil for the default one, as AppPaths.supportDir names it).
         let defaultFolder = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent(identifier == "dk.kildahl.cra.dev" ? "CraDev" : "Cra", isDirectory: true).path
+            .appendingPathComponent(Bundle.main.object(forInfoDictionaryKey: "CraDataFolder") as? String
+                ?? (identifier == "dk.kildahl.cra.dev" ? "CraDev" : "Cra"), isDirectory: true).path
         let folder = MCPAgentLaunch.dataFolder(socketPath: path, defaultFolder: defaultFolder, environment: environment)
         // Each running copy's data folder, from its environment: a copy on another folder never answers this socket.
         let me = getpid()
@@ -337,7 +338,7 @@ enum MCPConnection {
                 return .invalidPath(ENOTDIR)
             }
             if parentInfo.st_uid != getuid() || (parentInfo.st_mode & 0o022) != 0 {
-                return .permissionDenied("Data folder permissions prevent Cra from starting its MCP listener (must be owned by you and not group/world writable).")
+                return .permissionDenied(ProductName.apply("Data folder permissions prevent Cra from starting its MCP listener (must be owned by you and not group/world writable)."))
             }
         } else {
             let code = errno
@@ -664,7 +665,7 @@ enum MCPConnection {
                 }
                 // The user stopped this agent: ended here, so its next call can't bring it back.
                 if refusal == nil, link.closedOnPurpose() {
-                    toLog("Cra ended this agent's connection (Take Over, or the agent is no longer allowed).")
+                    toLog(ProductName.apply("Cra ended this agent's connection (Take Over, or the agent is no longer allowed)."))
                     exit(0)
                 }
                 let left = link.close()
@@ -677,7 +678,7 @@ enum MCPConnection {
                     toLog(refusal)
                     if !again { exit(1) }
                 } else {
-                    toLog("Cra closed the connection (it quit or restarted). The next tool call connects again.")
+                    toLog(ProductName.apply("Cra closed the connection (it quit or restarted). The next tool call connects again."))
                 }
                 link.finished.signal()
             }
@@ -729,7 +730,7 @@ enum MCPConnection {
                             if let answer = MCPOnDemand.failedCall(line, message: MCPAgentLaunch.agentsOffMessage) { toAgent(answer) }
                             continue
                         } catch {
-                            let message = "Cra didn't open, so the tool didn't run: \(error.localizedDescription)"
+                            let message = ProductName.apply("Cra didn't open, so the tool didn't run: \(error.localizedDescription)")
                             if let answer = MCPOnDemand.failedCall(line, message: message) { toAgent(answer) }
                             continue
                         }

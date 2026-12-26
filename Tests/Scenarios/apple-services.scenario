@@ -1,0 +1,27 @@
+# The Mac's own ways into Cra: Spotlight is given every tab and space (never an incognito one), a pick there opens it,
+# Handoff's activity carries the page's title, and Search with Cra and Open in Cra in other apps' Services menu open a
+# tab. A test copy writes nothing to the user's Spotlight. What macOS shows needs a person: release checklist.
+budget rss=900 stalls50=20
+seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true}
+cra://open?url=${PAGE}?n=spot-one
+expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
+wait 1
+cra://debug?handoffTitle=page
+expect-log handoff title page: Fixture page$
+cra://debug?spotlight=one
+expect-log spotlight one: [1-9][0-9]* entries: .*\(127\.0\.0\.1
+
+cra://debug?service=open&text=See%20${PAGE}?n=service-two
+expect-log service open: ok$
+expect-log GET /page\.html\?n=service-two HTTP
+cra://debug?service=open&text=no%20address
+expect-log service open: There is no web address in the selection\.$
+cra://debug?service=search&text=%20
+expect-log service search: There is no text to search for\.$
+
+cra://debug?incognitoWindow=${PAGE}?n=spot-secret
+wait 3
+cra://debug?spotlight=private
+expect-log spotlight private: [1-9][0-9]* entries: 
+cra://debug?spotlightOpen=nothing-by-this-name
+expect-log spotlight open: false$

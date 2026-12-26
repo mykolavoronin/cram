@@ -14,6 +14,8 @@ final class SplitDropRegionView: NSView {
             needsLayout = true
         }
     }
+    /// Nothing but the window's backdrop, as Dia leaves a lifted pane's place; the words still show.
+    var isBare = false { didSet { if isBare != oldValue { refresh() } } }
     private let pill = NSView()
     private let text = NSTextField(labelWithString: "")
     var cornerRadius: CGFloat = CraMetrics.contentCornerRadius { didSet { layer?.cornerRadius = cornerRadius } }
@@ -71,8 +73,8 @@ final class SplitDropRegionView: NSView {
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
     private func refresh() {
-        layer?.backgroundColor = NSColor(white: isDark ? 1 : 0, alpha: isDark ? 0.04 : 0.03).cgColor
-        layer?.borderColor = NSColor(white: isDark ? 1 : 0, alpha: isDark ? 0.10 : 0.08).cgColor
+        layer?.backgroundColor = NSColor(white: isDark ? 1 : 0, alpha: isBare ? 0 : isDark ? 0.04 : 0.03).cgColor
+        layer?.borderColor = NSColor(white: isDark ? 1 : 0, alpha: isBare ? 0 : isDark ? 0.10 : 0.08).cgColor
         pill.layer?.backgroundColor = NSColor(white: isDark ? 0.22 : 1, alpha: 0.92).cgColor
         text.textColor = isDark ? .white : .black
     }

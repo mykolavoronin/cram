@@ -244,8 +244,9 @@ private struct IconTile: View {
                 Text(name)
                     .font(.system(size: 11, weight: selected ? .semibold : .regular))
                     .foregroundStyle(selected ? Color.settingsAccent : Color.primary)
-                    .lineLimit(1)
+                    .lineLimit(2)
                     .minimumScaleFactor(0.85)
+                    .multilineTextAlignment(.center)
                     // "Fluted Glass" is a tile wide: a gap keeps it off its neighbour's name.
                     .frame(width: tileWidth - 8)
             }

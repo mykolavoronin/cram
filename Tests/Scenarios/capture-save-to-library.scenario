@@ -18,4 +18,4 @@ expect-log capture state saved: open=1 away=0$
 cra://action/capturePage
 wait 0.5
 cra://action/viewMedia
-until-log cra://debug?mediaFiles=saved media files saved: Cra Capture [^|]*\.png$
+until-log cra://debug?mediaFiles=saved media files saved: Cram Capture [^|]*\.png$

@@ -225,7 +225,8 @@ struct ShortcutsPane: View {
         let tint = a.id == selectedID ? ShortcutChipStyle.rowTint(conflict: conflict != nil) : 0
         return Button { choose(a.id) } label: { HStack(spacing: 8) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(tab?.title ?? L10n.lookup(a.name)).font(.system(size: Design.TypeSize.body)).lineLimit(1)
+                Text(tab?.title ?? L10n.lookup(a.name)).font(.system(size: Design.TypeSize.body))
+                    .lineLimit(tab == nil ? 2 : 1).multilineTextAlignment(.leading)
                 if let tab, !tab.subtitle.isEmpty {
                     Text(tab.subtitle).font(.system(size: Design.TypeSize.caption)).foregroundStyle(.secondary).lineLimit(1)
                 }
@@ -240,7 +241,7 @@ struct ShortcutsPane: View {
         }
         .padding(.horizontal, 24)
         .frame(height: Self.rowHeight)
-        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.settingsAccent.opacity(tint))
+        .background(RoundedRectangle(cornerRadius: SettingsMetrics.cardCorner, style: .continuous).fill(Color.settingsAccent.opacity(tint))
             .padding(.horizontal, 8).padding(.vertical, 4))
         .contentShape(Rectangle()) }
         .buttonStyle(.plain)
@@ -452,6 +453,9 @@ enum ShortcutDescriptions {
         ChatGPTCommandBar.actionID: L10n.key("Compose a ChatGPT message in the Command Bar."),
         "print": L10n.key("Print the page."),
         "installApp": L10n.key("Make the page an app of its own, with its own window and Dock icon."),
+        "autopilot": L10n.key("Describe a task and have an AI tool do it in the tab, step by step."),
+        "autopilotSchedule": L10n.key("Have an AI tool do a task once, every day or every week."),
+        "autopilotTasks": L10n.key("See scheduled tasks, saved prompts, what is running and every result."),
         "notifyMe": L10n.key("Have Cra check the page now and then, and tell you when what you described shows up."),
         "copyURL": L10n.key("Copy the page’s URL."),
         "copyURLMarkdown": L10n.key("Copy the page’s title and URL as a Markdown link."),
@@ -460,8 +464,10 @@ enum ShortcutDescriptions {
         "findNext": L10n.key("Jump to the next match."),
         "findPrevious": L10n.key("Jump to the previous match."),
         "toggleSidebar": L10n.key("Show or hide the sidebar."),
+        "searchMenu": L10n.key("Find an open or closed tab, a file or a page you visited."),
         "toggleToolbar": L10n.key("Show or hide the toolbar above the page."),
         "readerMode": L10n.key("Show the page’s article alone as clean text, or go back to the page."),
+        "listenToPage": L10n.key("Hear the page’s article read aloud in Reader, or pause it."),
         "toggleDarkWebsites": L10n.key("Turn Dark websites on or off: light sites drawn dark while websites are in dark mode."),
         "toggleDarkWebsiteForSite": L10n.key("Draw the current site dark, or keep it light as it draws itself."),
         "stop": L10n.key("Stop loading the page."),
@@ -472,6 +478,9 @@ enum ShortcutDescriptions {
         "clearCookies": L10n.key("Clear this site’s cookies and reload the page."),
         "clearSiteData": L10n.key("Clear everything this site stores and reload the page, ignoring cached content."),
         "openPasswords": L10n.key("Open this space’s saved passwords, searched for the site you’re on."),
+        "fillFromApplePasswords": L10n.key("Pick a login in Apple’s Passwords panel for the field you’re in."),
+        "openApplePasswords": L10n.key("Open Apple’s Passwords app."),
+        "setUpVerificationCode": L10n.key("Send the two-factor QR code on the page to your passwords app."),
         "toggleDeveloperMode": L10n.key("Show the full URL and developer tools for this site."),
         "resetZoom": L10n.key("Return the page to its actual size."),
         "zoomIn": L10n.key("Make the page larger."),
@@ -484,6 +493,8 @@ enum ShortcutDescriptions {
         "addSplitView": L10n.key("Open another page beside this one."),
         "addRightSplit": L10n.key("Open another page to the right of the focused pane."),
         "addBottomSplit": L10n.key("Open another page below the focused pane."),
+        "addLeftSplit": L10n.key("Open another page to the left of the focused pane."),
+        "addTopSplit": L10n.key("Open another page above the focused pane."),
         "closeSplitPane": L10n.key("Close the focused split pane."),
         "separateFromSplit": L10n.key("Move the page out of the split view into its own tab."),
         "expandSplitPane": L10n.key("Give the focused split pane the window, leaving the other panes narrow."),
@@ -497,6 +508,10 @@ enum ShortcutDescriptions {
         "nextSpace": L10n.key("Switch to the next space, or out of the Library to the first one."),
         "previousSpace": L10n.key("Switch to the previous space. On the first space, go to the last one."),
         "editTheme": L10n.key("Open the space’s theme editor: its colours, grain and light or dark."),
+        "newNote": L10n.key("Open a new note in a tab."),
+        "openChat": L10n.key("Chat about the page with your own AI tool, beside it."),
+        "connectApps": L10n.key("Choose the apps a chat may read for an answer."),
+        "spaceColor": L10n.key("Pick the space’s color and how much of it shows."),
         "renameSpace": L10n.key("Give the current space a new name."),
         "changeProfile": L10n.key("Pick the profile the space’s sign-ins, cookies and extensions come from."),
         "deleteSpace": L10n.key("Delete the current space."),
@@ -517,6 +532,7 @@ enum ShortcutDescriptions {
         "newTabInGroup": L10n.key("Open a new tab at the end of the current tab’s group or folder."),
         "resetTab": L10n.key("Return a pinned tab to its original URL."),
         "unloadTab": L10n.key("Close the open tab’s page to free memory. The tab stays, and loads again when you open it."),
+        "snoozeTab": L10n.key("Put the open tab away until later. It comes back to the top of Today by itself."),
         "muteTab": L10n.key("Mute or unmute the tab."),
         "pauseAllMedia": L10n.key("Pause the audio and video playing in every window, space and profile. Sleeping tabs stay asleep, and nothing starts playing again by itself."),
         "goBack": L10n.key("Go back a page."),
@@ -531,6 +547,7 @@ enum ShortcutDescriptions {
         "shareCra": L10n.key("Copy or share a link that helps a friend move from Arc to Cra."),
         "setDefaultBrowser": L10n.key("Make Cra the default browser."),
         "importData": L10n.key("Bring tabs, spaces and extensions over from Arc or Dia."),
+        "welcome": L10n.key("Play the opening again and take the short tour."),
         "connectAgent": L10n.key("Let Claude, Codex, Cursor or another AI agent on this Mac use Cra."),
         "rebuildArcProfiles": L10n.key("Put spaces imported from Arc back on their Arc profiles, with their sign-ins and extensions."),
         "clearBrowsingData": L10n.key("Delete history, cookies and cached files with Chrome’s dialog."),

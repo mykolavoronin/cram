@@ -368,6 +368,8 @@ extension MainWindowController {
         let preview = homeExtrasState.preview
         let now = app.composition.clock.now
         d.choices = choices
+        d.tiles = store.settings.showAddButton ? newTabTiles : []
+        d.tileAccent = newTabTileAccent
         // The page's menu counts the row it shows: the space's own or the shared one (#1920).
         let row = homeRow
         d.choices.pinnedSites = row.pinned
@@ -414,7 +416,8 @@ extension MainWindowController {
     /// What the extras show depends on: the space, the choices, whether Cra is the default browser, the hour.
     func homeExtrasInputs() -> String {
         let hour = Calendar.current.component(.hour, from: app.composition.clock.now)
-        return "\(focusedSpaceID)|\(store.settings.homePage)|\(SystemIntegration.shared.isDefaultBrowser)|\(hour)|\(homeIsPrivate)"
+        return "\(focusedSpaceID)|\(store.settings.homePage)|\(SystemIntegration.shared.isDefaultBrowser)|\(hour)|\(homeIsPrivate)|"
+            + "\(store.settings.showAddButton)|\(newTabTiles.map(\.title))|\(newTabTileAccent)"
     }
 
     func homeExtra(_ action: HomeExtraAction) {
@@ -424,6 +427,7 @@ extension MainWindowController {
             return
         }
         switch action {
+        case .tile(let item): openNewTabTile(item)
         case .open(let url):
             openHomeSite(FrequentSites.Site(host: URL(string: url)?.host ?? url, url: url, title: url), modifiers: [])
         case .whatsNew:

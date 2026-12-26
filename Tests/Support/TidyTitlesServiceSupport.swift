@@ -15,6 +15,7 @@ final class SpaceListView {
     }
     let store: SidebarStore
     var ui: DropUI
+    var spaceID: UUID { store.focusedSpaceID(window: ui.windowID) }
     init(store: SidebarStore, windowID: UUID, picked: [UUID] = []) {
         self.store = store
         ui = DropUI(windowID: windowID, picked: picked)

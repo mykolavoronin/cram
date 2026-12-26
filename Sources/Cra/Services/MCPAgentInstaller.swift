@@ -25,9 +25,9 @@ final class MCPAgentInstaller {
 extension MCPAgentInstaller {
     static let shared = MCPAgentInstaller()
 
-    /// The development build adds itself as "cra-dev", next to the installed Cra.
+    /// The development build adds itself as "cra-dev" and Cram as "cram", next to an installed Cra.
     var entry: MCPServerEntry {
-        MCPServerEntry(name: Bundle.main.bundleIdentifier == "dk.kildahl.cra.dev" ? "cra-dev" : "cra",
+        MCPServerEntry(name: MCPCommandLineSetup.command,
                        command: Bundle.main.executablePath ?? "",
                        args: ["--mcp", AppPaths.file("mcp.sock").path])
     }

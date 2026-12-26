@@ -140,8 +140,8 @@ final class UpdateBannerView: NSView {
         let incognito = sidebar.store.isIncognito(space: old.spaceID)
         return old.tabs.prefix(OldTabsCardView.iconLimit).map { id in
             guard let tab = sidebar.store.item(id)?.tab else { return OldTabsCardView.Icon(picture: nil, glyphDark: nil) }
-            if Easel.id(fromURL: tab.url) != nil, tab.customIconKey == nil {
-                return OldTabsCardView.Icon(picture: SpaceListView.easelGlyph, glyphDark: nil)
+            if let glyph = SpaceListView.nativeGlyph(tab) {
+                return OldTabsCardView.Icon(picture: glyph, glyphDark: nil)
             }
             if !sidebar.favicons.hasOwnImage(forKey: tab.iconKey) {
                 SiteIconLoader.shared.want(.init(url: tab.url, iconKey: tab.iconKey, visible: true, incognito: incognito),
@@ -163,9 +163,9 @@ final class UpdateBannerView: NSView {
         var same = 0, light = 0
         for (id, f) in zip(old.tabs, views) {
             let tab = sidebar.store.item(id)?.tab
-            let easel = tab.map { Easel.id(fromURL: $0.url) != nil && $0.customIconKey == nil } ?? false
-            let want = easel ? SpaceListView.easelGlyph : sidebar.favicons.image(forKey: tab?.iconKey)
-            let flip = !easel && want != nil && sidebar.favicons.glyphIsDark(forKey: tab?.iconKey) == colors.isDark
+            let glyph = tab.flatMap(SpaceListView.nativeGlyph)
+            let want = glyph ?? sidebar.favicons.image(forKey: tab?.iconKey)
+            let flip = glyph == nil && want != nil && sidebar.favicons.glyphIsDark(forKey: tab?.iconKey) == colors.isDark
             // A flipped icon is drawn as a template in the row's one-colour tint; any other picture as it is, untinted; no
             // picture as the grey square, not a globe.
             let drawnFlip = f.drawnPicture != nil && f.image?.isTemplate == true && f.contentTintColor != nil
@@ -683,7 +683,9 @@ final class UpdatedCard: BannerCard {
 /// (SharingPrompt); it waits behind the update banners.
 @MainActor
 final class SharingCard: BannerCard {
+    /// With its line on one row, as in English; each row more makes the card that much taller.
     static let height: CGFloat = 116
+    private static let subtitleHeight: CGFloat = 15
     private let title = NSTextField.sidebarLabel(size: 14, weight: .medium)
     private let subtitle = NSTextField.sidebarLabel(size: 11)
     private let rows: [BannerRow]
@@ -706,7 +708,11 @@ final class SharingCard: BannerCard {
         super.init(frame: .zero)
         title.stringValue = L10n.tr("Help improve Cra")
         subtitle.stringValue = L10n.tr("Anonymous, never the sites you visit")
-        subtitle.lineBreakMode = .byTruncatingTail
+        // "Анонимно, без сведений о посещённых сайтах" takes two rows, three at the narrowest sidebar.
+        subtitle.usesSingleLineMode = false
+        subtitle.maximumNumberOfLines = 3
+        subtitle.lineBreakMode = .byWordWrapping
+        subtitle.cell?.wraps = true
         close.image = SidebarSymbols.image("xmark", size: 12, weight: .regular)
         addSubview(title)
         addSubview(subtitle)
@@ -717,7 +723,14 @@ final class SharingCard: BannerCard {
 
     required init?(coder: NSCoder) { fatalError() }
 
-    override func height(width: CGFloat) -> CGFloat { Self.height }
+    override func height(width: CGFloat) -> CGFloat { Self.height + extra(width: width) }
+
+    /// What the line's rows after the first add to the card.
+    private func extra(width: CGFloat) -> CGFloat {
+        let room = max(0, width - 12 - 34) + 2 * SidebarText.inset
+        let needs = subtitle.cell?.cellSize(forBounds: NSRect(x: 0, y: 0, width: room, height: 1000)).height ?? 0
+        return max(0, needs.rounded(.up) - Self.subtitleHeight)
+    }
 
     override func apply(_ p: BannerPalette) {
         super.apply(p)
@@ -730,11 +743,12 @@ final class SharingCard: BannerCard {
         super.layout()
         let w = bounds.width
         let tw = max(0, w - 12 - 34)
+        let extra = extra(width: w)
         title.frame = NSRect(x: 12 - SidebarText.inset, y: 18.5 - 9, width: tw + 2 * SidebarText.inset, height: 18)
-        subtitle.frame = NSRect(x: 12 - SidebarText.inset, y: 29, width: tw + 2 * SidebarText.inset, height: 15)
+        subtitle.frame = NSRect(x: 12 - SidebarText.inset, y: 29, width: tw + 2 * SidebarText.inset, height: Self.subtitleHeight + extra)
         close.frame = NSRect(x: w - 17 - 7, y: 19 - 7, width: 14, height: 14)
         for (i, r) in rows.enumerated() {
-            r.frame = NSRect(x: 4, y: 63.4 + CGFloat(i) * 31.7 - 15, width: w - 8, height: 30)
+            r.frame = NSRect(x: 4, y: 63.4 + extra + CGFloat(i) * 31.7 - 15, width: w - 8, height: 30)
         }
     }
 

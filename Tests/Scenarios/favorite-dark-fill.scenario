@@ -7,6 +7,8 @@ budget rss=900 stalls50=40
 pace 0.5
 seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true, "showToolbar": false, "favoriteLogoOutline": true}
 cra://debug?windowSize=1280x800
+# Dark whatever the Mac is set to.
+cra://debug?systemAppearance=dark
 
 cra://open?url=${PAGE}?n=plain
 expect-log loaded 127\.0\.0\.1 \(HTTP 200\)

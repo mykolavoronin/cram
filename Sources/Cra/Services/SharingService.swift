@@ -219,7 +219,7 @@ final class SharingService {
     }
 
     /// The exact text that would be sent, opened in TextEdit.
-    func show(_ reports: [Data], name: String = "Cra Crash Report") {
+    func show(_ reports: [Data], name: String = ProductName.apply("Cra Crash Report")) {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("Cra Sharing", isDirectory: true)
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let file = folder.appendingPathComponent(name + ".txt")
@@ -233,13 +233,13 @@ final class SharingService {
     /// exactly (before the first one, without an id yet).
     func showCheckIn() {
         let checkIn = InstallCheckIn(id: state.installID ?? "(made on the first check-in)", version: Self.version, arch: Self.arch)
-        show([checkIn.json()], name: "Cra Daily Check-In")
+        show([checkIn.json()], name: ProductName.apply("Cra Daily Check-In"))
     }
 
     /// Settings ▸ Privacy ▸ "Show What’s Sent": the next usage report, exactly.
     func showStats() {
         guard let stats = currentStats() else { return }
-        show([stats.json()], name: "Cra Usage Stats")
+        show([stats.json()], name: ProductName.apply("Cra Usage Stats"))
     }
 
     // MARK: - Network

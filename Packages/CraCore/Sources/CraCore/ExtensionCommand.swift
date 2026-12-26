@@ -53,8 +53,8 @@ public enum ExtensionCommand {
     /// does: "dark" put Dark Reader at 68, under the commands named Dark… and the search suggestions, out of the rows
     /// the bar shows, and only "dark r" brought it up (#1580, mareszhar).
     public static func score(query q: String, name: String) -> Double {
-        let title = Self.title(name: name).lowercased()
-        if name.lowercased().hasPrefix(q) || title.hasPrefix(q) { return 80 }
+        let q = SearchFold.fold(q), title = SearchFold.fold(Self.title(name: name))
+        if SearchFold.fold(name).hasPrefix(q) || title.hasPrefix(q) { return 80 }
         if title.split(separator: " ").contains(where: { $0.hasPrefix(q) }) { return 68 }
         return title.contains(q) ? 50 : 0
     }

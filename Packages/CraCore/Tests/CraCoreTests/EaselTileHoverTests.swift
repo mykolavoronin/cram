@@ -25,4 +25,9 @@ struct EaselTileHoverTests {
         #expect(EaselTileHover.scale(hovering: false) == 1 && EaselTileHover.scale(hovering: true) == 1.06)
         #expect(EaselTileHover.duration == 0.1)
     }
+
+    @Test func withReduceMotionOnItKeepsItsSize() {
+        #expect(EaselTileHover.scale(hovering: true, reduceMotion: true) == 1)
+        #expect(EaselTileHover.scale(hovering: true, reduceMotion: false) == EaselTileHover.scale)
+    }
 }

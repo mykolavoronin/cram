@@ -8,24 +8,34 @@ budget rss=900 stalls50=40
 cra://open?url=${ORIGIN}/link-hover.html
 expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
 
+# DevTools can take long to open on a busy Mac: the widths count from when their dock has narrowed the page.
+cra://debug?cdp=Runtime.evaluate&params={"expression":"window.full=innerWidth"}
+expect-log Cra cdp Runtime\.evaluate .*"value":\d+
 cra://action/devTools
-wait 6
+until-log cra://debug?cdp=Runtime.evaluate&params={"expression":"'narrowed-'+(innerWidth<window.full)"} "value":"narrowed-true"
+wait 4
 cra://debug?cdp=Runtime.evaluate&params={"expression":"mark()"}
 expect-log Cra cdp Runtime\.evaluate .*"value":\d+
 
-# Onto the link and off it, three times, as a pointer crossing a page does: its address shows and goes.
+# Onto the link and off it, three times, as a pointer crossing a page does: its address shows and goes. Each move waits
+# until the page has it: one that comes before the page draws again takes the place of the one before (GitHub's slow Mac).
 cra://debug?cdp=Input.dispatchMouseEvent&params={"type":"mouseMoved","x":120,"y":70}
-wait 1
+until-log cra://debug?cdp=Runtime.evaluate&params={"expression":"'over-'+link.matches(':hover')"} "value":"over-true"
+wait 0.5
 cra://debug?cdp=Input.dispatchMouseEvent&params={"type":"mouseMoved","x":20,"y":300}
-wait 1
+until-log cra://debug?cdp=Runtime.evaluate&params={"expression":"'over-'+link.matches(':hover')"} "value":"over-false"
+wait 0.5
 cra://debug?cdp=Input.dispatchMouseEvent&params={"type":"mouseMoved","x":200,"y":60}
-wait 1
+until-log cra://debug?cdp=Runtime.evaluate&params={"expression":"'over-'+link.matches(':hover')"} "value":"over-true"
+wait 0.5
 cra://debug?cdp=Input.dispatchMouseEvent&params={"type":"mouseMoved","x":20,"y":300}
-wait 1
+until-log cra://debug?cdp=Runtime.evaluate&params={"expression":"'over-'+link.matches(':hover')"} "value":"over-false"
+wait 0.5
 cra://debug?cdp=Input.dispatchMouseEvent&params={"type":"mouseMoved","x":100,"y":80}
-wait 1
+until-log cra://debug?cdp=Runtime.evaluate&params={"expression":"'over-'+link.matches(':hover')"} "value":"over-true"
+wait 0.5
 cra://debug?cdp=Input.dispatchMouseEvent&params={"type":"mouseMoved","x":20,"y":300}
+until-log cra://debug?cdp=Runtime.evaluate&params={"expression":"'over-'+link.matches(':hover')"} "value":"over-false"
 wait 2
 
-cra://debug?cdp=Runtime.evaluate&params={"expression":"report()"}
-expect-log Cra cdp Runtime\.evaluate .*"value":"hovers3 steady"
+until-log cra://debug?cdp=Runtime.evaluate&params={"expression":"report()"} Cra cdp Runtime\.evaluate .*"value":"hovers3 steady"

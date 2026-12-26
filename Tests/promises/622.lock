@@ -10,5 +10,5 @@
 #622   Packages/CraCore/Tests/CraCoreTests/TabsMenuTests.swift::theCreateASpacePageDimsWhatWouldActBehindIt  696807195fcf
 #622   Packages/CraCore/Tests/CraCoreTests/TodayClearTests.swift::archivesAnyAgreesWithArchived  765b5394bbb8
 #622   Tests/Scenarios/arc-tabs-menu.scenario  b04293f64c3b
-#622   Tests/Scenarios/tabs-menu-states.scenario  07449ca62bc0
+#622   Tests/Scenarios/tabs-menu-states.scenario  87e05e5d8c31
 #622   Tests/StoreTests.swift::tabsMenuCountsStopEarly  a0cea44d9eae

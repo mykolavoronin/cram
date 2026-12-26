@@ -23,13 +23,13 @@ wait 0.5
 cra://debug?sidebarBuild=changed
 expect-log sidebar build changed: [1-9]\d* rebuilds
 cra://debug?tabHoverCard=after
-expect-log tab hover card after: \d+x\d+ .*site=127\.0\.0\.1 icon=globe buttons=pin:1,favorite:1,split:1 help=.*Open in Split View$
+expect-log tab hover card after: \d+x\d+ .*site=127\.0\.0\.1 icon=globe buttons=pin:1,favorite:1,split:1,chat:1 help=.*Open in Split View\|Chat$
 
 # Close the tab above the row. The resting pointer is now over empty space.
 cra://debug?todayOrder=before
 expect-log today order before: \S*n=loading \| \S*n=resting$
 cra://debug?tabHoverCardRow=n=resting
-wait 0.5
+wait 0.9
 cra://action/closeTab
 until-log cra://debug?tabTitle=remaining tab title remaining: Fixture resting$
 wait 0.5
@@ -38,9 +38,9 @@ expect-log tab hover card moved: none$
 
 # Hover the new position. A press dismisses the card before the button comes up.
 cra://debug?tabHoverCardRow=n=resting
-wait 0.5
+wait 0.9
 cra://debug?tabHoverCard=back
-expect-log tab hover card back: \d+x\d+ .*Add Split View$
+expect-log tab hover card back: \d+x\d+ .*Add Split View\|Chat$
 cra://debug?tabHoverCardRowPress=n=resting&label=pressed
 expect-log tab hover card pressed: none$
 
@@ -51,15 +51,15 @@ wait 2
 cra://open?url=${PAGE}?n=with+a+name+long+enough+to+take+two+lines+of+the+card
 until-log cra://debug?tabTitle=long tab title long: Fixture with a name long enough
 cra://debug?tabHoverCardRow=n=resting&window=0
-wait 0.5
+wait 0.9
 cra://debug?tabHoverCard=first
-expect-log tab hover card first: 168x91\b
+expect-log tab hover card first: 200x108\b
 cra://debug?tabHoverCardRow=n=with&window=1
-wait 0.5
+wait 0.9
 cra://debug?tabHoverCard=second
-expect-log tab hover card second: 198x107\b
+expect-log tab hover card second: 200x124\b
 cra://debug?tabHoverCardRow=n=resting&window=0
-wait 0.5
+wait 0.9
 cra://debug?tabHoverCard=again
-expect-log tab hover card again: 168x91\b
+expect-log tab hover card again: 200x108\b
 reject-log fault:

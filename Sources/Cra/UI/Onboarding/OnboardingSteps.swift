@@ -21,49 +21,66 @@ struct TwoLineHeader: View {
             .lineSpacing(1)
             .fixedSize(horizontal: false, vertical: true)
             .frame(width: ImportMetrics.columnWidth, alignment: .topLeading)
-            .offset(y: ImportMetrics.titleTop - 14)
+            .offset(y: ImportMetrics.titleTop - 10)
+            .comesIn(0)
         Text(subtitle)
             .font(.system(size: 15))
             .lineSpacing(2.5)
             .foregroundStyle(c.body)
             .fixedSize(horizontal: false, vertical: true)
             .frame(width: 431, alignment: .topLeading)
-            .offset(y: ImportMetrics.subtitleTop + 10)
+            .offset(y: ImportMetrics.subtitleTop + 14)
+            .comesIn(1)
     }
 }
 
 // MARK: - Cover
 
-/// Dia's auth cover page: wordmark, a one-line pitch, Get Started and Sign In.
+/// The first page, over the picture: the greeting under the mark (WelcomeMark), and Get Started. From Help ▸ Welcome to Cra
+/// it goes to the tour or away, since that Mac is set up.
 struct CoverStep: View {
     let model: ImportFlowModel
     let c: ImportColors
-    /// The first launch's intro (#1877) lands its mark on this one's place, then brings the rest in.
+    /// The first launch's intro (#1877) lands its mark over these words, then brings them in.
     @Environment(\.coverReveal) private var reveal
     var body: some View {
-        ZStack(alignment: .topLeading) {
-            VStack(alignment: .leading, spacing: 18) {
-                // FirstLaunchIntro.coverMark is this mark's frame: keep them together.
-                BrandMark(size: 56)
-                    .opacity(reveal.mark)
-                Text(L10n.tr("A calmer way\nto browse"))
-                    .font(.system(size: 40, weight: .regular, design: .serif))
-                    .tracking(-0.8)
-                    .foregroundStyle(c.title)
-                    .lineSpacing(2)
-                    .coverReveal(reveal.title)
-                Text(L10n.tr("Cra is a native macOS browser with a sidebar instead of a tab strip. Spaces, pinned tabs, a command bar that learns, and an archive that tidies up after you."))
-                    .font(.system(size: 15))
-                    .lineSpacing(3)
-                    .foregroundStyle(c.body)
-                    .frame(width: 400, alignment: .leading)
-                    .coverReveal(reveal.body)
+        VStack(spacing: 0) {
+            Text(L10n.tr("Welcome to Cra"))
+                .font(.system(size: WelcomeLook.hello, weight: .regular, design: .serif))
+                .tracking(-1.4)
+                .foregroundStyle(c.title)
+                .lineLimit(1).minimumScaleFactor(0.6)
+                .coverReveal(reveal.title)
+            Text(L10n.tr("A calmer way to browse."))
+                .font(.system(size: WelcomeLook.line))
+                .foregroundStyle(c.title)
+                .padding(.top, 10)
+                .coverReveal(reveal.body)
+            Group {
+                if model.firstRun {
+                    PrimaryButton(title: L10n.tr("Get Started"), c: c, enabled: true, width: 190) { model.continueFromCover() }
+                } else {
+                    AroundOrOut(model: model, c: c)
+                }
             }
-            .offset(y: 150)
-            // Dia pairs this with a Sign In button; Cra has no accounts for now.
-            PrimaryButton(title: L10n.tr("Get Started"), c: c, enabled: true) { model.continueFromCover() }
-                .offset(x: -1, y: ImportMetrics.buttonTop)
-                .coverReveal(reveal.button)
+            .padding(.top, 26)
+            .coverReveal(reveal.button)
+        }
+        .padding(.horizontal, 40)
+        .frame(width: ImportWindowController.size.width)
+        .offset(y: WelcomeLook.helloTop)
+    }
+}
+
+/// "Show me around" and "Start browsing", side by side over the picture.
+struct AroundOrOut: View {
+    let model: ImportFlowModel
+    let c: ImportColors
+    var body: some View {
+        HStack(spacing: 10) {
+            SecondaryButton(title: L10n.tr("Show me around"), c: c, key: .space, onPicture: true) { model.goToChapter(.clear) }
+                .frame(width: 210)
+            PrimaryButton(title: L10n.tr("Start browsing"), c: c, enabled: true, width: 190) { model.finish() }
         }
     }
 }
@@ -92,6 +109,7 @@ struct PrivacyStep: View {
             }
             .frame(width: ImportMetrics.columnWidth, alignment: .leading)
             .offset(y: ImportMetrics.listTop)
+            .comesIn(2)
             PrimaryButton(title: L10n.tr("Continue"), c: c, enabled: true) { model.continueFromPrivacy() }
                 .offset(x: -1, y: ImportMetrics.buttonTop)
         }
@@ -119,7 +137,7 @@ extension PrivacyStep {
     private func view(of row: Row) -> some View {
         SelectableRow(c: c, checked: model[keyPath: row.isOn], toggle: { model[keyPath: row.isOn].toggle() }) {
             RowSymbol(name: row.symbol, c: c)
-            RowTitle(title: row.title, caption: row.caption, c: c, captionLines: 2)
+            RowTitle(title: row.title, caption: row.caption, c: c)
         }
     }
 
@@ -176,7 +194,7 @@ struct UnlockStep: View {
                     .offset(y: ImportMetrics.buttonTop - 44)
             }
             HStack(spacing: 6) {
-                SecondaryButton(title: L10n.tr("Skip"), c: c) { model.skipCredentials() }.frame(width: 146)
+                SecondaryButton(title: L10n.tr("Skip"), c: c, key: model.firstRun ? .escape : nil) { model.skipCredentials() }.frame(width: 146)
                 PrimaryButton(title: model.unlocking ? L10n.tr("Waiting for password") : model.unlockError == nil ? L10n.tr("Continue") : L10n.tr("Try Again"),
                               c: c, enabled: !model.unlocking, width: 290) { model.unlock() }
             }
@@ -230,7 +248,7 @@ struct ExportedFileStep: View {
             .frame(width: ImportMetrics.columnWidth, alignment: .topLeading)
             .offset(y: ImportMetrics.listTop - (isSafari ? 24 : 0))
             HStack(spacing: 6) {
-                SecondaryButton(title: L10n.tr("Skip"), c: c) { model.skipExport() }.frame(width: 146)
+                SecondaryButton(title: L10n.tr("Skip"), c: c, key: model.firstRun ? .escape : nil) { model.skipExport() }.frame(width: 146)
                 PrimaryButton(title: L10n.tr("Continue"), c: c, enabled: model.exportFileName != nil, width: 290) { model.continueFromExport() }
             }
             .frame(width: ImportMetrics.columnWidth + 2)
@@ -329,7 +347,7 @@ struct CredentialsResultStep: View {
                     .offset(x: -1, y: ImportMetrics.buttonTop)
             } else {
                 HStack(spacing: 6) {
-                    SecondaryButton(title: L10n.tr("Skip"), c: c) { model.afterImport() }.frame(width: 146)
+                    SecondaryButton(title: L10n.tr("Skip"), c: c, key: model.firstRun ? .escape : nil) { model.afterImport() }.frame(width: 146)
                     PrimaryButton(title: L10n.tr("Try Again"), c: c, enabled: true, width: 290) { model.retryCredentials() }
                 }
                 .frame(width: ImportMetrics.columnWidth + 2)
@@ -396,6 +414,7 @@ private struct PinCard: View {
         .contentShape(shape)
         .onHover { hover = $0 }
         .onTapGesture { withAnimation(.easeOut(duration: 0.12)) { toggle() } }
+        .keyChoice(corner: 14) { withAnimation(.easeOut(duration: Design.Motion.hover)) { toggle() } }
     }
 }
 
@@ -459,6 +478,7 @@ private struct LayoutTile: View {
         }
         .contentShape(Rectangle())
         .onTapGesture { withAnimation(.easeOut(duration: 0.15)) { model.classicLayout = toolbar } }
+        .keyChoice(corner: 15) { withAnimation(.easeOut(duration: Design.Motion.fade)) { model.classicLayout = toolbar } }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(L10n.tr("\(placement.title): the address bar \(L10n.lowercased(placement.detail))"))
         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
@@ -531,6 +551,7 @@ private struct ThemeSwatch: View {
             .overlay(on ? Image(systemName: "checkmark").font(.system(size: 12, weight: .bold)).foregroundStyle(.white).shadow(radius: 1) : nil)
             .contentShape(Circle())
             .onTapGesture { withAnimation(.easeOut(duration: 0.12)) { tap() } }
+            .keyChoice(corner: 17, gap: WelcomeLook.ringGap * 2) { withAnimation(.easeOut(duration: Design.Motion.hover)) { tap() } }
     }
 }
 
@@ -540,25 +561,16 @@ private struct ThemeSwatch: View {
 struct OutroStep: View {
     let model: ImportFlowModel
     let c: ImportColors
-    @State private var shown = false
     var body: some View {
-        VStack(spacing: 22) {
-            BrandMark(size: 76)
-                .scaleEffect(shown ? 1 : 0.8)
-                .opacity(shown ? 1 : 0)
+        VStack(spacing: 26) {
             Text(L10n.tr("Welcome to your new\nhome on the internet"))
-                .font(.system(size: 34, weight: .regular, design: .serif))
-                .tracking(-0.6)
+                .font(.system(size: WelcomeLook.outro, weight: .regular, design: .serif))
+                .tracking(-1)
                 .multilineTextAlignment(.center)
-                .lineSpacing(3)
                 .foregroundStyle(c.title)
-                .opacity(shown ? 1 : 0)
-                .offset(y: shown ? 0 : 12)
-            PrimaryButton(title: L10n.tr("Start browsing"), c: c, enabled: true, width: 260) { model.finish() }
-                .opacity(shown ? 1 : 0)
-                .padding(.top, 8)
+            AroundOrOut(model: model, c: c)
         }
-        .frame(width: ImportWindowController.size.width, height: ImportWindowController.size.height)
-        .onAppear { withAnimation(.spring(response: 0.6, dampingFraction: 0.7).delay(0.15)) { shown = true } }
+        .frame(width: ImportWindowController.size.width)
+        .offset(y: WelcomeLook.helloTop)
     }
 }

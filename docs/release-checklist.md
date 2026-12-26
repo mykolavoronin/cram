@@ -627,6 +627,10 @@ built release app with a test profile. Note anything that fails in the release's
 - **#111:** reset Cra's camera access (`tccutil reset Camera <bundle id>`), open Meet, click "Use
   microphone and camera" and Allow. One Cra prompt shows, then macOS's own dialog, and nothing
   crashes.
+- **The welcome window:** on a new data folder, with sound on: the opening runs smoothly to the greeting, Get Started draws
+  the picture aside without a jump in the waves, the mark goes to the corner, and the sounds end where the movements do.
+  Then with the keyboard alone to the last page and through the tour, in light and in dark, and once with Reduce Motion on
+  (no movement, no sound). A test copy (CRA_DATA_DIR) is silent, so sound needs a real one.
 - **#36:** on a new data folder, finish onboarding with an Arc import that brings extensions and
   passwords, so Cra relaunches. The quitting process leaves no crash report.
 - **#5:** with Cra running, `ps -axo args | grep 'Cra Helper'`: the renderer, GPU, network,
@@ -672,6 +676,14 @@ built release app with a test profile. Note anything that fails in the release's
     sidebar renames should show no code suggestions. Use a test account and keep codes out of recordings.
   - #188: the iCloud Passwords extension (Chrome Web Store) connects to the Passwords app: it asks for the
     6-digit code, then fills a saved password. Needs the user's iCloud account.
+    In a profile without it, the key at the end of a sign-in field offers it: Get Extension opens its Web Store page, its
+    setup page opens by itself once it is added and asks for the code (not a blank page), and the key is gone from sign-in
+    fields. Check whether it offers to save a new login. Needs the signed build.
+  - Apple Passwords, in a scripts/build.sh app (macOS fills password fields only in an app it knows as a browser, which
+    scripts/dev.sh's CraDev isn't): click a site's password field, then the key at its end. macOS's Passwords panel opens;
+    a login picked there with Touch ID fills the field, and Esc leaves it as it was. Fill from Apple Passwords… in the
+    command bar opens the same panel, also in a Little Window. On a site's two-factor page, Set Up Verification Code from
+    QR Code… names the site, and Set Up opens the Passwords app with it. Use a test account.
   - #1435: a click in a sign-in field that offers passkeys (`autocomplete="username webauthn"` with a conditional
     request, as GitHub's "Username or email address") shows Chrome's dark "Use Passkey from another device" entry
     under it, as Arc 1.176.1 with no extensions does (docs/arc-reverse-engineering.md). Cra keeps it; a password
@@ -708,6 +720,23 @@ built release app with a test profile. Note anything that fails in the release's
 - **#753, dialog corners on macOS 15:** on a Mac with macOS 15, press ⌘Q (with Ask before quitting on) and open
   New Profile. No white shows in the dialog's corners: the dark card rounds with the sheet. On macOS 26 they
   keep Arc's rounder corners. `DialogCornerTests` pins the radius; only macOS 15's own sheet shows the fit.
+- **Apple features:** with the release app opened once, search Spotlight for a tab's title and for a space's name: each
+  shows under Cra and opens there; a closed tab is gone a few seconds later. Select text in Notes, right-click ▸ Services:
+  Search with Cra and, on a web address, Open in Cra. Right-click an easel's canvas with an iPhone near: Take Photo and Scan
+  Documents show under Import from iPhone or iPad, and the picture lands there. On an iPhone with Cra as its default
+  browser, a page open in Cra on the Mac shows in the app switcher and opens in Cra; Control Center's gallery has Cra's
+  Search and Voice Search.
+- **Continue from your other devices:** with the Mac and an iPhone syncing through one folder in iCloud Drive, open a page
+  in Cra on the Mac, then Cra on the iPhone: its card offers the page. Then the other way round. Note how long the file
+  takes to arrive; past 30 seconds after Cra opens, nothing is asked.
+- **Files in Twofold:** with Twofold on the Mac, right-click a download ▸ Show in Twofold: it is selected there, in the
+  window that shows its folder already. Again with Show in Twofold switched off in System Settings ▸ Keyboard ▸ Keyboard
+  Shortcuts ▸ Services. ⌘T, "files", Tab, part of a file's name: its files show with their icons; Return opens one and
+  ⌘Return shows it. Note whether macOS asks for access to a folder. Drag a file from Twofold onto a page's upload field and
+  onto the chat, and a download into a Twofold folder: each is copied, and the original stays.
+- **Save to Twofold** (a Twofold after 1.4): with a folder open there, File ▸ Save Page to Twofold on a web page and on a PDF,
+  then right-click a picture ▸ Capture Image… ▸ Save to Twofold. All three are in that folder and open. With no Twofold
+  window open the file isn't lost.
 - **#745, Handoff to the iPhone:** with the release app in front on a web page, swipe up to the app
   switcher on an iPhone signed in to the same Apple Account. A Handoff suggestion at the bottom opens
   that page in the iPhone's default browser. Another tab's page replaces it; an incognito window or a
@@ -756,6 +785,16 @@ built release app with a test profile. Note anything that fails in the release's
 
 ### Notify Me
 
+- **Max ▸ "Runs on" an AI tool (Cram's own):** with Claude Code, Codex and Gemini CLI each signed in, pick it in Settings ▸ Max
+  and run Tidy Tabs and one Ask on Page question with a quote. Sign out of the tool in Terminal and ask again: the card and the
+  "Runs on" row say it is signed out. The tests use stand-ins for the tools; only this shows the real ones still take Cram's arguments.
+- **Max ▸ Autopilot (Cram's own):** with a signed-in AI tool picked, on a test page with a form (never a real account): ask it to fill
+  the form in and send it. It types by itself, and the question before Send shows what it typed. Take Over stops it. Schedule a
+  task a few minutes ahead, put another app in front, and the result comes as a notification that opens Autopilot Tasks on it.
+  The `autopilot` scenario runs Cram's side with a scripted tool; only this shows a real one follows the rules and finishes.
+- **Max ▸ "Your AI accounts" (Cram's own):** in Settings ▸ Max ▸ Manage…, paste a real key of Claude, OpenAI and Gemini, pick each under
+  "Runs on" and ask one Ask on Page question; a wrong key must say so and not be kept. Continue with ChatGPT on a Plus or Pro account, answer
+  one question, then Sign Out and see the app gone from ChatGPT's own settings. The tests use a stand-in for the providers.
 - **Max ▸ Notify Me (Cra's own):** on a release build with Apple Intelligence on, watch a real page (a product page, a
   status page) for a sentence, and press Check Now in Settings ▸ Max ▸ Watched Pages once the page says it. The macOS notification shows as a banner with the page's name and the page's own line (or the amounts compared), with Cra behind another
   app, and clicking it brings Cra forward and shows the page (the tab already open, else a new one in the watch's profile).
@@ -793,6 +832,14 @@ built release app with a test profile. Note anything that fails in the release's
   is in Library ▸ Archive on the other within a round or two; restoring it there takes it out of the first Mac's Archive
   and puts it back in both sidebars. A Mac on the Documents container (CloudKit off) and the iPhone don't change. Needs
   real CloudKit: the harness (`theArchiveReachesTheOtherMacThroughCloudKit`) only stands in for the zone.
+- **Boosts, history and passwords between Macs:** with two Macs on one sync folder (or iCloud): a Boost made on one shows on
+  the other within a minute; Settings ▸ Sync ▸ Sync passwords and history shows a code on the first, and the second asks for
+  it; then a page visited on one is in ⌘T and ⌘Y on the other within about ten minutes, a password saved on one fills on the
+  other after Cra is opened again, and one deleted is gone there after that too. Search the sync folder for a password and a
+  visited address: neither is in it. Needs a real Chromium password store: the harness makes one with its table only.
+- **The iPhone through CloudKit:** with a signed Mac build and a TestFlight build on one Apple ID, and iCloud Drive off on
+  both: the Mac's Spaces show on the phone, a page pinned to a Space there shows pinned on the Mac within a minute, and the
+  phone's Spaces sheet shows a tab opened on the Mac since. Needs real CloudKit: the tests only stand in for the zone.
 - **#1368:** with the signed release installed over one that showed a "Cra" folder in iCloud Drive, and Sync with iCloud
   on: Finder's iCloud Drive no longer lists "Cra" (after Cra has launched once), System Settings ▸ Apple Account ▸
   iCloud ▸ Manage lists Cra, and a tab opened on this Mac still shows on a Mac running the previous release and in the

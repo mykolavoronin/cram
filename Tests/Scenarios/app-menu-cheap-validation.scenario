@@ -9,9 +9,9 @@ cra://open?url=${PAGE}?n=app-menu
 expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
 wait 1
 until-log cra://debug?systemLooks=before system looks before: browser=[0-9]+ dock=1 loginItem=1$
-cra://debug?menuRows=Cra
-expect-log menu rows Cra: About Cra\|
-cra://debug?menuRows=Cra
-cra://debug?menuRows=Cra
+cra://debug?menuRows=Cram
+expect-log menu rows Cram: About Cram\|
+cra://debug?menuRows=Cram
+cra://debug?menuRows=Cram
 cra://debug?systemLooks=after
 expect-log system looks after: browser=([4-9]|[1-9][0-9]+) dock=1 loginItem=1$

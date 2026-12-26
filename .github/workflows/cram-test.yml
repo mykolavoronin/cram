@@ -1,0 +1,72 @@
+name: Cram Test
+
+# Elena's test copy of Cram: "Cram Test.app", which runs beside an installed Cra (scripts/cram-test.sh). It publishes no
+# release; the app is this run's artifact. The Tests job runs the suites beside it.
+# Only by hand: the copy is built on Elena's Mac, and the few Mac runners go to the pull requests' own checks.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cram-test-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  app:
+    name: Cram Test.app
+    runs-on: xcode-27
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - name: Cache the engine
+        uses: actions/cache@v6
+        with:
+          path: vendor/engine
+          key: engine-${{ runner.arch }}-${{ hashFiles('scripts/fetch-engine.sh') }}
+      - name: Cache Sparkle
+        uses: actions/cache@v6
+        with:
+          path: vendor/sparkle
+          key: sparkle-${{ hashFiles('scripts/fetch-sparkle.sh') }}
+      - name: Build (release, ad-hoc signed)
+        run: scripts/build.sh
+      - name: Cram Test.app, opened once
+        run: scripts/cram-test.sh --check
+      - name: Pack
+        run: ditto -c -k --keepParent "build/cram-test/Cram Test.app" build/cram-test/CramTest.zip
+      - uses: actions/upload-artifact@v7
+        with:
+          name: cram-test-app
+          path: build/cram-test/CramTest.zip
+          retention-days: 7
+          compression-level: 0
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: cram-test-launch
+          path: |
+            build/cram-test/launch.png
+            build/cram-test/launch.log
+            build/cram-test/cra.log
+          if-no-files-found: ignore
+          retention-days: 7
+
+  test:
+    name: Tests
+    runs-on: xcode-27
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Lint
+        run: scripts/lint.py
+      - name: Cache Sparkle
+        uses: actions/cache@v6
+        with:
+          path: vendor/sparkle
+          key: sparkle-${{ hashFiles('scripts/fetch-sparkle.sh') }}
+      - name: CraCore and harnesses
+        run: scripts/test.sh

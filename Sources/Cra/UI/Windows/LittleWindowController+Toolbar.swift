@@ -478,6 +478,12 @@ extension LittleWindowController {
             open(address ? SuggestionEngine.urlFromInput(typed) : commandBar.engine.searchURL(typed), address: address)
             return
         }
+        if s.id == ChatAsk.rowID {
+            app.useNormalWindow()
+            app.main.showWindow(nil)
+            app.main.newChatTab(asking: s.title)
+            return
+        }
         switch s.kind {
         case .switchToTab(let id):
             if !isIncognito { store.recordQuerySelection(query: query, url: s.url ?? "") }
@@ -498,6 +504,8 @@ extension LittleWindowController {
             open(s.url ?? "", address: true)
         case .command(let id):
             app.perform(id)
+        case .file(let path):
+            FileShower.open(path)
         case .switchSpace(let id):
             // Switching spaces in a Little Window switches its own "Open in", not the browser
             // window's space (#316); the next Little Window follows the window used last again.

@@ -1,0 +1,10 @@
+{
+  "isAutomatic": true,
+  "links": [
+    { "app": "gmail", "site": "https://mail.google.com/mail/u/1", "status": "on", "byItself": true },
+    { "app": "drive", "profile": "A0000000-0000-0000-0000-000000000001", "site": "https://drive.google.com/drive/u/0", "status": "off", "byItself": false },
+    { "app": "spotify", "site": "https://open.spotify.com", "status": "signedOut", "byItself": false },
+    { "app": "from-a-newer-cram", "site": "https://a.example.com", "status": "on", "byItself": true },
+    { "app": "github", "site": "https://not-github.example.com", "status": "on", "byItself": false }
+  ]
+}

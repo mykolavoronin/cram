@@ -6,7 +6,7 @@
 #   2. package.sh packs the DMG again with that stapled app, and it is notarized and stapled in turn.
 # A run that stopped while Apple was checking resumes from either (keep-pending.sh keeps the app, the DMG and the
 # submission id): a stapled app means the pending submission is the second DMG's.
-#   scripts/notarize-dist.sh <path/to/Cra.app> <build/dist/Cra[-Intel].dmg>
+#   scripts/notarize-dist.sh <path/to/Cra.app> <build/dist/Cram[-Intel].dmg>
 # CRA_NOTARIZE, CRA_PACKAGE and CRA_STAPLER stand in for notarize.sh, package.sh and `xcrun stapler` in
 # scripts/test-notarize-dist.sh.
 set -euo pipefail

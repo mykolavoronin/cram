@@ -118,6 +118,16 @@ public struct KeyChord: Codable, Hashable {
         return nil
     }
 
+    /// The Latin letter a press means as a shortcut or a single-key command: the one it types, or, where the layout types
+    /// no Latin letters (Ukrainian, Russian, Greek, Hebrew, Arabic), the one in its QWERTY place, as `match` reads it.
+    /// Any other key is its own character, in lower case.
+    public static func latinKey(characters: String, keyCode: UInt16, typable: (String) -> Bool) -> String {
+        let typed = characters.lowercased()
+        guard !(typed.count == 1 && typed.utf8.allSatisfy { (0x61...0x7A).contains($0) }),
+              let place = letterKeyCode.first(where: { $0.value == keyCode })?.key, !typable(place) else { return typed }
+        return place
+    }
+
     public enum Match: Comparable { case character, position }
 
     /// The first entry with a chord the press types; failing that, the first one a key matches

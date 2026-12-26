@@ -71,6 +71,12 @@ enum TestRoot { case today }
     func procedural(for host: String) -> [String] { procedurals[host] ?? [] }
 }
 /// The filter lists' page scripts (#845): the selectors named, so a case can see which ran.
+/// What the script holds is CraCore's (ChromiumPageLookTests); here, which pages get it and with which colour.
+enum ChromiumPageLook {
+    static func isBuiltIn(_ url: String) -> Bool { url.hasPrefix("chrome://") }
+    static func builtInScript(accent: String?) -> String { "builtInLook(\(accent ?? "plain"))" }
+}
+
 @MainActor enum FilterPageScripts {
     static func proceduralExpression(_ selectors: [String]) -> String? { "cra-procedural:" + selectors.joined(separator: ",") }
 }
@@ -123,6 +129,8 @@ enum LinkTabPlacement { typealias Slot = SidebarStore.LinkSlot }
     func themeDataCSS(item: UUID, systemDark: Bool) -> String? {
         settings.shareThemeWithWebsites ? ":root { --arc-palette-title: #211A00FF; }" : nil
     }
+    var pageAccents: [UUID: String] = [:]
+    func pageAccent(item: UUID, systemDark: Bool) -> String? { pageAccents[item] }
     var settings = Settings()
     var items: [UUID: TestItem] = [:]
     func item(_ id: UUID) -> TestItem? { items[id] }
@@ -149,6 +157,8 @@ enum LinkTabPlacement { typealias Slot = SidebarStore.LinkSlot }
     }
     func profileDirectoryName(item: UUID) -> String { "Default" }
     func profileID(item: UUID) -> UUID? { nil }
+    /// The connected apps' watch on finished pages (ConnectedAppsLive); no case here connects one.
+    var siteVisited: (_ url: String, _ profile: UUID?) -> Void = { _, _ in }
     /// A tab's container (#1535): the harness's tabs are in none unless a case puts one in, so Delete browsing data
     /// clears Cra's history as before.
     var itemContainers: [UUID: TabContainer] = [:]

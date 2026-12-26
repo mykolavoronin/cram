@@ -12,7 +12,7 @@ wait 1
 
 # Cancel: the sheet goes, and Chromium installs nothing.
 cra://debug?dropFile=${FIXTURES}/Dropped.crx
-expect-log extension install asked Cra Dropped CRX: title=Add the “Cra Dropped CRX” extension to Cra\? message=This extension requires no special permissions\. add=off
+expect-log extension install asked Cra Dropped CRX: title=Add the “Cra Dropped CRX” extension to Cram\? message=This extension requires no special permissions\. add=off
 cra://debug?answerDialog=Cancel
 expect-log extension install Cra Dropped CRX answered false
 cra://debug?extensionInstall=after-cancel
@@ -27,7 +27,7 @@ cra://debug?dropFile=${FIXTURES}/Dropped.crx
 pace 0.5
 repeat 10 cra://debug?extensionInstall=dropped
 pace 0.2
-expect-log extension install dropped: title=Add the “Cra Dropped CRX” extension to Cra\? message=This extension requires no special permissions\. add=on frame=.* onScreen=1
+expect-log extension install dropped: title=Add the “Cra Dropped CRX” extension to Cram\? message=This extension requires no special permissions\. add=on frame=.* onScreen=1
 cra://debug?answerDialog=Add Extension
 expect-log extension install Cra Dropped CRX answered true
 wait 3

@@ -30,8 +30,10 @@ struct SpaceEditorView: View {
     /// The engine's keyword; empty is the default.
     @State private var searchEngine: String
 
-    private static let emojis = ["🌱", "💼", "🏠", "🎨", "🧪", "📚", "🎮", "🎵", "🛒", "✈️", "💡", "🔥", "🌊", "🍕", "🐦", "🧑‍💻",
-                                 "📈", "🧠", "❤️", "⭐️", "🌙", "☕️", "🏃", "📷", "🎬", "🧩", "🪴", "🏔️", "🛠️", "💰", "📝", "🎯"]
+    private static let icons = ["leaf.fill", "briefcase.fill", "house.fill", "paintpalette.fill", "flask.fill", "book.fill", "gamecontroller.fill", "music.note",
+                                "cart.fill", "airplane", "lightbulb.fill", "flame.fill", "drop.fill", "birthday.cake.fill", "globe.americas.fill", "laptopcomputer",
+                                "chart.bar.fill", "heart.fill", "star.fill", "moon.fill", "cup.and.saucer.fill", "bolt.fill", "camera.fill", "film",
+                                "triangle.circle.fill", "camera.macro", "map.fill", "wrench.and.screwdriver.fill", "banknote.fill", "pencil", "trophy.fill", "graduationcap.fill"]
 
     /// `initialProfile` is the space's starting profile (Arc: the focused space's).
     init(profiles: [BrowserProfile], defaultProfileName: String = ProfileNames.defaultName, initialProfile: UUID? = nil,
@@ -62,10 +64,11 @@ struct SpaceEditorView: View {
                             .onChange(of: title) { _, value in title = Space.limitedTitle(value) }
                     }
                     LazyVGrid(columns: Array(repeating: GridItem(.fixed(28), spacing: 4), count: 8), spacing: 4) {
-                        ForEach(Self.emojis, id: \.self) { e in
-                            Text(e).font(.system(size: 16)).frame(width: 28, height: 28)
-                                .background(RoundedRectangle(cornerRadius: 6).fill(icon == .emoji(e) ? Color.accentColor.opacity(0.25) : .clear))
-                                .onTapGesture { icon = .emoji(e) }
+                        ForEach(Self.icons, id: \.self) { name in
+                            SpaceSymbolImage(name: name, size: 13, weight: .medium).frame(width: 28, height: 28)
+                                .background(RoundedRectangle(cornerRadius: 6).fill(icon == .symbol(name) ? Color.accentColor.opacity(0.25) : .clear))
+                                .contentShape(Rectangle())
+                                .onTapGesture { icon = .symbol(name) }
                         }
                     }
                     Divider()
@@ -110,7 +113,7 @@ struct SpaceEditorView: View {
     }
 
     /// Arc's icon picker (Emoji / Icon / Remove Icon) in a popover, as Change Space Icon… opens
-    /// it; the grid below keeps a few emoji one click away.
+    /// it; the grid below keeps a few icons one click away.
     private var iconButton: some View {
         Button { pickingIcon = true } label: {
             Group {
@@ -128,7 +131,7 @@ struct SpaceEditorView: View {
         .help(L10n.tr("Change Icon"))
         .accessibilityLabel(L10n.tr("Change Icon"))
         .popover(isPresented: $pickingIcon, arrowEdge: .bottom) {
-            SpaceIconPicker(current: icon.emoji, currentSymbol: icon.symbol, currentImage: icon.image,
+            SpaceIconPicker(current: icon.emoji, currentSymbol: icon.symbol, currentImage: icon.image, opensOnIcons: true,
                             onPick: { icon = .emoji($0); pickingIcon = false },
                             onPickSymbol: { icon = .symbol($0); pickingIcon = false },
                             onPickImage: { icon = .image($0); pickingIcon = false },

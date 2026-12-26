@@ -4,7 +4,7 @@ import QuartzCore
 /// The home page's motion: springs on Core Animation (CraCore HomeMotion), none under Reduce Motion.
 @MainActor
 enum HomeAnim {
-    static var reduceMotion: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+    static var reduceMotion: Bool { ReduceMotion.isOn }
 
     /// `keyPath` of `layer` becomes `to`, on `spring` from what shows now (or from `from`), `delay` seconds after `at`
     /// (CACurrentMediaTime's clock) or after now.
@@ -259,7 +259,7 @@ final class HomeSuggestionList: NSView {
         for i in inView {
             guard let r = rows[i] else { continue }
             let s = items[i]
-            let icon = s.faviconKey.flatMap { favicons.image(forKey: $0) }
+            let icon = FileIcons.image(for: s) ?? s.faviconKey.flatMap { favicons.image(forKey: $0) }
             if !favicons.hasOwnImage(forKey: s.faviconKey), let url = s.url {
                 let incognito = c.store.window().isIncognito || s.tabID.map(c.store.isIncognito(item:)) == true
                 SiteIconLoader.shared.want(.init(url: url, iconKey: s.faviconKey, preset: s.isPresetSite, incognito: incognito), into: favicons)
@@ -770,7 +770,7 @@ final class HomeRowView: NSView, HomeRow {
             switch s.kind {
             case .switchToTab: return otherSpace ?? L10n.tr("Switch to Tab")
             case .search, .command, .switchSpace, .moveToSpace, .moveToFolder, .revealFolder: return nil
-            case .archived: return s.subtitle.isEmpty ? nil : s.subtitle
+            case .archived, .file: return s.subtitle.isEmpty ? nil : s.subtitle
             default:
                 guard let url = s.url else { return nil }
                 let human = SuggestionEngine.humanURL(url)

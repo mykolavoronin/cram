@@ -1,0 +1,61 @@
+# With Twofold, Elena's file explorer, on the Mac a download's menu says Show in Twofold, and "files" Tab in the command
+# bar finds files through it: Return opens one, ⌘Return shows it in its folder. Without Twofold the bar offers no such
+# search and the menu says Finder. A stand-in answers here; a test copy opens and shows nothing, it logs what it would.
+budget rss=700 stalls50=15
+seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true, "showToolbar": false, "searchSuggestions": false}
+cra://open?url=file://${FIXTURES}/Pages/downloads.html
+expect-log loaded file:
+cra://debug?cdp=Input.dispatchMouseEvent&params={"type":"mousePressed","x":36,"y":56,"button":"left","clickCount":1}
+cra://debug?cdp=Input.dispatchMouseEvent&params={"type":"mouseReleased","x":36,"y":56,"button":"left","clickCount":1}
+expect-log Download finished
+wait 1
+
+# Without Twofold.
+cra://commandbar?query=files
+wait 1
+cra://debug?commandBarScope=without
+expect-log command bar scope without: none, .*hint -, 
+cra://dismiss
+
+# With it.
+cra://debug?twofold=${FIXTURES}/Twofold/twofold-mcp
+cra://action/viewDownloads
+wait 1
+cra://debug?libraryMore=twofold
+expect-log library more twofold: more=1 menu=Open .*Show in Twofold
+cra://action/viewDownloads
+wait 1
+cra://commandbar?query=files
+until-log cra://debug?commandBarScope=enter command bar scope enter: Files, .*placeholder Search…
+cra://commandbar?query=invoice
+until-log cra://debug?commandBarRows=found Cra command bar rows found: open=1 mode=newTab selected=0 file:Invoice March\.pdf \| file:invoice april\.txt completion=-
+# Rows the new text still names stay while Twofold looks; others go at once, and an old search never comes in late.
+cra://commandbar?query=slow
+cra://commandbar?query=nothing
+until-log cra://debug?commandBarRows=none Cra command bar rows none: open=1 mode=newTab selected=0 +completion=-
+# Nothing found: Return runs nothing.
+cra://debug?commandBarTarget=none
+expect-log command bar target none: none
+cra://commandbar?query=broken
+expect-log file search failed: No folder is shared
+cra://commandbar?query=invoice
+until-log cra://debug?commandBarRows=again Cra command bar rows again: open=1 .*file:invoice april\.txt
+cra://debug?commandBarPick=april
+expect-log file opened: invoice april\.txt$
+
+# ⌘Return.
+cra://commandbar?query=twofold
+until-log cra://debug?commandBarScope=enter command bar scope enter: Files, 
+cra://commandbar?query=invoice
+until-log cra://debug?commandBarRows=last Cra command bar rows last: open=1 .*file:invoice april\.txt
+cra://debug?commandBarBackground=1
+expect-log file shown in twofold: Invoice March\.pdf$
+
+# Save Page to Twofold: the page as one file, handed over whole.
+cra://open?url=${PAGE}?n=twofold
+expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
+cra://action/savePageToTwofold
+expect-log Save to Twofold: Fixture page\.mhtml written$
+until-log cra://debug?toastShown=twofold toast shown twofold: yes 'Saved to Twofold'
+reject-log file:late\.pdf
+reject-log fault:

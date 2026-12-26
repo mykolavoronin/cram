@@ -79,7 +79,7 @@ public struct MobileDownloads: Codable, Equatable {
     /// A row's second line: where it came from and how big it is.
     public static func detail(for item: Item) -> String {
         let host = URL(string: item.source)?.host.map { $0.hasPrefix("www.") ? String($0.dropFirst(4)) : $0 } ?? ""
-        let size = ByteCountFormatter.string(fromByteCount: item.bytes, countStyle: .file)
+        let size = DownloadRow.bytes(item.bytes)
         return host.isEmpty ? size : "\(host) · \(size)"
     }
 

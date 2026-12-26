@@ -220,4 +220,26 @@ struct KeyChordTests {
         #expect(KeyChord.matches(in: Self.zoom, chords: \.chords, press: turkishMinus, typable: { Self.turkishQ.contains($0) }).map(\.id)
             == ["zoomOut"])
     }
+
+    /// Keys Cra reads as letters itself (⌘W in an extension's popup, ⌘C on a capture, an easel's tools, ⌃J and ⌃K in the
+    /// command bar, extensions' shortcuts) did nothing on a Ukrainian or Russian layout, which types "ц" for W (#240).
+    @Test func aLetterKeyIsItsLatinLetterOnALayoutWithoutLatin() {
+        let ukrainian = Set("йцукенгшщзхїфівапролджєячсмитьбю".map(String.init))
+        let key = { (typed: String, code: UInt16, layout: Set<String>) in
+            KeyChord.latinKey(characters: typed, keyCode: code, typable: { layout.contains($0) })
+        }
+        #expect(key("ц", 13, ukrainian) == "w")
+        #expect(key("С", 8, ukrainian) == "c")
+        #expect(key("о", 38, ukrainian) == "j")
+        // No letter's place: its own character.
+        #expect(key("х", 33, ukrainian) == "х")
+        // French AZERTY types Latin letters, so the letter counts, not the place: Z is on QWERTY's W.
+        let azerty = Set("azertyuiopqsdfghjklmwxcvbn,;:!".map(String.init))
+        #expect(key("z", 13, azerty) == "z")
+        #expect(key(",", 46, azerty) == ",")
+        #expect(ExtensionCommands.binding(in: ExtensionCommands.bindings(prefJSON: """
+            {"mac:Command+Shift+Y":{"command_name":"_execute_action","extension":"abcdefghijklmnopabcdefghijklmnop","global":false}}
+            """), characters: key("н", 16, ukrainian), keyCode: 16,
+            modifiers: KeyChord.Modifiers([.command, .shift]).rawValue)?.command == "_execute_action")
+    }
 }

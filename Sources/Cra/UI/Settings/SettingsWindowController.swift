@@ -150,6 +150,12 @@ final class SettingsNavigation {
         endSearch()
         light("Ad blocker", on: SettingsPlace(.privacy))
     }
+
+    /// Max with Autopilot's row lit.
+    func showAutopilot() {
+        endSearch()
+        light("Autopilot", on: SettingsPlace(.max))
+    }
 }
 
 /// Arc's Settings window (measured on Arc 1.172.2, 11 and 12 Nov 2026, GitHub #372): close button only, the
@@ -181,6 +187,8 @@ final class SettingsWindowController: NSWindowController {
     func editFilters() { nav.editFilters() }
     /// Edit Ad Block Filters…, with uBlock Origin chosen but not installed.
     func showAdBlocker() { nav.showAdBlocker() }
+    /// Autopilot…, while it is off or has no tool to run on.
+    func showAutopilot() { nav.showAutopilot() }
     var blockLists: BlockListsSheetState { nav.blockLists }
     /// Shortcuts with `action` chosen.
     func showShortcut(_ action: String) {
@@ -405,7 +413,7 @@ struct SettingsRoot: View {
         case .newTabs: NewTabsPage()
         case .views: LinksPane()
         case .containers: ContainersPage(actions: actions)
-        case .max: MaxPane(nav: nav)
+        case .max: MaxPane(nav: nav, actions: actions)
         case .agents: AgentsPane(actions: actions)
         case .about: SystemAboutPage(actions: actions)
         case .environment: SystemEnvironmentPage()
@@ -454,19 +462,23 @@ private struct SettingsPageButton: View {
         Button(action: action) {
             HStack(spacing: 6) {
                 Text(page.title).font(.system(size: 13))
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
                     .foregroundStyle(selected ? Color.primary : Color.secondary)
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.right").font(.system(size: 10, weight: .semibold))
                     .foregroundStyle(.tertiary)
             }
             .padding(.horizontal, 10)
-            .frame(height: 30)
+            .padding(.vertical, 5)
+            .frame(minHeight: 30)
             .background(RoundedRectangle(cornerRadius: SettingsMetrics.tabCorner, style: .continuous)
                 .fill(Color.primary.opacity(selected ? 0.08 : hovered ? 0.04 : 0)))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .onHover { hovered = $0 }
+        .animation(.easeOut(duration: Design.Motion.hover), value: hovered)
         .accessibilityLabel(page.title)
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
@@ -683,6 +695,7 @@ private struct SettingsSearchRow: View {
         }
         .buttonStyle(.plain)
         .onHover { hovered = $0 }
+        .animation(.easeOut(duration: Design.Motion.hover), value: hovered)
     }
 
     /// "Tabs & Links ▸ Views ▸ Peek": the tab, its page and the section, each when there is one.

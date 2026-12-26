@@ -70,7 +70,7 @@ private struct YourDataSection: View {
         let names = ImportSource.allCases.filter { !$0.kind.takesExportedFile && $0.isAvailable }.map(\.name)
         return names.isEmpty
             ? L10n.tr("Bring bookmarks, tabs and passwords from Safari.")
-            : L10n.tr("Bring tabs and passwords from \(names.prefix(2).joined(separator: ", ")) and more.")
+            : L10n.tr("Bring tabs and passwords from \(L10n.list(names.prefix(2))) and more.")
     }
 }
 
@@ -158,7 +158,7 @@ private struct MemberCardColumn: View {
         guard let image = Self.render(card), let tiff = image.tiffRepresentation,
               let png = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:]) else { return }
         let panel = NSSavePanel()
-        panel.nameFieldStringValue = "My Cra Card.png"
+        panel.nameFieldStringValue = ProductName.apply("My Cra Card.png")
         panel.allowedContentTypes = [.png]
         guard panel.runModal() == .OK, let url = panel.url else { return }
         try? png.write(to: url)
@@ -313,7 +313,7 @@ struct MemberCardFace: View {
             .padding(.bottom, 10)
             HStack(alignment: .bottom) {
                 HStack(spacing: 0) {
-                    Text("CRA").font(.system(size: 8, weight: .bold)).padding(.horizontal, 6)
+                    Text(verbatim: ProductName.current.uppercased()).font(.system(size: 8, weight: .bold)).padding(.horizontal, 6)
                     Hatch().stroke(theme.deep.opacity(0.7), lineWidth: 0.6).frame(width: 12)
                         .clipped()
                         .overlay(Rectangle().stroke(theme.deep, lineWidth: 1))

@@ -11,4 +11,28 @@ struct PaneBarTests {
         #expect(PaneBar.developerHeight == 40)
         #expect(PaneBar.developerHeight > PaneBar.height)
     }
+
+    @Test func onlyThePaneInUseHasFullInk() {
+        #expect(PaneBar.ink(inSplit: true, focused: false, hovered: false, addButton: true) == PaneBar.quietInk)
+        #expect(PaneBar.ink(inSplit: true, focused: true, hovered: false, addButton: true) == 1)
+        #expect(PaneBar.ink(inSplit: true, focused: false, hovered: true, addButton: true) == 1)
+        #expect(PaneBar.ink(inSplit: false, focused: false, hovered: false, addButton: true) == 1)
+        // Arc's bars keep their ink.
+        #expect(PaneBar.ink(inSplit: true, focused: false, hovered: false, addButton: false) == 1)
+    }
+
+    @Test func aNarrowPaneFoldsItsButtonsIntoOne() {
+        #expect(PaneBar.foldsEnd(width: 260, inSplit: true, addButton: true))
+        #expect(!PaneBar.foldsEnd(width: 420, inSplit: true, addButton: true))
+        #expect(!PaneBar.foldsEnd(width: 260, inSplit: false, addButton: true))
+        #expect(!PaneBar.foldsEnd(width: 260, inSplit: true, addButton: false))
+        func right(_ kind: ToolbarComposition.Kind, focused: Bool) -> [ToolbarComposition.Item] {
+            ToolbarComposition(kind: kind, inSplit: true, sidebarVisible: true, focusedPane: focused, canGoBack: false, canGoForward: false,
+                               isLoading: false, pinnedExtensions: [], addButton: true, foldsEnd: true).right
+        }
+        #expect(right(.normal, focused: true) == [.extensions, .add, .paneMenu])
+        #expect(right(.normal, focused: false) == [.paneMenu])
+        // An empty pane has nothing but its close button.
+        #expect(right(.emptyPane, focused: true) == [.closePane])
+    }
 }

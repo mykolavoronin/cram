@@ -19,7 +19,7 @@
 #2334  Tests/Scenarios/web-app-launch-no-dock-icon.scenario  24f851191650
 #2334  Tests/Scenarios/web-app-menu-bar-mode.scenario  c29c4b5019fa
 #2334  Tests/Scenarios/web-app-notification-launcher-no-app.scenario  1d4ed3e4cb7a
-#2334  Tests/Scenarios/web-app-outlives-quit.scenario  5153b5016fb4
+#2334  Tests/Scenarios/web-app-outlives-quit.scenario  541ffd4363e7
 #2334  Tests/Scenarios/web-app-quit-download.scenario  4a5ee68e53e0
 #2334  Tests/Scenarios/web-app-quit-leave-site.scenario  c503df2d9e4b
 #2334  Tests/Scenarios/web-app-relaunch.scenario  39e43c60a372

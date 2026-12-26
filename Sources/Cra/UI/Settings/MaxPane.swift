@@ -6,13 +6,20 @@ import SwiftUI
 /// data goes. Cra's features run on the Mac's own Apple Intelligence model, so that line says
 /// the model sends nothing (and, with Instant Links on, that its searches go to the search engine).
 /// While Apple Intelligence can't run, "Enable Max" says why and how to turn it on (#1964).
+/// "Runs on", Cram's own row, gives Max's requests to an installed AI command-line tool instead (MaxCLI), or to a provider
+/// whose key or sign-in "Your AI accounts" keeps (AIAccountsView); the line under the card then says what leaves the Mac.
 struct MaxPane: View {
     let nav: SettingsNavigation
+    let actions: SettingsActions
     @Environment(SidebarStore.self) private var store
     private var service: TidyTabsService { TidyTabsService.shared }
+    private var cli: MaxCLI { MaxCLI.shared }
+    @State private var showsAccounts = false
     private var notifier: PageWatchNotifier { PageWatchNotifier.shared }
     /// Max's mark in Arc's tile: Apple's, or sparkles before macOS 15.1.
     static var glyph: String { SettingsTab.ai.symbol }
+
+    @State private var asksAutopilot = false
 
     var body: some View {
         @Bindable var store = store
@@ -22,7 +29,7 @@ struct MaxPane: View {
             VStack(alignment: .leading, spacing: 0) {
                 MaxBanner()
                 VStack(alignment: .leading, spacing: 0) {
-                    SettingsBlurb("Let Cra do more for you with Max, so you can do less. Power up your browsing with Apple Intelligence on this Mac and spend time on the things that matter — on or off screen.")
+                    SettingsBlurb(MaxMasterSwitch.intro(cli.engine))
                         .padding(.top, 20)
                     // Arc's "Enable Max" with its button: Turn On All / Turn On Max / Turn Off Max, by how many are on.
                     SettingsCard {
@@ -34,7 +41,7 @@ struct MaxPane: View {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(L10n.tr("Enable Max")).font(.system(size: 13))
                                     // Why the button and the switches below stay greyed, where they are pressed (#1964).
-                                    if let reason = MaxMasterSwitch.reason(service.status) {
+                                    if !cli.isOn, let reason = MaxMasterSwitch.reason(service.status) {
                                         Text(reason)
                                             .font(.system(size: 11)).foregroundStyle(.secondary)
                                             .fixedSize(horizontal: false, vertical: true)
@@ -63,11 +70,42 @@ struct MaxPane: View {
                                 store.settings.instantLinks = on
                                 store.settings.chatGPTInCommandBar = on
                                 store.settings.notifyMe = on
+                                if !on { store.settings.autopilot = false }
                             }
                             .buttonStyle(.borderedProminent)
                             .tint(MaxMasterSwitch.isEmphasised(features) ? Color(.sRGB, red: 0.2, green: 0.22, blue: 0.98) : .gray)
                             .disabled(!available)
                         }
+                        SettingsCardDivider()
+                        SettingsCardRow {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(L10n.tr("Runs on")).font(.system(size: Design.TypeSize.body))
+                                if let detail = MaxMasterSwitch.engineDetail(cli.engine, installed: cli.isReady, anyInstalled: !cli.available.isEmpty,
+                                                                             problem: cli.problem) {
+                                    Text(detail)
+                                        .font(.system(size: Design.TypeSize.caption)).foregroundStyle(.secondary)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                }
+                            }
+                        } trailing: {
+                            SettingsMenu("Runs on", selection: $store.settings.maxEngine,
+                                         values: MaxEngine.allCases.filter { $0 == .appleIntelligence || $0 == store.settings.maxEngine || cli.has($0) }) {
+                                $0 == .appleIntelligence ? L10n.tr("Apple Intelligence") : $0.title
+                            }
+                        }
+                        .settingsSearchTarget("Runs on")
+                        SettingsCardDivider()
+                        SettingsCardRow {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(L10n.tr("Your AI accounts")).font(.system(size: Design.TypeSize.body))
+                                Text(L10n.tr("Use your ChatGPT plan, or a key from Claude, OpenAI or Gemini."))
+                                    .font(.system(size: Design.TypeSize.caption)).foregroundStyle(.secondary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                        } trailing: {
+                            Button(L10n.tr("Manage…")) { showsAccounts = true }
+                        }
+                        .settingsSearchTarget("Your AI accounts")
                     }
                     .padding(.top, 20)
                     SettingsFeatureCard {
@@ -147,6 +185,22 @@ struct MaxPane: View {
                     }
                 }
                 SettingsCardDivider()
+                // Cram's own, after Dia's Autopilot. It needs an AI command-line tool, so Turn On All leaves it alone.
+                SettingsSwitchRow("Autopilot",
+                                  detail: "Clicks through pages and fills in forms for you, now or on a schedule. It asks before it sends, buys, posts or deletes anything.",
+                                  isOn: Binding { store.settings.autopilot } set: { $0 ? (asksAutopilot = true) : (store.settings.autopilot = false) },
+                                  enabled: cli.isOn || store.settings.autopilot) {
+                    AutopilotPicture()
+                } below: {
+                    if !cli.isOn {
+                        Text(L10n.tr("Autopilot needs an AI tool: pick Claude Code, Codex or Gemini CLI under “Runs on”."))
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    } else if store.settings.autopilot {
+                        Button(L10n.tr("Autopilot Tasks")) { AutopilotWindow.shared.show() }.controlSize(.small)
+                    }
+                }
+                SettingsCardDivider()
                 SettingsSwitchRow("5-Second Previews",
                                   detail: "Hover links on Google, X and Hacker News for a summary, or any link with Shift held.",
                                   isOn: $store.settings.fiveSecondPreviews, enabled: available) {
@@ -165,7 +219,7 @@ struct MaxPane: View {
                     if store.settings.notifyMe, available {
                         NotifyMeWatchList().padding(.top, 14)
                     }
-            MaxFooter(status: service.status, instantLinks: store.settings.instantLinks, chatGPT: store.settings.chatGPTInCommandBar)
+            MaxFooter(status: service.status, engine: cli.engine, instantLinks: store.settings.instantLinks, chatGPT: store.settings.chatGPTInCommandBar)
                 .padding(.top, 14)
                 }
                 .padding(.horizontal, SettingsMetrics.paneInset)
@@ -173,11 +227,16 @@ struct MaxPane: View {
             }
         }
         .scrollIndicators(.automatic)
+        .sheet(isPresented: $showsAccounts) { AIAccountsView(open: actions.openURL) }
         // Coming back from System Settings brings Cra to the front, which reads the status again;
         // a model still downloading gets there without that.
         // The window is kept when it closes, so the pane is still there then.
+        .sheet(isPresented: $asksAutopilot) {
+            AutopilotConsentSheet(tool: cli.engine.title) { store.settings.autopilot = true }
+        }
         .task(id: nav.isOpen) {
             while nav.isOpen, !Task.isCancelled {
+                cli.refresh()
                 service.refresh()
                 try? await Task.sleep(for: .seconds(3))
             }
@@ -189,18 +248,19 @@ struct MaxPane: View {
 /// System Settings ▸ Apple Intelligence & Siri, stand under "Enable Max" instead (#1964).
 private struct MaxFooter: View {
     let status: TidyTabsService.Status
+    let engine: MaxEngine
     let instantLinks: Bool
     let chatGPT: Bool
 
     var body: some View {
         VStack(spacing: 3) {
-            if let footnote = MaxMasterSwitch.footnote(status) {
+            if let footnote = engine == .appleIntelligence ? MaxMasterSwitch.footnote(status) : MaxMasterSwitch.engineFootnote(engine) {
                 Text(footnote)
                     .font(.system(size: 12)).foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            // The searches Instant Links makes are the one thing that leaves the Mac.
+            // With Apple Intelligence the searches Instant Links makes are the one thing that leaves the Mac.
             if status == .available, instantLinks {
                 Text(L10n.tr("Instant Links sends what it searches for to your search engine, as a search would."))
                     .font(.system(size: 12)).foregroundStyle(.secondary)
@@ -372,6 +432,27 @@ private struct NotifyMePicture: View {
             .padding(.horizontal, 5).padding(.vertical, 4)
             .frame(width: 70)
             .background(RoundedRectangle(cornerRadius: 4, style: .continuous).fill(Color.white))
+        }
+    }
+}
+
+/// Autopilot's picture: a form half filled in and the pointer on its button, on mint.
+private struct AutopilotPicture: View {
+    private let ink = Color(red: 0.12, green: 0.45, blue: 0.40)
+    var body: some View {
+        ZStack {
+            Color(red: 0.66, green: 0.88, blue: 0.82)
+            VStack(alignment: .leading, spacing: 3) {
+                Capsule().fill(ink.opacity(0.6)).frame(width: 34, height: 2.5)
+                Capsule().fill(Color(white: 0.86)).frame(width: 52, height: 2.5)
+                Capsule().fill(ink).frame(width: 20, height: 7)
+            }
+            .padding(.horizontal, 5).padding(.vertical, 5)
+            .frame(width: 70, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: Design.Radius.badge, style: .continuous).fill(Color.white))
+            .overlay(alignment: .bottomLeading) {
+                Image(systemName: "cursorarrow").font(.system(size: Design.TypeSize.badge, weight: .semibold)).foregroundStyle(.black).offset(x: 19, y: 2)
+            }
         }
     }
 }

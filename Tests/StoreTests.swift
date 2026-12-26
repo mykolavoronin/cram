@@ -107,6 +107,7 @@ enum StoreTests {
             { autoArchive() },
             { restoredWithoutSelectingOutlivesTheNextArchivePass() },
             { autoArchiveCounts() },
+            { snoozedTabsComeBackByThemselves() },
             { longAutoArchive() },
             { profileAutoArchive() },
             { oldTabsCard() },
@@ -155,6 +156,7 @@ enum StoreTests {
             { folderPeek() },
             { folderPeekAfterClosing() },
             { collapsedPinnedPeek() },
+            { foldedPinnedKeepsOnlyTheOpenTab() },
             { collapsedPinnedShowsWithoutTheHeader() },
             { foldersArePerWindow() },
             { closeSuccessor() },
@@ -173,6 +175,7 @@ enum StoreTests {
             { undoneSpaceForgetsARemovedContainer() },
             { profileTabsSpaceBySpace() },
             { newDocumentApps() },
+            { numbersWithoutFavorites() },
             { themePreview() },
             { pageThemeAndCookieCSS() },
             { try arcSpacesWithoutAThemeShareOneDefault() },
@@ -260,7 +263,7 @@ enum StoreTests {
             { numberedSidebarItems() },
             { collapsedShortcutTabs() },
             { clearTodayKeepsSelectedAndPlaying() },
-            { clearTodayCanClearLastTabAndUndoEachPass() },
+            { clearTodayNeverTakesTheOpenTab() },
             { tabsMenuCountsStopEarly() },
             { allFoldersExpanded() },
             { dropIntoFolderGoesOnTop() },
@@ -2742,6 +2745,64 @@ enum StoreTests {
         expect(passes.dropFirst().dropLast().allSatisfy { $0 == 0 }, "passes that archive nothing say 0: \(passes)")
     }
 
+    /// Snooze (TabSnooze in CraCore, not in Arc): the tab is away in the Archive, comes back by itself in the first minute
+    /// after its time at the top of Today, unread and not opened, and also when Cra was quit meanwhile. Clear Archive keeps
+    /// it; a restore or Remove ends it.
+    @MainActor
+    private static func snoozedTabsComeBackByThemselves() {
+        let clock = ManualScheduler()
+        let composition = AppComposition(clock: clock)
+        let store = composition.store
+        store.clearArchive()
+        let archives = store.settings.autoArchiveEnabled
+        defer { store.settings.autoArchiveEnabled = archives }
+        store.settings.autoArchiveEnabled = false
+        let sid = store.createSpace(title: "Snooze", emoji: "⏰", focus: true).id
+        guard let space = store.space(sid) else { return expect(false, "the space is made") }
+        func today() -> [UUID] { store.children(of: space.todayContainerID).map(\.id) }
+        let open = store.createTab(url: "https://example.com/snooze-open", in: sid).id
+        let away = store.createTab(url: "https://example.com/snooze-away", in: sid, select: false).id
+        let closed = store.createTab(url: "https://example.com/snooze-closed", in: sid, select: false).id
+        let pinned = store.createTab(url: "https://example.com/snooze-pinned", in: sid, pinned: true, select: false).id
+        let empty = store.createTab(url: "", in: sid, select: false).id
+        expect(store.canSnooze(away) && !store.canSnooze(pinned) && !store.canSnooze(empty), "a page in Today can be snoozed, not a pinned or an empty tab")
+        expect(!store.snoozeTab(pinned, until: clock.now) && store.item(pinned) != nil, "a pinned tab stays")
+        var back: [[UUID]] = []
+        composition.startPeriodicWork(woke: { back.append($0.map(\.id)) }) {}
+
+        expect(store.snoozeTab(away, until: clock.now.addingTimeInterval(3600)), "the tab is snoozed")
+        store.archiveTab(closed, reason: .manual)
+        expect(store.item(away) == nil && store.snoozed.ids == [away], "it leaves the sidebar")
+        store.clearArchive()
+        expect(store.archive.map(\.id) == [away], "Clear Archive takes the closed tab and keeps the snoozed one")
+        clock.advance(by: 3590)
+        expect(store.item(away) == nil && back.isEmpty, "not before its time")
+        clock.advance(by: 70)
+        expect(back == [[away]], "a minute's pass brings it back once: \(back)")
+        expect(store.item(away)?.isUnread == true && store.selectedTabID == open, "unread, with the open tab still open")
+        expect(today().first == away, "at the top of Today")
+        expect(store.snoozed.isEmpty && store.archive.isEmpty, "and its snooze is over")
+
+        // Early, from the Archive, or removed there: the snooze ends with it.
+        store.snoozeTab(away, until: clock.now.addingTimeInterval(3600))
+        store.restoreArchived(away, select: false)
+        expect(store.snoozed.isEmpty, "a restore ends the snooze")
+        store.snoozeTab(away, until: clock.now.addingTimeInterval(3600))
+        store.removeFromArchive(away)
+        expect(store.snoozed.isEmpty, "and so does Remove")
+
+        // Quit while a tab is away: the next launch knows it, and brings it back when it is due.
+        let later = store.createTab(url: "https://example.com/snooze-relaunch", in: sid, select: false).id
+        store.snoozeTab(later, until: clock.now.addingTimeInterval(3600))
+        store.flushSaves()
+        let nextClock = ManualScheduler(now: clock.now.addingTimeInterval(7200))
+        let next = AppComposition(clock: nextClock)
+        var nextBack: [UUID] = []
+        next.startPeriodicWork(woke: { nextBack += $0.map(\.id) }) {}
+        expect(nextBack == [later] && next.store.item(later)?.isUnread == true, "the next launch brings back the tab that came due")
+        expect(store.integrityProblems().isEmpty && next.store.integrityProblems().isEmpty, "and the sidebar stays sound")
+    }
+
     // promise: #278
     /// 180 days, past Arc's 30 (#278): kept until the whole threshold has passed unused, archived
     /// by the next pass after it; the selected tab and pinned tabs never are.
@@ -4352,7 +4413,7 @@ enum StoreTests {
     // promise: #252
     /// An Arc space with no `customInfo.iconType` (Remove Icon in Arc's picker) is a dot in Arc's
     /// dock, and imports with no icon so Cra's dock draws the same dot. It used to come over as 🗂️.
-    /// A space with an icon the importer can't read still gets 🗂️ rather than a dot (#252).
+    /// A space with an icon the importer can't read still gets a folder rather than a dot (#252).
     @MainActor
     private static func arcSpaceWithoutAnIconImportsAsADot() throws {
         let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("Fixtures/Arc/StorableSidebar.json")
@@ -4372,7 +4433,8 @@ enum StoreTests {
         sidebar["containers"] = containers
         root["sidebar"] = sidebar
         let plan = try ArcImporter.plan(sidebar: JSONSerialization.data(withJSONObject: root))
-        expect(plan.spaces.map(\.emoji) == ["", "🗂️"], "an icon-less Arc space comes over with no icon, an unreadable one as 🗂️ (#252)")
+        expect(plan.spaces.map { SpaceIcon(emoji: $0.emoji, symbol: $0.symbol) } == [.none, .symbol("folder.fill")],
+               "an icon-less Arc space comes over with no icon, an unreadable one as a folder (#252)")
 
         let store = AppComposition(clock: ManualScheduler()).store
         let ids = store.apply(plan, includeArchive: false, includeSettings: false).spaceIDs
@@ -4381,8 +4443,8 @@ enum StoreTests {
     }
 
     /// An Arc space with a glyph from the Icon tab of Arc's picker (`iconType.icon`, e.g. "star")
-    /// imports with the SF Symbol in the same slot of Cra's Icon tab, not 🗂️, so nobody picks it
-    /// again. A name Cra has no symbol for (Arc's "github") still gets 🗂️.
+    /// imports with the SF Symbol in the same slot of Cra's Icon tab, not a folder, so nobody picks it
+    /// again. A name Cra has no symbol for (Arc's "github") gets a folder.
     @MainActor
     private static func arcSpaceIconTabGlyphImports() throws {
         let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("Fixtures/Arc/StorableSidebar.json")
@@ -4405,7 +4467,7 @@ enum StoreTests {
         let store = AppComposition(clock: ManualScheduler()).store
         let ids = store.apply(plan, includeArchive: false, includeSettings: false).spaceIDs
         let icons = ids.map { store.space($0)?.icon }
-        expect(icons == [.symbol("star.fill"), .emoji("🗂️")], "Arc's Icon-tab star imports as Cra's star, an unknown glyph as 🗂️ (\(icons))")
+        expect(icons == [.symbol("star.fill"), .symbol("folder.fill")], "Arc's Icon-tab star imports as Cra's star, an unknown glyph as a folder (\(icons))")
         for id in ids { store.deleteSpace(id) }
     }
 
@@ -5766,6 +5828,8 @@ enum StoreTests {
     @MainActor
     private static func collapsedPinnedShowsWithoutTheHeader() {
         let store = AppComposition(clock: ManualScheduler()).store
+        // Arc's list, with no names over its sections.
+        store.settings.sidebarSectionNames = false
         let space = store.focusedSpace
         let folder = store.createFolder(named: "Talents", in: space.pinnedContainerID)
         let pinned = store.createTab(url: "https://reddit.com/", pinned: true, select: false, parent: space.pinnedContainerID)
@@ -5796,6 +5860,8 @@ enum StoreTests {
     @MainActor
     private static func collapsedPinnedPeek() {
         let store = AppComposition(clock: ManualScheduler()).store
+        // Arc's list, with no names over its sections.
+        store.settings.sidebarSectionNames = false
         let space = store.focusedSpace
         let favorite = store.createTab(url: "https://youtube.com/", pinned: true, select: false, parent: space.favoritesContainerID)
         let reddit = store.createTab(url: "https://reddit.com/", pinned: true, select: false, parent: space.pinnedContainerID)
@@ -5825,6 +5891,40 @@ enum StoreTests {
         store.selectTab(today.id)
         _ = store.resetPinnedTab(reddit.id)
         expect(listed().isEmpty, "closing it (⌘W) takes it out")
+        expect(store.integrityProblems().isEmpty, "and the sidebar stays sound")
+    }
+
+    /// Under the name "Pinned" the pinned tabs fold as Recents' do (Elena, 25 Dec 2026, as Dia): the open one stays in sight,
+    /// also just pinned or with the space's header hidden, and folds away once another tab is picked. Favorites are a block
+    /// of their own.
+    @MainActor
+    private static func foldedPinnedKeepsOnlyTheOpenTab() {
+        let store = AppComposition(clock: ManualScheduler()).store
+        store.settings.sidebarSectionNames = true
+        let space = store.focusedSpace
+        let favorite = store.createTab(url: "https://youtube.com/", pinned: true, select: false, parent: space.favoritesContainerID)
+        let folder = store.createFolder(named: "Trips", in: space.pinnedContainerID)
+        let rome = store.createTab(url: "https://rome.example/", pinned: true, select: false, parent: folder.id)
+        let mail = store.createTab(url: "https://mail.example/", pinned: true, select: false, parent: space.pinnedContainerID)
+        let recent = store.createTab(url: "https://example.net/", select: true)
+        let listed = { store.listedPinnedItems(in: store.focusedSpace).map(\.id) }
+        store.settings.showSpaceHeader = false
+        store.togglePinnedCollapsed(space.id)
+        expect(store.isPinnedCollapsed(space.id) && listed().isEmpty, "the name folds them without the space's header")
+        expect(store.tabs(under: space.favoritesContainerID).map(\.id) == [favorite.id], "the favorites stay")
+        store.selectTab(mail.id)
+        expect(listed() == [mail.id], "the open tab stays under the arrow")
+        store.selectTab(rome.id)
+        expect(listed() == [rome.id], "one in a folder too, and the one before folds away")
+        for other in [favorite.id, recent.id] {
+            store.selectTab(mail.id)
+            store.selectTab(other)
+            expect(listed().isEmpty, "with another tab picked all of them are folded")
+        }
+        store.pinDropped([recent.id], in: space.id)
+        expect(listed() == [recent.id], "the open tab dropped on it stays in sight")
+        store.togglePinnedCollapsed(space.id)
+        expect(Set(listed()) == [folder.id, mail.id, recent.id], "and they all open again")
         expect(store.integrityProblems().isEmpty, "and the sidebar stays sound")
     }
 
@@ -9013,7 +9113,7 @@ enum StoreTests {
     }
 
     /// iCloud is the same bundle in the app's container, with two differences a test folder can
-    /// stand in for (CRA_SYNC_ICLOUD_DIR): the bundle goes to `Documents/Cra`, and a file iCloud
+    /// stand in for (CRA_SYNC_ICLOUD_DIR): the bundle goes to `Documents/Cram`, and a file iCloud
     /// has not downloaded is a placeholder, which Cra waits for instead of writing over it.
     @MainActor
     private static func iCloudSync(first a: SidebarStore, firstClock clockA: ManualScheduler) {
@@ -9026,9 +9126,9 @@ enum StoreTests {
         let syncA = SettingsSyncService(store: a, clock: clockA, device: "Studio", deviceID: "studio")
         expect(syncA.iCloudAvailable, "with a container the iCloud switch is offered")
         expect(syncA.enableICloud() == .synced && syncA.location == .iCloud, "the first Mac turns iCloud on and writes its bundle")
-        let bundle = container.appendingPathComponent("Documents/Cra", isDirectory: true)
+        let bundle = container.appendingPathComponent("Documents/\(SettingsSync.folderName)", isDirectory: true)
         expect(FileManager.default.fileExists(atPath: bundle.appendingPathComponent(SettingsSync.manifestName).path),
-               "the bundle sits in Documents/Cra of the container, where iCloud Drive shows it")
+               "the bundle sits in Documents/Cram of the container, where iCloud Drive shows it")
 
         // iCloud delivered the manifest but not yet the sidebar: a placeholder stands in for it.
         let sidebar = bundle.appendingPathComponent(SettingsSync.sidebarName)
@@ -11690,9 +11790,28 @@ enum StoreTests {
         expect(store.numberedTabs(in: sid) == [x.id, tg.id, yt.id, a.id, c.id], "and then the pane focused last")
     }
 
+    /// Arc's "Include Favorites in Ordering" (2022): with Favorites left out, ⌘1 is the first pinned tab. Next Tab still
+    /// goes through the Favorites.
+    @MainActor
+    private static func numbersWithoutFavorites() {
+        let store = AppComposition(clock: ManualScheduler()).store
+        defer { store.settings.numbersSkipFavorites = false }
+        let space = store.createSpace(title: "No favorites", emoji: "🔢")
+        let favorite = store.createTab(url: "https://favorite.example/", in: space.id, pinned: true, select: false, parent: space.favoritesContainerID, index: 0)
+        let pinned = store.createTab(url: "https://pinned.example/", in: space.id, pinned: true, select: false, parent: space.pinnedContainerID, index: 0)
+        let today = store.createTab(url: "https://today.example/", in: space.id, select: false, parent: space.todayContainerID, index: 0)
+        store.settings.numbersSkipFavorites = false
+        expect(store.numberedTabs(in: space.id) == [favorite.id, pinned.id, today.id], "Favorites take the first numbers, as in Arc")
+        store.settings.numbersSkipFavorites = true
+        expect(store.numberedTabs(in: space.id) == [pinned.id, today.id], "left out, ⌘1 is the first pinned tab")
+        expect(store.shortcutTabs(in: space.id) == [favorite.id, pinned.id, today.id], "Next Tab goes through the Favorites all the same")
+    }
+
     @MainActor
     private static func collapsedShortcutTabs() {
         let store = AppComposition(clock: ManualScheduler()).store
+        // Arc's list, with no names over its sections.
+        store.settings.sidebarSectionNames = false
         let space = store.createSpace(title: "Shortcuts", emoji: "📁")
         let folder = store.createFolder(named: "Folder", in: space.pinnedContainerID, index: 0)
         let inside = store.createTab(url: "https://inside.example", in: space.id, parent: folder.id)
@@ -11869,29 +11988,29 @@ enum StoreTests {
     }
 
     @MainActor
-    private static func clearTodayCanClearLastTabAndUndoEachPass() {
+    private static func clearTodayNeverTakesTheOpenTab() {
         let store = AppComposition(clock: ManualScheduler()).store
-        let sid = store.createSpace(title: "Clear in two passes", emoji: "🧹").id
+        let sid = store.createSpace(title: "Clear twice", emoji: "🧹").id
         let today = store.space(sid)!.todayContainerID
         let a = store.createTab(url: "https://a.example/", in: sid, select: false, parent: today, index: 0)
         let b = store.createTab(url: "https://b.example/", in: sid, parent: today, index: 1)
         let c = store.createTab(url: "https://c.example/", in: sid, select: false, parent: today, index: 2)
         func rows() -> [UUID] { store.children(of: today).map(\.id) }
         store.clearToday(sid, playing: [])
-        expect(rows() == [b.id] && store.selectedTabID == b.id, "first Clear keeps the selected tab")
-        expect(!store.todayHasClearable(sid, playing: [b.id]), "a playing last tab is still protected")
+        expect(rows() == [b.id] && store.selectedTabID == b.id, "Clear keeps the selected tab")
+        expect(!store.todayHasClearable(sid, playing: []), "with only the open tab left there is nothing to clear")
+        store.clearToday(sid, playing: [])
+        expect(rows() == [b.id] && store.selectedTabID == b.id, "a second Clear keeps it too")
         let first = store.window().id
         let other = store.addWindow(spaceID: sid, frame: nil).id
         store.selectTab(b.id, window: other)
-        expect(!store.todayHasClearable(sid, playing: [], windowID: first), "protect a selected tab shown in another window")
-        store.selectTab(nil, window: other)
-        expect(store.todayHasClearable(sid, playing: [], windowID: first), "second Clear is offered for the last selected tab")
+        store.selectTab(nil, window: first)
         store.clearToday(sid, playing: [], windowID: first)
-        expect(rows().isEmpty, "second Clear takes the last tab")
+        expect(rows() == [b.id], "and one open in another window")
+        store.selectTab(b.id, window: first)
+        store.selectTab(nil, window: other)
         store.reopenLastClosed(in: first, undo: true)
-        expect(rows() == [b.id] && store.selectedTabID(window: first) == b.id, "first undo restores just the last tab")
-        store.reopenLastClosed(in: first, undo: true)
-        expect(rows() == [a.id, b.id, c.id] && store.selectedTabID(window: first) == b.id, "next undo restores the prior batch and order")
+        expect(rows() == [a.id, b.id, c.id] && store.selectedTabID(window: first) == b.id, "one undo restores the batch and its order")
         store.clearToday(sid, playing: [], windowID: first)
         store.reopenLastClosed(in: first)
         expect(rows().count == 2, "Reopen Closed Tab still restores one tab")
@@ -11958,6 +12077,8 @@ enum StoreTests {
     @MainActor
     private static func dropOnCollapsedSpaceNamePins() {
         let store = AppComposition(clock: ManualScheduler()).store
+        // Arc's list, with no names over its sections.
+        store.settings.sidebarSectionNames = false
         let sid = store.createSpace(title: "Pins", emoji: "📌").id
         let space = { store.space(sid)! }
         for p in ["p1", "p2"] { _ = store.createTab(url: "https://example.com/\(p)", in: sid, select: false, parent: space().pinnedContainerID) }

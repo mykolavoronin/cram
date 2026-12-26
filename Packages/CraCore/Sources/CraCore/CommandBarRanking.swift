@@ -149,7 +149,7 @@ public enum CommandBarRanking {
     /// "lo spac ne", LONG SPACE NEME), past Arc. The match starts at the name's first word: a word from inside the name
     /// ("proj", Side Projects; "space", LONG SPACE NEME) would take Return from a search that shares a word with the space.
     public static func namesSpace(_ q: String, name: String) -> Bool {
-        let q = q.lowercased(), name = name.lowercased()
+        let q = SearchFold.fold(q), name = SearchFold.fold(name)
         if name.hasPrefix(q) { return true }
         let typed = CommandBarScore.Query(q).tokens.map(\.text)
         let words = CommandBarScore.Key(title: name, url: "", host: "").words
@@ -213,8 +213,8 @@ public enum CommandBarRanking {
     /// Whether each typed word of `q` is the whole word of `name` in its place, from its first word, in any case:
     /// "rndm eu" for RNDM EU, but not "new" for News or "rndm e" for RNDM EU.
     static func namesWholeWords(_ q: String, name: String) -> Bool {
-        let typed = CommandBarScore.Key(title: q.lowercased(), url: "", host: "").words
-        let words = CommandBarScore.Key(title: name.lowercased(), url: "", host: "").words
+        let typed = CommandBarScore.Key(title: SearchFold.fold(q), url: "", host: "").words
+        let words = CommandBarScore.Key(title: SearchFold.fold(name), url: "", host: "").words
         return !typed.isEmpty && typed.count <= words.count && zip(typed, words).allSatisfy { $0 == $1 }
     }
 }

@@ -269,10 +269,13 @@ extension MainWindowController {
             // otherwise shows nothing (CloseSuccessor). The panes were just unloaded, so they
             // don't count.
             if wasSelected { store.selectTab(store.closeSuccessor(ofPinned: id, window: windowID), window: windowID) }
+            AppSounds.play(.tabClosed)
         } else if commandW {
             store.archiveTabClosedWithCommandW(id)
+            AppSounds.play(.tabClosed)
         } else {
             store.archiveTab(id, reason: .manual)
+            AppSounds.play(.tabClosed)
         }
     }
 
@@ -306,16 +309,10 @@ extension MainWindowController {
         let sid = spaceID ?? focusedSpaceID
         let tabs = store.todayClearing(sid, playing: sidebarUI.audibleTabIDs, windowID: windowID)
         guard !tabs.isEmpty else { return }
-        // The last press can now close the page on screen. Give it the same "Leave site?"
-        // protection as the tab's own close button, without changing bulk Clear.
-        // On a Spaces card that space's own tab, the one it shows, though another space is in front (#1612).
-        if tabs.count == 1, let last = tabs.first, last == store.selectedTabID(in: sid, window: windowID),
-           askPagesBeforeClosing([last], then: { window in
-               guard window.store.todayClearing(sid, playing: window.sidebarUI.audibleTabIDs, windowID: window.windowID) == [last] else { return }
-               window.store.clearToday(sid, playing: window.sidebarUI.audibleTabIDs, windowID: window.windowID)
-               if fromSidebar { window.focusChromeAfterSidebarClear() }
-           }) { return }
+        let takeOff = ClearFlights.prepare(tabs, ui: sidebarUI)
         store.clearToday(sid, playing: sidebarUI.audibleTabIDs, windowID: windowID)
+        takeOff()
+        AppSounds.play(.todayCleared(rows: tabs.count))
         if fromSidebar { focusChromeAfterSidebarClear() }
     }
 
@@ -323,8 +320,8 @@ extension MainWindowController {
     /// Clear left it visible. A normal click back in the page gives it its keys again.
     private func focusChromeAfterSidebarClear() {
         guard let window else { return }
-        // Clear can reveal a different page (such as the last-used pinned tab). Lay
-        // that page out now without giving it focus, before the store observer does it.
+        // A tab picked just before may not be on screen yet: lay it out now without
+        // giving it focus, before the store observer does it.
         if selectedTabID != browsers.visibleTabID { refresh(focusPageOnSelectionChange: false) }
         embedFocusTab = nil
         // The floating sidebar need not take key, and the renderer can be in a child window.
@@ -407,6 +404,40 @@ extension MainWindowController {
             for w in holders { w.browsers.unload(p); w.dropPeeks(from: p) }
         }
         CraLog.note("unload tab: \(panes.count) page\(panes.count == 1 ? "" : "s") closed\(wasSelected ? ", the open tab handed over" : "")")
+    }
+
+    /// Snooze (TabSnooze, not in Arc): the tab's page is asked first, as for ⌘W, then the tab closes into the Archive until
+    /// `date`. The toast's Undo puts it back where it was, and in front if it was.
+    func snoozeTab(_ id: UUID, until date: Date) {
+        guard store.canSnooze(id) else { return NSSound.beep() }
+        let pages = app.runtime(for: id) == nil ? [] : [id]
+        if askPagesBeforeClosing(pages, then: { $0.snoozeAsked(id, until: date) }) { return }
+        snoozeAsked(id, until: date)
+    }
+
+    private func snoozeAsked(_ id: UUID, until date: Date) {
+        let wasSelected = selectedTabID == id
+        guard store.snoozeTab(id, until: date) else { return }
+        CraLog.note("snooze: tab away")
+        AppSounds.play(.tabSnoozed)
+        showToast(SnoozeTime.until(date, now: Date()), action: ShinyToast.Action(title: L10n.tr("Undo")) { [weak self] in
+            guard let self, store.snoozed.date(id) != nil else { return }
+            store.restoreArchived(id, select: wasSelected, inPlace: true)
+            CraLog.note("snooze: undone")
+        })
+    }
+
+    /// The command bar's Snooze Tab…: the times in a menu at the top of the page, once the bar has gone.
+    func showSnoozeMenu() {
+        guard let id = selectedTabID, store.canSnooze(id) else { return showToast(L10n.tr("Only a page in Today can be snoozed")) }
+        let menu = NSMenu()
+        menu.autoenablesItems = false
+        SidebarMenus.snoozeItems(menu) { [weak self] in self?.snoozeTab(id, until: $0) }
+        DispatchQueue.main.async { [weak self] in
+            guard let page = self?.shell.webContainer else { return }
+            let y = page.isFlipped ? page.bounds.minY + 12 : page.bounds.maxY - 12
+            menu.popUp(positioning: nil, at: NSPoint(x: page.bounds.midX - menu.size.width / 2, y: y), in: page)
+        }
     }
 
     func resetPinnedTab(_ id: UUID) {
@@ -609,8 +640,8 @@ extension MainWindowController {
             revealForLittleWindowEasel(from: peek)
         case .retake?:
             capturePage(in: peek)
-        case .edit?, .library?, .copy?, .save?, .message?, nil:
-            // Edit stays in the capture (its editor); Save to Library, Copy, Save… and Send via iMessage… run in captureAction and leave
+        case .edit?, .library?, .twofold?, .copy?, .save?, .message?, nil:
+            // Edit stays in the capture (its editor); Save to Library, Save to Twofold, Copy, Save… and Send via iMessage… run in captureAction and leave
             // the capture up (#2154). None of them ends the mode.
             break
         }

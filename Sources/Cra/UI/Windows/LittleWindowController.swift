@@ -874,7 +874,8 @@ final class LittleWindowController: NSWindowController, NSWindowDelegate, @preco
                                   cookieBannerCSS: { store.cookieBannerCSS },
                                   themeCSS: {
                                       incognito ? nil : store.themeDataCSS(space: space, systemDark: NSApp?.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua)
-                                  })
+                                  },
+                                  accent: { incognito ? nil : store.pageAccent(space: space, systemDark: SystemAppearance.shared.isDark) })
     }
 
     /// The lists, Dark websites' sites or a boost changed: the page as they now stand.

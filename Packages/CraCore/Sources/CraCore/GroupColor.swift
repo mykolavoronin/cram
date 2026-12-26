@@ -90,7 +90,7 @@ public enum GroupColor: Hashable, Sendable {
     /// spaces, and the pair whose tone Display P3 can hold is used, which draws the same boxes within 1 unit there.
     /// Each fit draws the box of a group at the top level within 1.2 units. Neutral's box is not Dia's: it stays the card
     /// of #971 that every user of Open folders on cards sees, white 12 % on a dark space and black 7 % on a light one
-    /// (Dia 1.58.1's TabGroupNeutralBackgroundEmphasized). Dia 1.59 draws white 10 % and black 5 % there, its
+    /// (Dia 1.58.1's TabGroupNeutralBackgroundEmphasized). What the sidebar draws is `sidebarTones`: Dia 1.59's white 10 % and black 5 %, its
     /// TabGroupNeutralBackground, measured on the same run.
     ///
     /// The names are opaque, the same over all 8 spaces within 0.4 units. Neutral's are the row's own.
@@ -260,6 +260,26 @@ public enum GroupColor: Hashable, Sendable {
 
     /// The tones over a dark or a light space.
     public func tones(dark: Bool) -> Tones { dark ? look.dark : look.light }
+
+    /// What the sidebar draws. Elena, 25 Dec 2026: calmer tabs, more like Dia and Arc, so a group's card must weigh less
+    /// than the open tab. Neutral is Dia 1.59's own card, white 10 % or black 5 %. A colored card on a dark space takes
+    /// two thirds of Dia's share, as Cram's dark spaces are lighter than the one Dia was measured on and an orange card
+    /// came out a heavy brown; its name is lightened at its own hue until it reads.
+    public func sidebarTones(dark: Bool) -> Tones {
+        var t = tones(dark: dark)
+        if self == .neutral {
+            t.boxAlpha = dark ? 0.10 : 0.05
+        } else if dark {
+            t.boxAlpha *= Self.darkBoxShare
+            t.title = t.title.map { name in
+                let own = Self.oklch(name)
+                return own.l >= Self.darkNameLightness ? name : Self.p3(oklch: (Self.darkNameLightness, own.c, own.h))
+            }
+        }
+        return t
+    }
+
+    static let darkBoxShare = 0.65, darkNameLightness = 0.8
 
     /// The color a group draws on cards: its own, else the color of the nearest group around it that has one, at any
     /// depth, so it follows that group's changes while it has none of its own, as Dia does. Neutral picked is a color of

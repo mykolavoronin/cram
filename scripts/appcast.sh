@@ -1,10 +1,10 @@
 #!/bin/bash
-# Writes build/dist/appcast.xml and appcast-stable.xml, the Sparkle feeds installed copies of Cra check every
+# Writes build/dist/appcast.xml and appcast-stable.xml, the Sparkle feeds installed copies of Cram check every
 # 8 hours (SUFeedURL: releases/latest/download/appcast.xml). Intel copies read
 # appcast-intel.xml (scripts/build.sh), written when the app is the Intel one. The update archive is
 # signed with the EdDSA key: SPARKLE_PRIVATE_KEY (CI secret), or the "cram" key in the
 # login keychain (made once with vendor/sparkle/bin/generate_keys --account cram; docs/cram-releases.md).
-#   scripts/appcast.sh [Cra.zip] [Cra.app] [release-notes.html]
+#   scripts/appcast.sh [Cram.zip] [Cra.app] [release-notes.html]
 # CRA_UPDATE_URL overrides the download URL (tests point it at a local server).
 # Channels (GitHub #476, docs/release.md): appcast$SUFFIX.xml also holds the Stable release and
 # appcast-stable$SUFFIX.xml holds it alone (scripts/appcast-feeds.py). CRA_STABLE_FEED is an appcast holding
@@ -12,7 +12,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 source scripts/release-config.sh
-ZIP="${1:-build/dist/Cra.zip}"
+ZIP="${1:-build/dist/Cram.zip}"
 APP="${2:-build/Cra.app}"
 NOTES="${3:-}"
 SUFFIX="$(scripts/asset-suffix.sh "$APP")"
@@ -49,7 +49,7 @@ if [ -n "${CRA_DELTA_PREV_APPS:-}" ] && [ -x vendor/sparkle/bin/BinaryDelta ]; t
     PREV_BUILD="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$PREV_APP/Contents/Info.plist" 2>/dev/null || true)"
     [[ "$PREV_BUILD" =~ ^[0-9]+$ ]] && [ "$PREV_BUILD" != "$BUILD" ] || continue
     [ "$(scripts/asset-suffix.sh "$PREV_APP" || echo invalid)" = "$SUFFIX" ] || continue
-    DELTA_NAME="Cra$SUFFIX-from-$PREV_BUILD.delta"
+    DELTA_NAME="Cram$SUFFIX-from-$PREV_BUILD.delta"
     DELTA_PATH="$OUT_DIR/$DELTA_NAME"
     [ ! -f "$WORK/$DELTA_NAME" ] || continue
     # BinaryDelta checks the reconstructed bundle's hash on apply. Publish only smaller, usable patches.
@@ -82,10 +82,10 @@ cat > "$OUT" <<XML
 <?xml version="1.0" encoding="utf-8"?>
 <rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
   <channel>
-    <title>Cra</title>
-    <link>https://crabrowser.app/release-notes</link>
+    <title>Cram</title>
+    <link>https://github.com/$CRA_REPO/releases</link>
     <item>
-      <title>Cra $VERSION</title>
+      <title>Cram $VERSION</title>
       <pubDate>$(LC_ALL=C date -u "+%a, %d %b %Y %H:%M:%S +0000")</pubDate>
       <sparkle:version>$BUILD</sparkle:version>
       <sparkle:shortVersionString>$VERSION</sparkle:shortVersionString>
@@ -100,4 +100,4 @@ STABLE_FEED="${CRA_STABLE_FEED:-$OUT}"
 STABLE_VERSION="${CRA_STABLE_VERSION:-$VERSION}"
 [ -n "${CRA_STABLE_FEED:-}" ] && [ -z "${CRA_STABLE_VERSION:-}" ] && { echo "CRA_STABLE_FEED needs CRA_STABLE_VERSION" >&2; exit 1; }
 python3 scripts/appcast-feeds.py "$OUT_DIR" "$SUFFIX_LOWER" "$OUT" "$VERSION" "$STABLE_FEED" "$STABLE_VERSION"
-echo "Feeds for Cra $VERSION (build $BUILD), Stable Cra $STABLE_VERSION"
+echo "Feeds for Cram $VERSION (build $BUILD), Stable Cram $STABLE_VERSION"

@@ -32,7 +32,8 @@ public struct FolderMoveTarget: Equatable, Sendable {
     /// Whether typed text `query` starts a word of a folder's name, both in lower case, or in a script without spaces
     /// stands anywhere in it.
     public static func names(_ query: String, in name: String) -> Bool {
-        UnspacedScript.words(name).contains { UnspacedScript.finds(query, in: $0) }
+        let query = SearchFold.fold(query)
+        return UnspacedScript.words(SearchFold.fold(name)).contains { UnspacedScript.finds(query, in: $0) }
     }
 
     /// How well the command bar's typed text `query` (lower case) finds this row: 80 when it starts the folder's own
@@ -41,15 +42,15 @@ public struct FolderMoveTarget: Equatable, Sendable {
     /// find the folders inside it, and "pin" alone (Pin Tab's word) doesn't list every folder, though "pin to" does.
     public func score(query: String) -> Double {
         guard !query.isEmpty else { return 0 }
-        let name = name.lowercased()
+        let query = SearchFold.fold(query), name = SearchFold.fold(name)
         if name.hasPrefix(query) { return 80 }
         if Self.names(query, in: name) { return 68 }
         let typed = query.hasSuffix(" ") ? query : query + " "
-        let leads = ["pin to ", Self.words.lead.lowercased()].filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
+        let leads = ["pin to ", SearchFold.fold(Self.words.lead)].filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
         guard let lead = leads.first(where: { typed.hasPrefix($0) }) else { return 0 }
         let rest = String(typed.dropFirst(lead.count)).trimmingCharacters(in: .whitespaces)
         if rest.isEmpty || name.hasPrefix(rest) { return 70 }
-        return path.joined(separator: " / ").lowercased().hasPrefix(rest) ? 70 : 0
+        return SearchFold.fold(path.joined(separator: " / ")).hasPrefix(rest) ? 70 : 0
     }
 
     /// How deep the folder sits in its space's pinned section: 0 at the top, 1 inside a folder, and so on.

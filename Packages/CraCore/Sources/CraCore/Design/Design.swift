@@ -4,8 +4,7 @@ import Foundation
 /// Cra's design vocabulary: the corner, ink, motion, shadow and type values a view takes by the role of what it draws,
 /// so the same role looks and moves the same on every screen (docs/design-system.md).
 ///
-/// It isn't a scale Cra picked. Arc's values are a family measured from Arc (a page card's 6 pt corner, a menu's 12, a
-/// tab fill's 12), so each token is one role's value. Where no measurement is recorded the comment says so, and so does
+/// It isn't a scale Cra picked. The corners and shadows are Dia's (Cram, 25 Dec 2026), the inks and timings Arc's, so each token is one role's value. Where no measurement is recorded the comment says so, and so does
 /// the gallery (DesignGallery): measure Arc before moving other views onto such a token. Where a surface's measured enum already holds
 /// it (SidebarHoverTiming, ToolbarColor, LinkSummaryCard…) the token reads it from there: one number, written down
 /// once with its measurement. A surface Arc draws differently keeps its own enum, with the measurement beside it.
@@ -16,20 +15,33 @@ public enum Design {
     /// Corner radii by role, drawn continuous (Arc's and macOS' shape; SwiftUI's RoundedRectangle is continuous by
     /// default, a CALayer needs `cornerCurve = .continuous`). A shape inside another takes `concentric`.
     public enum Radius {
-        /// The page card in its 10 pt inset (Arc 1.170; CraMetrics.contentCornerRadius).
-        public static let pageCard: CGFloat = 6
-        /// Arc's menus: back/forward, the sidebar's + and … menus, Little Arc's menus (Arc 1.172).
-        public static let menu: CGFloat = 12
-        /// A highlighted row in one of those menus (Arc 1.172, measured: not concentric with the menu's 8 pt inset).
-        public static let menuRow: CGFloat = 7
-        /// A popover anchored to a button: the permission prompt (Arc 1.172.2), the capture menu.
-        public static let popover: CGFloat = 10
+        // Cram's one family (Elena, 25 Dec 2026: "consistent and really polished", "Dia and Arc both"), measured on Elena's
+        // screenshots of Dia at 2x: 16 the window, 14 what floats over it, 13 the page card in it, 10 a row, a tile or a
+        // button, 8 a button in a dialog. A card that hangs from a button with a tail is 18, a
+        // box to type into 20.
+        /// The browser window, macOS' own (`DrawnWindowShadow.cornerRadius` reads it); Dia's is the same.
+        public static let window: CGFloat = 16
+        /// The page card and the panes of a split, 5 pt in from the window's edge (Arc 1.170's was 6 at 10 pt).
+        public static let pageCard: CGFloat = 13
+        /// A menu: back/forward, the sidebar's search, + and … menus (Arc 1.172's was 12).
+        public static let menu: CGFloat = 14
+        /// A highlighted row in one of those menus (Arc 1.172's was 7).
+        public static let menuRow: CGFloat = 10
+        /// A small popover anchored to a button: the permission prompt (Arc 1.172.2's was 10), the capture menu.
+        public static let popover: CGFloat = 14
+        /// A dialog over the window (Dia's "Connect Google Calendar").
+        public static let dialog: CGFloat = 14
+        /// A large card with a tail under the button it belongs to (Dia's tab card).
+        public static let tailCard: CGFloat = 18
+        /// A box to type into that stands by itself: the ⌘T bar, the chat's field, the home page's box. Dia's two, fitted on
+        /// Elena's screenshots at 2x, are 19 to 20 (Arc 1.175's bar was 12).
+        public static let field: CGFloat = 20
         /// A card that opens over a link or a tab under the pointer (LinkSummaryCardLayout, TabHoverCardMetrics).
         public static let hoverCard: CGFloat = LinkSummaryCardLayout.cornerRadius
         /// A toast at the bottom of the window (ShinyToast, Arc 1.177).
         public static let toast: CGFloat = 12
-        /// A favorite tile and the sidebar's URL pill (Arc 1.177).
-        public static let tile: CGFloat = 12
+        /// A favorite tile, as the rows under it (Arc 1.177's was 12), and a tile in a card.
+        public static let tile: CGFloat = 10
         /// The fill under a glyph button the pointer is over: the toolbar's and a sidebar row's. Not
         /// measured. The sidebar's header, Library, Space icons and + are 6 (Arc 1.177), their own role.
         public static let glyphButton: CGFloat = 7
@@ -89,6 +101,15 @@ public enum Design {
         /// Cra's own, not measured.
         public static let fade: Double = 0.15
 
+        /// The three springs everything new moves on. Cram's own, picked with Elena on the mockup of 25 Dec 2026, not measured;
+        /// a surface with a movement measured from Arc keeps Arc's.
+        /// Hover, press, a row lighting up: no bounce.
+        public static let quick = Spring(response: 0.22, damping: 1)
+        /// Something taking its place: the bar becoming the chat, a pane, a pane shrinking to its picture.
+        public static let settle = Spring(response: 0.42, damping: 0.86)
+        /// Something appearing: a tile, a menu, a note landing. Goes past its place once, a little.
+        public static let lively = Spring(response: 0.40, damping: 0.62)
+
         /// What a movement lasts with Reduce Motion on: nothing. A fade of colour or opacity alone may keep its
         /// duration; anything that moves, scales or springs takes this, and what would then just appear fades (`fade`).
         public static func moving(_ duration: Double, reduceMotion: Bool) -> Double { reduceMotion ? 0 : duration }
@@ -101,11 +122,14 @@ public enum Design {
         public let y: CGFloat
 
         /// A see-through card drawn in the window: the find bar, Ask on Page's card (CardShadow, #1927).
-        public static let card = Shadow(opacity: Double(CardShadow.opacity), radius: CardShadow.radius, y: -CardShadow.drop)
-        /// A popover or menu over the window. Not measured: the middle of the six Cra draws today (docs/design-system.md).
-        public static let popover = Shadow(opacity: 0.25, radius: 8, y: -3)
-        /// A card that opens over a link or a tab under the pointer (the favorite's card). Not measured.
-        public static let hoverCard = Shadow(opacity: 0.35, radius: 10, y: -4)
+        public static let card = Shadow(opacity: 0.14, radius: CardShadow.radius, y: -CardShadow.drop)
+        /// A popover or menu over the window: Dia's search menu, 9 % darker at its edge and gone within 14 pt. It stands on
+        /// a hairline (`popoverLine`) rather than on a dark shadow. Cra's was 25 %.
+        public static let popover = Shadow(opacity: 0.14, radius: 6, y: -2)
+        /// A card that opens over a link or a tab under the pointer: the same, a little higher. Not measured; it was 35 %.
+        public static let hoverCard = Shadow(opacity: 0.18, radius: 8, y: -3)
+        /// The half-point line round a popover, menu or hover card on a light ground (Dia's search menu).
+        public static let popoverLine = Ink.Fill(white: 0, alpha: 0.24)
     }
 
     /// Font sizes by role, in points (system font).

@@ -18,7 +18,7 @@ final class GroupAutoColorService {
     /// first seconds.
     static let settle: TimeInterval = 2
     /// The model answers a few words in about a second; with no answer by then the first candidate is the color.
-    static let timeout: TimeInterval = 10
+    static var timeout: TimeInterval { MaxCLI.shared.isOn ? 40 : 10 }
 
     /// What the service did with a group, for cra://debug?groupAutoColor=.
     struct Look {
@@ -175,6 +175,11 @@ final class GroupAutoColorService {
 @MainActor
 enum GroupAutoColorModel {
     static func respond(titles: [String], candidates: [GroupColor]) async throws -> String {
+        if MaxCLI.shared.isOn {
+            return try await MaxCLI.shared.ask(MaxCLIAnswer.GroupColor.self, instructions: GroupAutoColor.instructions,
+                                               prompt: GroupAutoColor.prompt(titles: titles, candidates: candidates),
+                                               schema: MaxCLIAnswer.GroupColor.schema(candidates.map(\.rawValue))).color
+        }
         #if canImport(FoundationModels)
         if #available(macOS 26.0, *) {
             try Task.checkCancellation()

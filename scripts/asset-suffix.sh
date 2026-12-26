@@ -1,6 +1,6 @@
 #!/bin/bash
 # Prints the release-asset suffix for a built Cra.app: nothing for Apple silicon
-# (Cra.dmg, Cra.zip, appcast.xml), "-Intel" for Intel (Cra-Intel.dmg, Cra-Intel.zip,
+# (Cram.dmg, Cram.zip, appcast.xml), "-Intel" for Intel (Cram-Intel.dmg, Cram-Intel.zip,
 # appcast-intel.xml). Asset names carry no version, so releases/latest/download links work.
 #   scripts/asset-suffix.sh path/to/Cra.app
 set -euo pipefail

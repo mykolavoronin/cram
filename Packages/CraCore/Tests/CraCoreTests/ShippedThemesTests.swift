@@ -78,4 +78,18 @@ struct ShippedThemesTests {
         let light = SpaceTheme(colors: ["#123456", "#FFFFFF"], intensity: 1, noise: 0, appearance: "light")
         #expect(light.accentSource(systemDark: true) == "#123456", "a Light theme as it is")
     }
+
+    /// Add and Connect were words without a button in a fresh install's dark window: Graphite's 1E1F24 on paper of
+    /// 1E1E1E (the look through 1.0.0, 26 Dec 2026).
+    @Test func buttonsShowOnDarkPaper() throws {
+        func colour(_ hex: String) throws -> (r: Double, g: Double, b: Double) { try #require(HexColor.components(hex)) }
+        let paper = try colour(NoteLook.paper(dark: true)), first = SpaceTheme.firstSpace
+        let fill = try colour(first.accentFill(systemDark: true))
+        #expect(AskOnPageTone.contrast(fill, paper) >= 2)
+        #expect(AskOnPageTone.contrast(fill, (1, 1, 1)) >= 4.5, "white words read on it")
+        #expect(fill.b > fill.r, "still Graphite's blue grey")
+        #expect(first.accentFill(systemDark: false) == "#DCEBFF", "light paper takes the colour as it is")
+        let strong = SpaceTheme(colors: ["#FF5A36"], intensity: 1, noise: 0, appearance: "dark")
+        #expect(strong.accentFill(systemDark: true) == "#FF5A36", "one that shows anyway stays")
+    }
 }

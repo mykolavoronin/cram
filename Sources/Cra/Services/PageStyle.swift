@@ -18,6 +18,8 @@ final class PageStyle {
         var cookieBannerCSS: () -> String?
         /// The space's theme data, nil when the page gets none.
         var themeCSS: () -> String?
+        /// The space's colour, for Chromium's own pages (ChromiumPageLook); nil in an incognito window.
+        var accent: () -> String? = { nil }
     }
 
     /// Whether the engine keeps Dark websites' sites light itself, at paint time (the per-WebContents Adaptive Dark
@@ -65,6 +67,7 @@ final class PageStyle {
         if let css = settings.themeCSS() { adoptQueued(css, as: "__craArcTheme", in: browser) }
         applyBoost(to: browser, clearing: false)
         if !BlockLists.shared.isPaused(url: browser.currentURL), let css = settings.cookieBannerCSS() { adoptQueued(css, as: "__craCookieBanners", in: browser) }
+        applyBuiltInLook(to: browser, settings: settings)
         if let batch = pendingAdopts, !batch.isEmpty {
             pendingAdopts = nil
             Self.adoptBatch(batch, in: browser)
@@ -77,6 +80,14 @@ final class PageStyle {
     /// takes back what it had.
     func applyTheme(to browser: CraBrowser, settings: Settings) {
         Self.adopt(settings.themeCSS() ?? "", as: "__craArcTheme", in: browser)
+        applyBuiltInLook(to: browser, settings: settings)
+    }
+
+    /// Chromium's settings, extensions, history… in Cram's look and the space's colour. The script itself checks the
+    /// document, so an address that names the page before it commits styles no site.
+    private func applyBuiltInLook(to browser: CraBrowser, settings: Settings) {
+        guard ChromiumPageLook.isBuiltIn(browser.currentURL) else { return }
+        Self.runPageScript(ChromiumPageLook.builtInScript(accent: settings.accent()), in: browser)
     }
 
     /// A new load started: nothing is styled until it commits.

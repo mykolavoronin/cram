@@ -280,6 +280,16 @@ extension KeyBindingRegistry {
             // Arc: File ▸ New Easel ⌃⇧E.
             KeyAction(id: "newEasel", name: L10n.key("New Easel"), section: .file, shortcuts: [Shortcut("e", [.control, .shift])],
                       triggers: ["easel", "whiteboard", "canvas", "draw"]),
+            // Arc's own New Note key, from before 1.172 took its Notes away; Dia has them again. No menu row: Arc's
+            // File menu is pinned (#279).
+            KeyAction(id: "newNote", name: L10n.key("New Note"), section: .none, shortcuts: [Shortcut("n", [.control, .shift])],
+                      triggers: ["note", "write", "checklist", "todo"], symbol: Note.symbol),
+            // Cram's own, after Dia's chat: a chat beside the page, by the person's installed AI tool. No menu row, as New Note.
+            KeyAction(id: ChatAsk.actionID, name: L10n.key("Open Chat"), section: .none, shortcuts: [Shortcut("c", [.control, .shift])],
+                      triggers: ["chat", "ask", "ai", "assistant"], symbol: Chat.symbol),
+            // Cram's own: the apps a chat may read (ConnectPage). No menu row, as Open Chat.
+            KeyAction(id: ConnectPage.actionID, name: L10n.key("Connect Your Apps"), section: .none, shortcuts: [],
+                      triggers: ["connect", "apps", "gmail", "calendar", "tools"], symbol: ConnectPage.symbol),
             KeyAction(id: "closeWindow", name: L10n.key("Close Window"), section: .file, shortcuts: [Shortcut("w", cmdShift)], inCommandBar: false),
             KeyAction(id: "closeTab", name: L10n.key("Close Tab"), section: .file, shortcuts: [Shortcut("w", cmd)], triggers: ["close", "archive tab"]),
             // Arc: File ▸ Share…, the system's share list for the page (#279).
@@ -300,6 +310,14 @@ extension KeyBindingRegistry {
             // while that setting is on and the page can be watched (PageWatchCommand).
             KeyAction(id: "notifyMe", name: L10n.key("Notify Me When This Page Changes…"), section: .none, shortcuts: [],
                       triggers: ["notify", "watch", "monitor", "alert", "track page"], symbol: "bell.badge"),
+            // Cram's own (Max ▸ Autopilot, after Dia's). Off or without a tool it opens the setting. The list of schedules and
+            // results has a menu item in Window as well: one nobody can find is one nobody can stop.
+            KeyAction(id: AutopilotCommand.start, name: L10n.key("Autopilot…"), section: .none, shortcuts: [],
+                      triggers: ["agent", "do this for me", "fill form", "ai task"], symbol: AutopilotCommand.symbol),
+            KeyAction(id: AutopilotCommand.schedule, name: L10n.key("New Repeating Task…"), section: .none, shortcuts: [],
+                      triggers: ["schedule", "every day", "every week", "recurring", "morning brief"], symbol: "calendar.badge.plus"),
+            KeyAction(id: AutopilotCommand.tasks, name: L10n.key("Autopilot Tasks"), section: .window, shortcuts: [],
+                      triggers: ["schedule", "scheduled tasks", "saved prompts", "automation"], symbol: "calendar.badge.clock"),
             KeyAction(id: "print", name: L10n.key("Print"), section: .file, shortcuts: [Shortcut("p", cmd)]),
             // Edit
             KeyAction(id: "copyURL", name: L10n.key("Copy URL"), section: .edit, shortcuts: [Shortcut("c", cmdShift)], triggers: ["copy link"]),
@@ -318,6 +336,9 @@ extension KeyBindingRegistry {
             // View
             KeyAction(id: "toggleSidebar", name: L10n.key("Hide Sidebar"), section: .view, shortcuts: [Shortcut("s", cmd)], triggers: ["sidebar", "hide sidebar", "show sidebar"]),
             KeyAction(id: "toggleToolbar", name: L10n.key("Hide Toolbar"), section: .view, shortcuts: [Shortcut("d", cmdShift)], triggers: ["toolbar"]),
+            // The menu under the sidebar's magnifying glass (SearchMenu; Elena, 25 Dec 2026), Dia's and Chrome's keys for it.
+            KeyAction(id: "searchMenu", name: L10n.key("Search Tabs and History"), section: .view, shortcuts: [Shortcut("a", cmdShift)],
+                      triggers: ["search tabs", "recently closed", "open tabs"], symbol: "magnifyingglass"),
             // Arc: View ▸ Appearance ("Websites, Easels, and Notes will use:"), which turns Arc itself too.
             // Names, aliases and symbols are Arc's command bar entries for those items (#362).
             KeyAction(id: "appearanceAutomatic", name: L10n.key("Switch to Automatic Appearance"), section: .none, shortcuts: [],
@@ -337,6 +358,9 @@ extension KeyBindingRegistry {
             // ⌥⌘R, R for Reader: free in Cra and in Arc; ⇧⌘R is Force Refresh, as in Arc.
             KeyAction(id: "readerMode", name: L10n.key("Show Reader"), section: .view, shortcuts: [Shortcut("r", cmdOpt)],
                       triggers: ["reader", "reader mode", "reading mode", "reader view", "article", "read"], symbol: "doc.plaintext"),
+            // Not in Arc (Safari's Listen to Page): Reader reads the page's article aloud; again pauses it (ReaderListening).
+            KeyAction(id: "listenToPage", name: L10n.key("Listen to This Page"), section: .none, shortcuts: [],
+                      triggers: ["listen", "read aloud", "read to me", "speak", "text to speech"], symbol: "speaker.wave.2"),
             KeyAction(id: "stop", name: L10n.key("Stop Loading"), section: .view, shortcuts: [Shortcut(".", cmd)], inCommandBar: false),
             // Arc's View ▸ Exit (#1512): no menu row here, whose ⎋ would come before the page's; a Peek and the window's
             // full screen read its keys (ExitShortcut).
@@ -357,6 +381,14 @@ extension KeyBindingRegistry {
             KeyAction(id: "openPasswords", name: L10n.key("Open Passwords"), section: .none, shortcuts: [Shortcut("p", cmdOpt)],
                       triggers: ["passwords", "manage passwords", "password manager", "saved passwords", "logins", "keychain"],
                       symbol: "key.fill"),
+            // Apple's Passwords app (ApplePasswords): macOS's panel for the field with the keys, and the app itself.
+            KeyAction(id: "fillFromApplePasswords", name: L10n.key("Fill from Apple Passwords…"), section: .none, shortcuts: [],
+                      triggers: ["autofill password", "fill password", "apple passwords", "icloud passwords", "icloud keychain"],
+                      symbol: "key.fill"),
+            KeyAction(id: "openApplePasswords", name: L10n.key("Open Apple Passwords"), section: .none, shortcuts: [],
+                      triggers: ["apple passwords", "passwords app", "icloud passwords"], symbol: "key.fill"),
+            KeyAction(id: "setUpVerificationCode", name: L10n.key("Set Up Verification Code from QR Code…"), section: .none, shortcuts: [],
+                      triggers: ["two-factor", "2fa", "verification code", "qr code", "authenticator"], symbol: "qrcode.viewfinder"),
             // Arc: View ▸ Developer ▸ "Turn on/off Developer Mode for this site" (⌃D).
             KeyAction(id: "toggleDeveloperMode", name: L10n.key("Toggle Developer Mode for this Site"), section: .view, shortcuts: [Shortcut("d", .control)], triggers: ["developer mode", "dev mode"]),
             KeyAction(id: "resetZoom", name: L10n.key("Zoom to Actual Size"), section: .view, shortcuts: [Shortcut("0", cmd)], triggers: ["reset zoom"]),
@@ -376,10 +408,12 @@ extension KeyBindingRegistry {
             KeyAction(id: "pictureInPicture", name: L10n.key("Picture in Picture"), section: .view, shortcuts: [], triggers: ["pip", "picture in picture", "pop out", "popout", "video"]),
             // Arc: View ▸ Add Split View ⌃⇧=, Close this Split Pane ⌃⇧-, Separate Page from Split View, Expand Current Split.
             KeyAction(id: "addSplitView", name: L10n.key("Add Split View"), section: .view, shortcuts: [Shortcut("=", [.control, .shift])], triggers: ["split", "split view", "add split"]),
-            // Arc's command bar has both, with no keys; ⇧⌘↑ and ⇧⌘↓ are Cra's. A page gets them first (ShortcutPriority), so a
+            // Arc's command bar has all four, with no keys; ⇧⌘↑ and ⇧⌘↓ are Cra's. A page gets them first (ShortcutPriority), so a
             // text field keeps them for selecting to its start and end.
             KeyAction(id: "addRightSplit", name: L10n.key("Add Right Split"), section: .view, shortcuts: [Shortcut(Shortcut.up, cmdShift)], triggers: ["right split", "split right", "split horizontally"]),
             KeyAction(id: "addBottomSplit", name: L10n.key("Add Bottom Split"), section: .view, shortcuts: [Shortcut(Shortcut.down, cmdShift)], triggers: ["bottom split", "split down", "split vertically"]),
+            KeyAction(id: "addLeftSplit", name: L10n.key("Add Left Split"), section: .view, shortcuts: [], triggers: ["left split", "split left"]),
+            KeyAction(id: "addTopSplit", name: L10n.key("Add Top Split"), section: .view, shortcuts: [], triggers: ["top split", "split up"]),
             KeyAction(id: "closeSplitPane", name: L10n.key("Close this Split Pane"), section: .view, shortcuts: [Shortcut("-", [.control, .shift])], triggers: ["close split", "close pane"]),
             KeyAction(id: "separateFromSplit", name: L10n.key("Separate Page from Split View"), section: .view, shortcuts: [], triggers: ["separate", "unsplit"]),
             // Arc 1.172: View ▸ Expand Current Split (expandSplitViewPane), no shortcut; the command bar
@@ -399,6 +433,8 @@ extension KeyBindingRegistry {
             // Arc's Spaces menu (Arc 1.171 over AX): Edit Theme… and Rename Space, where Cra had one Edit Space… sheet. Edit
             // Theme… keeps that sheet's words, so "emoji" and "edit space" still find the way in.
             KeyAction(id: "editTheme", name: L10n.key("Edit Theme…"), section: .spaces, shortcuts: [], triggers: ["theme", "color", "emoji", "edit space"]),
+            // Not in Arc, after arc.net's theme control: nine colors and a knob for how much (SpaceColorDial).
+            KeyAction(id: "spaceColor", name: L10n.key("Space Color…"), section: .spaces, shortcuts: [], triggers: ["space color", "tint", "intensity"]),
             KeyAction(id: "renameSpace", name: L10n.key("Rename Space"), section: .spaces, shortcuts: [], triggers: ["rename space", "space name", "edit space"]),
             KeyAction(id: "changeProfile", name: L10n.key("Change Profile"), section: .spaces, shortcuts: [], triggers: ["profile", "change profile", "set profile"]),
             KeyAction(id: "deleteSpace", name: L10n.key("Delete Space…"), section: .spaces, shortcuts: [], triggers: ["delete space", "remove space"]),
@@ -439,6 +475,9 @@ extension KeyBindingRegistry {
             // Not in Arc (Zen's Unload Tab; asked on X, Victor 5 Dec 2026): the open tab's page closes now (TabUnload).
             KeyAction(id: "unloadTab", name: L10n.key("Unload Tab"), section: .none, shortcuts: [],
                       triggers: ["unload", "sleep", "free memory", "discard"], symbol: "moon.zzz"),
+            // Not in Arc (SigmaOS's snooze): the open tab goes away until a time picked in a menu (TabSnooze).
+            KeyAction(id: "snoozeTab", name: L10n.key("Snooze Tab…"), section: .none, shortcuts: [],
+                      triggers: ["snooze", "remind me", "later", "tomorrow"], symbol: "clock"),
             // Not in Arc (#438): pauses what plays in every loaded page; also AppleScript's `pause media`.
             KeyAction(id: "pauseAllMedia", name: L10n.key("Pause All Media"), section: .none, shortcuts: [],
                       triggers: ["pause", "pause all", "stop music", "stop video", "media", "silence"], symbol: "pause.fill"),
@@ -502,6 +541,9 @@ extension KeyBindingRegistry {
                       triggers: ["language", "languages", "preferred language", "accept language"], symbol: "globe"),
             KeyAction(id: "checkForUpdates", name: L10n.key("Check for Updates…"), section: .app, shortcuts: [],
                       triggers: ["update", "upgrade", "new version"], symbol: "arrow.down.circle"),
+            // Not in Arc: the opening and the tour again (WelcomeWindow; Elena, 25 Dec 2026).
+            KeyAction(id: "welcome", name: L10n.key("Welcome to Cra"), section: .help, shortcuts: [],
+                      triggers: ["welcome", "tour", "show me around", "getting started", "intro"], symbol: "sparkles"),
             // Arc: Help ▸ Essential Keyboard Shortcuts.
             KeyAction(id: "essentialShortcuts", name: L10n.key("Essential Keyboard Shortcuts"), section: .help, shortcuts: [],
                       triggers: ["shortcuts", "keyboard shortcuts", "hotkeys"], symbol: "keyboard"),

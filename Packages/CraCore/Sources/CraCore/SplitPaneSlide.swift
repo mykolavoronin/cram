@@ -21,10 +21,23 @@ public struct SplitPaneSlide: Equatable, Sendable {
         clock = SettleClock(started: started)
     }
 
-    /// Whether going from `old` panes to `new` ones only rearranges them: the same panes, in another order. A pane
-    /// added or closed still lands in one frame, as in Arc.
-    public static func applies(from old: [UUID], to new: [UUID]) -> Bool {
-        old.count > 1 && old != new && old.count == new.count && Set(old) == Set(new)
+    /// How long the others take to make room for a pane that comes, or to take the room of one that goes: with its paper
+    /// (PaneGenie) still on the way, as Dia's do.
+    public static let roomDuration: TimeInterval = 0.3
+
+    /// Whether going from `old` panes to `new` ones slides them there. The same panes in another order do. Where a pane is
+    /// added, folded or closed the others do too with `room` (the Add button is on); without it that lands in one frame,
+    /// as in Arc.
+    public static func applies(from old: [UUID], to new: [UUID], room: Bool = false) -> Bool {
+        guard old != new else { return false }
+        let before = Set(old), after = Set(new)
+        if before == after { return old.count > 1 }
+        return room && !before.isEmpty && !after.isEmpty && (before.isSubset(of: after) || after.isSubset(of: before))
+    }
+
+    /// `room`: the Add button is on, and panes that change places take their time as Dia's do.
+    public static func duration(from old: [UUID], to new: [UUID], room: Bool = false) -> TimeInterval {
+        Set(old) == Set(new) && !room ? SplitPaneLayout.Constants.dropSlotDuration : roomDuration
     }
 
     /// Moves on to the display's frame at `frame`, `interval` after the one before. False once the slide is over.

@@ -120,6 +120,13 @@ extension MobileSpaces {
         guard let data, let read = try? JSONDecoder().decode(Switch.self, from: data) else { return true }
         return read.moreFolderIcons ?? false
     }
+
+    /// "Space icons" in the Mac's synced settings.json: the phone draws a space's icon in the shapes the Mac does. Arc's
+    /// while that file isn't on the phone, or names shapes this version doesn't know.
+    public static func macSpaceIconShape(settings data: Data?) -> SpaceIconShape {
+        struct Choice: Decodable { var spaceIconShape: SpaceIconShape? }
+        return data.flatMap { try? JSONDecoder().decode(Choice.self, from: $0) }?.spaceIconShape ?? .arc
+    }
 }
 
 extension SpaceTheme {

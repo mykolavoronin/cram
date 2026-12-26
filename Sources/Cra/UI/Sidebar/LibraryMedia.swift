@@ -356,93 +356,104 @@ final class MediaIntroduction {
     var closed = false
 }
 
-/// The first visit is a preview only. Never populate these rows from the user's folders.
+/// Media's first visit: what the page is for, and the button that lets Cra read the folders (MediaWelcomeLook).
 struct MediaOptInCard: View {
     private typealias Look = MediaWelcomeLook
-    var dark: Bool
+    var colors: SidebarColors
     let close: () -> Void
     let show: () -> Void
 
-    private let accent = LinearGradient(
-        colors: [Color(red: 0.88, green: 0.57, blue: 0.73), Color(red: 0.26, green: 0.40, blue: 0.98)],
-        startPoint: .topLeading, endPoint: .bottomTrailing)
-
     var body: some View {
         GeometryReader { proxy in
-            ZStack(alignment: .top) {
-                VStack(alignment: .leading, spacing: 0) {
-                    section(L10n.tr("Today"), count: 5)
-                    section(L10n.tr("Yesterday"), count: max(0, Int(proxy.size.height / 60) - 5))
-                }
-                .padding(.horizontal, 11)
-                .accessibilityHidden(true)
-                .allowsHitTesting(false)
-
-                ScrollView(.vertical, showsIndicators: false) {
-                    prompt.padding(.vertical, 12).frame(maxWidth: .infinity, minHeight: proxy.size.height)
-                }
-                .scrollBounceBehavior(.basedOnSize)
+            ScrollView(.vertical, showsIndicators: false) {
+                card.frame(width: Look.width(in: proxy.size.width))
+                    .padding(.vertical, Look.cardInset)
+                    .frame(maxWidth: .infinity, minHeight: proxy.size.height)
             }
+            .scrollBounceBehavior(.basedOnSize)
         }
-        .environment(\.colorScheme, dark ? .dark : .light)
-        .clipped()
+        .environment(\.colorScheme, colors.isDark ? .dark : .light)
     }
 
-    @ViewBuilder private func section(_ title: String, count: Int) -> some View {
-        Text(title).font(.system(size: Look.sectionTitleSize, weight: .semibold))
-            .foregroundStyle(.primary.opacity(Look.sectionTitleInk))
-            .frame(height: 27, alignment: .top)
-        ForEach(0..<count, id: \.self) { _ in
-            RoundedRectangle(cornerRadius: Look.rowCorner, style: .continuous)
-                .fill(.primary.opacity(Look.rowFill)).frame(height: 48).padding(.bottom, 12)
-        }
-    }
-
-    private var prompt: some View {
-        let shape = RoundedRectangle(cornerRadius: Look.cardCorner, style: .continuous)
-        return VStack(spacing: 0) {
-            Image(systemName: "photo.on.rectangle.angled")
-                .resizable().fontWeight(.semibold).frame(width: 43, height: 36)
-                .foregroundStyle(LinearGradient(
-                    colors: [Color(red: 0.7, green: 0.53, blue: 0.8), Color(red: 0.48, green: 0.47, blue: 0.91)],
-                    startPoint: .topLeading, endPoint: .bottomTrailing))
+    private var card: some View {
+        VStack(spacing: 0) {
+            Photographs(ink: colors.textPrimary.withAlphaComponent(Look.iconInk))
+                .frame(width: Look.iconSide, height: Look.iconSide)
                 .accessibilityHidden(true)
             Text(L10n.tr("Your Media in the Library"))
-                .font(.system(size: Look.titleSize, weight: .bold)).padding(.top, 10)
+                .font(.system(size: Look.titleSize, weight: .semibold))
+                .foregroundStyle(Color(nsColor: colors.textPrimary))
+                .padding(.top, 10)
             Text(L10n.tr("Quickly grab screenshots, images, and videos from your computer by showing them in the Cra Library!"))
-                .font(.system(size: Look.bodySize)).tracking(-0.2).lineSpacing(2)
-                .frame(maxWidth: .infinity, alignment: .leading).padding(.top, 8)
-            Button(action: show) {
-                Text(L10n.tr("Show Media")).font(.system(size: Look.buttonTitleSize)).foregroundStyle(.white)
-                    .frame(maxWidth: .infinity, minHeight: 41)
-                    .background(accent, in: RoundedRectangle(cornerRadius: Look.buttonCorner))
-                    .overlay(RoundedRectangle(cornerRadius: Look.buttonCorner).strokeBorder(.white.opacity(Look.buttonEdge)))
-                    .shadow(color: .blue.opacity(0.18), radius: 5, y: 2)
-            }
-            .buttonStyle(.plain).padding(.top, 11)
-            HStack(alignment: .top, spacing: 6) {
-                Image(systemName: "lock.shield").font(.system(size: Look.lockSize))
-                Text(L10n.tr("Media never leaves your computer and is not viewable by anyone but you."))
-                    .font(.system(size: Look.noteSize))
-            }
-            .padding(.horizontal, -2)
-            .foregroundStyle(.primary.opacity(Look.noteInk)).padding(.top, 11)
+                .font(.system(size: Look.bodySize)).lineSpacing(2)
+                .foregroundStyle(Color(nsColor: colors.textSecondary))
+                .padding(.top, 6)
+            Button(L10n.tr("Show Media"), action: show)
+                .buttonStyle(ShowButton(colors: colors))
+                .padding(.top, 18)
+            Text(L10n.tr("Media never leaves your computer and is not viewable by anyone but you."))
+                .font(.system(size: Look.noteSize))
+                .foregroundStyle(Color(nsColor: colors.textPrimary.withAlphaComponent(Look.noteInk)))
+                .padding(.top, 12)
         }
-        .padding(.horizontal, 13.5).padding(.top, 31).padding(.bottom, 14)
-        .frame(width: 249)
-        .background {
-            shape.fill(dark ? Color(white: Look.darkCard) : .white)
-                .shadow(color: Color(red: 0.96, green: 0.55, blue: 0.64).opacity(0.5), radius: 22, x: -9, y: -12)
-                .shadow(color: Color(red: 0.22, green: 0.37, blue: 1).opacity(0.56), radius: 21, x: 10, y: 13)
-                .overlay(shape.fill(accent.opacity(0.08)))
-                .overlay(shape.strokeBorder(accent.opacity(0.5), lineWidth: 0.5))
+        .multilineTextAlignment(.center)
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(Look.padding)
+        .frame(maxWidth: .infinity)
+        .background(colors.isDark ? Color.white.opacity(Look.cardWhiteDark) : Color(nsColor: colors.hoverFill),
+                    in: RoundedRectangle(cornerRadius: Look.cardCorner, style: .continuous))
+        .overlay(alignment: .topTrailing) { CloseButton(colors: colors, close: close).padding(8) }
+    }
+
+    /// The rail's Media icon, still, in one ink.
+    private struct Photographs: NSViewRepresentable {
+        let ink: NSColor
+        func makeNSView(context: Context) -> LibraryRailIconView { LibraryRailIconView(icon: .media) }
+        func updateNSView(_ view: LibraryRailIconView, context: Context) { view.primary = ink }
+    }
+
+    /// Filled as the open tab's row is.
+    private struct ShowButton: ButtonStyle {
+        let colors: SidebarColors
+        func makeBody(configuration: Configuration) -> some View { Face(configuration: configuration, colors: colors) }
+
+        private struct Face: View {
+            let configuration: ButtonStyleConfiguration
+            let colors: SidebarColors
+            @State private var hovered = false
+
+            var body: some View {
+                let shape = RoundedRectangle(cornerRadius: MediaWelcomeLook.cardCorner, style: .continuous)
+                configuration.label
+                    .font(.system(size: MediaWelcomeLook.buttonTitleSize, weight: .semibold))
+                    .foregroundStyle(Color(nsColor: colors.textPrimary))
+                    .frame(maxWidth: .infinity, minHeight: MediaWelcomeLook.buttonHeight)
+                    .background(Color(nsColor: colors.selectedFill), in: shape)
+                    .overlay(shape.fill(Color(nsColor: colors.hoverFill)).opacity(hovered || configuration.isPressed ? 1 : 0).allowsHitTesting(false))
+                    .contentShape(shape)
+                    .onHover { hovered = $0 }
+                    .animation(.easeOut(duration: Design.Motion.hover), value: hovered)
+            }
         }
-        .overlay(alignment: .topTrailing) {
+    }
+
+    private struct CloseButton: View {
+        let colors: SidebarColors
+        let close: () -> Void
+        @State private var hovered = false
+
+        var body: some View {
             Button(action: close) {
-                Image(systemName: "xmark").font(.system(size: Look.closeSize, weight: .bold))
-                    .frame(width: 28, height: 28).contentShape(Rectangle())
+                Image(systemName: "xmark").font(.system(size: MediaWelcomeLook.closeSize, weight: .semibold))
+                    .foregroundStyle(Color(nsColor: hovered ? colors.textPrimary : colors.textSecondary))
+                    .frame(width: MediaWelcomeLook.closeSide, height: MediaWelcomeLook.closeSide)
+                    .background(Color(nsColor: hovered ? colors.hoverFill : .clear), in: RoundedRectangle(cornerRadius: Design.Radius.glyphButton, style: .continuous))
+                    .contentShape(Rectangle())
             }
-            .buttonStyle(.plain).padding(14).accessibilityLabel(L10n.tr("Close"))
+            .buttonStyle(.plain)
+            .onHover { hovered = $0 }
+            .animation(.easeOut(duration: Design.Motion.hover), value: hovered)
+            .accessibilityLabel(L10n.tr("Close"))
         }
     }
 }
@@ -459,13 +470,13 @@ enum MediaMenu {
         m.autoenablesItems = false
         for action in MediaLibrary.Action.allCases {
             if action.startsGroup { m.addItem(.separator()) }
-            MenuItems.add(m, action.title(isVideo: video)) {
+            MenuItems.add(m, action.title(isVideo: video, viewer: FileShower.viewer)) {
                 switch action {
                 case .copy:
                     FileCopy.put(url, on: AppDelegate.pasteboard)
                 case .sendMessage: NSSharingService(named: .composeMessage)?.perform(withItems: [url])
                 case .airDrop: NSSharingService(named: .sendViaAirDrop)?.perform(withItems: [url])
-                case .showInFinder: NSWorkspace.shared.activateFileViewerSelecting([url])
+                case .showInFinder: FileShower.show([url])
                 case .hide:
                     if let hide { hide(file) } else if !store.settings.mediaHidden.contains(file.path) { store.settings.mediaHidden.append(file.path) }
                 }

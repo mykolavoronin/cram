@@ -65,7 +65,7 @@
 #                               --remote-debugging-pipe has to go (#752)
 #   home                        a throwaway home folder (every run downloads into its Downloads, with or without it)
 #   data-symlink                Cra's data folder given as a symbolic link to it (a folder moved to another disk, #906)
-#   crash-report <file>         copied into the throwaway home's Library/Logs/DiagnosticReports
+#   crash-report <file>         copied into the throwaway home's Library/Logs/DiagnosticReports, a "Cra-…" one under the app's name
 #                               before launch, as macOS leaves one (needs home)
 #   home-file <file> <path>     copied to that path in the throwaway home before launch, keeping its mode, as an app
 #                               installs a helper there (Claude Code's .claude/chrome/chrome-native-host) (needs home)
@@ -371,6 +371,7 @@ FILE="Tests/Scenarios/$NAME.scenario"
 [ -f "$FILE" ] || { echo "No scenario $FILE"; exit 2; }
 # The app's executable: Cra, or CraEngine for a test app of its own (scripts/build.sh with CRA_ENGINE_TEST=1).
 EXE="$APP/Contents/MacOS/$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$APP/Contents/Info.plist" 2>/dev/null || echo Cra)"
+PRODUCT="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleName' "$APP/Contents/Info.plist" 2>/dev/null || echo Cra)"
 [ -x "$EXE" ] || { echo "No Cra at $APP (scripts/build.sh; budgets are a release build's)"; exit 2; }
 if why=$(real_mac_reason "$FILE"); then
   echo "$NAME: skipped on the virtual Mac ($why)"; exit 0
@@ -449,11 +450,13 @@ fi
 # scenario was written the launch's archive pass took its Today tabs and their rows were gone
 # (split-without-panes, sidebar-option-click-split). A settings.json that names autoArchive,
 # autoArchiveEnabled or profileAutoArchive keeps its own.
+# A seeded space's emoji stays one, not turned into an icon as in a sidebar from before (space-emoji-become-icons).
 if [ -f "$DATA/settings.json" ]; then
   python3 -I -c '
 import json, sys
 p = sys.argv[1]; s = json.load(open(p))
 s.setdefault("disabledDefaultDeveloperHosts", ["127.0.0.1"])
+s.setdefault("spaceEmojiMigrated", True)
 if not {"autoArchive", "autoArchiveEnabled", "profileAutoArchive"} & s.keys():
     s["autoArchiveEnabled"] = False
 json.dump(s, open(p, "w"))' "$DATA/settings.json"
@@ -676,7 +679,7 @@ app_args=(-ApplePersistenceIgnoreState YES)
 while read -r _ a; do app_args+=("$(expand "$a")"); done < <(grep '^arg ' "$FILE")
 while read -r _ f; do mkdir -p "$DATA/Extensions" && cp -R "$(expand "$f")" "$DATA/Extensions/"; done < <(grep '^extension ' "$FILE")
 while read -r _ f; do cp -R "$(expand "$f")/." "$DATA/"; done < <(grep '^profile ' "$FILE")
-while read -r _ f; do mkdir -p "$DATA/home/Library/Logs/DiagnosticReports" && cp "$(expand "$f")" "$DATA/home/Library/Logs/DiagnosticReports/"; done < <(grep '^crash-report ' "$FILE")
+while read -r _ f; do mkdir -p "$DATA/home/Library/Logs/DiagnosticReports" && f="$(expand "$f")" && name="$(basename "$f")" && cp "$f" "$DATA/home/Library/Logs/DiagnosticReports/${name/#Cra-/$PRODUCT-}"; done < <(grep '^crash-report ' "$FILE")
 while read -r _ f to; do mkdir -p "$(dirname "$DATA/home/$to")" && cp -p "$(expand "$f")" "$DATA/home/$to"; done < <(grep '^home-file ' "$FILE")
 for i in "${!app_env[@]}"; do app_env[i]="$(expand "${app_env[i]}")"; done
 
@@ -694,7 +697,7 @@ if [ -n "${CRA_LAUNCH_DIR:-}" ]; then
 fi
 # hold-fds: this shell holds 3 and 4 open while it starts Cra, so Cra inherits them (#752).
 grep -q '^hold-fds' "$FILE" && exec 3</dev/null 4</dev/null
-CRA_DATA_DIR="$APP_DATA" CRA_COMMAND_FILE="$CMD" CRA_HITCH_LOG="$HITCH" CRA_TEST_BACKGROUND=1 CRA_WEBKIT_HOSTS=localhost \
+CRA_DATA_DIR="$APP_DATA" CRA_COMMAND_FILE="$CMD" CRA_HITCH_LOG="$HITCH" CRA_TEST_BACKGROUND=1 CRA_TEST_KEEP_CARDS=1 CRA_TEST_KEEP_LINE=1 CRA_WEBKIT_HOSTS=localhost \
   CRA_ARC_DIR="$FIXTURES/Arc" CRA_FLAGS="${CRA_FLAGS:-}" \
   "${app_env[@]}" "$EXE" ${app_args[@]+"${app_args[@]}"} >"$OUT/stdout.log" 2>&1 &
 PID=$!

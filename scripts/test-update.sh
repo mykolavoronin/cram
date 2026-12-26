@@ -3,7 +3,7 @@
 # a "new" Cra, serves the new one from a local appcast on 127.0.0.1:8889 and opens the
 # old one as "CraTest" (own bundle id, own data dir, so it runs next to your Cra).
 #   scripts/test-update.sh            automatic updates on: downloads, shows the banner
-#   scripts/test-update.sh manual     automatic updates off: "New Cra Version Available"
+#   scripts/test-update.sh manual     automatic updates off: "New Cram Version Available"
 #   scripts/test-update.sh idle       also restarts into the update by itself after 20 s
 #                                     without mouse or keyboard input
 #   scripts/test-update.sh again      reopen the old version without rebuilding
@@ -29,12 +29,14 @@ make_copy() {  # make_copy <Cra.app> <out dir> [idle seconds]
   rm -rf "$out/CraTest.app" && mkdir -p "$out"
   ditto "$src" "$out/CraTest.app"
   app="$out/CraTest.app"
-  mv "$app/Contents/MacOS/Cra" "$app/Contents/MacOS/CraTest"
+  mv "$app/Contents/MacOS/$($pb -c "Print :CFBundleExecutable" "$app/Contents/Info.plist")" "$app/Contents/MacOS/CraTest"
   $pb -c "Set :CFBundleExecutable CraTest" -c "Set :CFBundleIdentifier $DOMAIN" -c "Set :CFBundleName CraTest" \
       -c "Add :LSEnvironment dict" -c "Add :LSEnvironment:CRA_DATA_DIR string $DIR/data" \
       -c "Add :LSEnvironment:CRA_UPDATE_FEED string http://127.0.0.1:$PORT/appcast.xml" "$app/Contents/Info.plist"
   [ -n "$idle" ] && $pb -c "Add :LSEnvironment:CRA_UPDATE_IDLE_SECONDS string $idle" "$app/Contents/Info.plist"
   for h in "$app"/Contents/Frameworks/Cra\ Helper*.app; do
+    # The helpers live inside Cra Framework now and keep their names there.
+    [ -d "$h" ] || continue
     local name new
     name="$(basename "$h" .app)"
     new="CraTest${name#Cra}"
@@ -67,9 +69,9 @@ if [ "$MODE" != again ] || [ ! -d "$DIR/old.app" ]; then
   CRA_VERSION=0.0.2 CRA_BUILD=1001 scripts/build.sh debug >> "$DIR/build.log" 2>&1
   make_copy build/Cra.app "$DIR/new"
   rm -rf "$DIR/feed" && mkdir -p "$DIR/feed"
-  ditto -c -k --keepParent "$DIR/new/CraTest.app" "$DIR/feed/Cra.zip"
-  printf '<h3>Cra 0.0.2</h3><ul><li>A test update served from your Mac.</li><li>Nothing here is real.</li></ul>' > "$DIR/notes.html"
-  CRA_UPDATE_URL="http://127.0.0.1:$PORT/Cra.zip" scripts/appcast.sh "$DIR/feed/Cra.zip" "$DIR/new/CraTest.app" "$DIR/notes.html"
+  ditto -c -k --keepParent "$DIR/new/CraTest.app" "$DIR/feed/Cram.zip"
+  printf '<h3>Cram 0.0.2</h3><ul><li>A test update served from your Mac.</li><li>Nothing here is real.</li></ul>' > "$DIR/notes.html"
+  CRA_UPDATE_URL="http://127.0.0.1:$PORT/Cram.zip" scripts/appcast.sh "$DIR/feed/Cram.zip" "$DIR/new/CraTest.app" "$DIR/notes.html"
 fi
 
 # Fresh state each run: the old version, onboarding done, no record of past checks.

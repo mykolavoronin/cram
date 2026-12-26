@@ -412,11 +412,13 @@ extension LittleWindowController {
         browser.mainDocumentFinished()
         if openingPeek, browser === self.browser { refreshOpeningPeek() }
         app.watchVerificationFields(in: browser)
+        app.watchSignInFields(in: browser)
         state.isLoading = browser.showsPageLoading
         peekParent?.syncPeekAddress()
         guard !isIncognito else { return }
         BrowserManager.watchDeletedPages(browser, store: store)
         store.recordVisit(url: url, title: title, profile: state.profileID)
+        if state.containerID == nil { store.siteVisited(url, state.profileID) }
     }
 
     func browser(_ browser: CraBrowser, didLoadFavicon image: NSImage, forURL iconURL: String) {

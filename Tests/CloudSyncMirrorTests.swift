@@ -272,7 +272,7 @@ enum CloudSyncMirrorTests {
     private static func theDocumentsCopyIsReadOnlyWhenSomethingChanged() async throws {
         let server = InMemoryCloudSyncTransport.Server()
         let a = try Mac(server)
-        let documents = a.folder.deletingLastPathComponent().appendingPathComponent("Documents/Cra", isDirectory: true)
+        let documents = a.folder.deletingLastPathComponent().appendingPathComponent("Documents/\(SettingsSync.folderName)", isDirectory: true)
         try a.writeBundle(bundle)
         _ = try await a.mirror.sync()
         _ = await a.mirror.afterRound(documents: documents, downloaded: false)

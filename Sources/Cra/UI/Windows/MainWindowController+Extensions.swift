@@ -130,7 +130,7 @@ extension MainWindowController {
 
     /// Where a popup from a URL-bar button hangs: under the toolbar, or, with the toolbar
     /// hidden, under the sidebar's URL pill (also while the sidebar floats in its panel).
-    private func urlBarBottomOnScreen() -> CGFloat? {
+    func urlBarBottomOnScreen() -> CGFloat? {
         guard !store.settings.showToolbar else { return toolbarBottomOnScreen()?.y }
         let host = shell.sidebarHost
         guard let w = host.window else { return nil }
@@ -342,6 +342,8 @@ extension MainWindowController {
         openCommandBar(.editURL, fromSidebarAddress: fromSidebarAddress)
         return commandBar.isOpen ? commandHost.outlineReadout : "closed"
     }
+    /// cra://debug?commandBarCorners: the open bar's outline, its shadow's and its rows' corners.
+    var debugCommandBarCorners: String? { commandPanel.isVisible ? commandHost?.cornersReadout : nil }
     var debugCommandBarShadow: String? { commandPanel.isVisible ? commandHost?.shadowReadout : nil }
     /// cra://debug?commandBarBounce (#1302): what the open bar's last bounce dipped with it.
     var debugCommandBarBounce: String { commandPanel.isVisible ? commandHost?.bounceReadout ?? "none" : "closed" }

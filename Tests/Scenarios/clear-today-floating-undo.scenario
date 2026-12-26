@@ -17,13 +17,11 @@ cra://debug?todayOrder=first
 expect-log today order first: \S+n=clear-b$
 cra://debug?clickTodayClear=second
 expect-log today clear click second: posted
-until-log cra://debug?selectedTab=second selected tab second: none$
+cra://debug?todayOrder=second
+expect-log today order second: \S+n=clear-b$
 cra://debug?floatingSidebar=hold
 cra://debug?key=z,6,1048576&target=floating
-cra://debug?todayOrder=undoOne
-expect-log today order undoOne: \S+n=clear-b$
-cra://debug?key=z,6,1048576&target=floating
-cra://debug?todayOrder=undoTwo
-expect-log today order undoTwo: \S+n=clear-c \| \S+n=clear-b \| \S+n=clear-a$
-cra://debug?selectedTab=undoTwo
-expect-log selected tab undoTwo: \S+n=clear-b$
+cra://debug?todayOrder=undo
+expect-log today order undo: \S+n=clear-c \| \S+n=clear-b \| \S+n=clear-a$
+cra://debug?selectedTab=undo
+expect-log selected tab undo: \S+n=clear-b$

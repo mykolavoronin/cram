@@ -14,7 +14,8 @@ trap 'rm -rf "$T"' EXIT
 PB=/usr/libexec/PlistBuddy
 
 mkdir -p "$T/scripts" "$T/resources" "$T/bin"
-cp scripts/dev.sh scripts/helper-entitlements.sh scripts/pinch-helper.sh "$T/scripts/"
+cp scripts/dev.sh scripts/helper-entitlements.sh scripts/pinch-helper.sh scripts/make-layered-app-icons.py "$T/scripts/"
+cp CHANGELOG.md "$T/"
 for f in Info.plist DockTile-Info.plist PinchHelper-Info.plist Cra.entitlements CraHelperJIT.entitlements CraHelperPlugin.entitlements; do
   cp "resources/$f" "$T/resources/$f"
 done
@@ -86,6 +87,7 @@ codesign --verify --deep --strict "$APP" 2>&1 || fail "the bundle's signature do
 cmp -s "$ENG/.cra-source" "$APP/Contents/Resources/engine-source" || fail "the bundle doesn't record its engine"
 cmp -s "$T/resources/l10n/ru.lproj/Localizable.strings" "$APP/Contents/Resources/l10n/ru.lproj/Localizable.strings" ||
   fail "CraDev has no translations (resources/l10n, Discussion #240)"
+cmp -s "$T/CHANGELOG.md" "$APP/Contents/Resources/CHANGELOG.md" || fail "CraDev has no version history (CHANGELOG.md)"
 
 # Again with nothing changed: the bundle stays; with another engine it is made again.
 out="$(dev)" || fail "the second build failed: $out"

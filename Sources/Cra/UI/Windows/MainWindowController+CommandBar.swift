@@ -88,6 +88,8 @@ extension MainWindowController {
         commandBar.focusedSpaceID = focusedSpaceID
         commandBar.quietUntilTyped = commandBarOnHome
         shownUnderCommandBar = shownNow
+        setNewTabTiles(newTab: effectiveMode == .newTab && !fillingEmptyPane && group == nil,
+                       centred: commandBarAnchor == nil && !commandBarOnHome, in: window)
         commandBar.open(mode: effectiveMode, prefill: prefill, group: group)
         // Arc draws the New Tab row as the active one while the bar makes a new tab; the
         // sidebar scrolls to it (SpaceListView.revealActiveRow). A group's new tab goes elsewhere.
@@ -127,11 +129,57 @@ extension MainWindowController {
         observeCommandBar()
     }
 
+    /// The tiles at the foot of the bar about to open (CraCore NewTabTiles), and what a click on one opens.
+    private func setNewTabTiles(newTab: Bool, centred: Bool, in window: NSWindow) {
+        let frame = window.frame, tiles = newTabTiles
+        let top = CommandBarPlacement.top(windowMinY: Double(frame.minY), windowHeight: Double(frame.height))
+        let fits = NewTabTiles.fits(count: tiles.count, addButton: store.settings.showAddButton, newTab: newTab, centred: centred,
+                                    width: Double(min(CraMetrics.commandBarWidth, frame.width - 80)),
+                                    room: top - Double(frame.minY), bar: Double(CommandBarView.height(forRows: 5)))
+        commandBar.tiles = fits ? tiles : []
+        commandBar.tileAccent = newTabTileAccent
+        commandBar.onTile = { [weak self] in self?.openNewTabTile($0) }
+    }
+
+    /// The new tab's tiles by Add's choices, none in an incognito window, and the colour they are drawn in.
+    var newTabTiles: [AddPaneMenu.Row] {
+        NewTabTiles.tiles(order: store.settings.addMenuOrder, hidden: store.settings.addMenuHidden, incognito: isIncognito || store.isIncognito(space: focusedSpaceID),
+                          hasAction: { KeyBindingRegistry.shared.action($0) != nil })
+    }
+    var newTabTileAccent: String { focusedSpace.theme.accentSource(systemDark: SystemAppearance.shared.isDark) }
+
+    /// Each opens as the new tab the bar was asked for, or in the empty one on screen, not beside the page as Add's do.
+    func openNewTabTile(_ item: AddPaneMenu.Item) {
+        if commandBar.isOpen { commandBar.close() }
+        let empty = selectedTab?.isEmptyTab == true
+        if empty, selectedTabID == homeTabID { homeTabID = nil }
+        switch item {
+        case .chat: newChatTab()
+        case .newNote: if empty { loadInSelectedTab(Note.url(UUID())) } else { sidebarActions.performAction("newNote") }
+        case .newEasel: if empty { loadInSelectedTab(EaselFiles.create().url) } else { sidebarActions.performAction("newEasel") }
+        case .schedule: scheduleAutopilot(inNewTab: true)
+        case .autopilot: showAutopilot(inNewTab: true)
+        case .site(let key):
+            guard let page = SiteNewPage.named(key) else { return }
+            if empty { loadInSelectedTab(page.url) } else { openTab(page.url) }
+        case .page, .note, .tab: break
+        }
+    }
+
+    /// Scenarios: the tiles of the open bar or of the home page ("list"), or the one with that title pressed.
+    func debugNewTabTile(_ step: String) -> String {
+        if homeShown, !commandBar.isOpen || commandBarOnHome { return homePage.debugNewTabTile(step) }
+        guard commandBar.isOpen, !commandBarOnHome else { return "closed" }
+        commandHost.applyBeforeShowing()
+        return step == "list" ? commandHost.debugTiles : commandHost.debugPressTile(step) ? "pressed" : "no tile"
+    }
+
     private func observeCommandBar() {
         guard !commandObserving else { return }
         commandObserving = true
         withObservationTracking {
             _ = commandBar.rowPlaces
+            _ = commandBar.tilesShown
             _ = commandBar.isOpen
         } onChange: { [weak self] in
             Task { @MainActor in
@@ -164,7 +212,7 @@ extension MainWindowController {
             commandPanel.setFrame(NSRect(x: box.minX, y: box.maxY - h, width: box.width, height: h), display: true)
             return
         }
-        let h = CommandBarView.height(forRows: commandBar.rowPlaces)
+        let h = CommandBarView.height(forRows: commandBar.rowPlaces) + (commandBar.tilesShown ? NewTabTiles.height : 0)
         let w = commandBar.panelWidth
         let wf = window.frame
         // The field stays put and rows hang below it, its top where Arc's is (CraCore CommandBarPlacement, #2006),
@@ -402,6 +450,12 @@ extension MainWindowController {
             open(address ? SuggestionEngine.urlFromInput(typed) : commandBar.engine.searchURL(typed), address: address)
             return
         }
+        if s.id == ChatAsk.rowID {
+            // ⌘T's bar asks in a tab of its own; the address's bar about the page it is on, beside it.
+            let field = commandBarFieldOnScreen
+            if mode == .newTab { newChatTab(asking: s.title, from: field) } else { openChat(asking: s.title, from: field) }
+            return
+        }
         switch s.kind {
         case .switchToTab(let id):
             store.recordQuerySelection(query: query, url: s.url ?? "")
@@ -432,6 +486,8 @@ extension MainWindowController {
             } else {
                 app.perform(id)
             }
+        case .file(let path):
+            FileShower.open(path)
         case .switchSpace(let id):
             store.focusSpace(id, window: windowID)
         case .moveToSpace(let id):
@@ -589,6 +645,18 @@ extension MainWindowController {
         CraLog.note("sticky toast shown: \(text)")
     }
 
+    /// A question in the toast: its button answers it, its ✕ puts it away, and it goes by itself after `staysUp`.
+    func showQuestionToast(_ text: String, action title: String, staysUp: TimeInterval, run: @escaping () -> Void) {
+        guard let window else { return }
+        protectedVideoPromptUp = false
+        toast.show(text, action: ShinyToast.Action(title: title, run: run, answers: true),
+                   page: shell.webContainer.convert(shell.webContainer.bounds, to: nil), in: window, theme: focusedSpace.theme, onClose: {})
+        DispatchQueue.main.asyncAfter(deadline: .now() + staysUp) { [weak self] in
+            guard let self, toast.isShown, toast.text == text else { return }
+            toast.dismiss()
+        }
+    }
+
     /// cra://debug?toastShown=<label>: whether a toast is up in this window.
     var toastIsShown: Bool { toast.isShown }
     /// The toast's words, a key cap's as "[⌘S] again to Hide Sidebar" (#2135).
@@ -606,6 +674,10 @@ extension MainWindowController {
         guard let current = selectedTabID, store.item(current)?.isEmptyTab == false else { return false }
         let before = shownNow
         defer { closeLibrary(shownBefore: before) }
+        if let s, s.id == ChatAsk.rowID {
+            openChat(asking: s.title, from: commandBarFieldOnScreen)
+            return true
+        }
         if case .switchToTab(let id)? = s?.kind {
             guard id != current, store.spaceID(ofItem: id) == store.spaceID(ofItem: current) else { return false }
             if store.paneTabIDs(for: current).contains(id) {
@@ -613,7 +685,7 @@ extension MainWindowController {
                 return true
             }
         }
-        guard store.paneTabIDs(for: current).count < store.splitPaneLimit else {
+        guard store.takesPane(current) else {
             showToast(L10n.tr("Cannot Add New Pane"))
             return true
         }

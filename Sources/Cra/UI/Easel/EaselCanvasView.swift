@@ -18,6 +18,8 @@ enum EaselHooks {
     static var live: ((Easel.Capture, String?) -> EaselLive?)?
     /// Arc's "Replace this screenshot with the live website?" on that window; true for Show Live Website.
     static var askLive: ((NSWindow, @escaping (Bool) -> Void) -> Void)?
+    /// Asks for a picture's description, starting from the one it has; nil for Cancel.
+    static var askAltText: ((NSWindow, String, @escaping (String?) -> Void) -> Void)?
 }
 
 /// A capture's live page, as the canvas sees it.
@@ -120,6 +122,26 @@ enum EaselImageEncoding {
         }
     }
 
+    /// A PDF's pages as pictures at twice their point size, as documents scanned with an iPhone arrive.
+    static func pages(ofPDF data: Data) -> [NSImage] {
+        guard let provider = CGDataProvider(data: data as CFData), let document = CGPDFDocument(provider), document.numberOfPages > 0 else { return [] }
+        return (1...document.numberOfPages).compactMap { number in
+            guard let page = document.page(at: number) else { return nil }
+            let box = page.getBoxRect(.cropBox)
+            let turned = page.rotationAngle % 180 != 0
+            let size = turned ? CGSize(width: box.height, height: box.width) : box.size
+            guard size.width >= 1, size.height >= 1,
+                  let context = CGContext(data: nil, width: Int(size.width * 2), height: Int(size.height * 2), bitsPerComponent: 8, bytesPerRow: 0,
+                                          space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+            context.setFillColor(.white)
+            context.fill(CGRect(x: 0, y: 0, width: context.width, height: context.height))
+            context.scaleBy(x: 2, y: 2)
+            context.concatenate(page.getDrawingTransform(.cropBox, rect: CGRect(origin: .zero, size: size), rotate: 0, preserveAspectRatio: true))
+            context.drawPDFPage(page)
+            return context.makeImage().map { NSImage(cgImage: $0, size: size) }
+        }
+    }
+
     private static func dpiProperties(for cgImage: CGImage, pointSize: CGSize?) -> [CFString: Any]? {
         guard let pointSize, pointSize.width > 0, pointSize.height > 0, cgImage.width > 0, cgImage.height > 0 else {
             return nil
@@ -212,6 +234,18 @@ final class EaselCanvasView: NSView {
         toolbar.onPick = pick
         // A tool's key, pressed on the canvas, picks it as a click on its button does.
         sheet.onToolKey = pick
+        sheet.onEndKey = { [weak self] top in self?.scrollToEnd(top: top) }
+    }
+
+    /// ⌘↑ and ⌘↓ on the canvas (Easel.scrollEnd).
+    private func scrollToEnd(top: Bool) {
+        guard let home = sheet.home else { return }
+        let y = Easel.scrollEnd(top: top, home: .init(x: home.minX, y: home.minY, width: home.width, height: home.height),
+                                items: sheet.document.items.map(\.frame), viewHeight: Double(view.height))
+        let clip = scroll.contentView
+        clip.scroll(to: NSPoint(x: clip.bounds.minX, y: CGFloat(y) - sheet.bounds.minY))
+        scroll.reflectScrolledClipView(clip)
+        settle()
     }
 
     var toolbarView: EaselToolbar { toolbar }
@@ -368,7 +402,7 @@ final class EaselScrollView: NSScrollView {
 
 /// The drawing itself.
 @MainActor
-final class EaselSheetView: NSView, NSTextFieldDelegate, NSMenuItemValidation {
+final class EaselSheetView: NSView, NSTextFieldDelegate, NSMenuItemValidation, NSServicesMenuRequestor {
     private(set) var document: Easel {
         // The hands follow the items (#2247).
         didSet { if document.items.map(\.frame) != oldValue.items.map(\.frame) { window?.invalidateCursorRects(for: self) } }
@@ -382,6 +416,8 @@ final class EaselSheetView: NSView, NSTextFieldDelegate, NSMenuItemValidation {
     var home: NSRect? { didSet { if home != oldValue { needsLayout = true } } }
     /// A tool's key was pressed (Arc: V, I, T, O, R, A, P), or Escape with a tool in hand.
     var onToolKey: (Easel.Tool) -> Void = { _ in }
+    /// ⌘↑ (true) or ⌘↓ pressed on the canvas.
+    var onEndKey: (Bool) -> Void = { _ in }
     /// Arc's capture editor (#851): the sheet lies over a capture, with no title.
     var editsImage = false { didSet { title.isHidden = editsImage } }
     private let title = EaselTextField()
@@ -423,6 +459,8 @@ final class EaselSheetView: NSView, NSTextFieldDelegate, NSMenuItemValidation {
     private var images: [String: NSImage] = [:]
     /// The pictures being added, one after another, so they land in the order they were added.
     private var adding: Task<Void, Never>?
+    /// Where the canvas menu was opened: a picture taken with the iPhone from it lands there.
+    private var importPoint: NSPoint?
     /// Undo and Redo (Edit ▸ Undo ⌘Z): the easel before each change.
     private(set) var history = EaselHistory()
     /// The easel before a drag that moves or resizes, recorded once the drag really moves.
@@ -1060,7 +1098,10 @@ final class EaselSheetView: NSView, NSTextFieldDelegate, NSMenuItemValidation {
             picked = []
             // Arc: Escape with a tool in hand goes back to the pointer.
             if tool != .pointer { onToolKey(.pointer) }
-        } else if let picked = Easel.Tool.picked(byKey: event.charactersIgnoringModifiers ?? "",
+        } else if event.keyCode == 126 || event.keyCode == 125,
+                  event.modifierFlags.intersection([.command, .shift, .option, .control]) == .command {  // ⌘↑, ⌘↓
+            onEndKey(event.keyCode == 126)
+        } else if let picked = Easel.Tool.picked(byKey: event.latinKey,
                                                  command: event.modifierFlags.contains(.command),
                                                  control: event.modifierFlags.contains(.control),
                                                  option: event.modifierFlags.contains(.option)) {
@@ -1102,7 +1143,45 @@ final class EaselSheetView: NSView, NSTextFieldDelegate, NSMenuItemValidation {
             return objectMenu(for: hit)
         }
         picked = []
-        return canvasMenu(at: NSPoint(x: p.x, y: p.y))
+        let menu = canvasMenu(at: NSPoint(x: p.x, y: p.y))
+        // Continuity Camera: macOS puts Take Photo, Scan Documents and Add Sketch, per device, in this row's place, and
+        // sends the picture to `readSelection(from:)`. With no iPhone or iPad near it stays dimmed.
+        let camera = NSMenuItem(title: L10n.tr("Import from iPhone or iPad"), action: nil, keyEquivalent: "")
+        camera.identifier = NSMenuItem.importFromDeviceIdentifier
+        camera.isEnabled = false
+        menu.insertItem(camera, at: 1)
+        importPoint = NSPoint(x: p.x, y: p.y)
+        window?.makeFirstResponder(self)
+        return menu
+    }
+
+    // MARK: Continuity Camera
+
+    override func validRequestor(forSendType sendType: NSPasteboard.PasteboardType?, returnType: NSPasteboard.PasteboardType?) -> Any? {
+        if sendType == nil, let returnType, NSImage.imageTypes.contains(returnType.rawValue) { return self }
+        return super.validRequestor(forSendType: sendType, returnType: returnType)
+    }
+
+    /// A photo, scan or sketch from the iPhone or iPad, where the menu was opened. A scan is a PDF: each page is a
+    /// picture, laid over the one before a step down and to the right.
+    func readSelection(from pboard: NSPasteboard) -> Bool {
+        let at = importPoint
+        importPoint = nil
+        if let pdf = pboard.data(forType: .pdf) {
+            let pages = EaselImageEncoding.pages(ofPDF: pdf)
+            for (i, page) in pages.enumerated() {
+                addPicture(page, at: (at ?? visibleCenter).applying(.init(translationX: CGFloat(i) * 24, y: CGFloat(i) * 24)))
+            }
+            return !pages.isEmpty
+        }
+        guard let image = NSImage(pasteboard: pboard) else { return false }
+        addPicture(image, at: at)
+        return true
+    }
+
+    private var visibleCenter: NSPoint {
+        let visible = enclosingScrollView?.documentVisibleRect ?? bounds
+        return NSPoint(x: visible.midX, y: visible.midY)
     }
 
     private func add(_ menu: NSMenu, _ title: String, key: String = "", _ modifiers: NSEvent.ModifierFlags = .command, enabled: Bool = true, _ run: @escaping () -> Void) {
@@ -1245,18 +1324,8 @@ final class EaselSheetView: NSView, NSTextFieldDelegate, NSMenuItemValidation {
     /// Arc's Add Alt Text… / Edit Alt Text…: a picture's description for VoiceOver.
     func editAltText(_ id: UUID) {
         guard let window, let i = document.items.firstIndex(where: { $0.id == id }) else { return }
-        let alert = NSAlert()
-        alert.messageText = L10n.tr("Alt Text")
-        alert.informativeText = L10n.tr("Describe this image for people who can't see it.")
-        let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 280, height: 24))
-        field.stringValue = document.items[i].altText ?? ""
-        alert.accessoryView = field
-        alert.addButton(withTitle: L10n.tr("Save"))
-        alert.addButton(withTitle: L10n.tr("Cancel"))
-        alert.window.initialFirstResponder = field
-        alert.beginSheetModal(for: window) { [weak self] response in
-            guard response == .alertFirstButtonReturn, let self, let i = self.document.items.firstIndex(where: { $0.id == id }) else { return }
-            let text = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        EaselHooks.askAltText?(window, document.items[i].altText ?? "") { [weak self] text in
+            guard let text, let self, let i = self.document.items.firstIndex(where: { $0.id == id }) else { return }
             self.commit(L10n.tr("Edit Alt Text")) { $0.items[i].altText = text.isEmpty ? nil : text }
         }
     }

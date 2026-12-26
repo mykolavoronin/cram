@@ -13,6 +13,8 @@ struct SpaceIconPicker: View {
     var currentImage: Data? = nil
     /// The Image tab (a space's own picture, not in Arc). A split's picker has Arc's two tabs (#600).
     var showsImage: Bool = true
+    /// With no icon yet, a space's picker and a tab's card open on Icon; a split's or a folder's opens on Emoji.
+    var opensOnIcons = false
     let onPick: (String) -> Void
     let onPickSymbol: (String) -> Void
     var onPickImage: (Data) -> Void = { _ in }
@@ -120,7 +122,7 @@ struct SpaceIconPicker: View {
             symbolQuery = ""
         }, showsTones: tonesOf != nil, closeTones: { tonesOf = nil }))
         .onAppear {
-            tab = currentImage != nil ? 2 : (currentSymbol == nil ? 0 : 1)
+            tab = currentImage != nil ? 2 : currentSymbol != nil || (opensOnIcons && current.isEmpty) ? 1 : 0
             searchFocused = true
         }
         .onChange(of: tab) { _, tab in
@@ -570,18 +572,20 @@ struct SpaceSymbolGrid: View {
 /// mockup). Not "Suggested": that is the scope menu's default, with its star, in the same tab.
 private struct AppleIntelligenceSymbolsHeader: View {
     let asking: Bool
+    /// What Settings ▸ Max runs on.
+    private var title: String { MaxCLI.shared.isOn ? MaxCLI.shared.engine.title : L10n.tr("Apple Intelligence") }
 
     var body: some View {
         HStack(spacing: 4) {
             Image(systemName: "sparkles").font(.system(size: 10, weight: .semibold)).foregroundStyle(.purple)
-            Text(L10n.tr("Apple Intelligence")).font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary)
+            Text(title).font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary)
             if asking { ProgressView().controlSize(.mini) }
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 4)
         .frame(height: 22)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel(asking ? L10n.tr("Apple Intelligence, loading") : L10n.tr("Apple Intelligence"))
+        .accessibilityLabel(asking ? (MaxCLI.shared.isOn ? L10n.tr("\(title), loading") : L10n.tr("Apple Intelligence, loading")) : title)
     }
 }
 

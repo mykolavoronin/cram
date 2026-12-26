@@ -218,18 +218,20 @@ extension SpaceTheme {
         let darkFill = ground.blendedToward(.white, 0.14)
         let bottom = overlay.map { stops[stops.count - 1].blendedToward($0, SpaceGradient.overlayOpacity(at: 1)) } ?? stops[stops.count - 1]
         let playerGround = alphaBottom < 1 ? Color(white: material).blendedToward(bottom, alphaBottom) : bottom
+        // The lighter end: white under the pointer has to show on both.
+        let brightness = max(ground.brightness, playerGround.brightness)
         var palette = SpacePalette(
             isDark: dark,
             gradientColors: stops,
             textPrimary: dark ? .white.opacity(0.92) : SpaceTheme.inkColor(self.accent ?? base[0]),
             textSecondary: dark ? .white.opacity(0.6) : .black.opacity(0.5),
             textTertiary: dark ? .white.opacity(0.38) : .black.opacity(0.38),
-            // Arc 1.170 live: a hovered row darkens ~4.5% (220/210/171 → 210/200/163), it does not lighten.
-            hoverFill: dark ? .white.opacity(0.07) : .black.opacity(0.045),
-            selectedFill: dark ? .white.opacity(0.13) : .white.opacity(0.74),
+            // White under the pointer on a light space, as in Dia; Arc's darkening where white wouldn't show (TabLook).
+            hoverFill: Color(TabLook.rowHover(dark: dark, ground: brightness)),
+            selectedFill: dark ? .white.opacity(TabLook.openWhiteDark) : .white.opacity(TabLook.openWhite),
             separator: dark ? .white.opacity(0.12) : .black.opacity(0.09),
             pillFill: Color(SidebarTones.pill(dark: dark)),
-            pillHoverFill: Color(SidebarTones.pillHover(dark: dark)),
+            pillHoverFill: Color(TabLook.tileHover(dark: dark, ground: brightness)),
             // Arc: the toolbar is the first theme color at ~46% (dark) / lightened a touch (dark themes).
             toolbarFill: SpaceTheme.toolbarColor(self.accent ?? base[0], dark: dark),
             folderTint: dark ? ground.blendedToward(.white, 0.85) : folderColor(folder.outline),
@@ -273,7 +275,11 @@ final class SidebarGlassSetting: @unchecked Sendable {
 /// the store, and the tab lists make their rows again when they change.
 enum SidebarDensitySetting {
     /// Written on the main thread only.
-    nonisolated(unsafe) static var current: TabSize = .arc
+    nonisolated(unsafe) static var current: TabSize = TabSize.arc.wearing(look)
+    /// Dia's spacing. Scenarios written with Arc's sidebar keep it (scripts/scenario.sh).
+    static let look: SidebarLook = ProcessInfo.processInfo.environment["CRA_TEST_KEEP_LINE"] == "1" ? .arc : .dia
+
+    static func size(_ settings: AppSettings) -> TabSize { settings.tabSize.wearing(look) }
 }
 
 /// The app's light or dark appearance, which an Auto space theme follows (Arc: appearanceBased):
@@ -315,6 +321,12 @@ extension Color {
     init(_ tone: SidebarTones.Tone) { self = (tone.white ? Color.white : Color.black).opacity(tone.alpha) }
 
     /// Mix toward another color in sRGB (amount 0...1).
+    /// How light it looks, 0 to 1 (Rec. 709's weights on the sRGB values).
+    var brightness: Double {
+        let c = NSColor(self).usingColorSpace(.sRGB) ?? .gray
+        return Double(0.2126 * c.redComponent + 0.7152 * c.greenComponent + 0.0722 * c.blueComponent)
+    }
+
     func blendedToward(_ other: Color, _ amount: Double) -> Color {
         guard amount > 0 else { return self }
         let a = NSColor(self).usingColorSpace(.sRGB) ?? .gray
@@ -1040,11 +1052,13 @@ enum CraMetrics {
     static let indent: CGFloat = 16
     /// Arc 1.171 at 1x (GitHub #139): a row's fill starts 8 pt in from the sidebar's edge and its
     /// favicon 10 pt into the fill (18 pt in), the same on the right (fill ends 8 pt short).
-    static let rowInset: CGFloat = 8
-    static let rowLeading: CGFloat = 10
+    /// Cram takes Dia's 6 and 9, with the title 8 pt after the icon (SidebarLook).
+    static let rowInset: CGFloat = SidebarDensitySetting.look.rowInset
+    static let rowLeading: CGFloat = SidebarDensitySetting.look.rowLeading
+    static let titleGap: CGFloat = SidebarDensitySetting.look.titleGap
     static let contentInset: CGFloat = 10
-    static let contentCornerRadius: CGFloat = Design.Radius.pageCard
-    static let toolbarHeight = CGFloat(PaneBar.height)
+    static let contentCornerRadius: CGFloat = SidebarDensitySetting.look.cardCorner
+    static let toolbarHeight = CGFloat(SidebarDensitySetting.look.barHeight)
     static let developerToolbarHeight = CGFloat(PaneBar.developerHeight)
     /// Traffic lights, sidebar toggle and nav buttons share this centre line.
     static let titleRowCenter: CGFloat = 24

@@ -9,6 +9,7 @@ Packages/CraCore/Sources/CraCore/Mobile/MobileBrowseForMe.swift	Answer in %@.\n\
 Packages/CraCore/Sources/CraCore/Mobile/MobileBrowseForMe.swift	Write the search query in %@.\n\n%@\n\nFOLLOW-UP QUESTION: %@	what the model is told
 Packages/CraCore/Sources/CraCore/Mobile/MobileBrowseForMe.swift	Write the search query in %@.\n\nQUESTION: %@	what the model is told
 Packages/CraCore/Sources/CraCore/Mobile/MobileBrowseForMe.swift	what about next year	a made-up answer for tests
+Packages/CraCore/Sources/CraCore/Mobile/MobileCloudZone.swift	Entitlements	a provisioning profile's key
 Packages/CraCore/Sources/CraCore/Mobile/MobileDarkWebsites.swift	window.__craDarkWebsites && window.__craDarkWebsites.off();	a script
 Packages/CraCore/Sources/CraCore/Mobile/MobileExternalLinks.swift	App Store	a product name
 Packages/CraCore/Sources/CraCore/Mobile/MobileOnboarding.swift	-Preview	part of an asset's name
@@ -36,7 +37,6 @@ Packages/CraCore/Sources/CraCore/Mobile/MobileUserAgent.swift	Version/	part of a
 Packages/CraCore/Sources/CraCore/Mobile/MobileUserAgent.swift	Version/%@.%@ Mobile/15E148 Safari/604.1	part of a web request
 Packages/CraCore/Sources/CraCore/Mobile/MobileWidgetLook.swift	Search	NOT COVERED: the widgets don't link CraCore (#2063), so they have no tables
 Packages/CraCore/Sources/CraCore/Perf/PerfInsights.swift	%@ MB	a unit, the same in the report and on the page
-Packages/CraCore/Sources/CraCore/Perf/PerfPageText.swift	Cra	the app's name
 Sources/Cra/Perf/PerformancePane.swift	Perf	a folder's name
 iOS/Cra/AI/BrowseForMe.swift	Accept-Language	part of a web request
 iOS/Cra/AI/BrowseForMe.swift	Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1	part of a web request
@@ -130,7 +130,10 @@ iOS/Cra/Theme/FidgetLogoView.swift	Cra	a product name
 iOS/CraWidgets/CraWidgets.swift	Cra	a product name
 iOS/CraWidgets/CraWidgets.swift	Open Cra	NOT COVERED: the widgets don't link CraCore (#2063), so they have no tables
 iOS/CraWidgets/CraWidgets.swift	Opens Cra listening for what to search for.	NOT COVERED: the widgets don't link CraCore (#2063), so they have no tables
+iOS/CraWidgets/CraWidgets.swift	Opens Cra ready to search, or searches for what you give it.	NOT COVERED: the widgets don't link CraCore (#2063), so they have no tables
+iOS/CraWidgets/CraWidgets.swift	Opens Cra ready to search.	NOT COVERED: the widgets don't link CraCore (#2063), so they have no tables
 iOS/CraWidgets/CraWidgets.swift	Search	NOT COVERED: the widgets don't link CraCore (#2063), so they have no tables
+iOS/CraWidgets/CraWidgets.swift	Search for	NOT COVERED: the widgets don't link CraCore (#2063), so they have no tables
 iOS/CraWidgets/CraWidgets.swift	Spaces	NOT COVERED: the widgets don't link CraCore (#2063), so they have no tables
 iOS/CraWidgets/CraWidgets.swift	Voice	NOT COVERED: the widgets don't link CraCore (#2063), so they have no tables
 iOS/CraWidgets/CraWidgets.swift	Voice Search	NOT COVERED: the widgets don't link CraCore (#2063), so they have no tables

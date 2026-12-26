@@ -108,6 +108,24 @@ public enum SidebarHeaderLayout {
         let back = developer ? width - 107 : navButtons(width: width)[0].x
         return min(afterLights, back - 2 - toggleSize)
     }
+
+    /// Where the search button's box starts (SearchMenu; Elena, 25 Dec 2026, as Dia): at the row's right end, or right after
+    /// the toggle when ← → ↻ stand there. nil when it doesn't fit beside them: a narrow sidebar has ••• then, and ⇧⌘A
+    /// opens the menu all the same.
+    /// - Parameter size: the box, 32 pt, 28 in a narrow row.
+    public static func searchX(width: Double, buttons: TitleRowButtons, afterLights: Double, size: Double) -> Double? {
+        switch buttons {
+        case .toggleOnly:
+            let x = width - edgeInset - size
+            return x >= afterLights + size + 2 ? x : nil
+        case .navigation, .developer:
+            guard !isNarrow(width: width) else { return nil }
+            let developer = buttons == .developer
+            let x = toggleX(width: width, afterLights: afterLights, developer: developer) + 34
+            let back = developer ? developerButtons(width: width)[0].x : navButtons(width: width)[0].x
+            return x + size + 2 <= back ? x : nil
+        }
+    }
 }
 
 /// The popover under the narrow header's ••• (Arc 1.17x, 1x window capture, 9 Nov 2026).

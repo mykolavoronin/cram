@@ -24,6 +24,10 @@ extension SpaceListView {
     func applyDrop(_ drop: SidebarListDrop, copying: Bool = false) {
         store.withPinningWindow(ui.windowID) {
             let id = drop.draggedID
+            // Let go in a folded "Recents", it opens: the row would vanish into it.
+            if case .insert(let parent, _)? = drop.target, store.rootContainer(of: parent) == .today(spaceID: spaceID), store.isRecentsFolded(spaceID) {
+                store.toggleRecentsFolded(spaceID)
+            }
             if copying {
                 switch drop.target {
                 case .insert(let parent, let index)?: store.copyTab(id, to: parent, index: index, window: ui.windowID)

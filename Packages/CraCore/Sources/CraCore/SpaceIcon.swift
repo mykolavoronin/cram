@@ -1,6 +1,6 @@
 import Foundation
 
-/// A space's icon: an emoji, an SF Symbol from the Icon tab (Arc's 56 plus Cra's extras), a picture
+/// A space's icon: an emoji, an SF Symbol from the Icon tab (Arc's 56 plus Cra's extras, drawn as SpaceIconGlyph says), a picture
 /// the user chose, or none (Remove Icon). sidebar.json keeps it as `emoji`, `symbol` and
 /// `iconImage`, never more than one: a symbol or picture leaves `emoji` empty.
 public enum SpaceIcon: Hashable, Sendable {
@@ -10,8 +10,8 @@ public enum SpaceIcon: Hashable, Sendable {
     case image(Data)
     case none
 
-    /// What New Space starts with.
-    public static let newSpace = SpaceIcon.emoji("🌱")
+    /// What New Space and the first space start with.
+    public static let newSpace = SpaceIcon.symbol("leaf.fill")
 
     /// The stored fields: a picture wins over a symbol, and a symbol over an emoji beside it.
     public init(emoji: String, symbol: String?, image: Data? = nil) {

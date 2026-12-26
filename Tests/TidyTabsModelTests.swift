@@ -71,8 +71,27 @@ enum TidyTabsModelTests {
         } catch TidyTabsModel.Failure.contextLimit(let failed) {
             check(failed == minimal, "minimal overflow preserves the failed mapping and propagates failure")
         }
+        try await asksThePickedTool(initial)
         print("Tidy Tabs model: \(checks) checks passed")
         if CommandLine.arguments.contains("--real") { try await realSamples() }
+    }
+
+    /// Settings ▸ Max ▸ "Runs on" an AI command-line tool: the adapter asks it, not Apple's model, on any Mac.
+    private static func asksThePickedTool(_ request: TidyTabs.Request) async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("tidy-tabs-tool-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let tool = folder.appendingPathComponent("claude")
+        let answer = #"{"is_error":false,"structured_output":{"assignments":[{"tab":0,"group":"Lisbon Trip"},{"tab":1,"group":"Lisbon Trip"}]}}"#
+        try Data("#!/bin/sh\ncat > /dev/null\necho '\(answer)'\n".utf8).write(to: tool)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: tool.path)
+        // The PATH comes first, so a real tool on this Mac is never asked.
+        setenv("PATH", folder.path + ":" + (ProcessInfo.processInfo.environment["PATH"] ?? ""), 1)
+        MaxCLI.shared.use(.claude)
+        defer { MaxCLI.shared.use(.appleIntelligence) }
+        let result = try await TidyTabsModel.group(request)
+        check(result.request == request && result.request.plan(result.proposals).newGroups == [.init(name: "Lisbon Trip", tabs: [0, 1])],
+              "the picked tool's answer groups the tabs")
     }
 
     private static func realSamples() async throws {

@@ -22,8 +22,8 @@ public enum DiagnosticsRedaction {
     }
 
     /// macOS names a crash report after the process that crashed: `Cra-<date>.ips` and
-    /// `Cra Helper (Renderer)-<date>.ips`. Other apps' names can start with "Cra" too (Craft).
-    public static func isCraCrashReport(_ fileName: String) -> Bool {
-        fileName.hasPrefix("Cra-") || fileName.hasPrefix("Cra Helper")
+    /// `Cra Helper (Renderer)-<date>.ips` (the engine's helpers keep Cra's name in Cram). Other apps' names can start with "Cra" too (Craft).
+    public static func isCraCrashReport(_ fileName: String, app: String = ProductName.current) -> Bool {
+        fileName.hasPrefix(app + "-") || fileName.hasPrefix("Cra Helper")
     }
 }

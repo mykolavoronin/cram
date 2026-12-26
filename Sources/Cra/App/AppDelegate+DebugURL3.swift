@@ -1023,6 +1023,12 @@ extension AppDelegate {
             CraLog.note("list row \(dict["label"] ?? r): \(SpaceListView.debugRowReadout(id, ui: main.sidebarUI))")
             return true
         }
+        // listState=<label>: "list state <label>: rows=<n> … stale=yes|no synced=yes|no …" (SpaceListView.debugState), why
+        // the shown space's list has its rows or hasn't.
+        if let label = dict["listState"] {
+            CraLog.note("list state \(label): \(SpaceListView.debugState(ui: main.sidebarUI))")
+            return true
+        }
         // windowButtons=<label>: the pitch AppKit gave each main window's traffic lights (close to minimize, before
         // Cra moves them) and whether that's this macOS's own look. A Cra that records an older SDK than it was
         // built with gets that macOS's buttons: 0.1.59 got macOS 14's on macOS 26 (#876). Then whether the buttons

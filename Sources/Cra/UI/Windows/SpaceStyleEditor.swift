@@ -50,7 +50,7 @@ struct SpaceStyleEditor: View {
     /// Arc's card follows its appearance, which the sun and moon set: here the pad's Light or Dark (#455).
     private var lightCard: Bool { SpaceTheme.isLight(pad.appearance, systemDark: SystemAppearance.shared.isDark) }
     @State private var swatchPage: Int
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    private var reduceMotion: Bool { ReduceMotion.isOn }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -230,14 +230,14 @@ private struct PageArrow: View {
     let label: String
     let action: () -> Void
     @State private var isHovered = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    private var reduceMotion: Bool { ReduceMotion.isOn }
 
     var body: some View {
         let hot = enabled && isHovered
         Image(systemName: symbol).font(.system(size: 15, weight: .medium)).frame(width: 36, height: 30)
             .contentShape(Rectangle())
             .foregroundStyle(ink.opacity(enabled ? (hot ? 0.85 : 0.55) : 0.2))
-            .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: hot)
+            .animation(reduceMotion ? nil : .easeOut(duration: Design.Motion.hover), value: hot)
             .onHover { isHovered = $0 }
             .onTapGesture { if enabled { action() } }
             .editorPointer(enabled ? .link : nil)
@@ -320,7 +320,7 @@ private struct ColorPad: View {
     @State private var draggingKnob: Int?
     /// The press began on a knob and the pointer hasn't moved off it yet: the colours stay (#1330).
     @State private var pressedOnKnob = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    private var reduceMotion: Bool { ReduceMotion.isOn }
 
     var body: some View {
         GeometryReader { geo in
@@ -352,8 +352,8 @@ private struct ColorPad: View {
                         .frame(width: main ? 44 : 27, height: main ? 44 : 27)
                         // Arc's PadWheel knobs: the pointer on any one grows them all, a held one shrinks (#1220).
                         .scaleEffect(SpaceStyleControls.knobScale(i, hovered: hoveredKnob, dragging: draggingKnob))
-                        .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: hoveredKnob != nil)
-                        .animation(reduceMotion ? nil : .easeOut(duration: 0.10), value: draggingKnob == i)
+                        .animation(reduceMotion ? nil : .easeOut(duration: Design.Motion.hover), value: hoveredKnob != nil)
+                        .animation(reduceMotion ? nil : .easeOut(duration: Design.Motion.press), value: draggingKnob == i)
                         .onHover { inside in
                             if inside { hoveredKnob = i } else if hoveredKnob == i { hoveredKnob = nil }
                         }
@@ -469,7 +469,7 @@ private struct ColorPad: View {
 /// The chosen glyph moves on its own as Arc's does (AppearanceGlyph).
 private struct AppearanceToggles: View {
     @Environment(\.editorInk) private var ink
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    private var reduceMotion: Bool { ReduceMotion.isOn }
     @Binding var appearance: String
     @State private var hovered: String?
 
@@ -483,7 +483,7 @@ private struct AppearanceToggles: View {
         .onReceive(NotificationCenter.default.publisher(for: SpaceStyleTick.debugSet)) { note in
             // themeEditor=glyphs: which glyph moves, and how (#1220).
             if note.userInfo?["glyphs"] != nil {
-                let moving = !(ReduceMotion.forced ?? reduceMotion)
+                let moving = !reduceMotion
                 let shown = Self.toggles.map { value, _ in
                     "\(value)=\(appearance == value && moving ? AppearanceGlyph.motion(value) : "still")"
                 }
@@ -504,7 +504,7 @@ private struct AppearanceToggles: View {
     private func toggle(_ value: String, symbol: String) -> some View {
         let chosen = appearance == value, hot = hovered == value
         return Button { appearance = value } label: {
-            AppearanceGlyph(value: value, symbol: symbol, moving: chosen && !(ReduceMotion.forced ?? reduceMotion))
+            AppearanceGlyph(value: value, symbol: symbol, moving: chosen && !reduceMotion)
                 .scaleEffect(SpaceStyleControls.toggleGlyphScale(chosen: chosen, hovered: hot))
                 .frame(width: 32, height: 32)
                 .background(RoundedRectangle(cornerRadius: 8, style: .continuous)
@@ -516,7 +516,7 @@ private struct AppearanceToggles: View {
         .onHover { inside in
             if inside { hovered = value } else if hovered == value { hovered = nil }
         }
-        .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: hot)
+        .animation(reduceMotion ? nil : .easeOut(duration: Design.Motion.hover), value: hot)
     }
 }
 
@@ -793,13 +793,13 @@ struct ColorPillButtonStyle: ButtonStyle {
     static let hovered: CGFloat = 1.08
     static let pressed: CGFloat = 0.92
     @State private var isHovered = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    private var reduceMotion: Bool { ReduceMotion.isOn }
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .scaleEffect(configuration.isPressed ? Self.pressed : isHovered ? Self.hovered : 1)
-            .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: isHovered)
-            .animation(reduceMotion ? nil : .easeOut(duration: 0.10), value: configuration.isPressed)
+            .animation(reduceMotion ? nil : .easeOut(duration: Design.Motion.hover), value: isHovered)
+            .animation(reduceMotion ? nil : .easeOut(duration: Design.Motion.press), value: configuration.isPressed)
             .onHover { isHovered = $0 }
     }
 }
@@ -841,7 +841,7 @@ struct SpaceStyleButtonStyle: ButtonStyle {
     var opacity: Double
     var enabled = true
     @State private var isHovered = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    private var reduceMotion: Bool { ReduceMotion.isOn }
 
     @Environment(\.editorInk) private var ink
 
@@ -849,7 +849,7 @@ struct SpaceStyleButtonStyle: ButtonStyle {
         let hot = enabled && isHovered
         return configuration.label
             .foregroundStyle(ink.opacity(hot ? min(1, opacity + 0.3) : opacity))
-            .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: hot)
+            .animation(reduceMotion ? nil : .easeOut(duration: Design.Motion.hover), value: hot)
             .onHover { isHovered = $0 }
     }
 }

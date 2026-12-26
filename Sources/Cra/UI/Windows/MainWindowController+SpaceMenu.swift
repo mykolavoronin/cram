@@ -21,7 +21,7 @@ extension MainWindowController {
             SpaceIconImage.setPicture(data, space: id, in: store)
             close()
         }
-        let picker = SpaceIconPicker(current: space.emoji, currentSymbol: space.symbol, currentImage: space.iconImage,
+        let picker = SpaceIconPicker(current: space.emoji, currentSymbol: space.symbol, currentImage: space.iconImage, opensOnIcons: true,
                                      onPick: { set(.emoji($0)) }, onPickSymbol: { set(.symbol($0)) },
                                      onPickImage: pickImage, currentImageTinted: space.tintsIconImage,
                                      onTintImage: { on in
@@ -29,7 +29,9 @@ extension MainWindowController {
                                          s.iconImageTinted = on ? true : nil
                                          store.updateSpace(s)
                                      },
-                                     onRemove: { set(.none); close() }, onReturn: close)
+                                     onRemove: { set(.none); close() }, onReturn: close,
+                                     footer: AnyView(SpaceColorRow(current: space.theme) { [weak self] in self?.recolour(space: id, with: $0) }),
+                                     footerWidth: SpaceColorRow.width)
         // A fixed size: NSPopover placed itself for the hosting view's first, larger size and then
         // shrank toward its bottom-left corner, which left it 52 pt low with the arrow off-centre.
         let host = NSHostingController(rootView: picker)
@@ -47,6 +49,13 @@ extension MainWindowController {
         // Arc's arrow tip sits a point higher, at the icon box's last row.
         rect.origin.y += content.isFlipped ? -1 : 1
         popover.show(relativeTo: rect, of: content, preferredEdge: content.isFlipped ? .maxY : .minY)
+    }
+
+    /// The colour row under the icon picker: the space's theme on `colour` (SpaceColorPresets.recoloured).
+    func recolour(space id: UUID, with colour: String) {
+        guard var s = store.space(id) else { return }
+        s.theme = SpaceColorPresets.recoloured(s.theme, with: colour)
+        store.updateSpace(s)
     }
 
     /// Rename Space… from the list's empty part, the top bar, the dock, the Library and the menu bar: Arc 1.176.0's
@@ -214,7 +223,7 @@ extension MainWindowController {
     /// Settings ▸ Profiles ▸ Create Profile…: the same dialog over Settings, no space ticked.
     func showNewProfileDialog(over window: NSWindow, ticked: Set<UUID> = []) {
         DialogPanel.present(over: window) { close in
-            NewProfileDialog(spaces: profileSpaces, ticked: ticked, syncOn: syncOn, onCreate: { [weak self] name, ids in
+            NewProfileDialog(spaces: profileSpaces, ticked: ticked, syncOn: syncOn, syncsHistory: syncsHistory, onCreate: { [weak self] name, ids in
                 self?.createProfile(name: name, forSpaces: ids)
                 close()
             }, onCancel: close)
@@ -226,7 +235,7 @@ extension MainWindowController {
         guard let window, let space = store.space(id) else { return }
         let store = self.store
         DialogPanel.present(over: window) { close in
-            ChangeProfileDialog(space: space, profiles: store.profiles, defaultName: store.profileName(nil), spaces: profileSpaces, syncOn: syncOn, onChange: { p in
+            ChangeProfileDialog(space: space, profiles: store.profiles, defaultName: store.profileName(nil), spaces: profileSpaces, syncOn: syncOn, syncsHistory: syncsHistory, onChange: { p in
                 store.setProfile(p, forSpace: id)
                 close()
             }, onCreate: { [weak self] name, ids in
@@ -238,6 +247,7 @@ extension MainWindowController {
 
     /// Settings ▸ General ▸ Sync is on (iCloud or a folder): Create a new Profile says the profile syncs (#1453).
     private var syncOn: Bool { app.composition.sync.location != nil }
+    private var syncsHistory: Bool { app.composition.sync.library?.code != nil }
 
     /// The spaces a profile can be given to: every space but incognito ones, in sidebar order.
     private var profileSpaces: [Space] { store.orderedSpaces.filter { !store.isIncognito(space: $0.id) } }

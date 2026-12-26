@@ -59,6 +59,11 @@ struct BehaviorPage: View {
                                   detail: "Spaces on the same profile share their Favorites.",
                                   isOn: Binding(get: { store.settings.sharedFavorites }, set: { store.setFavoritesShared($0) }))
                 SettingsCardDivider()
+                // Arc's "Include Favorites in Ordering" (2022), the other way round: on is the exception.
+                SettingsToggleRow("Leave Favorites out of ⌘1 to ⌘9",
+                                  detail: "⌘1 opens the first pinned tab, or Today’s first with none pinned.",
+                                  isOn: $store.settings.numbersSkipFavorites)
+                SettingsCardDivider()
                 // GitHub #2589, not in Arc: its Blank Window has no Favorites.
                 SettingsToggleRow("Show Favorites in dragged-out windows",
                                   detail: "Drag a tab out and its window has your Favorites too.",
@@ -151,6 +156,11 @@ struct BehaviorPage: View {
                 } trailing: {
                     Button(L10n.tr("Air Traffic Control…")) { showsAirTrafficControl = true }
                 }
+                SettingsCardDivider()
+                // Not in Arc, after Dia's Link Rules (LinkRuleSuggestion): on by default.
+                SettingsToggleRow("Suggest rules when you move tabs",
+                                  detail: "Moving a site’s tab to another space offers to always open it there.",
+                                  isOn: $store.settings.suggestLinkRules)
                 SettingsCardDivider()
                 // Not in Arc (GitHub #1103): the sites a profile let open email and other links.
                 SettingsPlainRow("Websites that open links",

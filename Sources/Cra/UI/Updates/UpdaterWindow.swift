@@ -50,7 +50,7 @@ struct UpdaterWindowView: View {
         HStack(spacing: 0) {
             controls
             if let release {
-                ReleaseNotesView(release: release, openNotes: updater.openReleaseNotes)
+                ReleaseNotesView(release: release, openNotes: updater.openReleasePage)
                     .id(release.build)
                     .padding(12)
             }
@@ -73,7 +73,7 @@ struct UpdaterWindowView: View {
                 .frame(width: 64, height: 64)
                 .padding(10)
                 .padding(.top, 53)
-            Text("Cra")
+            Text(ProductName.current)
                 .font(.system(size: 24, weight: .bold))
                 .frame(height: 30)
                 .padding(.top, 10)
@@ -160,7 +160,7 @@ struct UpdaterWindowView: View {
     }
 
     private static func bytes(_ n: UInt64) -> String {
-        ByteCountFormatter.string(fromByteCount: Int64(n), countStyle: .file)
+        DownloadRow.bytes(Int64(clamping: n))
     }
 }
 
@@ -217,6 +217,9 @@ private struct ReleaseNotesView: View {
     let release: SoftwareUpdater.Release
     let openNotes: () -> Void
     @State private var changes: [String]?
+    /// Notes written as CHANGELOG.md has them, with their sections; `changes` for the older kind.
+    @State private var notes: VersionNotes?
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         VStack(alignment: .leading, spacing: 22) {
@@ -225,6 +228,8 @@ private struct ReleaseNotesView: View {
                 VStack(alignment: .leading, spacing: 7) {
                     if let html = release.notesHTML, !html.isEmpty {
                         Text(Self.render(html))
+                    } else if let notes {
+                        VersionNotesList(notes: notes, c: ImportColors(dark: scheme == .dark))
                     } else if let changes {
                         if changes.isEmpty { Text(L10n.tr("Release notes are unavailable.")) }
                         ForEach(changes.indices, id: \.self) { index in
@@ -260,11 +265,12 @@ private struct ReleaseNotesView: View {
         guard let url = UpdateChangelog.url(version: release.version),
               let (data, response) = try? await URLSession.shared.data(for: URLRequest(url: url, timeoutInterval: 10)),
               (response as? HTTPURLResponse)?.statusCode == 200,
-              let notes = try? JSONDecoder().decode(Notes.self, from: data) else {
+              let body = try? JSONDecoder().decode(Notes.self, from: data).body else {
             changes = []
             return
         }
-        changes = UpdateChangelog.changes(in: notes.body)
+        let read = VersionNotes(version: release.version, body: body)
+        if read.sections.isEmpty { changes = UpdateChangelog.changes(in: body) } else { notes = read }
     }
 
     private static func render(_ html: String) -> AttributedString {

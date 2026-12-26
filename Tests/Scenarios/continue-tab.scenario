@@ -1,0 +1,31 @@
+# "Continue with this page from your iPhone?" (TabContinuity): the question comes in a toast with Open and ✕. ✕ opens
+# nothing, Open opens the page in a tab, and it isn't asked over an incognito window's pages. The files behind it are the
+# cloud-sync harness's; the switch is in Settings ▸ Sync.
+budget rss=900 stalls50=20
+seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true}
+cra://open?url=${PAGE}?n=continue-here
+expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
+wait 1
+cra://debug?continueFrom=phone&title=A%20Story&url=${PAGE}?n=continue-one
+wait 1
+cra://debug?toastShown=asks
+expect-log toast shown asks: yes 'Continue with “A Story” from your iPhone\?'
+cra://debug?toastButtons=asks
+expect-log toast buttons asks: Open\|✕$
+cra://debug?toastPress=✕
+wait 1
+cra://debug?toastShown=closed
+expect-log toast shown closed: no$
+reject-log GET /page\.html\?n=continue-one HTTP
+cra://debug?continueFrom=pad&title=Another&url=${PAGE}?n=continue-two
+wait 1
+cra://debug?toastPress=Open
+expect-log continue: opened$
+expect-log GET /page\.html\?n=continue-two HTTP
+
+cra://action/settings
+wait 1
+cra://debug?settingsPane=sync
+wait 1
+cra://debug?settingsRows=continue&find=Continue from your other devices
+expect-log settings rows continue: Continue from your other devices=shown$

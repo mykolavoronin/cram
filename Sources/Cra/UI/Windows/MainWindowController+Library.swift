@@ -1297,7 +1297,7 @@ extension MainWindowController {
         commandBar.close()
         let origin = focusedSpaceID
         // Arc starts the page on the profile of the space it was opened from.
-        let draft = SpaceCreationDraft(theme: SpaceColorPresets.newSpaceTheme(),
+        let draft = SpaceCreationDraft(theme: SpaceColorPresets.newSpaceTheme(beside: store.orderedSpaces.map(\.theme)),
                                        profile: SpaceProfiles.forNewSpace(from: store.focusedSpace, profiles: store.profiles))
         creationOrigin = origin
         creationDone = created
@@ -1555,7 +1555,7 @@ extension MainWindowController {
     /// the + menu, #1981), for FloatingSidebarKeepOut.
     static func popoverFrames(_ window: NSWindow?) -> [CGRect] {
         (window?.childWindows ?? []).filter {
-            $0.isVisible && ($0 is SidebarMorePanel || $0 is SidebarCreationMenuWindow || NSStringFromClass(type(of: $0)) == "_NSPopoverWindow")
+            $0.isVisible && ($0 is SidebarMorePanel || $0 is SidebarCreationMenuWindow || $0 is SearchMenuPanel || NSStringFromClass(type(of: $0)) == "_NSPopoverWindow")
         }.map(\.frame)
     }
 }

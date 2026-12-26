@@ -3,8 +3,8 @@ import Observation
 import SwiftUI
 
 // The first launch's intro before the onboarding cover (GitHub #1877): Cra's four colours come in one at a time,
-// circle the middle and curl into Cra's mark, which lands on the cover. FirstLaunchIntro (CraCore) holds every position
-// and fade; this draws them.
+// circle the middle and curl into Cra's mark, which lands on the cover while the picture's waves rise (LightWavesView).
+// FirstLaunchIntro (CraCore) holds every position and fade; this draws them and starts their sound.
 
 /// One run of the intro: its clock and Escape.
 @MainActor
@@ -15,12 +15,14 @@ final class FirstLaunchIntroPlayer {
     private(set) var skippedAt: Double?
     @ObservationIgnored private var ended = false
     @ObservationIgnored private let onEnd: (_ skipped: Bool) -> Void
+    @ObservationIgnored private let sounds: WelcomeSounds?
 
     /// The window is shown at once on a first launch; if it somehow isn't, the show starts anyway after this long,
     /// so onboarding never waits on it.
     static let beginAnyway: Duration = .seconds(2)
 
-    init(onEnd: @escaping (_ skipped: Bool) -> Void) {
+    init(sounds: WelcomeSounds?, onEnd: @escaping (_ skipped: Bool) -> Void) {
+        self.sounds = sounds
         self.onEnd = onEnd
         // The frames come from TimelineView; the end is watched here so it comes even while the window is hidden.
         Task { @MainActor [weak self] in
@@ -36,7 +38,9 @@ final class FirstLaunchIntroPlayer {
     /// The window is on screen: the show's clock starts.
     func begin() {
         guard started == nil else { return }
-        started = Date()
+        let now = Date()
+        started = now
+        sounds?.play(.opening) { Date().timeIntervalSince(now) }
         CraLog.note("first launch intro: on screen")
     }
 
@@ -53,6 +57,7 @@ final class FirstLaunchIntroPlayer {
         // Once the show is over there is nothing to skip.
         guard skippedAt == nil, t < FirstLaunchIntro.length else { return }
         skippedAt = t
+        sounds?.hushOpening(over: FirstLaunchIntro.skipFade)
         CraLog.note("first launch intro: skipped at \(String(format: "%.1f", t)) s")
     }
 
@@ -64,25 +69,19 @@ final class FirstLaunchIntroPlayer {
     }
 }
 
-/// What the intro draws: the four colours and the mark over a backdrop that hides the cover's art. It has no buttons;
-/// Escape skips it. The cover's own words wait under it and come in as `frame.cover` says.
+/// What the intro draws over the picture: the four colours and the mark. It has no buttons; Escape skips it. The cover's
+/// own words wait under it and come in as `frame.cover` says.
 struct FirstLaunchIntroView: View {
     let player: FirstLaunchIntroPlayer
     let frame: FirstLaunchIntro.Frame
-    let c: ImportColors
 
     private static let size = ImportWindowController.size
 
     /// The mark's yellow, green, red and blue (brand/cra-segments.svg).
-    static let colours: [Color] = ["#f6c34a", "#4fbe7e", "#f0574f", "#3f6df5"].map { Color(hex: $0) }
+    static let colours: [Color] = LightWaves.markColours.map { Color(hex: $0) }
 
     var body: some View {
         ZStack(alignment: .topLeading) {
-            // Only the art needs hiding: the column's background is the same colour, and its words wait for their turn.
-            c.background
-                .frame(width: Self.size.width - ImportMetrics.artX, height: Self.size.height)
-                .offset(x: ImportMetrics.artX)
-                .opacity(frame.stage)
             Canvas { ctx, _ in
                 for dot in frame.dots { draw(dot, in: &ctx) }
                 if let mark = frame.mark { draw(mark, in: &ctx) }

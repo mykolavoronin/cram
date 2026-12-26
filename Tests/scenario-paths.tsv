@@ -7,7 +7,7 @@
 ^Packages/CraCore/Sources/CraCore/LittleWindowReturn\.swift	little-window-close-next,little-window-leaves-browser,little-window-close-restarted-app
 ^(Sources/Cra/Services/(BlockLists|ChromiumFilterLists)|Packages/CraCore/Sources/CraCore/(BlocklistRules|CustomBlocklists|DesktopFilterLists|DesktopNetworkRules|FilterList|FilterSnapshotPublish|Scriptlets)\.swift|resources/blocklist/chromium/filters\.js|Sources/CraEngine/CraContentBlocker|engine/chromium/cra/.*content.?block)	blocked-request-fails,blocked-frame-collapses,filter-list-network-exceptions,filter-helper-hidden,filter-list-restart-reuse,first-page-new-profile-focus
 ^Sources/Cra/UI/Sidebar/List/SidebarMenus\.swift	tab-menu-arc,tab-menu-cast,pinned-url-rows,tab-group-menu
-^Sources/Cra/UI/Sidebar/List/SpaceColumnView\.swift	incognito-space-menu,space-default-container,space-list-menu,sidebar-top-menus,dragged-out-favorites
+^Sources/Cra/UI/Sidebar/List/SpaceColumnView\.swift	incognito-space-menu,space-default-container,space-list-menu,sidebar-top-menus,dragged-out-favorites,favorite-colour-rim
 ^(Sources/Cra/Services/DownloadHistory\.swift|Packages/CraCore/Sources/CraCore/DownloadList\.swift)	download-stuck-bin,download-quiet-not-cancelled,download-finish-late-keeps-address
 ^Sources/Cra/UI/Windows/DrawnWindowShadow\.swift	window-drawn-shadow,window-drawn-shadow-appearance,window-drawn-shadow-top,window-drawn-shadow-screen,window-drawn-shadow-menu-bar,window-shadow-dock
 ^Sources/Cra/UI/Windows/WindowRimLayer\.swift	window-rim,window-rim-macos27
@@ -29,6 +29,8 @@
 ^Sources/Cra/UI/NotifyMe(Popover|Debug)\.swift	page-watch,notify-me-error-line
 ^(Sources/Cra/Services/(UBlockOriginInstall|ExtensionStore)|Packages/CraCore/Sources/CraCore/(ExtensionSource|SharedExtensions))\.swift	ublock-origin-shared,ublock-origin-shared-refused,extension-shared-managed
 ^(Sources/Cra/UI/Sidebar/SidebarMorePanel|Packages/CraCore/Sources/CraCore/SidebarHeaderLayout)\.swift	sidebar-more-developer-rows,floating-sidebar-more-keeps
+^(Sources/Cra/UI/Sidebar/(SearchMenuPanel|ClearFlightLayer)|Packages/CraCore/Sources/CraCore/(SearchMenu|ClearFlight))\.swift	search-menu
+^(Sources/Cra/UI/Sidebar/FavoritesInviteTile|Packages/CraCore/Sources/CraCore/FavoritesInvite)\.swift	favorites-invite
 ^Packages/CraCore/Sources/CraCore/CommandBarTones\.swift	command-bar-liquid-glass,command-bar-glass-black-space
 ^Sources/Cra/UI/Windows/(AgentGlow|MainWindowController\+AgentPills)\.swift	agent-page-glow,agent-page-glow-per-page
 ^Packages/CraCore/Sources/CraCore/ToolbarAutoHide\.swift	toolbar-auto-hide,toolbar-auto-hide-find-bar
@@ -42,3 +44,4 @@
 ^(resources/l10n/shipped\.txt|Sources/Cra/UI/Settings/LanguageMenu\.swift|Packages/CraCore/Sources/CraCore/L10nLa(nguage|unch)\.swift)	language-setting
 ^Sources/Cra/Services/(ToolbarSampler|PageCapture)\.swift	toolbar-colour-dark-canvas,page-picture-copy,toolbar-live-appearance
 ^Packages/CraCore/Sources/CraCore/(FavoritesLayout|PinnedExtensionGrid|SidebarDensity)\.swift	narrow-sidebar,favorites-per-row,stretch-last-favorites-row
+^(Sources/Cra/(Services/(Autopilot|MCPServer\+Autopilot)|UI/Autopilot)|Packages/CraCore/Sources/CraCore/Autopilot)[A-Za-z]*\.swift	autopilot

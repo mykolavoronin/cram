@@ -13,6 +13,8 @@ enum SuggestionKind: Equatable {
     case moveToSpace(UUID)
     case revealFolder(UUID)
     case moveToFolder(UUID)
+    /// A file on the Mac, by its path (FileSearch).
+    case file(String)
 }
 
 struct Suggestion: Identifiable, Equatable {
@@ -94,6 +96,11 @@ final class SuggestionEngine {
     /// Whether the icon of an extension that made a tab group is on hand for that group's row, by the group (GroupIcon).
     var groupMakerIcon: (_ extensionID: String, _ group: UUID) -> Bool = { _, _ in false }
 
+    /// Whether "files" Tab searches the Mac's files: Twofold is on it (FileShower.searchHelper). Set as the bar opens.
+    var findsFiles = false
+    /// Whether Save Page to Twofold is a command (TwofoldSaver.isOffered). Set as the bar opens.
+    var savesToTwofold = false
+
     init(store: SidebarStore, bindings: KeyBindingRegistry) {
         self.store = store
         self.bindings = bindings
@@ -122,7 +129,7 @@ final class SuggestionEngine {
         let shortcut = ChromiumSearchEngine.shortcut(for: query, among: currentEngines.keywords)
         let typed = shortcut.map(shortcutRow) ?? typedRow(query: query, engine: currentEngines.default)
         let index = searchIndex
-        let scoreQuery = CommandBarScore.Query(q)
+        let scoreQuery = CommandBarScore.Query(SearchFold.fold(q))
         let learned = store.ranking.queriesToSelected[q]
         let maxListedRows = CommandBarRowWindow.rows(settings)
         let sourceCap = max(maxListedRows * 3, 64)
@@ -237,9 +244,10 @@ final class SuggestionEngine {
             // The bar shows `maxRows` rows: a folder named as typed comes first, and otherwise at most one
             // whose name has a word the query finds, so a letter or two never pushes the tabs out.
             let folders = searchableFolders(in: space, cards: settings.folderCards, siteIcons: settings.siteIconsOnFolders)
-            let named = folders.filter { $0.title.lowercased() == q }
+            let foldedName = SearchFold.fold(q)
+            let named = folders.filter { SearchFold.fold($0.title) == foldedName }
             let begins = folders.filter { f in
-                f.title.lowercased() != q && FolderMoveTarget.names(q, in: f.title.lowercased())
+                SearchFold.fold(f.title) != foldedName && FolderMoveTarget.names(q, in: f.title)
             }
             let ranked = named + begins.prefix(1)
             let exact = !named.isEmpty
@@ -266,12 +274,20 @@ final class SuggestionEngine {
                                     faviconKey: site.host, symbol: "magnifyingglass", trailing: ChatGPTCommandBar.ask, score: 0),
                          at: ChatGPTCommandBar.askRowIndex(rowCount: items.count))
         }
+        // Cram's Ask: what is typed goes to a chat with the person's own AI tool, on top when it reads as a question (ChatAsk).
+        if shortcut == nil, let at = ChatAsk.rowIndex(query: query, looksLikeURL: isAddress(query), canAnswer: !incognito && Self.chatAnswers(),
+                                                      rowCount: items.count) {
+            items.insert(Suggestion(id: ChatAsk.rowID, kind: .command(ChatAsk.actionID), title: query, subtitle: "", url: nil,
+                                    faviconKey: nil, symbol: Chat.symbol, trailing: L10n.tr("Ask"), score: 0), at: at)
+            if at == 0 { completion = nil }
+        }
         // Rows are scored without their subtitles; only the ones listed get them (#617). The bar holds
         // Arc's MaxSuggestions and shows five, the rest a scroll away (#805).
         result.items = items.prefix(maxListedRows).map(finished)
         result.inlineCompletion = completion?.text
         result.completionRowID = completion?.candidateID
         result.scope = TabSearchScope.isOffered(by: query) ? .tabs
+            : findsFiles && FileSearch.isOffered(by: query) ? .files
             : SiteSearch.match(q, completion: completion?.text, keywords: currentEngines.keywords,
                                sites: ChatGPTCommandBar.sites(enabled: settings.chatGPTInCommandBar, among: currentEngines.sites)).map(CommandBarScope.site)
         if case .site(let site) = result.scope {
@@ -322,7 +338,7 @@ final class SuggestionEngine {
         var result = SuggestionResult(query: query)
         let tabs = store.visibleTabs(in: spaceID).filter { $0.id != currentTabID && $0.tab != nil }
         let byID = Dictionary(tabs.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
-        let scoreQuery = CommandBarScore.Query(q)
+        let scoreQuery = CommandBarScore.Query(SearchFold.fold(q))
         let ranked = TabSearchScope.rank(tabs.map { tab in
             let score = q.isEmpty ? 0 : Self.score(scoreQuery, Self.searchable(title: tab.displayTitle, url: tab.tab?.url ?? ""))
             return TabSearchScope.Candidate(id: tab.id, score: score, lastActive: tab.tab?.timeLastActiveAt)
@@ -331,6 +347,16 @@ final class SuggestionEngine {
         result.items = ranked.prefix(CommandBarRowWindow.rows(store.settings)).compactMap { byID[$0] }.map { tab in
             Suggestion(id: "tab:\(tab.id)", kind: .switchToTab(tab.id), title: tab.displayTitle, subtitle: Self.humanURL(tab.tab?.url ?? ""),
                        url: tab.tab?.url, faviconKey: tab.tab?.faviconKey, symbol: nil, trailing: L10n.tr("Switch to Tab"), score: 0, spaceID: spaceID)
+        }
+        return result
+    }
+
+    /// The files Twofold found (FileSearch), in its order: Return opens one, ⌘Return shows it in Twofold.
+    func suggestions(files: [FileSearch.File], for rawQuery: String) -> SuggestionResult {
+        var result = SuggestionResult(query: rawQuery.trimmingCharacters(in: .whitespaces))
+        result.items = files.prefix(CommandBarRowWindow.rows(store.settings)).map { file in
+            Suggestion(id: "file:\(file.path)", kind: .file(file.path), title: file.name, subtitle: file.folder(home: NSHomeDirectory()),
+                       url: nil, faviconKey: nil, symbol: "doc", trailing: L10n.tr("Show in Twofold ⌘↩"), score: 0)
         }
         return result
     }
@@ -919,6 +945,8 @@ final class SuggestionEngine {
     // MARK: Sources
 
     /// The command bar is open in an incognito window (it acts on the window in use).
+    /// Whether an AI tool here can answer a chat, for the bar's Ask. The chat sets it (ChatBrowser.register), so the engine is tested without one.
+    static var chatAnswers: @MainActor () -> Bool = { false }
     private var incognito: Bool { store.window().isIncognito }
 
     /// The "New …" command the bar offers: the focused space's profile's choice (#375).
@@ -935,7 +963,7 @@ final class SuggestionEngine {
             let tab = rows[i].0
             guard tab.id != current, let t = tab.tab else { continue }
             var score = baseScore
-            let customPrefix = tab.title?.lowercased().hasPrefix(q) ?? false
+            let customPrefix = tab.title.map { SearchFold.fold($0).hasPrefix(query.text) } ?? false
             let loose = score < Self.looseBelow && !customPrefix
             if customPrefix { score += 40 }
             if score < 30 { continue }
@@ -1102,6 +1130,9 @@ final class SuggestionEngine {
     /// A command's name score when the typed text starts its name (`nameScore`, ExtensionCommand.score).
     static let startsNameScore: Double = 80
 
+    /// Autopilot's saved prompts, none while it is off (AutopilotLive).
+    static var savedPrompts: () -> [SavedPrompt] = { [] }
+
     private func commandSuggestions(_ q: String, currentTabID: UUID?, spaceShown: UUID?, folderCards: Bool) -> [Suggestion] {
         guard q.count >= 2 else { return [] }
         return actionRows(q, currentTabID: currentTabID, spaceShown: spaceShown, folderCards: folderCards).map { row in
@@ -1116,12 +1147,13 @@ final class SuggestionEngine {
     /// ActionSearchScope's.
     private func actionRows(_ q: String, currentTabID: UUID?, spaceShown: UUID?, folderCards: Bool? = nil, scoped: Bool = false) -> [(suggestion: Suggestion, uses: Int)] {
         var out: [(suggestion: Suggestion, uses: Int)] = []
+        let folded = SearchFold.fold(q)
         func nameScore(_ name: String, triggers: [String]) -> Double {
-            let n = name.lowercased()
-            if n.hasPrefix(q) { return 80 }
-            if n.split(separator: " ").contains(where: { $0.hasPrefix(q) }) { return 68 }
-            if triggers.contains(where: { $0.hasPrefix(q) }) { return 70 }
-            if n.contains(q) { return 50 }
+            let n = SearchFold.fold(name)
+            if n.hasPrefix(folded) { return 80 }
+            if n.split(separator: " ").contains(where: { $0.hasPrefix(folded) }) { return 68 }
+            if triggers.contains(where: { SearchFold.fold($0).hasPrefix(folded) }) { return 70 }
+            if n.contains(folded) { return 50 }
             return 0
         }
         // The commands of cards only while Open folders on cards is on (TabGroupEdits.offers).
@@ -1129,6 +1161,7 @@ final class SuggestionEngine {
         let pageURL = currentTabID.flatMap { store.item($0)?.tab?.url }
         for a in bindings.actions where (scoped ? ActionSearchScope.lists(actionID: a.id, inCommandBar: a.inCommandBar) : a.inCommandBar)
             && TabGroupEdits.offers(action: a.id, cards: cards) {
+            if a.id == AutopilotCommand.start, incognito { continue }
             if a.id == PageWatchCommand.id, !PageWatchCommand.offered(url: pageURL, incognito: incognito) { continue }
             // On cards New Folder is New Group (TabGroupEdits.commandName). The row shows the name in Cra's language; typing
             // finds it by that name, its English one, Arc's other words for it (#2590), and the search words its
@@ -1155,6 +1188,26 @@ final class SuggestionEngine {
                             store.ranking.commandUsage[id] ?? 0))
             }
         }
+        if savesToTwofold, pageURL != nil {
+            let title = L10n.tr("Save Page to Twofold")
+            let s = nameScore(title, triggers: ["save to twofold", "twofold"])
+            if s > 0 {
+                let id = Twofold.savePageAction
+                out.append((Suggestion(id: "cmd:\(id)", kind: .command(id), title: title, subtitle: L10n.tr("Command"),
+                                       url: nil, faviconKey: nil, symbol: "folder", trailing: nil, score: s,
+                                       startsName: s >= Self.startsNameScore),
+                            store.ranking.commandUsage[id] ?? 0))
+            }
+        }
+        // Arc's New Google Meet, New Linear Issue, New FigJam File and New Repl (QuickCreateCommand).
+        for c in QuickCreateCommand.offered(typed: q, incognito: incognito) {
+            let s = nameScore(c.name, triggers: c.triggers)
+            guard s > 0 else { continue }
+            out.append((Suggestion(id: "cmd:\(c.id)", kind: .command(c.id), title: c.name, subtitle: L10n.tr("Command"),
+                                   url: nil, faviconKey: nil, symbol: c.symbol, trailing: nil, score: s - QuickCreateCommand.behindOwnCommands,
+                                   startsName: s >= Self.startsNameScore),
+                        store.ranking.commandUsage[c.id] ?? 0))
+        }
         // Either engine for the page in front (#1203): the Site Control Center's Safari's Engine switch.
         if let title = safariEngineCommand() {
             let s = nameScore(title, triggers: SafariEngineCommand.triggers)
@@ -1165,6 +1218,17 @@ final class SuggestionEngine {
                                        startsName: s >= Self.startsNameScore),
                             store.ranking.commandUsage[id] ?? 0))
             }
+        }
+        // Max ▸ Autopilot's saved prompts, "Run <name>" (Dia's Skills).
+        for prompt in incognito ? [] : Self.savedPrompts() {
+            let title = AutopilotCommand.title(prompt)
+            let s = nameScore(title, triggers: AutopilotCommand.triggers)
+            guard s > 0 else { continue }
+            let id = AutopilotCommand.id(prompt)
+            out.append((Suggestion(id: "cmd:\(id)", kind: .command(id), title: title, subtitle: L10n.tr("Saved Prompt"),
+                                   url: nil, faviconKey: nil, symbol: AutopilotCommand.symbol, trailing: nil, score: s,
+                                   startsName: s >= Self.startsNameScore),
+                        store.ranking.commandUsage[id] ?? 0))
         }
         // Arc's "Replace Pin with Current Page" (#1537): the tab in front, a pin away from its pinned page.
         if let id = currentTabID, let tab = store.item(id)?.tab,
@@ -1275,9 +1339,9 @@ final class SuggestionEngine {
         return parts.flatMap { $0 }
     }
 
-    /// What the old Searchable kept: the title and human address lowercased, the host from the address.
+    /// The title and human address as a search compares them (SearchFold), the host from the address.
     nonisolated static func searchable(title: String, url: String) -> Searchable {
-        Searchable(title: title.lowercased(), url: SuggestionEngine.humanURL(url).lowercased(), host: (URL(string: url)?.host ?? "").lowercased())
+        Searchable(title: SearchFold.fold(title), url: SearchFold.fold(SuggestionEngine.humanURL(url)), host: (URL(string: url)?.host ?? "").lowercased())
     }
 
     /// The match score (CraCore CommandBarScore: on bytes for ASCII text, #617, and before Characters for any other).
@@ -1381,7 +1445,7 @@ final class SuggestionEngine {
 
     nonisolated static func humanURL(_ url: String) -> String {
         // Chromium's pages read cra://, as Arc's read arc:// (#944).
-        var s = ChromePageAddress.display(url)
+        var s = ChromePageAddress.readable(url)
         for p in ["https://www.", "http://www.", "https://", "http://"] where s.hasPrefix(p) { s = String(s.dropFirst(p.count)); break }
         if s.hasSuffix("/") { s.removeLast() }
         if s.count > 70 { s = String(s.prefix(67)) + "…" }
@@ -1409,12 +1473,15 @@ enum CommandBarScope: Equatable {
     case tabs
     /// Arc's typeTravel: Tab on the empty field lists the browser's actions (#195).
     case actions
+    /// "files" Tab: the files on the Mac, which Twofold finds (Elena, 25 Dec 2026).
+    case files
 
     var name: String {
         switch self {
         case .site(let site): return site.name
         case .tabs: return TabSearchScope.name
         case .actions: return ActionSearchScope.name
+        case .files: return FileSearch.name
         }
     }
 

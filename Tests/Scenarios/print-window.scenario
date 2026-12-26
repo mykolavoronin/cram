@@ -1,0 +1,26 @@
+# ⌘P opens Cram's own print window (Elena, 25 Dec 2026): the page as Chromium's PDF of it, made again when a setting changes
+# it, with only the pages asked for. Nothing is printed: Cancel ends it. The page's own Print button is
+# page-print-button.scenario's.
+budget rss=900 stalls50=30
+pace 0.5
+seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true}
+cra://debug?windowSize=1200x800
+cra://open?url=${PAGE}?n=printed
+expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
+wait 1
+cra://debug?cdp=Runtime.evaluate&params={"expression":"(document.body.style.height='3000px','tall')"}
+expect-log "value":"tall"
+cra://action/print
+expect-log print window: pages=[2-9] of [2-9] sheet=[0-9]{3}x[0-9]{3,4} can=1
+cra://debug?printWindow=first&pages=1
+expect-log print window first: pages=1 of [2-9] .* can=1
+cra://debug?printWindow=wrong&pages=99
+expect-log print window wrong: .* can=0
+cra://debug?printWindow=all&pages=
+cra://debug?printWindow=wide&landscape=1
+expect-log print window: pages=[2-9] of [2-9] sheet=(842x595|792x612) can=1
+cra://debug?printWindow=end&press=cancel
+wait 1.5
+cra://debug?windowState=gone
+expect-log window state gone: main0 .* sheet=0
+reject-log fault:
