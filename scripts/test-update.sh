@@ -35,6 +35,8 @@ make_copy() {  # make_copy <Cra.app> <out dir> [idle seconds]
       -c "Add :LSEnvironment:CRA_UPDATE_FEED string http://127.0.0.1:$PORT/appcast.xml" "$app/Contents/Info.plist"
   [ -n "$idle" ] && $pb -c "Add :LSEnvironment:CRA_UPDATE_IDLE_SECONDS string $idle" "$app/Contents/Info.plist"
   for h in "$app"/Contents/Frameworks/Cra\ Helper*.app; do
+    # The helpers live inside Cra Framework now and keep their names there.
+    [ -d "$h" ] || continue
     local name new
     name="$(basename "$h" .app)"
     new="CraTest${name#Cra}"
